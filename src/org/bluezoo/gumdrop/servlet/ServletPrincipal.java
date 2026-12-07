@@ -60,9 +60,6 @@ class ServletPrincipal implements Principal {
     }
 
     boolean hasRole(String roleName) {
-        if (username.equals(roleName)) {
-            return true;
-        }
         return context.isUserInRole(realm, username, roleName);
     }
 

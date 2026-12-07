@@ -651,7 +651,8 @@ public class RequestApiTest {
         assertEquals("bob", ok.getUserPrincipal().getName());
         assertEquals("BASIC", ok.getAuthType());
         assertTrue(ok.isUserInRole("staff"));
-        assertTrue(ok.isUserInRole("bob"));
+        // a user name is not a role: only the realm grants roles
+        assertFalse(ok.isUserInRole("bob"));
         assertFalse(ok.isUserInRole("other"));
         ok.logout();
         assertNull(ok.getUserPrincipal());
