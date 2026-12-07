@@ -25,6 +25,7 @@ import org.bluezoo.gumdrop.auth.SynchronousRealm;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.bluezoo.gumdrop.testsupport.MessageEvents;
+import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -1260,6 +1261,30 @@ public class ServletEndToEndTest {
         Result r = send("GET", target);
         assertTrue(target + " gave " + r.status, r.status == 401 || r.status == 404);
         assertFalse(target, r.text().contains("secret"));
+    }
+
+    /**
+     * Security constraints are matched against the name in the request, so a
+     * file system that ignores case must not serve a file under another name.
+     */
+    @Test
+    public void testResourceNamesAreCaseSensitive() throws Exception {
+        MemoryFileSystem fs = (MemoryFileSystem) root.getFileSystem();
+        fs.ignoreCase(true);
+        try {
+            String[] targets = {
+                "/app/STATIC/secret.txt",
+                "/app/Static/secret.txt",
+                "/app/STATIC/SECRET.TXT"
+            };
+            for (String target : targets) {
+                Result r = send("GET", target);
+                assertFalse(target + " served the protected file", "secret".equals(r.text()));
+                assertEquals(target, 404, r.status);
+            }
+        } finally {
+            fs.ignoreCase(false);
+        }
     }
 
     @Test

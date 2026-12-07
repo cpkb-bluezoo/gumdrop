@@ -66,6 +66,7 @@ public final class MemoryFileSystem extends FileSystem {
     private final java.util.List<Path> failingIoZones =
             new java.util.concurrent.CopyOnWriteArrayList<Path>();
     private volatile boolean posixUnsupported;
+    private volatile boolean caseIgnored;
     final MemoryNode rootNode;
     final MemoryPath rootPath;
     private long clock = CLOCK_START;
@@ -152,6 +153,19 @@ public final class MemoryFileSystem extends FileSystem {
      */
     public void disablePosixAttributes() {
         posixUnsupported = true;
+    }
+
+    /**
+     * Sets whether this file system finds files whatever the case of the
+     * name, as the default volumes of macOS and Windows do. Names are kept as
+     * they were created.
+     */
+    public void ignoreCase(boolean ignore) {
+        caseIgnored = ignore;
+    }
+
+    boolean caseIgnored() {
+        return caseIgnored;
     }
 
     boolean posixUnsupported() {

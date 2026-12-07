@@ -165,6 +165,15 @@ final class MemoryFileSystemProvider extends FileSystemProvider {
             }
             MemoryNode dir = dirs.get(dirs.size() - 1);
             MemoryNode child = dir.children.get(name);
+            if (child == null && fs.caseIgnored()) {
+                for (String stored : dir.children.keySet()) {
+                    if (stored.equalsIgnoreCase(name)) {
+                        name = stored;
+                        child = dir.children.get(stored);
+                        break;
+                    }
+                }
+            }
             if (child == null) {
                 if (isLast) {
                     List<String> canonical = new ArrayList<String>(names);
@@ -255,7 +264,7 @@ final class MemoryFileSystemProvider extends FileSystemProvider {
             if (!follow) {
                 Path lexical = path.toAbsolutePath().normalize();
                 require(lexical, false);
-                return lexical;
+                return fs.caseIgnored() ? storedNames((MemoryPath) lexical) : lexical;
             }
             Location loc = locate(path, true);
             if (loc.node == null) {
@@ -263,6 +272,17 @@ final class MemoryFileSystemProvider extends FileSystemProvider {
             }
             return new MemoryPath(fs, true, loc.canonical.toArray(new String[0]));
         }
+    }
+
+    // The path with each name as it was created, links left as they are
+    private Path storedNames(MemoryPath path) throws IOException {
+        String[] names = path.names().clone();
+        for (int i = 0; i < names.length; i++) {
+            String[] prefix = Arrays.copyOf(names, i + 1);
+            Location loc = locate(new MemoryPath(fs, true, prefix), false);
+            names[i] = loc.canonical.get(loc.canonical.size() - 1);
+        }
+        return new MemoryPath(fs, true, names);
     }
 
     private static boolean follows(LinkOption... options) {

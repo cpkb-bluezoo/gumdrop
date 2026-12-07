@@ -58,6 +58,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
@@ -2075,6 +2076,14 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
                     return null;
                 }
                 if (Files.exists(resolved)) {
+                    // A file system that ignores case, or otherwise finds a
+                    // file by another name, must not: security constraints
+                    // are matched against the name in the request. Links are
+                    // not followed here, so a symbolic link keeps its name.
+                    if (!entryName(rootPath.relativize(resolved.toRealPath(LinkOption.NOFOLLOW_LINKS)))
+                            .equals(entryName(rootPath.relativize(resolved)))) {
+                        return null;
+                    }
                     Path realPath = resolved.toRealPath();
                     if (!realPath.startsWith(rootPath)) {
                         return null;
