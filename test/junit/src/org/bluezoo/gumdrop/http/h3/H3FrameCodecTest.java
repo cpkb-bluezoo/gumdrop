@@ -32,6 +32,7 @@ import org.bluezoo.gumdrop.http.Header;
 import org.bluezoo.gumdrop.quic.packet.VarInt;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -362,6 +363,64 @@ public class H3FrameCodecTest {
         parser.receive(ByteBuffer.wrap(part2));
         assertEquals(2, handler.events.size());
         assertEquals("data:second-chunk:true", handler.events.get(1));
+    }
+
+    private static byte[] frameHeader(long type, long length) {
+        ByteBuffer out = ByteBuffer.allocate(16);
+        VarInt.encode(type, out);
+        VarInt.encode(length, out);
+        out.flip();
+        byte[] bytes = new byte[out.remaining()];
+        out.get(bytes);
+        return bytes;
+    }
+
+    @Test
+    public void testOversizedBufferedFrameIsRefusedFromItsHeader() {
+        long[] types = {
+            H3FrameHandler.TYPE_HEADERS, H3FrameHandler.TYPE_SETTINGS,
+            H3FrameHandler.TYPE_PUSH_PROMISE, H3FrameHandler.TYPE_GOAWAY,
+            H3FrameHandler.TYPE_PRIORITY_UPDATE_REQUEST
+        };
+        for (int i = 0; i < types.length; i++) {
+            RecordingHandler handler = new RecordingHandler();
+            H3Parser parser = new H3Parser(handler);
+            feedByteAtATime(parser, frameHeader(types[i], 65537));
+            assertEquals("type " + types[i], 1, handler.events.size());
+            assertTrue(handler.events.get(0), handler.events.get(0).startsWith("error:"));
+
+            // nothing after the refused header is interpreted
+            parser.receive(ByteBuffer.wrap(rawFrame(0x21, new byte[0])));
+            assertEquals("type " + types[i], 1, handler.events.size());
+        }
+    }
+
+    @Test
+    public void testLargestPermittedBufferedFrameIsDelivered() {
+        byte[] payload = new byte[65536];
+        java.util.Arrays.fill(payload, (byte) 'a');
+        RecordingHandler handler = new RecordingHandler();
+        new H3Parser(handler).receive(ByteBuffer.wrap(
+                rawFrame(H3FrameHandler.TYPE_HEADERS, payload)));
+        assertEquals(1, handler.events.size());
+        assertEquals("headers:".length() + payload.length, handler.events.get(0).length());
+    }
+
+    @Test
+    public void testUnknownFramePayloadIsNotBuffered() throws Exception {
+        RecordingHandler handler = new RecordingHandler();
+        H3Parser parser = new H3Parser(handler);
+        parser.receive(ByteBuffer.wrap(frameHeader(0x21, 200000)));
+        parser.receive(ByteBuffer.allocate(150000));
+        java.lang.reflect.Field buffer = H3Parser.class.getDeclaredField("payloadBuffer");
+        buffer.setAccessible(true);
+        assertNull(buffer.get(parser));
+        assertTrue(handler.events.isEmpty());
+
+        parser.receive(ByteBuffer.allocate(50000));
+        parser.receive(ByteBuffer.wrap(rawFrame(H3FrameHandler.TYPE_HEADERS, new byte[] {'x'})));
+        assertEquals("unknown:33", handler.events.get(0));
+        assertEquals("headers:x", handler.events.get(1));
     }
 
     private static byte[] rawFrame(long type, byte[] payload) {

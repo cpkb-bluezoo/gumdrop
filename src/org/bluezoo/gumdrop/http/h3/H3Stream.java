@@ -879,6 +879,12 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         cancel();
     }
 
+    @Override
+    public void excessiveFrame(String message) {
+        events().warn("warn.frame_error").attr("message", message).emit();
+        abortExcessiveLoad();
+    }
+
     private void connectionError(long errorCode, String message) {
         events().warn("warn.frame_error").attr("message", message).emit();
         connection.closeWithApplicationError(errorCode, message);
@@ -1580,12 +1586,12 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
 
     /**
      * Aborts this stream with {@link H3ErrorCode#H3_EXCESSIVE_LOAD}
-     * (RFC 9114 section 4.2.2 / 8.1) because a field section exceeded
-     * {@code SETTINGS_MAX_FIELD_SECTION_SIZE}.
+     * (RFC 9114 section 4.2.2 / 8.1) because a field section or frame was
+     * too large.
      */
     private void abortExcessiveLoad() {
         if (span != null && !span.isEnded()) {
-            span.recordError(ErrorCategory.PROTOCOL_ERROR, "Excessive field section size");
+            span.recordError(ErrorCategory.PROTOCOL_ERROR, "Excessive field section or frame size");
             span.end();
         }
         state = State.CLOSED;

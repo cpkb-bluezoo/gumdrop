@@ -49,12 +49,16 @@ import org.bluezoo.gumdrop.quic.packet.VarInt;
  * {@link H3FrameHandler#dataFrameReceived} incrementally, in whatever
  * chunks {@link #receive} is called with, since request/response bodies
  * are not bounded in size the way a frame like HEADERS or SETTINGS
- * effectively is; every other frame type is buffered internally until
- * complete before its callback fires.
+ * effectively is; every other recognised frame type is buffered
+ * internally until complete before its callback fires, and is refused
+ * through {@link H3FrameHandler#excessiveFrame} as soon as its header
+ * declares more than {@value #MAX_BUFFERED_PAYLOAD} bytes. Nothing
+ * further is parsed from a stream once a frame has been refused.
  *
  * <p>Frame types this parser does not recognise are delivered via
  * {@link H3FrameHandler#unknownFrameReceived} rather than as an error,
- * per RFC 9114 section 7.2.8's general extensibility rule. The control
+ * per RFC 9114 section 7.2.8's general extensibility rule. Their payload
+ * is discarded as it arrives. The control
  * stream uses that callback to enforce SETTINGS-first (section 7.2.4);
  * request streams ignore it.
  *
@@ -73,8 +77,17 @@ public class H3Parser {
         /** Have the Length's length; waiting for the rest of its bytes. */
         LENGTH_CONTINUATION,
         /** Have a complete header; consuming (and, for DATA, delivering) the payload. */
-        PAYLOAD
+        PAYLOAD,
+        /** A frame was refused; all further input is discarded. */
+        REFUSED
     }
+
+    /**
+     * Largest payload accepted for a frame that has to be held in memory
+     * until complete. DATA and unrecognised frames are not held, so are
+     * not limited by this.
+     */
+    static final int MAX_BUFFERED_PAYLOAD = 65536;
 
     private final H3FrameHandler handler;
 
@@ -144,6 +157,12 @@ public class H3Parser {
                     headerBuffer.reset();
                     state = State.PAYLOAD;
                     payloadBuffer = null;
+                    if (payloadRemaining > MAX_BUFFERED_PAYLOAD && isBufferedType(frameType)) {
+                        state = State.REFUSED;
+                        handler.excessiveFrame("Frame of type " + frameType + " declares "
+                                + payloadRemaining + " bytes");
+                        break;
+                    }
                     if (payloadRemaining == 0) {
                         dispatchPayload(EMPTY_BUFFER);
                         state = State.TYPE;
@@ -154,6 +173,9 @@ public class H3Parser {
                         return;
                     }
                     break;
+                case REFUSED:
+                    buf.position(buf.limit());
+                    return;
                 default:
                     throw new IllegalStateException("Unreachable state: " + state);
             }
@@ -218,7 +240,8 @@ public class H3Parser {
     /**
      * Consumes as much of the current frame's payload as {@code buf}
      * has available. For a DATA frame, delivers each chunk immediately;
-     * for every other frame type, buffers until the payload is complete.
+     * for other recognised types, buffers until the payload is complete;
+     * for unrecognised types, discards it.
      *
      * @return true if the caller should keep processing {@code buf};
      *         false if it should return and wait for more data
@@ -239,7 +262,7 @@ public class H3Parser {
 
         if (frameType == H3FrameHandler.TYPE_DATA) {
             handler.dataFrameReceived(chunk, payloadRemaining == 0);
-        } else {
+        } else if (isBufferedType(frameType)) {
             if (payloadBuffer == null) {
                 payloadBuffer = new ByteArrayOutputStream(Math.max(16, available));
             }
@@ -252,12 +275,26 @@ public class H3Parser {
             return buf.hasRemaining();
         }
 
-        if (frameType != H3FrameHandler.TYPE_DATA) {
+        if (isBufferedType(frameType)) {
             dispatchPayload(ByteBuffer.wrap(payloadBuffer.toByteArray()));
             payloadBuffer = null;
+        } else if (frameType != H3FrameHandler.TYPE_DATA) {
+            handler.unknownFrameReceived(frameType);
         }
         state = State.TYPE;
         return true;
+    }
+
+    // The types dispatchPayload() needs in one piece
+    private static boolean isBufferedType(long type) {
+        return type == H3FrameHandler.TYPE_HEADERS
+                || type == H3FrameHandler.TYPE_CANCEL_PUSH
+                || type == H3FrameHandler.TYPE_SETTINGS
+                || type == H3FrameHandler.TYPE_PUSH_PROMISE
+                || type == H3FrameHandler.TYPE_GOAWAY
+                || type == H3FrameHandler.TYPE_MAX_PUSH_ID
+                || type == H3FrameHandler.TYPE_PRIORITY_UPDATE_REQUEST
+                || type == H3FrameHandler.TYPE_PRIORITY_UPDATE_PUSH;
     }
 
     private void dispatchPayload(ByteBuffer payload) {

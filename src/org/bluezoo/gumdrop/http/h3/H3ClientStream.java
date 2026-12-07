@@ -769,6 +769,11 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
     }
 
     @Override
+    public void excessiveFrame(String message) {
+        abortExcessiveLoad(message);
+    }
+
+    @Override
     public void frameError(String message) {
         events().warn("warn.frame_error").attr("message", message).emit();
         state = State.CLOSED;

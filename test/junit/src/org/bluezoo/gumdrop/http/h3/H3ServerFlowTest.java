@@ -1178,4 +1178,16 @@ public class H3ServerFlowTest {
         assertNull("the promised request's fields are not part of the response",
                 wire.headerFrames().get(0).get("accept"));
     }
+    @Test
+    public void testOversizedHeadersFrameAbandonsRequestStream() {
+        Fixture f = new Fixture();
+        H3Stream s = f.open();
+        // HEADERS frame declaring 1 GiB
+        feed(s, new byte[] {0x01, (byte) 0x80 | 0x3f, (byte) 0xff, (byte) 0xff, (byte) 0xff});
+        feed(s, new byte[1024]);
+        feed(s, headersFrame(":method", "GET", ":scheme", "https",
+                ":authority", "localhost", ":path", "/"));
+        assertTrue(f.rec.events.toString(), f.rec.events.isEmpty());
+    }
+
 }
