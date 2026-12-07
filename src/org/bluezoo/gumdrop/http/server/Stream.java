@@ -1083,6 +1083,10 @@ class Stream implements HttpResponse {
             buf.position(buf.limit());
             return;
         }
+        if (webSocketRefused && state == State.CLOSED) {
+            buf.position(buf.limit());
+            return;
+        }
         if (webSocketAdapter != null) {
             processWebSocketInput(buf);
             return;
@@ -1317,6 +1321,20 @@ class Stream implements HttpResponse {
         if (statusCode >= 100 && statusCode < 200) {
             connection.sendResponseHeaders(streamId, statusCode, headers, false);
             return;
+        }
+
+        // Any other final response to an HTTP/1.x upgrade request refuses it;
+        // over HTTP/2 (RFC 8441) a 2xx accepts it
+        if (webSocketAdapter == null && hasWebSocketUpgrade()
+                && (connection.getVersion() != HttpVersion.HTTP_2_0 || statusCode >= 300)) {
+            webSocketRefused = true;
+            pendingWebSocketData = null;
+            // if the connection has already stopped reading HTTP, it cannot
+            // be used again
+            if (connection instanceof HttpProtocolHandler
+                    && ((HttpProtocolHandler) connection).isTunnelling(streamId)) {
+                closeConnection = true;
+            }
         }
 
         // Snapshot which framework-managed headers the application already
@@ -1822,6 +1840,9 @@ class Stream implements HttpResponse {
      * (e.g. servlet {@code HttpUpgradeHandler}) runs on a worker thread.
      */
     boolean hasWebSocketUpgrade() {
+        if (webSocketRefused) {
+            return false;
+        }
         // RFC 8441 section 4: over HTTP/2 the request is Extended CONNECT,
         // which carries no Upgrade header field.
         if (connection.getVersion() == HttpVersion.HTTP_2_0) {
@@ -1843,17 +1864,39 @@ class Stream implements HttpResponse {
             return;
         }
         int n = buf.remaining();
+        int held = pendingWebSocketData == null ? 0 : pendingWebSocketData.position();
+        if (n > MAX_PENDING_WEBSOCKET_BYTES - held) {
+            buf.position(buf.limit());
+            abandonWebSocketUpgrade();
+            return;
+        }
         if (pendingWebSocketData == null) {
             pendingWebSocketData = ByteBuffer.allocate(n);
         } else if (pendingWebSocketData.remaining() < n) {
+            // at least double, so that small reads are not copied over and over
             ByteBuffer expanded = ByteBuffer.allocate(
-                    pendingWebSocketData.position() + pendingWebSocketData.remaining() + n);
+                    Math.max(held + n, 2 * pendingWebSocketData.capacity()));
             pendingWebSocketData.flip();
             expanded.put(pendingWebSocketData);
             pendingWebSocketData = expanded;
         }
         pendingWebSocketData.put(buf);
         buf.position(buf.limit());
+    }
+
+    /** Drops a stream whose client sent too much ahead of the upgrade. */
+    private void abandonWebSocketUpgrade() {
+        events().warn("warn.request_body_too_large")
+                .attr("reason", "data ahead of WebSocket upgrade").emit();
+        pendingWebSocketData = null;
+        webSocketRefused = true;
+        requestBodyRejected = true;
+        if (connection.getVersion() == HttpVersion.HTTP_2_0) {
+            connection.sendRstStream(streamId, H2FrameHandler.ERROR_ENHANCE_YOUR_CALM);
+            streamClose(false);
+        } else {
+            connection.send(null);
+        }
     }
 
     private void processWebSocketInput(ByteBuffer buf) {
@@ -1911,6 +1954,16 @@ class Stream implements HttpResponse {
 
     /** Pipelined WebSocket frame bytes received before the adapter exists. */
     private ByteBuffer pendingWebSocketData;
+
+    /**
+     * The most held for an upgrade not yet accepted. A client should send
+     * nothing until it is, but a handler accepting on a worker thread may
+     * be behind what the client sends after the {@code 101}.
+     */
+    private static final int MAX_PENDING_WEBSOCKET_BYTES = 1024 * 1024;
+
+    /** The upgrade will not happen: the request is an ordinary one. */
+    private boolean webSocketRefused;
     
     /** RFC 6455 §9.1 — upgrade with negotiated extensions. */
     @Override

@@ -1259,6 +1259,11 @@ public class HttpProtocolHandler extends HttpConnectionLike
         requestParser.handOff();
     }
 
+    /** Whether the connection has been handed from HTTP/1.x to this stream. */
+    boolean isTunnelling(int streamId) {
+        return state == State.WEBSOCKET && webSocketStreamId == streamId;
+    }
+
     @Override
     public Decoder getHpackDecoder() {
         return hpackDecoder;

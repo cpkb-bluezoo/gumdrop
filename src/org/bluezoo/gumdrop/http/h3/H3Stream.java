@@ -192,6 +192,11 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     /** WebSocket frame bytes received before the adapter exists. */
     private ByteBuffer pendingWebSocketData;
 
+    /** The most held for an Extended CONNECT not yet accepted. */
+    private static final int MAX_PENDING_WEBSOCKET_BYTES = 1024 * 1024;
+
+    private boolean webSocketOverflowed;
+
     private Span span;
     private long timestampStarted;
     private int responseStatusCode;
@@ -628,6 +633,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
         if (isWebSocketUpgraded()) {
             onWebSocketData(data);
+            return;
+        }
+        if (webSocketOverflowed) {
             return;
         }
         if (awaitingWebSocketUpgrade()) {
@@ -1339,11 +1347,22 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         if (n == 0) {
             return;
         }
+        int held = pendingWebSocketData == null ? 0 : pendingWebSocketData.position();
+        if (n > MAX_PENDING_WEBSOCKET_BYTES - held) {
+            webSocketOverflowed = true;
+            pendingWebSocketData = null;
+            abortStream("data ahead of WebSocket upgrade", H3ErrorCode.H3_EXCESSIVE_LOAD);
+            if (connection != null) {
+                connection.streamFinished(this);
+            }
+            return;
+        }
         if (pendingWebSocketData == null) {
             pendingWebSocketData = ByteBuffer.allocate(n);
         } else if (pendingWebSocketData.remaining() < n) {
+            // at least double, so that small reads are not copied over and over
             ByteBuffer expanded = ByteBuffer.allocate(
-                    pendingWebSocketData.position() + pendingWebSocketData.remaining() + n);
+                    Math.max(held + n, 2 * pendingWebSocketData.capacity()));
             pendingWebSocketData.flip();
             expanded.put(pendingWebSocketData);
             pendingWebSocketData = expanded;

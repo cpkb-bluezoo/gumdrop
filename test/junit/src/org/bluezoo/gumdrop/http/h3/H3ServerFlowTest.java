@@ -782,6 +782,31 @@ public class H3ServerFlowTest {
     }
 
     @Test
+    public void testDataAheadOfAnUnansweredUpgradeIsBounded() throws Exception {
+        Fixture f = new Fixture();
+        H3Stream stream = f.open();
+        feed(stream, headersFrame(":method", "CONNECT", ":protocol", "websocket",
+                ":scheme", "https", ":path", "/ws", ":authority", "x"));
+        // many small text frames, 1.6 MB in all
+        byte[] frames = new byte[8 * 8192];
+        for (int i = 0; i < frames.length; i += 8) {
+            byte[] one = new byte[] {(byte) 0x81, (byte) 0x82, 1, 2, 3, 4,
+                    (byte) ('h' ^ 1), (byte) ('i' ^ 2)};
+            System.arraycopy(one, 0, frames, i, one.length);
+        }
+        for (int i = 0; i < 25; i++) {
+            feed(stream, dataFrame(frames));
+        }
+        RecordingWebSocketEventHandler ws = new RecordingWebSocketEventHandler();
+        try {
+            stream.upgradeToWebSocket(null, ws);
+        } catch (IllegalStateException aborted) {
+            // the stream may refuse the upgrade once it has been reset
+        }
+        assertEquals(0, ws.texts.size());
+    }
+
+    @Test
     public void testWebSocketUpgradeErrors() throws Exception {
         Fixture f = new Fixture();
         H3Stream stream = f.open();

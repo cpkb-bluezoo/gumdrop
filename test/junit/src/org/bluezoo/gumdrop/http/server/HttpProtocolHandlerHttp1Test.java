@@ -1039,6 +1039,52 @@ public class HttpProtocolHandlerHttp1Test {
             + "Sec-WebSocket-Version: 13\r\n\r\n";
 
     @Test
+    public void testRefusedUpgradeLeavesTheConnectionAsHttp() {
+        Fixture f = run(WS_UPGRADE + "GET /next HTTP/1.1\r\nHost: h\r\n\r\n");
+        assertEquals(2, f.rec.paths.size());
+        assertEquals(0, f.endpoint.getCloseCount());
+    }
+
+    @Test
+    public void testUpgradeRefusedLaterClosesTheConnection() {
+        Fixture f = new Fixture();
+        final List<HttpResponse> held = new ArrayList<HttpResponse>();
+        f.rec.hook = new HeadersHook() {
+            @Override
+            public void run(HttpResponse state, List<Header> headers) {
+                held.add(state);
+            }
+        };
+        f.open();
+        f.feed(WS_UPGRADE, Integer.MAX_VALUE);
+        held.get(0).status(404);
+        held.get(0).longHeader("Content-Length", 0L);
+        held.get(0).endMessage();
+        assertTrue(f.wire(), f.wire().contains("Connection: close"));
+        assertEquals(1, f.endpoint.getCloseCount());
+    }
+
+    @Test
+    public void testDataAheadOfAnUnansweredUpgradeIsBounded() {
+        Fixture f = new Fixture();
+        f.rec.hook = new HeadersHook() {
+            @Override
+            public void run(HttpResponse state, List<Header> headers) {
+            }
+        };
+        f.open();
+        f.feed(WS_UPGRADE, Integer.MAX_VALUE);
+        StringBuilder block = new StringBuilder();
+        for (int i = 0; i < 4096; i++) {
+            block.append('x');
+        }
+        for (int i = 0; i < 300 && f.endpoint.getCloseCount() == 0; i++) {
+            f.feed(block.toString(), Integer.MAX_VALUE);
+        }
+        assertEquals(1, f.endpoint.getCloseCount());
+    }
+
+    @Test
     public void testWebSocketUpgradeAndMessages() {
         Fixture f = new Fixture();
         final RecordingWebSocketEventHandler ws = new RecordingWebSocketEventHandler();
