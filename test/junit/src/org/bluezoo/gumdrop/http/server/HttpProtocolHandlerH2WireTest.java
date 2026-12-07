@@ -2301,4 +2301,38 @@ public class HttpProtocolHandlerH2WireTest {
         assertNotNull(first(c.frames(), 7));
     }
 
+    private static Conn blockedResponse() {
+        Conn c = new Conn();
+        c.app.responseBodyLength = 100000;
+        c.handshake();
+        c.send(frame(4, 1, 0, new byte[0]));
+        c.request(1, "GET", "/big", true);
+        return c;
+    }
+
+    @Test
+    public void testStalledHttp2ResponseIsReset() {
+        Conn c = blockedResponse();
+        assertNull(first(c.frames(), 3));
+        c.handler.advanceClockForTesting(61000L);
+        c.endpoint.fireTimers();
+        Frame rst = first(c.frames(), 3);
+        assertNotNull(rst);
+        assertEquals(1, rst.streamId);
+        assertEquals(0, c.handler.pendingResponseBytes(1));
+    }
+
+    @Test
+    public void testHttp2ResponseMakingProgressIsKept() {
+        Conn c = blockedResponse();
+        byte[] grant = new byte[] {0, 0, 0, 100};
+        for (int i = 0; i < 5; i++) {
+            c.handler.advanceClockForTesting(40000L);
+            c.send(frame(8, 0, 0, grant));
+            c.send(frame(8, 0, 1, grant));
+            c.endpoint.fireTimers();
+        }
+        assertNull(first(c.frames(), 3));
+    }
+
 }

@@ -121,6 +121,8 @@ public class Http2Listener extends TcpListener {
 
     private long requestHeaderTimeoutMs = 30000L;
 
+    private long responseStallTimeoutMs = 60000L;
+
     /**
      * RFC 9112 section 9.6: maximum requests per persistent connection.
      * After this many requests, the server sends Connection: close.
@@ -639,6 +641,26 @@ public class Http2Listener extends TcpListener {
      */
     public Http2Listener requestHeaderTimeoutMs(long requestHeaderTimeoutMs) {
         this.requestHeaderTimeoutMs = requestHeaderTimeoutMs;
+        return this;
+    }
+
+    /**
+     * How long unsent response data may make no progress.
+     * @return the timeout in milliseconds, or 0 for no timeout
+     */
+    public long getResponseStallTimeoutMs() {
+        return responseStallTimeoutMs;
+    }
+
+    /**
+     * Sets how long unsent response data may make no progress, because the
+     * client is not reading it or not opening its flow control window.
+     * XML property name: {@code response-stall-timeout-ms}
+     * @param responseStallTimeoutMs timeout in milliseconds, 0 to disable
+     * @return this
+     */
+    public Http2Listener responseStallTimeoutMs(long responseStallTimeoutMs) {
+        this.responseStallTimeoutMs = responseStallTimeoutMs;
         return this;
     }
 

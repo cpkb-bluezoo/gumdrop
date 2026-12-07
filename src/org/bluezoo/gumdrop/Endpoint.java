@@ -125,6 +125,15 @@ public interface Endpoint {
         close();
     }
 
+    /**
+     * Closes this endpoint at once, discarding unsent data. For a peer that
+     * has stopped reading, which {@link #close()} would wait on for ever.
+     * Call it on the endpoint's own loop.
+     */
+    default void abort() {
+        close();
+    }
+
     // -- Identity --
 
     /**
@@ -273,6 +282,17 @@ public interface Endpoint {
      */
     default int pendingWriteBytes() {
         return 0;
+    }
+
+    /**
+     * Returns how many bytes the transport has handed to the network so far.
+     * With {@link #pendingWriteBytes()}, this tells a peer that is reading
+     * slowly from one that has stopped. May be called from any thread.
+     *
+     * @return the count; 0 if the transport does not hold unsent data
+     */
+    default long writtenBytes() {
+        return 0L;
     }
 
     // -- Infrastructure --

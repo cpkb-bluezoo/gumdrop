@@ -125,6 +125,9 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
     final Object tlsEngineLock = new Object();
     boolean closeRequested;
 
+    // Bytes written to the socket; updated by the loop under netOutLock
+    private volatile long socketBytesWritten;
+
     private boolean disconnectDelivered;
 
     // Write-completion callback for backpressure support.
@@ -513,6 +516,13 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
     }
 
     @Override
+    public void abort() {
+        closing = true;
+        closeRequested = true;
+        doClose();
+    }
+
+    @Override
     public void closeWhenOutboundIdle() {
         if (closing) {
             return;
@@ -811,6 +821,15 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
 
     boolean hasPendingWrite() {
         return (netOut != null && netOut.position() > 0) || closeRequested;
+    }
+
+    @Override
+    public long writtenBytes() {
+        return socketBytesWritten;
+    }
+
+    void socketBytesWritten(int count) {
+        socketBytesWritten += count;
     }
 
     private int pendingNetOutBytes() {

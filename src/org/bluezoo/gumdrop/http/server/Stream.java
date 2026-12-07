@@ -521,7 +521,12 @@ class Stream implements HttpResponse {
             return false;
         }
         return state == State.HALF_CLOSED_REMOTE || state == State.RESERVED_LOCAL
-                || webSocketAdapter != null || capsuleMode;
+                || isTunnel();
+    }
+
+    /** Whether the stream has become a WebSocket or CONNECT tunnel. */
+    boolean isTunnel() {
+        return webSocketAdapter != null || capsuleMode;
     }
 
     boolean isClosed() {

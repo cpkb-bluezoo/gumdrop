@@ -411,6 +411,12 @@ public class HttpProtocolHandler extends HttpConnectionLike
     // HTTP/1.x: the header section of the current request has ended
     private boolean requestHeadComplete;
 
+    // Looks for response data that has stopped moving
+    private TimerHandle stallTimeoutHandle;
+    private long socketProgressMs;
+    private long socketWritten;
+    private long h2DataProgressMs;
+
     // Streams whose request body the application has paused
     private final Set<Integer> pausedStreams = new HashSet<Integer>();
     // RFC 9112 section 9.6: request counter for Connection: close
@@ -479,6 +485,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
         // RFC 9112 section 9.8: start idle timeout if configured
         startIdleTimeout();
+        socketProgressMs = clockMs();
+        scheduleStallCheck();
     }
 
     @Override
@@ -614,6 +622,10 @@ public class HttpProtocolHandler extends HttpConnectionLike
         pipelined = null;
         cancelIdleTimeout();
         cancelHeaderTimeout();
+        if (stallTimeoutHandle != null) {
+            stallTimeoutHandle.cancel();
+            stallTimeoutHandle = null;
+        }
         cleanupAllStreams();
     }
 
@@ -925,6 +937,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         } else if (!claimH2BodySlot(streamId)) {
             int enqueued = buf.remaining();
             pending = acquirePendingData();
+            pending.progressMs = clockMs();
             pending.enqueue(buf, endStream);
             h2PendingData.put(streamId, pending);
             pendingBytesCounter(streamId).addAndGet(enqueued);
@@ -958,12 +971,14 @@ public class HttpProtocolHandler extends HttpConnectionLike
                 sendH2DataDirect(streamId, slice, false);
                 int enqueued = buf.remaining();
                 pending = acquirePendingData();
+                pending.progressMs = clockMs();
                 pending.enqueue(buf, endStream);
                 h2PendingData.put(streamId, pending);
                 pendingBytesCounter(streamId).addAndGet(enqueued);
             } else {
                 int enqueued = buf.remaining();
                 pending = acquirePendingData();
+                pending.progressMs = clockMs();
                 pending.enqueue(buf, endStream);
                 h2PendingData.put(streamId, pending);
                 pendingBytesCounter(streamId).addAndGet(enqueued);
@@ -1045,6 +1060,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
             int headRemaining = head.remaining();
             if (available >= headRemaining) {
                 pending.buffers.poll();
+                pending.progressMs = clockMs();
+                h2DataProgressMs = pending.progressMs;
                 h2FlowControl.consumeSendWindow(streamId, headRemaining);
                 available -= headRemaining;
                 if (counter != null) {
@@ -1057,6 +1074,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
                     ByteBufferPool.release(head);
                 }
             } else {
+                pending.progressMs = clockMs();
+                h2DataProgressMs = pending.progressMs;
                 h2FlowControl.consumeSendWindow(streamId, available);
                 int savedLimit = head.limit();
                 head.limit(head.position() + available);
@@ -1714,6 +1733,78 @@ public class HttpProtocolHandler extends HttpConnectionLike
                     closeEndpoint();
                 }
             });
+        }
+    }
+
+    // Not cancelled by closeEndpoint(): a close waits for unsent data to be
+    // written, which a client that has stopped reading never allows
+    private void scheduleStallCheck() {
+        long timeoutMs = server.getResponseStallTimeoutMs();
+        if (timeoutMs <= 0 || endpoint == null) {
+            return;
+        }
+        stallTimeoutHandle = endpoint.scheduleTimer(Math.max(1L, timeoutMs / 4), new Runnable() {
+            @Override
+            public void run() {
+                checkStalled();
+            }
+        });
+    }
+
+    private void checkStalled() {
+        if (stallTimeoutHandle == null) {
+            return;
+        }
+        long now = clockMs();
+        long timeoutMs = server.getResponseStallTimeoutMs();
+        long written = endpoint.writtenBytes();
+        if (state == State.WEBSOCKET || endpoint.pendingWriteBytes() == 0
+                || written != socketWritten) {
+            socketWritten = written;
+            socketProgressMs = now;
+        } else if (now - socketProgressMs >= timeoutMs) {
+            // the client is not reading: drop what cannot be sent
+            stallTimeoutHandle = null;
+            endpoint.abort();
+            return;
+        }
+        if (h2FlowControl != null && !h2PendingData.isEmpty()) {
+            resetStalledStreams(now, timeoutMs);
+        }
+        scheduleStallCheck();
+    }
+
+    // A stream is stalled if its data has not moved and the client has left
+    // no window for it. When only the connection window is shut, other
+    // streams may be using it, so it counts only if no stream is moving.
+    private void resetStalledStreams(long now, long timeoutMs) {
+        boolean reset = false;
+        int[] ids = h2PendingData.keys();
+        for (int i = 0; i < ids.length; i++) {
+            int streamId = ids[i];
+            PendingData pending = h2PendingData.get(streamId);
+            Stream stream = streams.get(streamId);
+            if (pending == null || (stream != null && stream.isTunnel())
+                    || now - pending.progressMs < timeoutMs
+                    || h2FlowControl.availableSendWindow(streamId) > 0
+                    || (h2FlowControl.getConnectionSendWindow() <= 0
+                            && now - h2DataProgressMs < timeoutMs)) {
+                continue;
+            }
+            h2PendingData.remove(streamId);
+            h2PendingBytes.remove(streamId);
+            h2WriteCallbacks.remove(streamId);
+            releasePendingData(pending);
+            releaseH2BodySlot(streamId);
+            sendRstStream(streamId, H2FrameHandler.ERROR_CANCEL);
+            if (stream != null) {
+                stream.streamAbort(new IOException("Response stalled by peer flow control"));
+            }
+            reset = true;
+        }
+        if (reset) {
+            drainRfc9218Pending();
+            requestH2Flush();
         }
     }
 
@@ -3390,6 +3481,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
      * the cost of merging into a single growing buffer.
      */
     private static class PendingData {
+        long progressMs;
         final ArrayDeque<ByteBuffer> buffers = new ArrayDeque<ByteBuffer>();
         boolean endStream;
         /** Trailer fields to send, as the final HEADERS, once the data is out. */

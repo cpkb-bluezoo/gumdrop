@@ -1717,4 +1717,27 @@ public class HttpProtocolHandlerHttp1Test {
         assertEquals(0, f.endpoint.getCloseCount());
     }
 
+    @Test
+    public void testClientThatStopsReadingIsDropped() {
+        Fixture f = new Fixture();
+        f.open();
+        f.feed("GET /a HTTP/1.1\r\nHost: h\r\n\r\n", 100);
+        f.endpoint.setPendingWriteBytes(1000);
+        age(f, 61000L);
+        assertTrue(f.endpoint.getCloseCount() > 0);
+    }
+
+    @Test
+    public void testSlowReaderMakingProgressIsKept() {
+        Fixture f = new Fixture();
+        f.open();
+        f.feed("GET /a HTTP/1.1\r\nHost: h\r\n\r\n", 100);
+        f.endpoint.setPendingWriteBytes(1000);
+        for (int i = 1; i <= 5; i++) {
+            f.endpoint.setWrittenBytes(i);
+            age(f, 40000L);
+        }
+        assertEquals(0, f.endpoint.getCloseCount());
+    }
+
 }

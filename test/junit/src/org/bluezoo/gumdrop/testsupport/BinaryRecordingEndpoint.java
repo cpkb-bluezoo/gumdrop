@@ -234,6 +234,19 @@ public final class BinaryRecordingEndpoint implements Endpoint {
         this.pendingWriteBytes = pendingWriteBytes;
     }
 
+    private volatile long writtenBytes;
+
+    /**
+     * @param writtenBytes the value {@link #writtenBytes()} returns
+     */
+    public void setWrittenBytes(long writtenBytes) {
+        this.writtenBytes = writtenBytes;
+    }
+
+    @Override public long writtenBytes() {
+        return writtenBytes;
+    }
+
     @Override public int pendingWriteBytes() {
         return pendingWriteBytes;
     }

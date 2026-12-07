@@ -926,6 +926,16 @@ however steadily the octets arrive. The default is 30 seconds; a value of 0
 disables the timeout. It applies to HTTP/1.x and HTTP/2.
 </p>
 
+<h4>Response stall timeout</h4>
+
+<p>
+<code>Http2Listener.responseStallTimeoutMs(long)</code> limits how long unsent
+response data may make no progress. An HTTP/2 stream whose client leaves it no
+flow control window is reset; a connection whose client stops reading is
+closed. A client that reads slowly is not affected, and nor is a WebSocket or
+CONNECT tunnel. The default is 60 seconds; a value of 0 disables the timeout.
+</p>
+
 <h4>Requests per connection</h4>
 
 <p>
@@ -1017,6 +1027,8 @@ the server identity. To require client certificates, set
 <li><code>.idleTimeoutMs(long)</code> - close connections that wait on the client
 for this many milliseconds; 0 to disable (default 60000). See
 <a href="#connection-management">Connection management</a></li>
+<li><code>.responseStallTimeoutMs(long)</code> - longest time unsent response
+data may make no progress; 0 to disable (default 60000)</li>
 <li><code>.requestHeaderTimeoutMs(long)</code> - longest time to receive a
 request's header section; 0 to disable (default 30000)</li>
 <li><code>.maxRequestsPerConnection(int)</code> - send <code>Connection: close</code>

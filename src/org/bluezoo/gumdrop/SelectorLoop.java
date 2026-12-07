@@ -1029,6 +1029,7 @@ public class SelectorLoop implements Runnable {
 
                 if (netOut.hasRemaining()) {
                     int len = sc.write(netOut);
+                    endpoint.socketBytesWritten(len);
 
                     if (LOGGER.isLoggable(Level.FINEST)) {
                         Object sa = sc.socket().getRemoteSocketAddress();
