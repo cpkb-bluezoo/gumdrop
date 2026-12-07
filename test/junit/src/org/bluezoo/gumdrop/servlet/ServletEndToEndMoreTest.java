@@ -47,6 +47,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
@@ -453,7 +454,8 @@ public class ServletEndToEndMoreTest {
                 ac.addListener(new RecListener());
                 ac.dispatch(param(req, "to"));
                 return;
-            } else if ("async-dispatch-self".equals(mode)) {
+            } else if ("async-dispatch-self".equals(mode)
+                    && req.getDispatcherType() != DispatcherType.ASYNC) {
                 AsyncContext ac = req.startAsync();
                 ac.dispatch();
                 return;
@@ -1685,5 +1687,6 @@ public class ServletEndToEndMoreTest {
         assertTrue(ctx.text(), ctx.text().startsWith("who=null"));
         Result self = get("/more/req/x?mode=async-dispatch-self");
         assertTrue(self.complete);
+        assertEquals("default", self.text());
     }
 }

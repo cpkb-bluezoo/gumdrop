@@ -407,11 +407,21 @@ public class ServletEndToEndTest {
 
         @Override
         protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            if (req.getAttribute("again") != null) {
+                resp.getWriter().print("again=" + req.getServletPath() + "|" + req.getPathInfo()
+                        + "|" + req.getQueryString());
+                return;
+            }
             AsyncContext ac = req.startAsync();
             ac.setTimeout(5000L);
             String mode = req.getParameter("mode");
             if ("dispatch".equals(mode)) {
                 ac.dispatch("/echo/async");
+                return;
+            }
+            if ("redispatch".equals(mode)) {
+                req.setAttribute("again", Boolean.TRUE);
+                ac.dispatch();
                 return;
             }
             ac.getResponse().getWriter().print("async=" + req.isAsyncStarted());
@@ -1155,6 +1165,15 @@ public class ServletEndToEndTest {
         assertNotNull(d);
     }
 
+    /** dispatch() goes back to the path of the request, within the context. */
+    @Test
+    public void testAsyncDispatchToTheRequestPath() throws Exception {
+        Result r = send("GET", "/app/async?mode=redispatch");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertEquals(200, r.status);
+        assertEquals("again=/async|null|mode=redispatch", r.text());
+    }
+
     @Test
     public void testUploadsAreDeletedWithTheRequest() throws Exception {
         byte[] body = ("--bnd\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a.txt\"\r\n\r\n"
@@ -1261,6 +1280,11 @@ public class ServletEndToEndTest {
         Result r = send("GET", target);
         assertTrue(target + " gave " + r.status, r.status == 401 || r.status == 404);
         assertFalse(target, r.text().contains("secret"));
+    }
+
+    @Test
+    public void testDecodedQuestionMarkIsPartOfThePath() throws Exception {
+        assertEquals(404, send("GET", "/app/index.html%3Fx").status);
     }
 
     /**

@@ -2443,6 +2443,16 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
             queryString = path.substring(qi + 1);
             path = path.substring(0, qi);
         }
+        return getDispatcherForPath(path, queryString);
+    }
+
+    /**
+     * Returns the dispatcher for a decoded path within this context. Unlike
+     * {@link #getRequestDispatcher}, nothing in the path is taken to start a
+     * query string or fragment: a request path may contain {@code ?} or
+     * {@code #} that was encoded when it was sent.
+     */
+    ContextRequestDispatcher getDispatcherForPath(String path, String queryString) {
         // Locate the target servlet. Take a snapshot of welcomeFiles while
         // holding the lock so the disk-probing fallback below (which may
         // need it again) doesn't race with a concurrent reload() mutating

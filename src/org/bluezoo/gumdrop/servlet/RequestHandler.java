@@ -188,8 +188,7 @@ public class RequestHandler implements Runnable {
         if ("".equals(path)) {
             path = "/";
         }
-        ContextRequestDispatcher crd =
-            (ContextRequestDispatcher) context.getRequestDispatcher(path);
+        ContextRequestDispatcher crd = context.getDispatcherForPath(path, null);
         request.match = crd.match;
         // Only update queryString if not already set (e.g., from the original request URI)
         if (request.queryString == null) {

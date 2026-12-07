@@ -28,6 +28,7 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
@@ -106,7 +107,16 @@ class AsyncContextImpl implements AsyncContext {
 
     @Override
     public void dispatch() {
-        dispatch(request.context, request.getRequestURI());
+        // The path within the context, as it was mapped. It is already
+        // decoded, so it is not parsed again for a query string.
+        HttpServletRequest source = (originalRequest instanceof HttpServletRequest)
+                ? (HttpServletRequest) originalRequest : request;
+        String path = source.getServletPath();
+        String pathInfo = source.getPathInfo();
+        if (pathInfo != null) {
+            path = path + pathInfo;
+        }
+        dispatch(request.context, path, false);
     }
 
     @Override
@@ -116,6 +126,10 @@ class AsyncContextImpl implements AsyncContext {
 
     @Override
     public void dispatch(ServletContext context, String path) {
+        dispatch(context, path, true);
+    }
+
+    private void dispatch(final ServletContext context, final String path, final boolean parsePath) {
         if (completed) {
             throw new IllegalStateException(L10N.getString("async.already_completed"));
         }
@@ -139,8 +153,9 @@ class AsyncContextImpl implements AsyncContext {
                     
                     // Get dispatcher for the path
                     Context ctx = (context instanceof Context) ? (Context) context : request.context;
-                    ContextRequestDispatcher dispatcher = 
-                        (ContextRequestDispatcher) ctx.getRequestDispatcher(path);
+                    ContextRequestDispatcher dispatcher = parsePath
+                        ? (ContextRequestDispatcher) ctx.getRequestDispatcher(path)
+                        : ctx.getDispatcherForPath(path, null);
                     
                     if (dispatcher != null) {
                         dispatcher.handleRequest(request, response);
