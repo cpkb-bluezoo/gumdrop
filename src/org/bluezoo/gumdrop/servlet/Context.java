@@ -2435,8 +2435,12 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
             match.mappingMatch = MappingMatch.DEFAULT;
             match.matchValue = "";
             match.pattern = "/";
-            match.servletPath = "/";
-            match.pathInfo = "/".equals(path) ? null : path;
+            // Servlet 6.1 section 12.2: for the default servlet the
+            // servlet path is the whole request path and there is no path
+            // info. Security constraints are matched against their
+            // concatenation, so it must be the path that is served.
+            match.servletPath = path;
+            match.pathInfo = null;
             // DefaultServlet will just look for resources via getResource.
             // Ensure that if the resource doesn't exist we try welcome
             // files. This probes the filesystem/JAR entries, so it is
@@ -2453,7 +2457,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
                         resource = getResource(welcomePath);
                         if (resource != null) {
                             path = welcomePath;
-                            match.pathInfo = path;
+                            match.servletPath = path;
                             break;
                         }
                     }
