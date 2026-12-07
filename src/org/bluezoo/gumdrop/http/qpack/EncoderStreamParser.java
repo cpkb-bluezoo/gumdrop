@@ -35,14 +35,12 @@ import java.nio.ByteBuffer;
  * length field at all, so determining "is a complete instruction
  * present yet" requires attempting to parse it.
  *
- * <p>This parser does not distinguish "instruction is merely truncated
- * so far" from "instruction is genuinely malformed": both surface as an
- * underflow from {@link PrefixedInteger#decode} or {@link QpackStrings#read}
- * partway through a parse attempt, and both are currently treated as
- * "not enough data yet, retry once more bytes arrive" -- a real gap
- * against a hostile or buggy peer (a malformed instruction could stall
- * forever rather than reporting an error), acceptable for now since
- * this codec is not yet exposed to untrusted peers.
+ * <p>Input that stops part way through an instruction is kept until the
+ * rest arrives, up to a bound set by what the dynamic table could hold.
+ * Anything else that cannot be parsed, or an instruction longer than the
+ * bound, is reported through
+ * {@link EncoderStreamHandler#instructionError}, after which all further
+ * input is discarded.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see EncoderStreamHandler
@@ -52,10 +50,17 @@ final class EncoderStreamParser {
 
     private final EncoderStreamHandler handler;
     private final ByteArrayOutputStream accumulator = new ByteArrayOutputStream();
+    private final int maxInstructionLength;
     private int consumedLength;
+    private boolean failed;
 
     EncoderStreamParser(EncoderStreamHandler handler) {
+        this(handler, 65536);
+    }
+
+    EncoderStreamParser(EncoderStreamHandler handler, int maxInstructionLength) {
         this.handler = handler;
+        this.maxInstructionLength = maxInstructionLength;
     }
 
     /**
@@ -66,6 +71,10 @@ final class EncoderStreamParser {
      * @param data newly received encoder-stream bytes
      */
     void receive(ByteBuffer data) {
+        if (failed) {
+            data.position(data.limit());
+            return;
+        }
         byte[] chunk = new byte[data.remaining()];
         data.get(chunk);
         accumulator.write(chunk, 0, chunk.length);
@@ -76,15 +85,14 @@ final class EncoderStreamParser {
                 break;
             }
             ByteBuffer buf = ByteBuffer.wrap(all, consumedLength, all.length - consumedLength);
-            int startPosition = buf.position();
             try {
-                if (!parseOne(buf)) {
-                    break; // genuinely unsupported leading bits; already reported
-                }
+                parseOne(buf);
                 consumedLength = buf.position();
-            } catch (ProtocolException notEnoughDataYet) {
-                buf.position(startPosition);
+            } catch (IncompleteInputException notEnoughDataYet) {
                 break;
+            } catch (ProtocolException e) {
+                fail(e.getMessage());
+                return;
             }
         }
 
@@ -94,17 +102,23 @@ final class EncoderStreamParser {
             accumulator.write(remaining, consumedLength, remaining.length - consumedLength);
             consumedLength = 0;
         }
+
+        if (accumulator.size() > maxInstructionLength) {
+            fail("QPACK encoder instruction is longer than " + maxInstructionLength + " octets");
+        }
     }
 
-    // Returns false (after reporting an error) only for a leading-bits
-    // pattern that isn't actually ambiguous with "not enough data yet"
-    // -- there is none for this instruction set (every leading-bit
-    // combination is a valid instruction type), so this always
-    // returns true or throws ProtocolException; the boolean return is
-    // kept for symmetry with a possible future genuinely-invalid case.
-    private boolean parseOne(ByteBuffer buf) throws ProtocolException {
+    private void fail(String message) {
+        failed = true;
+        accumulator.reset();
+        consumedLength = 0;
+        handler.instructionError(message);
+    }
+
+    // Every leading-bit pattern is some instruction (RFC 9204 section 4.3)
+    private void parseOne(ByteBuffer buf) throws ProtocolException {
         if (!buf.hasRemaining()) {
-            throw new ProtocolException("no data");
+            throw new IncompleteInputException("no data");
         }
         int firstByte = buf.get(buf.position()) & 0xff;
         if ((firstByte & 0x80) != 0) {
@@ -116,7 +130,6 @@ final class EncoderStreamParser {
         } else {
             parseDuplicate(buf);
         }
-        return true;
     }
 
     // RFC 9204 section 4.3.2: '1|T|NameIndex(6+)' + value string literal

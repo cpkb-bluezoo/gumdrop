@@ -334,4 +334,9 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
         }
         knownReceivedCount += increment;
     }
+    @Override
+    public void instructionError(String message) {
+        lastInstructionError = message;
+    }
+
 }

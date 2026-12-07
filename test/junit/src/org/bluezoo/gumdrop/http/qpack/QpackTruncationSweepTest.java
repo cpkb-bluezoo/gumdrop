@@ -116,7 +116,8 @@ public class QpackTruncationSweepTest {
             try {
                 QpackTestSupport.decode(blockDecoder, 0L, ByteBuffer.wrap(new byte[] {(byte) value}));
             } catch (ProtocolException expected) {
-                assertEquals(ProtocolException.class, expected.getClass());
+                // a truncated section may report a subclass
+                assertTrue(expected.getMessage(), expected.getMessage().startsWith("QPACK"));
             }
         }
     }

@@ -30,8 +30,8 @@ import java.nio.ByteBuffer;
  * (RFC 9204 section 4.4), one instance per connection (there is exactly
  * one decoder stream per peer, RFC 9204 section 4.2). See
  * {@link EncoderStreamParser}'s documentation for why this has to be
- * incremental (no explicit instruction length) and for the same
- * truncated-vs-malformed caveat.
+ * incremental (no explicit instruction length). An instruction is a single
+ * integer, so the only malformed input is one that overflows.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DecoderStreamHandler
@@ -42,6 +42,7 @@ final class DecoderStreamParser {
     private final DecoderStreamHandler handler;
     private final ByteArrayOutputStream accumulator = new ByteArrayOutputStream();
     private int consumedLength;
+    private boolean failed;
 
     DecoderStreamParser(DecoderStreamHandler handler) {
         this.handler = handler;
@@ -55,6 +56,10 @@ final class DecoderStreamParser {
      * @param data newly received decoder-stream bytes
      */
     void receive(ByteBuffer data) {
+        if (failed) {
+            data.position(data.limit());
+            return;
+        }
         byte[] chunk = new byte[data.remaining()];
         data.get(chunk);
         accumulator.write(chunk, 0, chunk.length);
@@ -68,8 +73,14 @@ final class DecoderStreamParser {
             try {
                 parseOne(buf);
                 consumedLength = buf.position();
-            } catch (ProtocolException notEnoughDataYet) {
+            } catch (IncompleteInputException notEnoughDataYet) {
                 break;
+            } catch (ProtocolException e) {
+                failed = true;
+                accumulator.reset();
+                consumedLength = 0;
+                handler.instructionError(e.getMessage());
+                return;
             }
         }
 
@@ -83,7 +94,7 @@ final class DecoderStreamParser {
 
     private void parseOne(ByteBuffer buf) throws ProtocolException {
         if (!buf.hasRemaining()) {
-            throw new ProtocolException("no data");
+            throw new IncompleteInputException("no data");
         }
         int firstByte = buf.get() & 0xff;
         if ((firstByte & 0x80) != 0) {

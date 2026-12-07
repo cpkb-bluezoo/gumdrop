@@ -89,16 +89,20 @@ final class PrefixedInteger {
         int shift = 0;
         byte b;
         do {
-            if (shift > 63) {
+            // nine continuation bytes cover 63 bits; more would wrap
+            if (shift > 56) {
                 throw new ProtocolException("QPACK integer overflow");
             }
             if (!buf.hasRemaining()) {
-                throw new ProtocolException("QPACK integer underflow");
+                throw new IncompleteInputException("QPACK integer underflow");
             }
             b = buf.get();
             value += ((long) (b & 0x7f)) << shift;
             shift += 7;
         } while ((b & 0x80) != 0);
+        if (value < 0) {
+            throw new ProtocolException("QPACK integer overflow");
+        }
         return value;
     }
 }

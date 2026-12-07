@@ -75,13 +75,13 @@ final class QpackStrings {
      */
     static byte[] read(ByteBuffer in, int prefixBits) throws ProtocolException {
         if (!in.hasRemaining()) {
-            throw new ProtocolException("QPACK string literal underflow");
+            throw new IncompleteInputException("QPACK string literal underflow");
         }
         int firstByte = in.get() & 0xff;
         boolean huffmanCoded = (firstByte & (1 << prefixBits)) != 0;
         long length = PrefixedInteger.decode(in, firstByte, prefixBits);
-        if (length < 0 || length > in.remaining()) {
-            throw new ProtocolException("QPACK string literal length exceeds available data");
+        if (length > in.remaining()) {
+            throw new IncompleteInputException("QPACK string literal length exceeds available data");
         }
         byte[] raw = new byte[(int) length];
         in.get(raw);

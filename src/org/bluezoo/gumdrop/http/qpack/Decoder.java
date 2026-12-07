@@ -91,7 +91,7 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
      * is the only entry point a caller outside this package needs, so
      * the parser itself stays package-private.
      */
-    private final EncoderStreamParser encoderStreamParser = new EncoderStreamParser(this);
+    private final EncoderStreamParser encoderStreamParser;
 
     /**
      * Creates a decoder with the given dynamic table capacity, also
@@ -102,6 +102,9 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
     public Decoder(int capacity) {
         this.table = new DynamicTable(capacity);
         this.maxCapacity = capacity;
+        // Name and value must fit the table; Huffman coding can make them
+        // up to four times longer on the wire
+        this.encoderStreamParser = new EncoderStreamParser(this, 4 * capacity + 64);
     }
 
     /**
