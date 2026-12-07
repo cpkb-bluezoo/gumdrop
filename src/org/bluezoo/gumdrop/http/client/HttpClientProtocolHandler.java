@@ -26,7 +26,6 @@ import org.bluezoo.gumdrop.dns.client.HostsFile;
 import org.bluezoo.util.ByteArrays;
 
 import java.io.IOException;
-import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
@@ -177,11 +176,15 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     private Encoder hpackEncoder;
 
     // HTTP/2 settings
-    private int headerTableSize = 4096;
+    // The server's SETTINGS limit what we send. They never change what we
+    // accept: frames up to the protocol default, a decoder table of the
+    // default size and header sections up to maxResponseHeaderSize.
+    // Size of our encoder's dynamic table, which we cap at the default
+    private int encoderTableSize = DEFAULT_HEADER_TABLE_SIZE;
     private int maxConcurrentStreams = 100;
     private int initialWindowSize = 65535;
-    private int maxFrameSize = 16384;
-    private int maxHeaderListSize = 8192;
+    private int peerMaxFrameSize = 16384;
+    private int peerMaxHeaderListSize = 8192;
     private boolean serverPushEnabled = true;
     // RFC 8441 section 3: whether the server advertised support for the
     // extended CONNECT method (WebSocket-over-HTTP/2) -- consulted by
@@ -255,6 +258,8 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
 
     // RFC 9112 section 5: maximum response header size (bytes)
     private int maxResponseHeaderSize = 1024 * 1024;
+
+    private static final int DEFAULT_HEADER_TABLE_SIZE = 4096;
     // the most field lines accepted in a response header section
     private static final int MAX_RESPONSE_FIELD_COUNT = 1000;
 
@@ -947,6 +952,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
      */
     public void setMaxResponseHeaderSize(int bytes) {
         this.maxResponseHeaderSize = bytes;
+        if (hpackDecoder != null) {
+            hpackDecoder.setMaxHeaderListSize(bytes);
+        }
     }
 
     /**
@@ -1499,20 +1507,10 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             }
         }
 
-        ByteBuffer buffer = ByteBufferPool.acquire(headerTableSize);
-        boolean success = false;
-
-        while (!success) {
-            try {
-                buffer.clear();
-                hpackEncoder.encode(buffer, headerList);
-                success = true;
-            } catch (BufferOverflowException e) {
-                ByteBuffer oldBuffer = buffer;
-                buffer = ByteBufferPool.acquire(buffer.capacity() * 2);
-                ByteBufferPool.release(oldBuffer);
-            }
-        }
+        // Large enough first time: encoding changes the dynamic table, so a
+        // block cannot be encoded again after running out of space
+        ByteBuffer buffer = ByteBufferPool.acquire(encodedSizeBound(headerList));
+        hpackEncoder.encode(buffer, headerList);
 
         buffer.flip();
         return buffer;
@@ -2225,11 +2223,11 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     // RFC 9113 section 3.4: initialize HTTP/2 connection state
     private void initializeHTTP2() {
         h2Parser = new H2Parser(this);
-        h2Parser.setMaxFrameSize(maxFrameSize);
         h2Writer = new H2Writer(new ConnectionChannel());
         h2FlowControl = new H2FlowControl();
-        hpackDecoder = new Decoder(headerTableSize);
-        hpackEncoder = new Encoder(headerTableSize, maxHeaderListSize);
+        hpackDecoder = new Decoder(DEFAULT_HEADER_TABLE_SIZE,
+                maxResponseHeaderSize);
+        hpackEncoder = new Encoder(encoderTableSize, peerMaxHeaderListSize);
     }
 
     // RFC 9113 section 3.4: client connection preface starts with
@@ -2300,7 +2298,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             return;
         }
 
-        appendHeaderBlockFragment(streamId, headerBlockFragment);
+        if (!appendHeaderBlockFragment(streamId, headerBlockFragment)) {
+            return;
+        }
 
         if (endHeaders) {
             processHeaders(stream, streamId, endStream);
@@ -2358,7 +2358,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 switch (identifier) {
                     case H2FrameHandler.SETTINGS_HEADER_TABLE_SIZE:
                         // RFC 7541 Section 6.3: dynamic table size update
-                        headerTableSize = value;
+                        // a setting is unsigned: negative here means very large
+                        encoderTableSize = value < 0 ? DEFAULT_HEADER_TABLE_SIZE
+                                : Math.min(value, DEFAULT_HEADER_TABLE_SIZE);
                         break;
                     case H2FrameHandler.SETTINGS_ENABLE_PUSH:
                         serverPushEnabled = (value == 1);
@@ -2380,13 +2382,10 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                         }
                         break;
                     case H2FrameHandler.SETTINGS_MAX_FRAME_SIZE:
-                        maxFrameSize = value;
-                        if (h2Parser != null) {
-                            h2Parser.setMaxFrameSize(value);
-                        }
+                        peerMaxFrameSize = value;
                         break;
                     case H2FrameHandler.SETTINGS_MAX_HEADER_LIST_SIZE:
-                        maxHeaderListSize = value;
+                        peerMaxHeaderListSize = value < 0 ? Integer.MAX_VALUE : value;
                         break;
                     case H2FrameHandler.SETTINGS_ENABLE_CONNECT_PROTOCOL:
                         serverEnablesConnectProtocol = (value == 1);
@@ -2394,8 +2393,8 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 }
             }
             if (hpackEncoder != null) {
-                hpackEncoder.setHeaderTableSize(headerTableSize);
-                hpackEncoder.setMaxHeaderListSize(maxHeaderListSize);
+                hpackEncoder.setHeaderTableSize(encoderTableSize);
+                hpackEncoder.setMaxHeaderListSize(peerMaxHeaderListSize);
             }
             if (!initialSettingsReceived) {
                 initialSettingsReceived = true;
@@ -2425,7 +2424,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             highestServerStreamId = promisedStreamId;
         }
 
-        appendHeaderBlockFragment(promisedStreamId, headerBlockFragment);
+        if (!appendHeaderBlockFragment(promisedStreamId, headerBlockFragment)) {
+            return;
+        }
 
         if (endHeaders) {
             processPushPromise(streamId, promisedStreamId);
@@ -2582,7 +2583,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     public void continuationFrameReceived(int streamId, boolean endHeaders,
             ByteBuffer headerBlockFragment) {
         if (continuationPromisedStreamId != 0) {
-            appendHeaderBlockFragment(streamId, headerBlockFragment);
+            if (!appendHeaderBlockFragment(streamId, headerBlockFragment)) {
+                return;
+            }
             if (endHeaders) {
                 int promisedStreamId = continuationPromisedStreamId;
                 continuationPromisedStreamId = 0;
@@ -2597,7 +2600,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             return;
         }
 
-        appendHeaderBlockFragment(streamId, headerBlockFragment);
+        if (!appendHeaderBlockFragment(streamId, headerBlockFragment)) {
+            return;
+        }
 
         if (endHeaders) {
             boolean endStream = continuationEndStream;
@@ -2613,7 +2618,12 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 .attr("message", message)
                 .attr("error", H2FrameHandler.errorToString(errorCode) + ", stream=" + streamId).emit();
 
-        if (streamId == 0) {
+        // RFC 9113 section 4.2: an oversized frame is a connection error.
+        // The parser cannot get past it, so the connection must be closed.
+        if (errorCode == H2FrameHandler.ERROR_FRAME_SIZE_ERROR) {
+            sendGoaway(errorCode, message);
+            close();
+        } else if (streamId == 0) {
             sendGoaway(errorCode, message);
         } else {
             sendRstStream(streamId, errorCode);
@@ -2624,7 +2634,29 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     // HTTP/2 Helper Methods
     // ─────────────────────────────────────────────────────────────────────────
 
-    private void appendHeaderBlockFragment(int streamId, ByteBuffer fragment) {
+    // Upper bound of an HPACK block: Huffman coding is used only when it is
+    // shorter, and each field adds at most a few length and index octets
+    private static int encodedSizeBound(List<Header> headers) {
+        int size = 16;
+        for (Header header : headers) {
+            size += header.getName().length() + header.getValue().length() + 16;
+        }
+        return size;
+    }
+
+    /**
+     * Adds a fragment to the header block being received. Returns false,
+     * having closed the connection, if the block is over our limit.
+     */
+    private boolean appendHeaderBlockFragment(int streamId, ByteBuffer fragment) {
+        int held = headerBlockBuffer == null ? 0 : headerBlockBuffer.position();
+        if (fragment.remaining() > maxResponseHeaderSize - held) {
+            headerBlockBuffer = null;
+            sendGoaway(H2FrameHandler.ERROR_ENHANCE_YOUR_CALM,
+                    "header block exceeds maximum response header size");
+            close();
+            return false;
+        }
         if (headerBlockBuffer == null) {
             headerBlockBuffer = ByteBuffer.allocate(Math.max(4096, fragment.remaining()));
         }
@@ -2636,6 +2668,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             headerBlockBuffer = newBuffer;
         }
         headerBlockBuffer.put(fragment);
+        return true;
     }
 
     // RFC 7541: HPACK decode; RFC 9113 section 4.3: decompression failure
@@ -2974,16 +3007,16 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Writes DATA frames, splitting at maxFrameSize when necessary.
+     * Writes DATA frames, splitting at peerMaxFrameSize when necessary.
      */
     // RFC 9113 section 4.2: split DATA payloads exceeding SETTINGS_MAX_FRAME_SIZE
     private void writeDataFrames(int streamId, ByteBuffer buf, boolean endStream)
             throws IOException {
-        while (buf.remaining() > maxFrameSize) {
+        while (buf.remaining() > peerMaxFrameSize) {
             int savedLimit = buf.limit();
-            buf.limit(buf.position() + maxFrameSize);
+            buf.limit(buf.position() + peerMaxFrameSize);
             ByteBuffer slice = buf.slice();
-            buf.position(buf.position() + maxFrameSize);
+            buf.position(buf.position() + peerMaxFrameSize);
             buf.limit(savedLimit);
             h2Writer.writeData(streamId, slice, false, 0);
         }
@@ -3063,7 +3096,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         while (available > 0 && !pending.isEmpty()) {
             ByteBuffer head = pending.buffers.peek();
             int headRemaining = head.remaining();
-            int toSend = Math.min(maxFrameSize, Math.min(available, headRemaining));
+            int toSend = Math.min(peerMaxFrameSize, Math.min(available, headRemaining));
             if (toSend >= headRemaining) {
                 pending.buffers.poll();
                 h2FlowControl.consumeSendWindow(streamId, headRemaining);
@@ -3129,23 +3162,23 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             try {
                 boolean endStream = !hasBody;
                 int length = headerBlock.remaining();
-                if (length <= maxFrameSize) {
+                if (length <= peerMaxFrameSize) {
                     h2Writer.writeHeaders(streamId, headerBlock, endStream, true, 0, 0, 0, false);
                 } else {
                     int savedLimit = headerBlock.limit();
-                    headerBlock.limit(headerBlock.position() + maxFrameSize);
+                    headerBlock.limit(headerBlock.position() + peerMaxFrameSize);
                     ByteBuffer fragment = headerBlock.slice();
                     headerBlock.limit(savedLimit);
-                    headerBlock.position(headerBlock.position() + maxFrameSize);
+                    headerBlock.position(headerBlock.position() + peerMaxFrameSize);
                     h2Writer.writeHeaders(streamId, fragment, endStream, false, 0, 0, 0, false);
-                    length -= maxFrameSize;
-                    while (length > maxFrameSize) {
-                        headerBlock.limit(headerBlock.position() + maxFrameSize);
+                    length -= peerMaxFrameSize;
+                    while (length > peerMaxFrameSize) {
+                        headerBlock.limit(headerBlock.position() + peerMaxFrameSize);
                         fragment = headerBlock.slice();
                         headerBlock.limit(savedLimit);
-                        headerBlock.position(headerBlock.position() + maxFrameSize);
+                        headerBlock.position(headerBlock.position() + peerMaxFrameSize);
                         h2Writer.writeContinuation(streamId, fragment, false);
-                        length -= maxFrameSize;
+                        length -= peerMaxFrameSize;
                     }
                     h2Writer.writeContinuation(streamId, headerBlock, true);
                 }
@@ -3207,37 +3240,27 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 }
                 list.add(new Header(name, trailer.getValue()));
             }
-            ByteBuffer block = ByteBufferPool.acquire(headerTableSize);
-            boolean success = false;
-            while (!success) {
-                try {
-                    hpackEncoder.encode(block, list);
-                    success = true;
-                } catch (BufferOverflowException e) {
-                    ByteBuffer old = block;
-                    block = ByteBufferPool.acquire(block.capacity() * 2);
-                    ByteBufferPool.release(old);
-                }
-            }
+            ByteBuffer block = ByteBufferPool.acquire(encodedSizeBound(list));
+            hpackEncoder.encode(block, list);
             block.flip();
             int length = block.remaining();
-            if (length <= maxFrameSize) {
+            if (length <= peerMaxFrameSize) {
                 h2Writer.writeHeaders(streamId, block, true, true, 0, 0, 0, false);
             } else {
                 int savedLimit = block.limit();
-                block.limit(block.position() + maxFrameSize);
+                block.limit(block.position() + peerMaxFrameSize);
                 ByteBuffer fragment = block.slice();
                 block.limit(savedLimit);
-                block.position(block.position() + maxFrameSize);
+                block.position(block.position() + peerMaxFrameSize);
                 h2Writer.writeHeaders(streamId, fragment, true, false, 0, 0, 0, false);
-                length -= maxFrameSize;
-                while (length > maxFrameSize) {
-                    block.limit(block.position() + maxFrameSize);
+                length -= peerMaxFrameSize;
+                while (length > peerMaxFrameSize) {
+                    block.limit(block.position() + peerMaxFrameSize);
                     fragment = block.slice();
                     block.limit(savedLimit);
-                    block.position(block.position() + maxFrameSize);
+                    block.position(block.position() + peerMaxFrameSize);
                     h2Writer.writeContinuation(streamId, fragment, false);
-                    length -= maxFrameSize;
+                    length -= peerMaxFrameSize;
                 }
                 h2Writer.writeContinuation(streamId, block, true);
             }
@@ -3285,7 +3308,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                         if (window <= 0) {
                             break;
                         }
-                        int toSend = Math.min(maxFrameSize, Math.min(window, remaining.remaining()));
+                        int toSend = Math.min(peerMaxFrameSize, Math.min(window, remaining.remaining()));
                         h2FlowControl.consumeSendWindow(streamId, toSend);
                         int savedLimit = remaining.limit();
                         remaining.limit(remaining.position() + toSend);

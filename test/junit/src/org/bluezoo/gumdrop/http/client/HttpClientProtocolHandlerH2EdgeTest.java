@@ -987,4 +987,68 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertEquals(before, clientFrames().size());
         assertNotNull(handler);
     }
+
+    // ── the server's SETTINGS govern what we send, never what we accept ──
+
+    @Test
+    public void peerMaxFrameSizeDoesNotRaiseOurLimit() throws Exception {
+        ready();
+        settings(H2FrameHandler.SETTINGS_MAX_FRAME_SIZE, 1 << 20);
+        sendGet("/");
+        headers(1, false, ":status", "200");
+        data(1, new byte[20000], false);
+        List<Frame> goaway = framesOfType(GOAWAY);
+        assertEquals(1, goaway.size());
+        assertEquals(H2FrameHandler.ERROR_FRAME_SIZE_ERROR, goaway.get(0).intAt(4));
+    }
+
+    @Test
+    public void hugePeerHeaderTableSizeDoesNotSizeAllocations() throws Exception {
+        ready();
+        settings(H2FrameHandler.SETTINGS_HEADER_TABLE_SIZE, Integer.MAX_VALUE);
+        sendGet("/");
+        assertEquals(1, framesOfType(HEADERS).size());
+    }
+
+    @Test
+    public void responseHeadersBeyondOurLimitAreRefused() throws Exception {
+        handler.setMaxResponseHeaderSize(8192);
+        ready();
+        Recorder r = sendGet("/");
+        StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 9000; i++) {
+            big.append('a');
+        }
+        headers(1, true, ":status", "200", "x-a", big.toString());
+        assertEquals(0, r.okCalls);
+        assertEquals(1, framesOfType(GOAWAY).size());
+    }
+
+    @Test
+    public void unendingHeaderBlockIsRefused() throws Exception {
+        handler.setMaxResponseHeaderSize(8192);
+        ready();
+        sendGet("/");
+        server(new FrameWriter() {
+            @Override
+            public void write(H2Writer w) throws IOException {
+                w.writeHeaders(1, ByteBuffer.wrap(new byte[4000]), false, false);
+                w.writeContinuation(1, ByteBuffer.wrap(new byte[4000]), false);
+                w.writeContinuation(1, ByteBuffer.wrap(new byte[4000]), false);
+            }
+        });
+        assertEquals(1, framesOfType(GOAWAY).size());
+    }
+
+    @Test
+    public void requestHeadersLargerThanTheFirstBufferDecode() throws Exception {
+        ready();
+        HttpRequest r = handler.get("/big", new Recorder());
+        r.header("x-small", "one");
+        r.header("x-big", junk(7000));
+        r.endMessage();
+        Map<String, String> sent = decode(framesOfType(HEADERS).get(0).payload);
+        assertEquals("one", sent.get("x-small"));
+        assertEquals(7000, sent.get("x-big").length());
+    }
 }
