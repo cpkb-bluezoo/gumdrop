@@ -488,6 +488,15 @@ public class LdapRealmTest {
     }
 
     @Test
+    public void emptyPasswordRejectedWithoutConnecting() {
+        // a directory that permits unauthenticated binds (RFC 4513
+        // section 5.1.2) reports success for a DN with an empty password
+        addUser("alice", "");
+        assertFalse(passwordMatch(realm, "alice", ""));
+        assertEquals(0, script.connects);
+    }
+
+    @Test
     public void nullCredentialsRejectedWithoutConnecting() {
         assertFalse(passwordMatch(realm, null, "x"));
         assertFalse(passwordMatch(realm, "alice", null));
