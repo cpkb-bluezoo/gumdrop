@@ -84,6 +84,15 @@ public class SecurityConstraintIndexTest {
     }
 
     @Test
+    public void testPrefixPatternOffersTheBarePath() throws Exception {
+        List<SecurityConstraint> list = new ArrayList<SecurityConstraint>();
+        list.add(constraint("/admin/*"));
+        SecurityConstraintIndex index = SecurityConstraintIndex.build(list);
+        assertEquals("[0]", candidates(index, "/admin").toString());
+        assertTrue(candidates(index, "/administrator").isEmpty());
+    }
+
+    @Test
     public void testPatternKindsAreIndexedSeparately() throws Exception {
         List<SecurityConstraint> list = new ArrayList<SecurityConstraint>();
         list.add(constraint("/exact"));

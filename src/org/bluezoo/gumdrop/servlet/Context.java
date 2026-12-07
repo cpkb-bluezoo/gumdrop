@@ -2493,7 +2493,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         }
         for (FilterMapping filterMapping : filterIndex.prefix) {
             for (String pattern : filterMapping.urlPatterns) {
-                if (pattern.endsWith("/*") && path.startsWith(pattern.substring(0, pattern.length() - 1))) {
+                if (ResourceCollection.matchesPrefix(pattern, path)) {
                     requestFilters.put(filterMapping.filterDef,
                             new FilterMatch(filterMapping.filterDef, filterMapping, MappingMatch.PATH));
                     break;

@@ -52,8 +52,7 @@ final class ResourceCollection {
             if (pattern.equals(path)) {
                 // 1. exact match
                 return isCovered(method);
-            } else if (pattern.endsWith("/*")
-                    && path.startsWith(pattern.substring(0, pattern.length() - 1))) {
+            } else if (matchesPrefix(pattern, path)) {
                 // 2. longest path prefix
                 return isCovered(method);
             } else if (pattern.startsWith("*.") && path.endsWith(pattern.substring(1))) {
@@ -62,6 +61,19 @@ final class ResourceCollection {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a {@code /*} pattern covers a path. Servlet 6.1 section 12.2:
+     * {@code /a/*} covers {@code /a} as well as everything below it.
+     */
+    static boolean matchesPrefix(String pattern, String path) {
+        if (!pattern.endsWith("/*")) {
+            return false;
+        }
+        int length = pattern.length() - 2;
+        return path.regionMatches(0, pattern, 0, length)
+                && (path.length() == length || path.charAt(length) == '/');
     }
 
     boolean matchesExact(String path) {

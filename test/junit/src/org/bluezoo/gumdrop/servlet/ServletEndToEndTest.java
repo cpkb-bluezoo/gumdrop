@@ -1154,6 +1154,13 @@ public class ServletEndToEndTest {
     }
 
     @Test
+    public void testPrefixPatternsCoverTheBarePath() throws Exception {
+        assertEquals(401, send("GET", "/app/secure").status);
+        Result filtered = send("GET", "/app/echo");
+        assertEquals("ran", filtered.header("x-filter"));
+    }
+
+    @Test
     public void testBasicAuthentication() throws Exception {
         Result denied = send("GET", "/app/secure/x");
         assertEquals(401, denied.status);
