@@ -114,10 +114,12 @@ public class Http2Listener extends TcpListener {
 
     /**
      * RFC 9112 section 9.8: idle connection timeout in milliseconds.
-     * Connections that receive no data for this duration are closed.
-     * 0 means no timeout (default).
+     * Connections that are waiting on the client for this long are closed.
+     * 0 means no timeout. Default 60 seconds.
      */
-    private long idleTimeoutMs = 0;
+    private long idleTimeoutMs = 60000L;
+
+    private long requestHeaderTimeoutMs = 30000L;
 
     /**
      * RFC 9112 section 9.6: maximum requests per persistent connection.
@@ -617,6 +619,26 @@ public class Http2Listener extends TcpListener {
      */
     public Http2Listener idleTimeoutMs(long idleTimeoutMs) {
         this.idleTimeoutMs = idleTimeoutMs;
+        return this;
+    }
+
+    /**
+     * How long a client may take to send the header section of a request.
+     * @return the timeout in milliseconds, or 0 for no timeout
+     */
+    public long getRequestHeaderTimeoutMs() {
+        return requestHeaderTimeoutMs;
+    }
+
+    /**
+     * Sets how long a client may take to send the header section of a
+     * request, counted from its first octet. Further octets do not restart
+     * it. XML property name: {@code request-header-timeout-ms}
+     * @param requestHeaderTimeoutMs timeout in milliseconds, 0 to disable
+     * @return this
+     */
+    public Http2Listener requestHeaderTimeoutMs(long requestHeaderTimeoutMs) {
+        this.requestHeaderTimeoutMs = requestHeaderTimeoutMs;
         return this;
     }
 

@@ -512,6 +512,18 @@ class Stream implements HttpResponse {
     /**
      * Indicates whether this stream has been closed.
      */
+    /**
+     * Whether it is this end the connection is waiting on: the request has
+     * been received and not yet answered, or the stream is a tunnel.
+     */
+    boolean isServing() {
+        if (state == State.CLOSED) {
+            return false;
+        }
+        return state == State.HALF_CLOSED_REMOTE || state == State.RESERVED_LOCAL
+                || webSocketAdapter != null || capsuleMode;
+    }
+
     boolean isClosed() {
         return state == State.CLOSED;
     }

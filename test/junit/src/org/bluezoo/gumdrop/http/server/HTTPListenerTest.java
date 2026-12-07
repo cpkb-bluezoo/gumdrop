@@ -37,8 +37,8 @@ public class HTTPListenerTest {
     @Test
     public void testDefaultIdleTimeout() {
         Http2Listener listener = new Http2Listener();
-        assertEquals("Default idle timeout should be 0 (disabled)",
-                0, listener.getIdleTimeoutMs());
+        assertEquals("Default idle timeout should be 60 seconds",
+                60000L, listener.getIdleTimeoutMs());
     }
 
     @Test

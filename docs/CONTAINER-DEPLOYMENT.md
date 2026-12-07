@@ -213,11 +213,15 @@ Listener limits apply to **any** Gumdrop server (custom or servlet-backed HTTP):
 | Per-IP concurrency cap    | `max-connections-per-ip`   | `0` (off)  | Limits concurrent connections from a single source IP.         |
 | Handshake timeout         | `connection-timeout`       | `60s`      | Bounds TLS/DTLS handshake completion.                          |
 | First-byte / read timeout | `read-timeout`             | `30s`      | Bounds time to first byte on plaintext connections.            |
-| Idle timeout              | `idle-timeout`             | `5m`       | Idle connection timeout (HTTP, IMAP, etc.).                    |
+| Idle timeout              | `idle-timeout`             | `5m`       | Idle connection timeout (IMAP, etc.). HTTP differs, see below. |
 | PROXY protocol            | `proxy-protocol`           | off        | Require a PROXY v1/v2 header (see below).                      |
 | PROXY header timeout      | `proxy-header-timeout`     | `5s`       | Bounds the wait for the PROXY header, counted from accept.     |
 | Inbound buffer cap        | `max-net-in-size`          | `1 MiB`    | Maximum buffered unprocessed inbound bytes.                    |
 | Outbound buffer cap       | `max-net-out-size`         | `4 MiB`    | Caps outbound buffering; closes on slow readers.               |
+
+HTTP listeners use `idle-timeout-ms` (default 60000, counted only while the
+server is waiting on the client) and `request-header-timeout-ms` (default
+30000, the time allowed to send a request's header section).
 
 Timeout strings accept forms like `60s`, `5m`.
 

@@ -404,6 +404,15 @@ public class HttpProtocolHandler extends HttpConnectionLike
 
     // RFC 9112 section 9.8: idle connection timeout
     private TimerHandle idleTimeoutHandle;
+    private long lastActivityMs;
+
+    // Runs while the header section of a request is arriving
+    private TimerHandle headerTimeoutHandle;
+    // HTTP/1.x: the header section of the current request has ended
+    private boolean requestHeadComplete;
+
+    // Streams whose request body the application has paused
+    private final Set<Integer> pausedStreams = new HashSet<Integer>();
     // RFC 9112 section 9.6: request counter for Connection: close
     private int requestCount = 0;
 
@@ -469,13 +478,13 @@ public class HttpProtocolHandler extends HttpConnectionLike
             metrics.connectionOpened();
         }
         // RFC 9112 section 9.8: start idle timeout if configured
-        resetIdleTimeout();
+        startIdleTimeout();
     }
 
     @Override
     public void receive(ByteBuffer buf) {
-        // RFC 9112 section 9.8: reset idle timer on activity
-        resetIdleTimeout();
+        // RFC 9112 section 9.8: note activity for the idle timeout
+        lastActivityMs = clockMs();
         receivingThread = Thread.currentThread();
         try {
             if (pipelined == null) {
@@ -487,6 +496,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
                 holdPipelined(buf);
                 parsePipelined();
             }
+            updateHeaderTimeout(pipelined != null ? pipelined : buf);
         } finally {
             receivingThread = null;
             flushHeld();
@@ -536,6 +546,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         receivingThread = Thread.currentThread();
         try {
             parsePipelined();
+            updateHeaderTimeout(pipelined);
         } finally {
             receivingThread = null;
             flushHeld();
@@ -601,6 +612,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
             metrics.connectionClosed();
         }
         pipelined = null;
+        cancelIdleTimeout();
+        cancelHeaderTimeout();
         cleanupAllStreams();
     }
 
@@ -1567,6 +1580,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
 
     @Override
     public void pauseRead(int streamId) {
+        pausedStreams.add(streamId);
         if (h2FlowControl != null) {
             h2FlowControl.pauseStream(streamId);
         } else {
@@ -1576,6 +1590,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
 
     @Override
     public void resumeRead(int streamId) {
+        pausedStreams.remove(streamId);
+        lastActivityMs = clockMs();
         if (h2FlowControl != null) {
             int increment = h2FlowControl.resumeStream(streamId);
             if (increment > 0) {
@@ -1596,6 +1612,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
     // RFC 9112 section 9.6: close connection
     private void closeEndpoint() {
         cancelIdleTimeout();
+        cancelHeaderTimeout();
         cancelPingKeepAlive();
         flushH2Writer();
         flushHeld();
@@ -1604,25 +1621,106 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
-    // RFC 9112 section 9.8 / RFC 9113 section 9.1: idle connection timeout
-    private void resetIdleTimeout() {
-        cancelIdleTimeout();
+    // RFC 9112 section 9.8 / RFC 9113 section 9.1: idle connection timeout.
+    // One timer, moved on when it fires, rather than one per read.
+    private void startIdleTimeout() {
+        lastActivityMs = clockMs();
         long timeoutMs = server.getIdleTimeoutMs();
-        if (timeoutMs > 0 && endpoint != null) {
-            idleTimeoutHandle = endpoint.scheduleTimer(timeoutMs, new Runnable() {
+        if (timeoutMs > 0) {
+            scheduleIdleCheck(timeoutMs);
+        }
+    }
+
+    private void scheduleIdleCheck(long delayMs) {
+        if (endpoint == null) {
+            return;
+        }
+        idleTimeoutHandle = endpoint.scheduleTimer(delayMs, new Runnable() {
+            @Override
+            public void run() {
+                checkIdle();
+            }
+        });
+    }
+
+    private void checkIdle() {
+        long timeoutMs = server.getIdleTimeoutMs();
+        if (idleTimeoutHandle == null || timeoutMs <= 0) {
+            return;
+        }
+        long now = clockMs();
+        if (isServing()) {
+            lastActivityMs = now;
+        }
+        long remaining = lastActivityMs + timeoutMs - now;
+        if (remaining > 0) {
+            scheduleIdleCheck(remaining);
+            return;
+        }
+        if (LOGGER.isLoggable(Level.FINE)) {
+            LOGGER.fine(MessageFormat.format(L10N.getString("debug.closing_idle_http_connection"), timeoutMs));
+        }
+        // RFC 9113 section 9.1: use graceful GOAWAY for HTTP/2
+        if (version == HttpVersion.HTTP_2_0) {
+            sendGracefulGoaway("idle timeout");
+        } else {
+            closeEndpoint();
+        }
+    }
+
+    // Whether the connection is quiet for a reason other than the client:
+    // a tunnel, a response still to be produced or sent, or a request body
+    // the application has asked to wait
+    private boolean isServing() {
+        if (state == State.WEBSOCKET || awaitedStreamId != 0
+                || endpoint.pendingWriteBytes() > 0 || !h2PendingData.isEmpty()) {
+            return true;
+        }
+        for (Stream stream : streams.values()) {
+            if (stream.isServing()
+                    || (!stream.isClosed() && pausedStreams.contains(stream.streamId))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Starts the header timeout if the input so far ends part way through a
+    // request's header section. A running timeout is not restarted: it is
+    // cancelled when that header section ends.
+    private void updateHeaderTimeout(ByteBuffer rest) {
+        boolean partial = false;
+        if (state == State.HTTP1) {
+            partial = awaitedStreamId == 0 && !requestHeadComplete
+                    && (requestEvents.stream != null || (rest != null && rest.hasRemaining()));
+        } else if (state == State.HTTP2_CONTINUATION) {
+            partial = true;
+        } else if (state == State.HTTP2 && rest != null && rest.hasRemaining()) {
+            // a frame header is 9 octets, its type the fourth
+            partial = rest.remaining() < 4
+                    || rest.get(rest.position() + 3) == H2FrameHandler.TYPE_HEADERS;
+        }
+        long timeoutMs = server.getRequestHeaderTimeoutMs();
+        if (!partial) {
+            cancelHeaderTimeout();
+        } else if (headerTimeoutHandle == null && timeoutMs > 0 && endpoint != null) {
+            headerTimeoutHandle = endpoint.scheduleTimer(timeoutMs, new Runnable() {
                 @Override
                 public void run() {
-                    if (LOGGER.isLoggable(Level.FINE)) {
-                        LOGGER.fine(MessageFormat.format(L10N.getString("debug.closing_idle_http_connection"), timeoutMs));
-                    }
-                    // RFC 9113 section 9.1: use graceful GOAWAY for HTTP/2
+                    headerTimeoutHandle = null;
                     if (version == HttpVersion.HTTP_2_0) {
-                        sendGracefulGoaway("idle timeout");
-                    } else {
-                        closeEndpoint();
+                        sendGoaway(H2FrameHandler.ERROR_ENHANCE_YOUR_CALM);
                     }
+                    closeEndpoint();
                 }
             });
+        }
+    }
+
+    private void cancelHeaderTimeout() {
+        if (headerTimeoutHandle != null) {
+            headerTimeoutHandle.cancel();
+            headerTimeoutHandle = null;
         }
     }
 
@@ -1808,6 +1906,17 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
+    // Added to the clock by tests, to age a connection without waiting
+    private long clockSkewMs;
+
+    void advanceClockForTesting(long ms) {
+        clockSkewMs += ms;
+    }
+
+    private long clockMs() {
+        return System.nanoTime() / 1000000L + clockSkewMs;
+    }
+
     /** Package-private, only ever read by tests (see issue #279). */
     int streamCountForTesting() {
         return streams.size();
@@ -1823,6 +1932,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
     // so that rapid-reset attacks cannot bypass SETTINGS_MAX_CONCURRENT_STREAMS.
     void streamResponseCompleted(int streamId) {
         activeStreams.remove(streamId);
+        lastActivityMs = clockMs();
         releaseStreamIfFinished(streamId);
         if (streamId == awaitedStreamId && !awaitingClose) {
             releasePipeline();
@@ -2239,6 +2349,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
             }
             recorder().endHeaders();
             headersDone = true;
+            requestHeadComplete = true;
+            cancelHeaderTimeout();
             http1EndHeaders(stream);
         }
 
@@ -2255,6 +2367,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
             Stream s = stream;
             stream = null;
             headersDone = false;
+            requestHeadComplete = false;
             http1AtMessageStart = true;
             if (ignoring) {
                 return;
@@ -2897,6 +3010,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
             stream.appendHeaderBlockFragment(headerBlockFragment);
             if (endHeaders) {
                 resetContinuationLimit();
+                cancelHeaderTimeout();
                 stream.streamEndHeaders();
                 if (endStream) {
                     stream.streamEndRequest();
@@ -3235,6 +3349,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
             stream.appendHeaderBlockFragment(headerBlockFragment);
             if (endHeaders) {
                 resetContinuationLimit();
+                cancelHeaderTimeout();
                 stream.streamEndHeaders();
                 state = State.HTTP2;
                 continuationStream = 0;

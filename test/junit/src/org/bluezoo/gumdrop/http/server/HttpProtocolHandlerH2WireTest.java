@@ -1244,6 +1244,7 @@ public class HttpProtocolHandlerH2WireTest {
         c.handshake();
         byte[] ack = frame(4, 1, 0, new byte[0]);
         c.send(ack);
+        c.handler.advanceClockForTesting(2000L);
         c.endpoint.fireTimers();
         List<Frame> frames = c.frames();
         assertTrue(count(frames, 7) >= 1);
@@ -2247,6 +2248,57 @@ public class HttpProtocolHandlerH2WireTest {
     @Test
     public void testRefusedHeadersSpanningContinuationAreNotDispatched() {
         assertRefusedHeadersStillDecoded(true);
+    }
+
+    // ── Timeouts ──
+
+    @Test
+    public void testPartialHeadersFrameTimesOut() {
+        Conn c = new Conn();
+        c.handshake();
+        c.send(frame(4, 1, 0, new byte[0]));
+        byte[] f = frame(1, 5, 1, c.headerBlock("GET", "/s", null));
+        c.send(Arrays.copyOf(f, f.length - 3));
+        c.endpoint.fireTimers();
+        assertTrue(c.endpoint.getCloseCount() > 0);
+    }
+
+    @Test
+    public void testUnfinishedHeaderBlockTimesOut() {
+        Conn c = new Conn();
+        c.handshake();
+        c.send(frame(4, 1, 0, new byte[0]));
+        c.send(frame(1, 1, 1, c.headerBlock("GET", "/s", null)));
+        c.endpoint.fireTimers();
+        assertTrue(c.endpoint.getCloseCount() > 0);
+    }
+
+    @Test
+    public void testPendingHttp2ResponseIsNotIdle() {
+        Conn c = new Conn();
+        c.app.script = new Script() {
+            @Override
+            public void run(HttpResponse response) {
+                // answers later
+            }
+        };
+        c.handshake();
+        c.send(frame(4, 1, 0, new byte[0]));
+        c.request(1, "GET", "/w", true);
+        c.handler.advanceClockForTesting(600000L);
+        c.endpoint.fireTimers();
+        assertNull(first(c.frames(), 7));
+    }
+
+    @Test
+    public void testHttp2ConnectionWithoutStreamsTimesOutWhenIdle() {
+        Conn c = new Conn();
+        c.handshake();
+        c.send(frame(4, 1, 0, new byte[0]));
+        c.request(1, "GET", "/a", true);
+        c.handler.advanceClockForTesting(61000L);
+        c.endpoint.fireTimers();
+        assertNotNull(first(c.frames(), 7));
     }
 
 }

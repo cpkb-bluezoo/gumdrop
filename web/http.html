@@ -911,7 +911,19 @@ connections efficiently (RFC 9112 section 9):
 <p>
 <code>Http2Listener.idleTimeoutMs(long)</code> configures how long a persistent
 connection can remain idle before the server closes it (RFC 9112 section 9.8).
-The timer resets each time data is received. A value of 0 disables the timeout.
+It counts only while the server is waiting on the client: between requests, or
+while a request body has stopped arriving. A response being produced or sent,
+and a WebSocket or CONNECT tunnel, are not idle. The default is 60 seconds; a
+value of 0 disables the timeout.
+</p>
+
+<h4>Request header timeout</h4>
+
+<p>
+<code>Http2Listener.requestHeaderTimeoutMs(long)</code> limits how long a client
+may take to send the header section of a request, counted from its first octet,
+however steadily the octets arrive. The default is 30 seconds; a value of 0
+disables the timeout. It applies to HTTP/1.x and HTTP/2.
 </p>
 
 <h4>Requests per connection</h4>
@@ -1002,9 +1014,11 @@ the server identity. To require client certificates, set
 <li><code>.maxConcurrentStreams(int)</code> - HTTP/2 concurrent streams per connection (default 100)</li>
 <li><code>.maxHeaderListSize(int)</code> - header list size advertised to clients (default 8192)</li>
 <li><code>.maxRequestBodySize(long)</code> - largest accepted request body in bytes (default 64 MB; 0 for unlimited)</li>
-<li><code>.idleTimeoutMs(long)</code> - close connections that receive no data for
-this many milliseconds; 0 to disable (default 0). See
+<li><code>.idleTimeoutMs(long)</code> - close connections that wait on the client
+for this many milliseconds; 0 to disable (default 60000). See
 <a href="#connection-management">Connection management</a></li>
+<li><code>.requestHeaderTimeoutMs(long)</code> - longest time to receive a
+request's header section; 0 to disable (default 30000)</li>
 <li><code>.maxRequestsPerConnection(int)</code> - send <code>Connection: close</code>
 after this many requests on a persistent connection; 0 for unlimited (default 0)</li>
 <li><code>.pingIntervalMs(long)</code> - interval for server-initiated HTTP/2 PING

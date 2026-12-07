@@ -983,6 +983,7 @@ public class HttpProtocolHandlerHttp1Test {
         Fixture f = new Fixture();
         f.listener.idleTimeoutMs(1000L);
         f.open();
+        f.handler.advanceClockForTesting(2000L);
         f.endpoint.fireTimers();
         assertTrue(f.endpoint.getCloseCount() > 0);
     }
@@ -1662,4 +1663,58 @@ public class HttpProtocolHandlerHttp1Test {
         f.endpoint.fireTimers();
         assertEquals(1, f.rec.paths.size());
     }
+    // ── Timeouts ──
+
+    private static void age(Fixture f, long ms) {
+        f.handler.advanceClockForTesting(ms);
+        f.endpoint.fireTimers();
+    }
+
+    @Test
+    public void testSlowRequestHeadersTimeOut() {
+        Fixture f = new Fixture();
+        f.open();
+        f.feed("GET /s HTTP/1.1\r\nHo", 1);
+        f.endpoint.fireTimers();
+        assertTrue(f.endpoint.getCloseCount() > 0);
+    }
+
+    @Test
+    public void testConnectionWithoutRequestTimesOutWhenIdle() {
+        Fixture f = new Fixture();
+        f.open();
+        f.feed("GET /a HTTP/1.1\r\nHost: h\r\n\r\n", 100);
+        age(f, 30000L);
+        assertEquals(0, f.endpoint.getCloseCount());
+        age(f, 31000L);
+        assertTrue(f.endpoint.getCloseCount() > 0);
+    }
+
+    @Test
+    public void testStalledRequestBodyTimesOutOnlyAfterIdlePeriod() {
+        Fixture f = new Fixture();
+        f.open();
+        f.feed("POST /b HTTP/1.1\r\nHost: h\r\nContent-Length: 10\r\n\r\nab", 100);
+        // the header timeout no longer applies
+        age(f, 40000L);
+        assertEquals(0, f.endpoint.getCloseCount());
+        age(f, 21000L);
+        assertTrue(f.endpoint.getCloseCount() > 0);
+    }
+
+    @Test
+    public void testPendingResponseIsNotIdle() {
+        Fixture f = new Fixture();
+        f.rec.hook = new HeadersHook() {
+            @Override
+            public void run(HttpResponse state, List<Header> headers) {
+                // answers later
+            }
+        };
+        f.open();
+        f.feed("GET /w HTTP/1.1\r\nHost: h\r\n\r\n", 100);
+        age(f, 600000L);
+        assertEquals(0, f.endpoint.getCloseCount());
+    }
+
 }
