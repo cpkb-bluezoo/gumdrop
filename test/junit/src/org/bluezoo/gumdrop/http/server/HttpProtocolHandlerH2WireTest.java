@@ -22,6 +22,10 @@
 
 package org.bluezoo.gumdrop.http.server;
 
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNotSame;
+import java.util.Collections;
+import java.util.Arrays;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -35,6 +39,7 @@ import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.bluezoo.gumdrop.http.PriorityParams;
 import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.http.Header;
 import org.bluezoo.gumdrop.http.HeaderFieldHandler;
@@ -2154,4 +2159,94 @@ public class HttpProtocolHandlerH2WireTest {
         assertEquals("one", d.get("x-small"));
         assertEquals(7000, d.get("x-big").length());
     }
+    // ── State for streams that are not open ──
+
+    private static void assertIdleStreamFrameRefused(byte[] frame) {
+        Conn c = new Conn();
+        c.handshake();
+        c.send(frame);
+        assertEquals(1, goawayError(c.frames()));
+        assertEquals(0, c.handler.streamCountForTesting());
+    }
+
+    @Test
+    public void testDataOnIdleStreamIsConnectionError() {
+        assertIdleStreamFrameRefused(frame(0, 0, 9, new byte[4]));
+    }
+
+    @Test
+    public void testRstStreamOnIdleStreamIsConnectionError() {
+        assertIdleStreamFrameRefused(frame(3, 0, 9, new byte[] {0, 0, 0, 8}));
+    }
+
+    @Test
+    public void testWindowUpdateOnIdleStreamIsConnectionError() {
+        assertIdleStreamFrameRefused(frame(8, 0, 9, new byte[] {0, 0, 0, 1}));
+    }
+
+    private static byte[] priorityUpdate(int streamId, String value) {
+        byte[] field = value.getBytes(StandardCharsets.ISO_8859_1);
+        ByteBuffer payload = ByteBuffer.allocate(4 + field.length);
+        payload.putInt(streamId);
+        payload.put(field);
+        return frame(0x10, 0, 0, payload.array());
+    }
+
+    @Test
+    public void testPriorityUpdatesForIdleStreamsAreBounded() {
+        Conn c = new Conn();
+        c.handshake();
+        for (int id = 1; id < 2000; id += 2) {
+            c.send(priorityUpdate(id, "u=1"));
+        }
+        assertNotSame(PriorityParams.DEFAULT, c.handler.h2PriorityOf(1));
+        assertSame(PriorityParams.DEFAULT, c.handler.h2PriorityOf(1999));
+    }
+
+    // The refused request adds a header to the HPACK table, which a later
+    // request then refers to
+    private static void assertRefusedHeadersStillDecoded(boolean split) {
+        Conn c = new Conn();
+        c.maxStreams = 1;
+        c.handshake();
+        c.request(1, "POST", "/a", false);
+        String[] extra = new String[] {"x-shared", "refused-first"};
+        byte[] block = c.headerBlock("GET", "/b", extra);
+        if (split) {
+            int half = block.length / 2;
+            c.send(frame(1, 1, 3, Arrays.copyOfRange(block, 0, half)));
+            c.send(frame(9, 4, 3, Arrays.copyOfRange(block, half, block.length)));
+        } else {
+            c.send(frame(1, 5, 3, block));
+        }
+        Frame rst = first(c.frames(), 3);
+        assertNotNull(rst);
+        assertEquals(3, rst.streamId);
+        assertEquals(7, rst.payload[3]);
+        assertEquals("only stream 1 reaches the application", 1,
+                Collections.frequency(c.app.events, "headers"));
+
+        c.send(frame(0, 1, 1, new byte[0]));
+        c.send(frame(1, 5, 5, c.headerBlock("GET", "/c", extra)));
+        assertNull(first(c.frames(), 7));
+        assertEquals(2, Collections.frequency(c.app.events, "headers"));
+        String seen = null;
+        for (int i = 0; i < c.app.lastHeaders.size(); i++) {
+            if ("x-shared".equals(c.app.lastHeaders.get(i).getName())) {
+                seen = c.app.lastHeaders.get(i).getValue();
+            }
+        }
+        assertEquals("refused-first", seen);
+    }
+
+    @Test
+    public void testRefusedHeadersAreStillDecoded() {
+        assertRefusedHeadersStillDecoded(false);
+    }
+
+    @Test
+    public void testRefusedHeadersSpanningContinuationAreNotDispatched() {
+        assertRefusedHeadersStillDecoded(true);
+    }
+
 }

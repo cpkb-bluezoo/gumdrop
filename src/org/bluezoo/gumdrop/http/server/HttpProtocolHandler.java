@@ -27,6 +27,7 @@ import org.bluezoo.gumdrop.http.Capsule;
 import org.bluezoo.gumdrop.mime.ContentDisposition;
 import org.bluezoo.gumdrop.mime.ContentType;
 import org.bluezoo.gumdrop.http.Header;
+import org.bluezoo.gumdrop.http.HeaderCollector;
 import org.bluezoo.gumdrop.http.HeaderFieldHandler;
 import org.bluezoo.gumdrop.http.HttpError;
 import org.bluezoo.gumdrop.http.HttpMessageHandler;
@@ -360,6 +361,14 @@ public class HttpProtocolHandler extends HttpConnectionLike
     // (issue #279).
     private final Map<Integer, Stream> streams = new HashMap<Integer, Stream>();
     private int continuationStream;
+
+    // The header block of a refused stream, held only until it can be decoded
+    private int refusedStreamId;
+    private ByteBuffer refusedHeaderBlock;
+
+    // RFC 9218 section 7.1: how many streams may be prioritised before they
+    // are opened
+    private static final int MAX_IDLE_PRIORITIES = 100;
     private boolean continuationEndStream;
     // Also loop-thread-only, like streams above (issue #298) -- a plain
     // HashSet needs none of ConcurrentSkipListSet's lock-free, pointer-
@@ -1885,6 +1894,61 @@ public class HttpProtocolHandler extends HttpConnectionLike
         return streamId < serverStreamId;
     }
 
+    /**
+     * Whether this stream identifier has not been used yet. RFC 9113 section
+     * 5.1: only HEADERS and priority signals may refer to such a stream.
+     */
+    private boolean isIdleStream(int streamId) {
+        return streamId != 0 && !streams.containsKey(streamId) && !isReleasedStream(streamId);
+    }
+
+    /** Closes the connection if a frame refers to a stream never opened. */
+    private boolean rejectIdleStream(int streamId) {
+        if (!isIdleStream(streamId)) {
+            return false;
+        }
+        sendGoaway(H2FrameHandler.ERROR_PROTOCOL_ERROR);
+        closeEndpoint();
+        return true;
+    }
+
+    /**
+     * Collects the header block of a refused stream. It is decoded, and the
+     * result discarded, because every header block changes the HPACK table
+     * both ends share (RFC 9113 section 4.3).
+     */
+    private void discardHeaderBlock(ByteBuffer fragment, boolean endHeaders) {
+        int held = refusedHeaderBlock == null ? 0 : refusedHeaderBlock.position();
+        int needed = held + fragment.remaining();
+        if (needed > serverMaxHeaderListSize) {
+            sendGoaway(H2FrameHandler.ERROR_PROTOCOL_ERROR);
+            closeEndpoint();
+            return;
+        }
+        if (refusedHeaderBlock == null || refusedHeaderBlock.capacity() < needed) {
+            ByteBuffer grown = ByteBuffer.allocate(Math.max(needed, 2 * held));
+            if (refusedHeaderBlock != null) {
+                refusedHeaderBlock.flip();
+                grown.put(refusedHeaderBlock);
+            }
+            refusedHeaderBlock = grown;
+        }
+        refusedHeaderBlock.put(fragment);
+        if (!endHeaders) {
+            return;
+        }
+        refusedHeaderBlock.flip();
+        try {
+            getHpackDecoder().decode(refusedHeaderBlock, new HeaderCollector());
+        } catch (IOException e) {
+            events().warn("warn.hpack_decompression_error").thrown(e).emit();
+            sendGoaway(H2FrameHandler.ERROR_COMPRESSION_ERROR);
+            closeEndpoint();
+        }
+        refusedHeaderBlock = null;
+        refusedStreamId = 0;
+    }
+
     private void maybeCleanupClosedStreams() {
         long now = System.currentTimeMillis();
         if (now - lastStreamCleanup < STREAM_CLEANUP_INTERVAL_MS) {
@@ -2424,6 +2488,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
             // from here the connection is HTTP/2: the upgrade request's own
             // response is stream 1, framed as HTTP/2 and not as chunked HTTP/1.1
             version = HttpVersion.HTTP_2_0;
+            // the upgrade request has used its stream identifier
+            lastClientStreamId = clientStreamId;
             state = State.PRI_SETTINGS;
             Map<Integer, Integer> initialSettings = new LinkedHashMap<Integer, Integer>();
             initialSettings.put(H2FrameHandler.SETTINGS_MAX_CONCURRENT_STREAMS,
@@ -2751,6 +2817,10 @@ public class HttpProtocolHandler extends HttpConnectionLike
                 sendRstStream(streamId, H2FrameHandler.ERROR_STREAM_CLOSED);
                 return;
             }
+            if (rejectIdleStream(streamId)) {
+                data.position(data.limit());
+                return;
+            }
             Stream stream = getStream(streamId);
             stream.appendRequestBody(data);
 
@@ -2811,6 +2881,14 @@ public class HttpProtocolHandler extends HttpConnectionLike
             // SETTINGS_MAX_CONCURRENT_STREAMS SHOULD be refused
             if (!openStream && activeStreams.size() >= serverMaxConcurrentStreams) {
                 sendRstStream(streamId, H2FrameHandler.ERROR_REFUSED_STREAM);
+                resetContinuationLimit();
+                checkContinuationLimit();
+                if (!endHeaders) {
+                    state = State.HTTP2_CONTINUATION;
+                    continuationStream = streamId;
+                    refusedStreamId = streamId;
+                }
+                discardHeaderBlock(headerBlockFragment, endHeaders);
                 return;
             }
             resetContinuationLimit();
@@ -2854,6 +2932,10 @@ public class HttpProtocolHandler extends HttpConnectionLike
         if (isReleasedStream(prioritizedStreamId)) {
             return;
         }
+        if (isIdleStream(prioritizedStreamId) && h2Priority.get(prioritizedStreamId) == null
+                && h2Priority.size() >= MAX_IDLE_PRIORITIES) {
+            return;
+        }
         applyRfc9218Priority(prioritizedStreamId, PriorityParams.parse(fieldValue), true);
     }
 
@@ -2882,6 +2964,9 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
         if (isReleasedStream(streamId)) {
             // RFC 9113 section 5.1: the stream finished before the reset arrived
+            return;
+        }
+        if (rejectIdleStream(streamId)) {
             return;
         }
         Stream stream = getStream(streamId);
@@ -3091,6 +3176,9 @@ public class HttpProtocolHandler extends HttpConnectionLike
         h2Dispatch(new Runnable() {
             @Override
             public void run() {
+            if (rejectIdleStream(streamId)) {
+                return;
+            }
             boolean overflow = h2FlowControl.onWindowUpdate(streamId, windowSizeIncrement);
             // RFC 9113 section 6.9.1: window exceeding 2^31-1 is a
             // connection error (stream 0) or stream error
@@ -3134,6 +3222,15 @@ public class HttpProtocolHandler extends HttpConnectionLike
             @Override
             public void run() {
             checkContinuationLimit();
+            if (streamId == refusedStreamId) {
+                if (endHeaders) {
+                    resetContinuationLimit();
+                    state = State.HTTP2;
+                    continuationStream = 0;
+                }
+                discardHeaderBlock(headerBlockFragment, endHeaders);
+                return;
+            }
             Stream stream = getStream(streamId);
             stream.appendHeaderBlockFragment(headerBlockFragment);
             if (endHeaders) {
