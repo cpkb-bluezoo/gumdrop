@@ -43,6 +43,7 @@ import org.bluezoo.gumdrop.http.HttpStatus;
 import org.bluezoo.gumdrop.http.HttpUtils;
 import org.bluezoo.gumdrop.http.HttpVersion;
 import org.bluezoo.gumdrop.http.qpack.Decoder;
+import org.bluezoo.gumdrop.http.qpack.FieldSectionTooLargeException;
 import org.bluezoo.gumdrop.http.client.HttpResponseHandler;
 import org.bluezoo.gumdrop.quic.QuicStreamEndpoint;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
@@ -457,7 +458,18 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
                 collected);
         responseEvents.clear();
         try {
-            qpackDecoder.decode(streamId, encodedFieldSection, adapter);
+            long limit = connection != null
+                    ? connection.getLocalMaxFieldSectionSize()
+                    : H3FrameHandler.DEFAULT_MAX_FIELD_SECTION_SIZE;
+            qpackDecoder.decode(streamId, encodedFieldSection, adapter, limit);
+        } catch (FieldSectionTooLargeException e) {
+            responseEvents.clear();
+            headersDecoded = true;
+            abortExcessiveLoad("response field section exceeds SETTINGS_MAX_FIELD_SECTION_SIZE");
+            if (connection != null) {
+                connection.cancelQpackStream(streamId);
+            }
+            return;
         } catch (ProtocolException e) {
             events().warn("warn.qpack_decode_failed").thrown(e).emit();
             state = State.CLOSED;
@@ -480,12 +492,6 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         List<Header> fields = HeaderFields.collected(collected);
         if (H3Qlog.on(H3Qlog.sinkOf(endpoint))) {
             H3Qlog.frameParsed(H3Qlog.sinkOf(endpoint), streamId, H3Qlog.headersFrame(fields));
-        }
-        if (connection != null
-                && H3Writer.fieldSectionSize(fields) > connection.getLocalMaxFieldSectionSize()) {
-            abortExcessiveLoad("response field section exceeds SETTINGS_MAX_FIELD_SECTION_SIZE");
-            connection.flushQpackDecoderInstructions();
-            return;
         }
         onHeaders(fields);
         // connection is only ever null in a test that constructs this
