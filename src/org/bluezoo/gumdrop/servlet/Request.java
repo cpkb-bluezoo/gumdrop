@@ -32,6 +32,8 @@ import org.bluezoo.gumdrop.mime.ContentType;
 import org.bluezoo.gumdrop.mime.ContentTypeParser;
 import org.bluezoo.gumdrop.util.IteratorEnumeration;
 
+import java.io.InputStream;
+import java.io.FilterInputStream;
 import java.io.*;
 import java.net.InetSocketAddress;
 import java.net.ProtocolException;
@@ -101,6 +103,8 @@ class Request implements HttpServletRequest {
     final Map<String,Object> attributes = new HashMap<String,Object>();
     Map<String,String[]> parameters = new LinkedHashMap<>();
     boolean parametersParsed;
+    // Set if the parameters were refused, so a partial set is never returned
+    private IllegalStateException parameterFailure;
     String encoding;
     Thread handlerThread;
     Cookie[] cookies;
@@ -777,11 +781,68 @@ class Request implements HttpServletRequest {
                         && contentLength > multipartConfig.maxRequestSize) {
                     throw new IllegalStateException(Context.L10N.getString("err.request_body_exceeds_maximum_size"));
                 }
-                MultipartParser parser = new MultipartParser(multipartConfig, boundary);
-                parts = parser.parse(in);
+                MultipartParser parser = new MultipartParser(multipartConfig, boundary)
+                        .maxParts(context.maxPartCount);
+                InputStream body = in;
+                if (multipartConfig.maxRequestSize >= 0L) {
+                    body = new SizeLimitedStream(in, multipartConfig.maxRequestSize);
+                }
+                parts = parser.parse(body);
                 return parts;
             default:
                 throw new IllegalStateException(Context.L10N.getString("err.input_stream_state"));
+        }
+    }
+
+    /** Deletes what is stored for the parts of a multipart request. */
+    void deleteParts() {
+        if (parts == null) {
+            return;
+        }
+        for (Part part : parts) {
+            try {
+                part.delete();
+            } catch (IOException e) {
+                events().warn("warn.part_delete_failed")
+                        .attr("reason", e.getMessage()).emit();
+            }
+        }
+    }
+
+    /** Refuses a body that turns out longer than the multipart limit. */
+    private static final class SizeLimitedStream extends FilterInputStream {
+
+        private long remaining;
+
+        SizeLimitedStream(InputStream in, long limit) {
+            super(in);
+            remaining = limit;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b != -1) {
+                count(1);
+            }
+            return b;
+        }
+
+        @Override
+        public int read(byte[] buf, int off, int len) throws IOException {
+            int n = super.read(buf, off, len);
+            if (n > 0) {
+                count(n);
+            }
+            return n;
+        }
+
+        private void count(int n) {
+            remaining -= n;
+            if (remaining < 0) {
+                throw new IllegalStateException(
+                        Context.L10N.getString("err.request_body_exceeds_maximum_size"));
+            }
         }
     }
 
@@ -1071,14 +1132,18 @@ class Request implements HttpServletRequest {
      * Parse the request parameters (SRV.4.1).
      */
     private void parseParameters() {
+        if (parameterFailure != null) {
+            throw parameterFailure;
+        }
         // Accumulate into Lists first rather than growing a String[] by one
         // element per repeated value (O(k^2) for k values of one name) -
         // see issue #142. Converted to the String[]-valued map the Servlet
         // API contract requires once, below.
         Map<String,List<String>> accum = new LinkedHashMap<>();
         // Parameters specified in query-string
+        int count = 0;
         if (queryString != null) {
-            addEncodedParameters(accum, queryString, "UTF-8");
+            count = addLimitedParameters(accum, queryString, "UTF-8", count);
         }
         // Parameters in x-www-form-urlencoded POST body: only while the
         // body is still the container's to read. Once the servlet has
@@ -1100,7 +1165,7 @@ class Request implements HttpServletRequest {
                     // charset applies to the decoded octets (addParameter)
                     String body = new String(buf, "ISO-8859-1");
                     String formCharset = getFormCharset();
-                    addEncodedParameters(accum, body, formCharset);
+                    addLimitedParameters(accum, body, formCharset, count);
                 } catch (IOException e) {
                     events().warn("warn.form_parameters_parse_failed")
                             .attr("reason", e.getMessage()).emit();
@@ -1111,6 +1176,19 @@ class Request implements HttpServletRequest {
             parameters.put(entry.getKey(), entry.getValue().toArray(new String[0]));
         }
         parametersParsed = true;
+    }
+
+    private int addLimitedParameters(Map<String,List<String>> accum, String encoded,
+            String charset, int count) {
+        int limit = context.maxParameterCount;
+        int total = addEncodedParameters(accum, encoded, charset, count,
+                limit > 0 ? limit : Integer.MAX_VALUE);
+        if (total < 0) {
+            parameterFailure = new IllegalStateException(
+                    Context.L10N.getString("err.too_many_parameters"));
+            throw parameterFailure;
+        }
+        return total;
     }
 
     /**
@@ -1139,6 +1217,17 @@ class Request implements HttpServletRequest {
      */
     static void addEncodedParameters(Map<String,List<String>> parameters, String encoded,
             String charset) {
+        addEncodedParameters(parameters, encoded, charset, 0, Integer.MAX_VALUE);
+    }
+
+    /**
+     * As above, stopping once {@code count} parameters plus those added would
+     * pass {@code limit}.
+     *
+     * @return the new count, or -1 if the limit was passed
+     */
+    private static int addEncodedParameters(Map<String,List<String>> parameters, String encoded,
+            String charset, int count, int limit) {
         int len = encoded.length();
         int start = 0;
         while (start <= len) {
@@ -1147,10 +1236,15 @@ class Request implements HttpServletRequest {
                 end = len;
             }
             if (end > start) {
+                if (count >= limit) {
+                    return -1;
+                }
+                count++;
                 addEncodedParameter(parameters, encoded.substring(start, end), charset);
             }
             start = end + 1;
         }
+        return count;
     }
 
     static void addParameter(Map<String,List<String>> parameters, String param) {

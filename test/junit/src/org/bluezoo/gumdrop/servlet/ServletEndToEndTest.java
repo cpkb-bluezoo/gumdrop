@@ -422,11 +422,14 @@ public class ServletEndToEndTest {
     public static class UploadServlet extends HttpServlet {
         private static final long serialVersionUID = 1L;
 
+        static volatile Part lastPart;
+
         @Override
         protected void doPost(HttpServletRequest req, HttpServletResponse resp)
                 throws ServletException, IOException {
             StringBuilder sb = new StringBuilder();
             for (Part p : req.getParts()) {
+                lastPart = p;
                 sb.append(p.getName()).append(':').append(p.getSize());
                 if (p.getSubmittedFileName() != null) {
                     sb.append(':').append(p.getSubmittedFileName());
@@ -1149,6 +1152,19 @@ public class ServletEndToEndTest {
         Result d = send("GET", "/app/async?mode=dispatch");
         assertTrue(ASYNC_SEEN.await(10, TimeUnit.SECONDS));
         assertNotNull(d);
+    }
+
+    @Test
+    public void testUploadsAreDeletedWithTheRequest() throws Exception {
+        byte[] body = ("--bnd\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a.txt\"\r\n\r\n"
+                + "more than the ten octets kept in memory\r\n--bnd--\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        Result r = sendBody("POST", "/app/upload", body, "content-type",
+                "multipart/form-data; boundary=bnd", "content-length", Integer.toString(body.length));
+        assertEquals(200, r.status);
+        try (java.io.InputStream in = UploadServlet.lastPart.getInputStream()) {
+            assertEquals("part content still stored", -1, in.read());
+        }
     }
 
     @Test

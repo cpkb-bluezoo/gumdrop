@@ -394,6 +394,8 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
 
     String secureHost;
     boolean distributable;
+    int maxParameterCount = 10000;
+    int maxPartCount = 1000;
     boolean initialized;
 
     /**
@@ -592,6 +594,31 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
      */
     public Context secureHost(String value) {
         secureHost = value;
+        return this;
+    }
+
+    /**
+     * Sets the most parameters, from the query string and a form body
+     * together, that one request may have. A request with more fails with
+     * {@link IllegalStateException} when its parameters are read.
+     *
+     * @param value the limit, or 0 for none; the default is 10000
+     * @return this context
+     */
+    public Context maxParameterCount(int value) {
+        maxParameterCount = value;
+        return this;
+    }
+
+    /**
+     * Sets the most parts one multipart request may have. A request with
+     * more fails with {@link IllegalStateException} from {@code getParts}.
+     *
+     * @param value the limit, or 0 for none; the default is 1000
+     * @return this context
+     */
+    public Context maxPartCount(int value) {
+        maxPartCount = value;
         return this;
     }
 

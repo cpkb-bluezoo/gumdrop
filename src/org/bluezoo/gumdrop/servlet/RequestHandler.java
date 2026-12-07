@@ -92,6 +92,7 @@ public class RequestHandler implements Runnable {
             // Only complete the response if async was NOT started
             // If async was started, the AsyncContext.complete() will handle it
             if (!request.isAsyncStarted() && !request.isUpgraded()) {
+                request.deleteParts();
                 handler.publishApplicationPrincipal(request);
                 try {
                     response.flushBuffer();

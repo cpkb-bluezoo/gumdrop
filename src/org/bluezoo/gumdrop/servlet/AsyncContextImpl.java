@@ -177,6 +177,7 @@ class AsyncContextImpl implements AsyncContext {
         try {
             // Notify listeners
             notifyComplete();
+            request.deleteParts();
             
             // Flush and close response
             response.flushBuffer();

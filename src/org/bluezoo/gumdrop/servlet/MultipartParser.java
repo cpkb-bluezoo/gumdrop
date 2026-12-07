@@ -51,6 +51,16 @@ class MultipartParser {
 	private final MultipartConfigDef config;
 	private final String boundary;
 
+	private int maxParts;
+
+	/**
+	 * Limits the number of parts accepted; 0 for no limit.
+	 */
+	MultipartParser maxParts(int value) {
+		maxParts = value;
+		return this;
+	}
+
 	/**
 	 * Creates a parser for the given boundary.
 	 * @param config the multipart configuration
@@ -72,17 +82,24 @@ class MultipartParser {
 		MimeParser parser = new MimeParser();
 		parser.setHandler(handler);
 
+		boolean parsed = false;
 		try {
-			// Inject a synthetic Content-Type header to tell the parser about the boundary
-			String header = "Content-Type: multipart/form-data; boundary=" + boundary + "\r\n\r\n";
-			parser.parse(new SequenceInputStream(
-				new ByteArrayInputStream(header.getBytes(StandardCharsets.US_ASCII)), inputStream));
-		} catch (MimeParseException e) {
-			throw new IOException("Failed to parse multipart: " + e.getMessage(), e);
-		}
-
-		if (!handler.isComplete()) {
-			throw new IOException(Context.L10N.getString("err.no_final_boundary"));
+			try {
+				// Inject a synthetic Content-Type header to tell the parser about the boundary
+				String header = "Content-Type: multipart/form-data; boundary=" + boundary + "\r\n\r\n";
+				parser.parse(new SequenceInputStream(
+					new ByteArrayInputStream(header.getBytes(StandardCharsets.US_ASCII)), inputStream));
+			} catch (MimeParseException e) {
+				throw new IOException("Failed to parse multipart: " + e.getMessage(), e);
+			}
+			if (!handler.isComplete()) {
+				throw new IOException(Context.L10N.getString("err.no_final_boundary"));
+			}
+			parsed = true;
+		} finally {
+			if (!parsed) {
+				handler.discard();
+			}
 		}
 
 		return handler.getParts();
@@ -121,6 +138,9 @@ class MultipartParser {
 				return;
 			}
 			// New body part
+			if (maxParts > 0 && parts.size() >= maxParts) {
+				throw new IllegalStateException(Context.L10N.getString("err.too_many_parts"));
+			}
 			currentPart = new MimePart(config);
 			try {
 				currentOutput = currentPart.getOutputStream();
@@ -236,6 +256,23 @@ class MultipartParser {
 				currentOutput = null;
 			}
 			depth--;
+		}
+
+		/** Releases what a failed parse had stored. */
+		void discard() {
+			try {
+				if (currentOutput != null) {
+					currentOutput.close();
+				}
+				if (currentPart != null) {
+					parts.add(currentPart);
+				}
+				for (Part part : parts) {
+					part.delete();
+				}
+			} catch (IOException e) {
+				// the failure that brought us here is the one to report
+			}
 		}
 
 		boolean isComplete() {

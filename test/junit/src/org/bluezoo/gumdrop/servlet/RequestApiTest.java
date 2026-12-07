@@ -27,6 +27,7 @@ import org.junit.BeforeClass;
 import org.bluezoo.gumdrop.testsupport.MessageEvents;
 import org.junit.Test;
 
+import java.io.File;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
@@ -937,6 +938,85 @@ public class RequestApiTest {
             r.in.available();
         } catch (IOException e) {
             assertNotNull(e);
+        }
+    }
+
+    private static Request uploadRequest(String body, long maxRequestSize, Path uploads)
+            throws Exception {
+        // no Content-Length: the length is not known in advance
+        Request r = requestWithBody(plain, new StubState(), "POST", "/plain/a",
+                body.getBytes(StandardCharsets.UTF_8),
+                "content-type", "multipart/form-data; boundary=bnd");
+        MultipartConfigDef config = new MultipartConfigDef();
+        config.locationPath = uploads;
+        config.maxRequestSize = maxRequestSize;
+        r.match.servletDef.multipartConfig = config;
+        return r;
+    }
+
+    private static String parts(int n) {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            body.append("--bnd\r\nContent-Disposition: form-data; name=\"f").append(i)
+                    .append("\"\r\n\r\nv\r\n");
+        }
+        return body.append("--bnd--\r\n").toString();
+    }
+
+    private static int fileCount(Path dir) throws IOException {
+        int n = 0;
+        try (java.nio.file.DirectoryStream<Path> entries = java.nio.file.Files.newDirectoryStream(dir)) {
+            for (Path entry : entries) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static void assertPartsRefused(Request r, Path uploads) throws Exception {
+        try {
+            r.getParts();
+            fail("expected IllegalStateException");
+        } catch (IllegalStateException e) {
+            assertEquals("temporary files left behind", 0, fileCount(uploads));
+        }
+    }
+
+    @Test
+    public void testTooManyPartsAreRefused() throws Exception {
+        Path uploads = tmp.newFolder("many");
+        assertEquals(1000, uploadRequest(parts(1000), -1L, uploads).getParts().size());
+        Path refused = tmp.newFolder("toomany");
+        assertPartsRefused(uploadRequest(parts(1001), -1L, refused), refused);
+    }
+
+    @Test
+    public void testRequestSizeIsLimitedWithoutContentLength() throws Exception {
+        Path uploads = tmp.newFolder("big");
+        assertPartsRefused(uploadRequest(parts(20), 500L, uploads), uploads);
+    }
+
+    private static Request formRequest(int fields) throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < fields; i++) {
+            body.append("a&");
+        }
+        return requestWithBody(plain, new StubState(), "POST", "/plain/a",
+                body.toString().getBytes(StandardCharsets.US_ASCII),
+                "content-type", "application/x-www-form-urlencoded");
+    }
+
+    @Test
+    public void testTooManyParametersAreRefused() throws Exception {
+        assertEquals(10000, formRequest(10000).getParameterValues("a").length);
+        Request r = formRequest(10001);
+        for (int i = 0; i < 2; i++) {
+            try {
+                r.getParameter("a");
+                fail("expected IllegalStateException");
+            } catch (IllegalStateException e) {
+                // and again: a partial set is never handed out
+            }
         }
     }
 
