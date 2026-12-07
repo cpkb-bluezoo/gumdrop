@@ -110,6 +110,7 @@ public final class Http1Parser {
     private ByteBuffer nameView;
     private HeaderFieldHandler tap;
     private boolean handOff;
+    private boolean paused;
 
     private int maxStartLineLength = DEFAULT_MAX_START_LINE_LENGTH;
     private int maxFieldLineLength = DEFAULT_MAX_FIELD_LINE_LENGTH;
@@ -209,6 +210,16 @@ public final class Http1Parser {
     }
 
     /**
+     * Stops the current {@link #receive} after the event being delivered,
+     * leaving everything not yet parsed in the buffer. Unlike
+     * {@link #handOff()}, the next call parses on from there. A server calls
+     * it from {@code endMessage} to hold a pipelined request back.
+     */
+    public void pause() {
+        paused = true;
+    }
+
+    /**
      * Tells a response parser which method the next final response answers.
      * A response to {@code HEAD} has no body whatever its fields say, and a
      * successful response to {@code CONNECT} turns the connection into a
@@ -251,6 +262,7 @@ public final class Http1Parser {
      */
     public void receive(ByteBuffer data) {
         underflow = false;
+        paused = false;
         view = data.asReadOnlyBuffer();
         nameView = data.asReadOnlyBuffer();
         while (data.hasRemaining()) {
@@ -300,6 +312,9 @@ public final class Http1Parser {
             }
             if (!progressed) {
                 underflow = true;
+                return;
+            }
+            if (paused) {
                 return;
             }
         }

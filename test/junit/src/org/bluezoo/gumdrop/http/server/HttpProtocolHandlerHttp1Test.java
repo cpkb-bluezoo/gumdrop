@@ -1508,4 +1508,112 @@ public class HttpProtocolHandlerHttp1Test {
         });
         assertFalse(result[0]);
     }
+
+    // ===== Pipelined requests are answered in order (RFC 9112 section 9.3.2) =====
+
+    private static void answer(HttpResponse s, String body) {
+        s.status(200);
+        s.longHeader("Content-Length", body.length());
+        s.endHeaders();
+        s.bodyContent(ByteBuffer.wrap(body.getBytes(StandardCharsets.US_ASCII)));
+        s.endMessage();
+    }
+
+    /** Answers /slow only when the test says so, anything else at once. */
+    private static Fixture deferring(final List<HttpResponse> held) {
+        Fixture f = new Fixture();
+        f.rec.hook = new HeadersHook() {
+            @Override
+            public void run(HttpResponse state, List<Header> headers) {
+                String path = HeaderFields.getValue(headers, ":path");
+                if ("/slow".equals(path)) {
+                    held.add(state);
+                } else {
+                    answer(state, path);
+                }
+            }
+        };
+        f.open();
+        return f;
+    }
+
+    private static final String SLOW = "GET /slow HTTP/1.1\r\nHost: h.test\r\n\r\n";
+    private static final String FAST = "GET /fast HTTP/1.1\r\nHost: h.test\r\n\r\n";
+
+    @Test
+    public void testPipelinedRequestWaitsForTheEarlierResponse() {
+        for (int chunk : new int[] { Integer.MAX_VALUE, 1 }) {
+            List<HttpResponse> held = new ArrayList<HttpResponse>();
+            Fixture f = deferring(held);
+            f.feed(SLOW + FAST + FAST, chunk);
+            assertEquals(1, f.rec.paths.size());
+            assertEquals("", f.wire());
+            assertTrue(f.endpoint.isReadPaused());
+            answer(held.get(0), "/slow");
+            f.endpoint.fireTimers();
+            assertEquals(3, f.rec.paths.size());
+            assertFalse(f.endpoint.isReadPaused());
+            String wire = f.wire();
+            assertTrue(wire, wire.indexOf("/slow") < wire.indexOf("/fast"));
+            assertEquals(3, wire.split("HTTP/1.1 200", -1).length - 1);
+        }
+    }
+
+    @Test
+    public void testPartialPipelinedRequestSurvivesTheWait() {
+        List<HttpResponse> held = new ArrayList<HttpResponse>();
+        Fixture f = deferring(held);
+        f.feed(SLOW + FAST.substring(0, 10), Integer.MAX_VALUE);
+        answer(held.get(0), "/slow");
+        f.endpoint.fireTimers();
+        f.feed(FAST.substring(10), Integer.MAX_VALUE);
+        assertEquals(2, f.rec.paths.size());
+        assertEquals("/fast", f.rec.paths.get(1));
+    }
+
+    @Test
+    public void testReadingContinuesWhileOneResponseIsPending() {
+        List<HttpResponse> held = new ArrayList<HttpResponse>();
+        Fixture f = deferring(held);
+        f.feed(SLOW, Integer.MAX_VALUE);
+        // so that a disconnect is still noticed
+        assertFalse(f.endpoint.isReadPaused());
+        answer(held.get(0), "/slow");
+        f.feed(FAST, Integer.MAX_VALUE);
+        assertEquals(2, f.rec.paths.size());
+    }
+
+    @Test
+    public void testNothingIsReadAfterConnectionClose() {
+        List<HttpResponse> held = new ArrayList<HttpResponse>();
+        Fixture f = deferring(held);
+        f.feed("GET /slow HTTP/1.1\r\nHost: h.test\r\nConnection: close\r\n\r\n" + FAST,
+                Integer.MAX_VALUE);
+        answer(held.get(0), "/slow");
+        f.endpoint.fireTimers();
+        assertEquals(1, f.rec.paths.size());
+    }
+
+    @Test
+    public void testHeldBytesFollowALateSwitchToATunnel() {
+        List<HttpResponse> held = new ArrayList<HttpResponse>();
+        Fixture f = deferring(held);
+        f.feed(SLOW + "tunnelled", Integer.MAX_VALUE);
+        f.handler.switchToStreamTunnelMode(1);
+        f.endpoint.fireTimers();
+        assertFalse(f.endpoint.isReadPaused());
+        assertEquals("tunnelled",
+                new String(f.rec.body.toByteArray(), StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    public void testHeldRequestIsDroppedOnDisconnect() {
+        List<HttpResponse> held = new ArrayList<HttpResponse>();
+        Fixture f = deferring(held);
+        f.feed(SLOW + FAST, Integer.MAX_VALUE);
+        answer(held.get(0), "/slow");
+        f.handler.disconnected();
+        f.endpoint.fireTimers();
+        assertEquals(1, f.rec.paths.size());
+    }
 }

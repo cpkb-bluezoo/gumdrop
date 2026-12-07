@@ -335,6 +335,16 @@ public class HttpProtocolHandler extends HttpConnectionLike
     private final Rfc9218NonIncrementalSlots h2NonIncSlots = new Rfc9218NonIncrementalSlots();
 
     private int clientStreamId = INITIAL_CLIENT_STREAM_ID;
+
+    // RFC 9112 section 9.3.2: responses to pipelined requests are sent in
+    // the order of the requests. One HTTP/1.x request is handled at a time:
+    // while its response is outstanding, no further request is parsed.
+    private int awaitedStreamId;
+    // the awaited response closes the connection: nothing more is read
+    private boolean awaitingClose;
+    // bytes received while waiting, followed by any since
+    private ByteBuffer pipelined;
+    private boolean pipelinePaused;
     private int serverStreamId = INITIAL_SERVER_STREAM_ID;
     private int lastClientStreamId;
     // Not a ConcurrentHashMap: every access to an HttpProtocolHandler
@@ -457,7 +467,64 @@ public class HttpProtocolHandler extends HttpConnectionLike
         resetIdleTimeout();
         receivingThread = Thread.currentThread();
         try {
-            receiveWhileHolding(buf);
+            if (pipelined == null) {
+                receiveWhileHolding(buf);
+                if (awaitedStreamId != 0 && buf.hasRemaining()) {
+                    holdPipelined(buf);
+                }
+            } else {
+                holdPipelined(buf);
+                parsePipelined();
+            }
+        } finally {
+            receivingThread = null;
+            flushHeld();
+        }
+    }
+
+    // Keeps the bytes, after any already held. Reading stops until the
+    // awaited response is done, so this holds no more than has been read.
+    private void holdPipelined(ByteBuffer buf) {
+        if (awaitingClose) {
+            buf.position(buf.limit());
+            return;
+        }
+        int held = pipelined == null ? 0 : pipelined.remaining();
+        ByteBuffer joined = ByteBuffer.allocate(held + buf.remaining());
+        if (pipelined != null) {
+            joined.put(pipelined);
+        }
+        joined.put(buf);
+        joined.flip();
+        pipelined = joined;
+        if (awaitedStreamId != 0) {
+            pipelinePaused = true;
+            endpoint.pauseRead();
+        }
+    }
+
+    private void parsePipelined() {
+        if (pipelined == null || awaitedStreamId != 0) {
+            return;
+        }
+        ByteBuffer input = pipelined;
+        receiveWhileHolding(input);
+        if (!input.hasRemaining()) {
+            pipelined = null;
+        } else if (awaitedStreamId != 0) {
+            pipelinePaused = true;
+            endpoint.pauseRead();
+        }
+    }
+
+    private void resumePipeline() {
+        if (pipelinePaused) {
+            pipelinePaused = false;
+            endpoint.resumeRead();
+        }
+        receivingThread = Thread.currentThread();
+        try {
+            parsePipelined();
         } finally {
             receivingThread = null;
             flushHeld();
@@ -482,6 +549,9 @@ public class HttpProtocolHandler extends HttpConnectionLike
 
             switch (state) {
                 case HTTP1:
+                    if (awaitedStreamId != 0) {
+                        return;
+                    }
                     receiveHttp1(buf);
                     break;
                 case H2C_PREFACE:
@@ -519,6 +589,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         if (metrics != null) {
             metrics.connectionClosed();
         }
+        pipelined = null;
         cleanupAllStreams();
     }
 
@@ -1245,6 +1316,10 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
         this.webSocketStreamId = streamId;
         this.state = State.WEBSOCKET;
+        if (streamId == awaitedStreamId) {
+            // anything held back belongs to the tunnel
+            releasePipeline();
+        }
         // May be called synchronously, from within the call stack of a
         // LINE token's dispatch (e.g. an app accepting a CONNECT-UDP
         // tunnel as soon as headers complete) — if the current buffer
@@ -1740,6 +1815,23 @@ public class HttpProtocolHandler extends HttpConnectionLike
     void streamResponseCompleted(int streamId) {
         activeStreams.remove(streamId);
         releaseStreamIfFinished(streamId);
+        if (streamId == awaitedStreamId && !awaitingClose) {
+            releasePipeline();
+        }
+    }
+
+    private void releasePipeline() {
+        awaitedStreamId = 0;
+        if (pipelined != null) {
+            // not at once: this is called before the last of the response
+            // has been written
+            endpoint.scheduleTimer(0L, new Runnable() {
+                @Override
+                public void run() {
+                    resumePipeline();
+                }
+            });
+        }
     }
 
     /** Notes that the frame carrying END_STREAM for this stream's response has been written. */
@@ -2123,6 +2215,11 @@ public class HttpProtocolHandler extends HttpConnectionLike
                 requestParser.handOff();
             } else {
                 clientStreamId += 2;
+                if (!s.isClosed() || s.closeConnection) {
+                    awaitedStreamId = s.streamId;
+                    awaitingClose = s.closeConnection;
+                    requestParser.pause();
+                }
             }
         }
 
