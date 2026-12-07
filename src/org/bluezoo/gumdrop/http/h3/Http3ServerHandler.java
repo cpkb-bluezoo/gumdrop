@@ -25,6 +25,8 @@ import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.text.MessageFormat;
 import java.util.HashMap;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -142,6 +144,11 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
     private long goawayStreamId = Long.MAX_VALUE;
 
     private final Map<Long, PriorityParams> streamPriority = new HashMap<Long, PriorityParams>();
+
+    // RFC 9218 section 7.2: streams prioritised before they were opened, and
+    // how many of them are remembered
+    private final Set<Long> idlePriorities = new HashSet<Long>();
+    private static final int MAX_IDLE_PRIORITIES = 100;
     private final Map<Long, H3Stream> requestStreams = new HashMap<Long, H3Stream>();
     private final Rfc9218NonIncrementalSlots nonIncSlots = new Rfc9218NonIncrementalSlots();
 
@@ -539,11 +546,32 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
 
     @Override
     public void priorityUpdateReceived(long streamId, String fieldValue) {
-        applyRequestPriority(streamId, PriorityParams.parse(fieldValue), true);
+        Long key = Long.valueOf(streamId);
+        PriorityParams params = PriorityParams.parse(fieldValue);
+        if (requestStreams.containsKey(key)) {
+            applyRequestPriority(streamId, params, true);
+            return;
+        }
+        if (streamId <= highestClientStreamId) {
+            return; // the stream has finished
+        }
+        if (!idlePriorities.contains(key)) {
+            if (idlePriorities.size() >= MAX_IDLE_PRIORITIES) {
+                return;
+            }
+            idlePriorities.add(key);
+        }
+        // the transport is told when the stream opens
+        streamPriority.put(key, params);
     }
 
     void registerRequestStream(H3Stream stream) {
-        requestStreams.put(Long.valueOf(stream.getStreamId()), stream);
+        Long key = Long.valueOf(stream.getStreamId());
+        requestStreams.put(key, stream);
+        if (idlePriorities.remove(key)) {
+            quicConnection.setStreamSendPriority(stream.getStreamId(),
+                    streamPriority.get(key).quicSendPriority());
+        }
         stream.openApplicationHandler();
     }
 

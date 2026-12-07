@@ -21,7 +21,9 @@
 
 package org.bluezoo.gumdrop.http.h3;
 
+import org.bluezoo.gumdrop.http.PriorityParams;
 import org.bluezoo.gumdrop.SelectorLoop;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -1188,6 +1190,25 @@ public class H3ServerFlowTest {
         feed(s, headersFrame(":method", "GET", ":scheme", "https",
                 ":authority", "localhost", ":path", "/"));
         assertTrue(f.rec.events.toString(), f.rec.events.isEmpty());
+    }
+
+    @Test
+    public void testPriorityUpdatesForUnopenedStreamsAreBounded() {
+        Fixture f = new Fixture();
+        for (long id = 0; id < 4000; id += 4) {
+            f.server.priorityUpdateReceived(id, "u=1");
+        }
+        assertEquals(1, f.server.getStreamPriority(0L).getUrgency());
+        assertSame(PriorityParams.DEFAULT, f.server.getStreamPriority(3996L));
+    }
+
+    @Test
+    public void testPriorityUpdateForFinishedStreamIsIgnored() {
+        Fixture f = new Fixture();
+        H3Stream s = f.open();
+        f.server.streamFinished(s);
+        f.server.priorityUpdateReceived(s.getStreamId(), "u=1");
+        assertSame(PriorityParams.DEFAULT, f.server.getStreamPriority(s.getStreamId()));
     }
 
 }
