@@ -1282,6 +1282,21 @@ public class ServletEndToEndTest {
         assertFalse(target, r.text().contains("secret"));
     }
 
+    /**
+     * Servlet 6.1 section 3.5.2: an encoded slash is ambiguous, because
+     * something in front of the container may not read it as a separator.
+     */
+    @Test
+    public void testEncodedSlashInPathIsRejected() throws Exception {
+        assertEquals(400, send("GET", "/app%2Findex.html").status);
+        assertEquals(400, send("GET", "/app/static%2fsecret.txt").status);
+        assertEquals(400, send("GET", "/app/echo/a%2Fb").status);
+        assertEquals(400, send("GET", "/app/%2Fexact.txt").status);
+        // Only the path: a query string or an encoded percent is not affected
+        assertEquals(200, send("GET", "/app/echo?x=a%2Fb").status);
+        assertEquals(200, send("GET", "/app/echo/a%252Fb").status);
+    }
+
     @Test
     public void testDecodedQuestionMarkIsPartOfThePath() throws Exception {
         assertEquals(404, send("GET", "/app/index.html%3Fx").status);
@@ -1369,7 +1384,6 @@ public class ServletEndToEndTest {
     public void testRepeatedSlashesDoNotEvadeConstraint() throws Exception {
         assertNotServed("/app//static/secret.txt");
         assertNotServed("/app/static//secret.txt");
-        assertNotServed("/app/%2Fexact.txt");
     }
 
     @Test

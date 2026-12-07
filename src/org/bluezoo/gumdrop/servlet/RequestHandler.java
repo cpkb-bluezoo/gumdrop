@@ -130,6 +130,19 @@ public class RequestHandler implements Runnable {
         }
     }
 
+    /** Whether a path, as sent, contains an encoded slash. */
+    private static boolean hasEncodedSlash(String rawPath) {
+        if (rawPath == null) {
+            return false;
+        }
+        for (int i = rawPath.indexOf('%'); i >= 0; i = rawPath.indexOf('%', i + 1)) {
+            if (rawPath.regionMatches(true, i, "%2F", 0, 3)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Replaces each run of slashes in a path with a single slash. */
     private static String collapseSlashes(String path) {
         if (path.indexOf("//") < 0) {
@@ -154,6 +167,13 @@ public class RequestHandler implements Runnable {
      */
     ContextRequestDispatcher getRequestDispatcher(Request request, Response response) throws IOException {
         URI uri = request.getURI();
+        // Servlet 6.1 section 3.5.2: an encoded slash is ambiguous, since a
+        // proxy in front may not have read it as a separator when applying
+        // its own rules to the path.
+        if (uri != null && hasEncodedSlash(uri.getRawPath())) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return null;
+        }
         String path = (uri == null) ? "" : uri.getPath();
         // Servlet 6.1 section 3.5: empty and dot segments are removed before
         // anything maps or matches the path, so that a security constraint
