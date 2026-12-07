@@ -281,8 +281,8 @@ class Response implements HttpServletResponse {
                     context.matchServletMapping(location, match);
                     if (match.servletDef == null) {
                         match.servletDef = context.defaultServletDef;
-                        match.servletPath = "/";
-                        match.pathInfo = "/".equals(location) ? null : location.substring(1);
+                        match.servletPath = location;
+                        match.pathInfo = null;
                     }
                     Servlet servlet = context.loadServlet(match.servletDef);
                     ErrorRequest errorRequest =

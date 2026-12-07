@@ -353,13 +353,16 @@ public class LdapRealm implements Realm {
     /**
      * RFC 4513 §5.1/§5.2 — authenticates via simple or SASL bind: binds as
      * the service account, finds the user's DN, then re-binds as that DN with
-     * the password, all on one connection. A wrong password or unknown user
-     * completes with {@code false}; an unreachable or slow directory fails.
+     * the password, all on one connection. A wrong or empty password or unknown
+     * user completes with {@code false}; an unreachable or slow directory fails.
      */
     @Override
     public void passwordMatch(String username, String password,
                               RealmCallback<Boolean> callback) {
-        if (username == null || password == null) {
+        // RFC 4513 section 5.1.2: a simple bind with a name and an empty
+        // password is an unauthenticated bind, which a directory may report
+        // as successful without checking anything
+        if (username == null || password == null || password.isEmpty()) {
             callback.completed(Boolean.FALSE);
             return;
         }

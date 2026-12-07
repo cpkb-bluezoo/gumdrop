@@ -38,7 +38,7 @@ import jakarta.servlet.ServletException;
  * request.
  *
  * <p>URL-pattern matching follows {@link ResourceCollection#matches}: exact,
- * {@code /*} prefix ({@code pattern.substring(0, pattern.length() - 1)}), then
+ * {@code /*} prefix (covering the named path and everything below it), then
  * extension ({@code *.ext} via {@code path.endsWith(pattern.substring(1))}).
  * Candidates are returned in {@code securityConstraints} list order;
  * {@link SecurityConstraint#matches(String, String)} is consulted for the
@@ -173,6 +173,8 @@ final class SecurityConstraintIndex {
             for (String pattern : rc.urlPatterns) {
                 if (pattern.endsWith("/*")) {
                     prefixTrie.add(pattern.substring(0, pattern.length() - 1), index);
+                    // the pattern also covers the path it names
+                    addIndex(exact, pattern.substring(0, pattern.length() - 2), index);
                 } else if (pattern.startsWith("*.")) {
                     addIndex(extension, pattern, index);
                 } else {

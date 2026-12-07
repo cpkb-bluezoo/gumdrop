@@ -319,11 +319,9 @@ public class ResourceCollectionTest {
         assertTrue(collection.matches("GET", "/api/"));
         assertTrue(collection.matches("GET", "/api/test"));
         
-        // /api should NOT match - the pattern is /api/* which requires /api/ prefix
-        // Actually looking at the code: path.startsWith(pattern.substring(0, pattern.length() - 1))
-        // For pattern "/api/*", substring gives "/api/" 
-        // So "/api" does not start with "/api/" - correctly false
-        assertFalse(collection.matches("GET", "/api"));
+        // Servlet 6.1 section 12.2: a prefix pattern also covers the
+        // path it names
+        assertTrue(collection.matches("GET", "/api"));
         
         // /apitest should NOT match (different path, not a subpath)
         assertFalse(collection.matches("GET", "/apitest"));

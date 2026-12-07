@@ -1472,7 +1472,8 @@ public class HttpProtocolHandlerH2WireTest {
                 setting(4, 100000), setting(5, 32768), setting(6, 20000),
                 setting(8, 1), setting(9, 1), setting(0x99, 7));
         c.send(frame(4, 0, 0, settings));
-        assertEquals(20000, c.handler.getMaxHeaderListSize());
+        // the client's limit applies to what we send, not to our own
+        assertEquals(8192, c.handler.getMaxHeaderListSize());
         assertTrue(c.handler.isEnablePush());
         assertEquals(0, c.endpoint.getCloseCount());
         assertTrue(count(c.frames(), 4) >= 2);
@@ -1487,7 +1488,7 @@ public class HttpProtocolHandlerH2WireTest {
                 setting(4, 70000), setting(5, 20000), setting(6, 9000),
                 setting(8, 0), setting(9, 0), setting(0x99, 1));
         c.send(frame(4, 0, 0, settings));
-        assertEquals(9000, c.handler.getMaxHeaderListSize());
+        assertEquals(8192, c.handler.getMaxHeaderListSize());
         assertFalse(c.handler.isEnablePush());
         assertEquals(0, c.endpoint.getCloseCount());
         byte[] again = concat(setting(2, 1), setting(8, 1));
@@ -2075,5 +2076,82 @@ public class HttpProtocolHandlerH2WireTest {
         c.request(1, "GET", "/r", true);
         assertFalse(result[0]);
         assertEquals(0, count(c.frames(), 5));
+    }
+
+    // ------------------------------------------------------------------
+    // The client's SETTINGS govern what the server sends, never what it
+    // accepts
+
+    private static Conn withPeerSetting(int id, int value) {
+        Conn c = new Conn();
+        c.handshake();
+        c.send(frame(4, 0, 0, setting(id, value)));
+        return c;
+    }
+
+    private static String letters(int n) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            b.append('a');
+        }
+        return b.toString();
+    }
+
+    @Test(timeout = 10000)
+    public void testZeroHeaderTableSizeStillAllowsALargeResponseHeader() {
+        Conn c = withPeerSetting(1, 0);
+        c.app.extraHeaderBytes = 2000;
+        c.request(1, "GET", "/", true);
+        assertEquals(2000, c.responseHeaderFrames(1).get(0).get("x-big").length());
+    }
+
+    @Test(timeout = 10000)
+    public void testHugeHeaderTableSizeDoesNotSizeAllocations() {
+        Conn c = withPeerSetting(1, Integer.MAX_VALUE);
+        c.request(1, "GET", "/", true);
+        assertEquals(2, dataBytes(c.frames(), 1));
+    }
+
+    @Test
+    public void testPeerHeaderListSizeDoesNotRaiseOurLimit() {
+        Conn c = withPeerSetting(6, Integer.MAX_VALUE);
+        byte[] block = c.headerBlock("GET", "/", new String[] { "x-a", letters(9000) });
+        c.send(frame(1, 5, 1, block));
+        assertFalse(c.app.events.contains("headers"));
+    }
+
+    @Test
+    public void testPeerHeaderListSizeDoesNotLowerOurLimit() {
+        Conn c = withPeerSetting(6, 100);
+        byte[] block = c.headerBlock("GET", "/", new String[] { "x-a", letters(200) });
+        c.send(frame(1, 5, 1, block));
+        assertTrue(c.app.events.contains("headers"));
+    }
+
+    @Test
+    public void testPeerMaxFrameSizeDoesNotRaiseOurLimit() {
+        Conn c = withPeerSetting(5, 1 << 20);
+        c.request(1, "POST", "/up", false);
+        c.send(frame(0, 0, 1, new byte[20000]));
+        assertEquals(6, goawayError(c.frames()));
+    }
+
+    @Test
+    public void testResponseHeadersLargerThanTheFirstBufferDecode() {
+        Conn c = new Conn();
+        c.handshake();
+        c.app.script = new Script() {
+            @Override
+            public void run(HttpResponse s) {
+                s.status(200);
+                s.header("x-small", "one");
+                s.header("x-big", letters(7000));
+                s.endMessage();
+            }
+        };
+        c.request(1, "GET", "/", true);
+        Decoded d = c.responseHeaderFrames(1).get(0);
+        assertEquals("one", d.get("x-small"));
+        assertEquals(7000, d.get("x-big").length());
     }
 }

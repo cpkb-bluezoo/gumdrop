@@ -601,6 +601,9 @@ public class ServletEndToEndTest {
         write("sub/index.html", "sub welcome");
         write("sub/readme.txt", "readme");
         write("noindex/file.bin", "bin");
+        write("static/secret.txt", "secret");
+        write("exact.txt", "secret");
+        write("private/index.html", "secret");
         Container shared = SharedContainer.get();
         shared.addRealm("testrealm", new TestRealm());
         container = new TestContainer();
@@ -680,7 +683,9 @@ public class ServletEndToEndTest {
         sb.append("<mime-mapping><extension>txt</extension><mime-type>text/plain</mime-type></mime-mapping>");
         sb.append("<welcome-file-list><welcome-file>index.html</welcome-file></welcome-file-list>");
         sb.append("<security-constraint><web-resource-collection><web-resource-name>s</web-resource-name>"
-                + "<url-pattern>/secure/*</url-pattern></web-resource-collection>"
+                + "<url-pattern>/secure/*</url-pattern><url-pattern>/static/*</url-pattern>"
+                + "<url-pattern>/exact.txt</url-pattern><url-pattern>/private/index.html</url-pattern>"
+                + "</web-resource-collection>"
                 + "<auth-constraint><role-name>admin</role-name></auth-constraint></security-constraint>");
         sb.append("<login-config><auth-method>BASIC</auth-method><realm-name>testrealm</realm-name></login-config>");
         sb.append("<security-role><role-name>admin</role-name></security-role>");
@@ -1154,6 +1159,13 @@ public class ServletEndToEndTest {
     }
 
     @Test
+    public void testPrefixPatternsCoverTheBarePath() throws Exception {
+        assertEquals(401, send("GET", "/app/secure").status);
+        Result filtered = send("GET", "/app/echo");
+        assertEquals("ran", filtered.header("x-filter"));
+    }
+
+    @Test
     public void testBasicAuthentication() throws Exception {
         Result denied = send("GET", "/app/secure/x");
         assertEquals(401, denied.status);
@@ -1224,5 +1236,49 @@ public class ServletEndToEndTest {
         assertNotNull(opts);
         assertFalse(opts.cancelled);
         assertNull(opts.header("x-nonexistent"));
+    }
+
+    // ===== Security constraints on static resources =====
+
+    private void assertNotServed(String target) throws Exception {
+        Result r = send("GET", target);
+        assertTrue(target + " gave " + r.status, r.status == 401 || r.status == 404);
+        assertFalse(target, r.text().contains("secret"));
+    }
+
+    @Test
+    public void testPrefixConstraintProtectsStaticFile() throws Exception {
+        assertEquals(401, send("GET", "/app/static/secret.txt").status);
+    }
+
+    @Test
+    public void testExactConstraintProtectsStaticFile() throws Exception {
+        assertEquals(401, send("GET", "/app/exact.txt").status);
+    }
+
+    @Test
+    public void testConstraintProtectsWelcomeFile() throws Exception {
+        assertEquals(401, send("GET", "/app/private/").status);
+    }
+
+    @Test
+    public void testRepeatedSlashesDoNotEvadeConstraint() throws Exception {
+        assertNotServed("/app//static/secret.txt");
+        assertNotServed("/app/static//secret.txt");
+        assertNotServed("/app/%2Fexact.txt");
+    }
+
+    @Test
+    public void testTrailingSlashDoesNotServeFile() throws Exception {
+        assertNotServed("/app/exact.txt/");
+        assertEquals(404, send("GET", "/app/hello.txt/").status);
+    }
+
+    @Test
+    public void testAuthorisedUserGetsProtectedStaticFile() throws Exception {
+        String good = "Basic " + Base64.getEncoder().encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8));
+        Result r = send("GET", "/app/static/secret.txt", "authorization", good);
+        assertEquals(200, r.status);
+        assertEquals("secret", r.text());
     }
 }

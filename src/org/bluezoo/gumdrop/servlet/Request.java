@@ -701,24 +701,33 @@ class Request implements HttpServletRequest {
             return false;
         }
 
-        Realm realm = context.getRealm(realmName);
-        if (realm != null) {
-            RealmAwait<Realm.CertificateAuthenticationResult> answer =
-                    new RealmAwait<Realm.CertificateAuthenticationResult>();
-            realm.forSelectorLoop(context.realmLoop())
-                    .authenticateCertificate(x509, answer);
-            Realm.CertificateAuthenticationResult result = answer.await();
-            if (result != null && result.valid) {
-                userPrincipal = new ServletPrincipal(
-                        context, realmName, result.username);
-                rotateSessionIdIfPresent();
-                return true;
+        String username;
+        if (realmName == null) {
+            // No realm to consult: trust in the certificate, established
+            // by TLS, is all there is, and its subject names the user
+            username = x509.getSubjectX500Principal().getName();
+        } else {
+            // A configured realm decides. A realm that is missing, has no
+            // certificate mapping or does not know this one refuses it.
+            Realm.CertificateAuthenticationResult result = null;
+            Realm realm = context.getRealm(realmName);
+            if (realm != null) {
+                RealmAwait<Realm.CertificateAuthenticationResult> answer =
+                        new RealmAwait<Realm.CertificateAuthenticationResult>();
+                realm.forSelectorLoop(context.realmLoop())
+                        .authenticateCertificate(x509, answer);
+                result = answer.await();
             }
+            if (result == null || !result.valid) {
+                events().warn("err.auth_fail")
+                        .attr("username", x509.getSubjectX500Principal().getName())
+                        .emit();
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentLength(0);
+                return false;
+            }
+            username = result.username;
         }
-
-        // Fallback: use the X.500 Subject DN when no Realm is
-        // configured or when the Realm does not support certificates
-        String username = x509.getSubjectX500Principal().getName();
         userPrincipal = new ServletPrincipal(context, realmName, username);
         rotateSessionIdIfPresent();
         return true;

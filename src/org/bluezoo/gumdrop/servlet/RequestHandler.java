@@ -129,6 +129,23 @@ public class RequestHandler implements Runnable {
         }
     }
 
+    /** Replaces each run of slashes in a path with a single slash. */
+    private static String collapseSlashes(String path) {
+        if (path.indexOf("//") < 0) {
+            return path;
+        }
+        StringBuilder buf = new StringBuilder(path.length());
+        char last = 0;
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c != '/' || last != '/') {
+                buf.append(c);
+            }
+            last = c;
+        }
+        return buf.toString();
+    }
+
     /**
      * Locate the request dispatcher for the given request.
      * This method also modifies the request to provide the context path and
@@ -161,6 +178,9 @@ public class RequestHandler implements Runnable {
         if ("".equals(path)) {
             path = "/";
         }
+        // Resource lookup ignores empty segments, so they must be removed
+        // before anything matches a pattern against the path.
+        path = collapseSlashes(path);
         ContextRequestDispatcher crd =
             (ContextRequestDispatcher) context.getRequestDispatcher(path);
         request.match = crd.match;

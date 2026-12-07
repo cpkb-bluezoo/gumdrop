@@ -1010,6 +1010,10 @@ public class ServletEndToEndMoreTest {
         more = load(shared, "/more", "more", moreXml());
         form = load(shared, "/form", "form", formXml());
         cert = load(shared, "/cert", "cert", certXml());
+        load(shared, "/certmissing", "certmissing",
+                certXml().replace(">certrealm<", ">nosuchrealm<"));
+        load(shared, "/certsubject", "certsubject",
+                certXml().replace("<realm-name>certrealm</realm-name>", ""));
     }
 
     @AfterClass
@@ -1532,26 +1536,48 @@ public class ServletEndToEndMoreTest {
         assertEquals(403, emptyChain.status);
     }
 
-    @Test
-    public void testClientCertAuthenticatedByRealmOrSubject() throws Exception {
-        X509Certificate c = TestCertificates.ec256().getCertificate();
+    private static ConfigState certified() throws Exception {
         ConfigState state = new ConfigState();
         state.secure = true;
         state.remote = new InetSocketAddress("127.0.0.1", 5000);
         state.local = new InetSocketAddress("127.0.0.1", 8443);
-        state.certs = new Certificate[] {new OddCertificate(), c};
+        state.certs = new Certificate[] {new OddCertificate(),
+                TestCertificates.ec256().getCertificate()};
+        return state;
+    }
+
+    @Test
+    public void testClientCertAuthenticatedByRealm() throws Exception {
         certRealm.grant = "carol";
-        Result granted = send(state, "GET", "/cert/secret/a", null);
+        Result granted = send(certified(), "GET", "/cert/secret/a", null);
         assertEquals(200, granted.status);
         assertHas(granted.text(), "who=carol");
         assertHas(granted.text(), "auth=CLIENT_CERT");
+    }
+
+    @Test
+    public void testClientCertRejectedByRealmIsForbidden() throws Exception {
         certRealm.grant = "deny";
-        Result fallback = send(state, "GET", "/cert/secret/a", null);
-        assertEquals(200, fallback.status);
-        assertHas(fallback.text(), "who=");
+        assertEquals(403, send(certified(), "GET", "/cert/secret/a", null).status);
+    }
+
+    @Test
+    public void testClientCertRealmWithoutCertificateMappingIsForbidden() throws Exception {
         certRealm.grant = null;
-        Result unsupported = send(state, "GET", "/cert/secret/a", null);
-        assertEquals(200, unsupported.status);
+        assertEquals(403, send(certified(), "GET", "/cert/secret/a", null).status);
+    }
+
+    @Test
+    public void testClientCertUnknownRealmIsForbidden() throws Exception {
+        certRealm.grant = "carol";
+        assertEquals(403, send(certified(), "GET", "/certmissing/secret/a", null).status);
+    }
+
+    @Test
+    public void testClientCertWithoutRealmUsesSubject() throws Exception {
+        Result r = send(certified(), "GET", "/certsubject/secret/a", null);
+        assertEquals(200, r.status);
+        assertHas(r.text(), "who=CN=");
     }
 
     // ===== Default servlet =====

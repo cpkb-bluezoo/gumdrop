@@ -143,6 +143,43 @@ public class StreamH2WebSocketUpgradeTest {
 
     // -- the rules for a request's pseudo-headers via Extended CONNECT (RFC 8441 section 4) --
 
+    /** An Extended CONNECT whose handler, if there is one, never answers. */
+    private static Stream connectStream(StubConnection conn) throws Exception {
+        Stream stream = new Stream(conn, 1);
+        stream.openApplicationHandler();
+        stream.appendHeaderBlockFragment(block(new Header(":method", "CONNECT"),
+                new Header(":protocol", "websocket"), new Header(":scheme", "https"),
+                new Header(":path", "/ws")));
+        stream.streamEndHeaders();
+        return stream;
+    }
+
+    @Test
+    public void testDataAheadOfAnUnansweredUpgradeIsBounded() throws Exception {
+        StubConnection conn = new StubConnection();
+        conn.streamHandler = new HttpStreamHandler() {
+            @Override
+            public HttpRequestHandler openStream(HttpResponse state) {
+                return new CollectingRequestHandler(state) { };
+            }
+        };
+        Stream stream = connectStream(conn);
+        assertEquals(-1, conn.lastStatusCode);
+        for (int i = 0; i < 20 && !conn.rstStreamSent; i++) {
+            stream.receiveRequestBody(ByteBuffer.allocate(65536));
+        }
+        assertTrue(conn.rstStreamSent);
+        assertEquals(H2FrameHandler.ERROR_ENHANCE_YOUR_CALM, conn.lastRstStreamErrorCode);
+    }
+
+    @Test
+    public void testRefusedUpgradeHoldsNothing() throws Exception {
+        StubConnection conn = new StubConnection();
+        Stream stream = connectStream(conn);
+        assertEquals(404, conn.lastStatusCode);
+        assertFalse(stream.hasWebSocketUpgrade());
+    }
+
     @Test
     public void testExtendedConnectMissingSchemeRejected() throws Exception {
         StubConnection conn = new StubConnection();
