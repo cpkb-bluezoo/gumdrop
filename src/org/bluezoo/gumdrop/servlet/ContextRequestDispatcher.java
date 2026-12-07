@@ -105,6 +105,17 @@ private static final Logger LOGGER = Logger.getLogger(ContextRequestDispatcher.c
         }
     }
 
+    /**
+     * Runs the target of an asynchronous dispatch. Security constraints
+     * apply to the request as it arrived and not to dispatches within the
+     * application (Servlet spec section 13.2), so they are not checked.
+     */
+    void handleAsyncDispatch(Request request, Response response) throws ServletException, IOException {
+        originalRequest = request;
+        originalResponse = response;
+        doFilter(request, response);
+    }
+
     // -- RequestDispatcher --
 
     @Override public void forward(ServletRequest request, ServletResponse response) throws ServletException, IOException {

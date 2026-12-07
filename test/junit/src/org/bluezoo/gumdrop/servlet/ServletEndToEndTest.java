@@ -407,6 +407,20 @@ public class ServletEndToEndTest {
 
         @Override
         protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            if ("landed".equals(req.getParameter("mode"))) {
+                if (req.getAttribute("twice") == null && req.getParameter("twice") != null) {
+                    req.setAttribute("twice", Boolean.TRUE);
+                    req.startAsync().dispatch();
+                    return;
+                }
+                resp.getWriter().print(req.getServletPath() + "|" + req.getRequestURI()
+                        + "|" + req.getQueryString()
+                        + "|" + java.util.Arrays.toString(req.getParameterValues("mode"))
+                        + "|" + req.getAttribute(AsyncContext.ASYNC_SERVLET_PATH)
+                        + "|" + req.getAttribute(AsyncContext.ASYNC_REQUEST_URI)
+                        + "|" + req.getAttribute(AsyncContext.ASYNC_QUERY_STRING));
+                return;
+            }
             if (req.getAttribute("again") != null) {
                 resp.getWriter().print("again=" + req.getServletPath() + "|" + req.getPathInfo()
                         + "|" + req.getQueryString());
@@ -417,6 +431,10 @@ public class ServletEndToEndTest {
             String mode = req.getParameter("mode");
             if ("dispatch".equals(mode)) {
                 ac.dispatch("/echo/async");
+                return;
+            }
+            if ("hop".equals(mode)) {
+                ac.dispatch("/async2?mode=landed" + (req.getParameter("t") != null ? "&twice=1" : ""));
                 return;
             }
             if ("redispatch".equals(mode)) {
@@ -657,6 +675,7 @@ public class ServletEndToEndTest {
             { "bin", "BinServlet", "/bin" },
             { "dispatch", "DispatchServlet", "/dispatch" },
             { "async", "AsyncServlet", "/async" },
+            { "async2", "AsyncServlet", "/async2" },
             { "errpage", "ErrorPageServlet", "/errpage" },
             { "secure", "EchoServlet", "/secure/*" },
         };
@@ -1172,6 +1191,23 @@ public class ServletEndToEndTest {
         assertTrue(r.done.await(10, TimeUnit.SECONDS));
         assertEquals(200, r.status);
         assertEquals("again=/async|null|mode=redispatch", r.text());
+    }
+
+    /** The target of a dispatch sees its own path, and the original's. */
+    @Test
+    public void testAsyncDispatchUpdatesTheRequestPath() throws Exception {
+        Result r = send("GET", "/app/async?mode=hop");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertEquals("/async2|/app/async2|mode=landed|[landed, hop]|/async|/app/async|mode=hop",
+                r.text());
+    }
+
+    /** A further dispatch() goes to the path last dispatched to. */
+    @Test
+    public void testAsyncDispatchAfterDispatchToPath() throws Exception {
+        Result r = send("GET", "/app/async?mode=hop&t=1");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertTrue(r.text(), r.text().startsWith("/async2|/app/async2|"));
     }
 
     @Test

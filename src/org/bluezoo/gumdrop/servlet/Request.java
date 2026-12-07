@@ -118,6 +118,10 @@ class Request implements HttpServletRequest {
     String contextPath;
     ServletMatch match;
     String queryString;
+    /** The request URI after an asynchronous dispatch, or null. */
+    private String dispatchedURI;
+    /** Query strings replaced by those of dispatches, newest first. */
+    private final List<String> earlierQueries = new ArrayList<>();
 
     String sessionId;
     Boolean sessionType;
@@ -458,6 +462,9 @@ class Request implements HttpServletRequest {
     }
 
     @Override public String getRequestURI() {
+        if (dispatchedURI != null) {
+            return dispatchedURI;
+        }
         return uri == null ? null : uri.getRawPath();
     }
 
@@ -494,8 +501,8 @@ class Request implements HttpServletRequest {
             url.append(':');
             url.append(port);
         }
-        if (uri != null) {
-            String path = uri.getRawPath();
+        String path = getRequestURI();
+        if (path != null) {
             url.append(path);
         }
         return url;
@@ -1151,6 +1158,47 @@ class Request implements HttpServletRequest {
     }
 
     /**
+     * Makes this request describe the target of an asynchronous dispatch,
+     * keeping what it arrived with in the {@code jakarta.servlet.async}
+     * attributes (Servlet spec section 9.7.2).
+     *
+     * @param requestURI the request URI of the target
+     * @param target the mapping of the target
+     * @param query the query string given with the target, or null
+     */
+    void asyncDispatched(String requestURI, ServletMatch target, String query) {
+        if (attributes.get(AsyncContext.ASYNC_REQUEST_URI) == null) {
+            attributes.put(AsyncContext.ASYNC_REQUEST_URI, getRequestURI());
+            attributes.put(AsyncContext.ASYNC_CONTEXT_PATH, getContextPath());
+            attributes.put(AsyncContext.ASYNC_SERVLET_PATH, getServletPath());
+            attributes.put(AsyncContext.ASYNC_PATH_INFO, getPathInfo());
+            attributes.put(AsyncContext.ASYNC_QUERY_STRING, getQueryString());
+            attributes.put(AsyncContext.ASYNC_MAPPING, getHttpServletMapping());
+        }
+        dispatchedURI = requestURI;
+        match = target;
+        if (query != null) {
+            if (parametersParsed) {
+                // The body may be gone, so add to what was read
+                Map<String,List<String>> accum = new LinkedHashMap<>();
+                addEncodedParameters(accum, query, "UTF-8");
+                for (Map.Entry<String,String[]> entry : parameters.entrySet()) {
+                    for (String value : entry.getValue()) {
+                        addParameter(accum, entry.getKey(), value);
+                    }
+                }
+                parameters.clear();
+                for (Map.Entry<String,List<String>> entry : accum.entrySet()) {
+                    parameters.put(entry.getKey(), entry.getValue().toArray(new String[0]));
+                }
+            } else if (queryString != null) {
+                earlierQueries.add(0, queryString);
+            }
+            queryString = query;
+        }
+    }
+
+    /**
      * Parse the request parameters (SRV.4.1).
      */
     private void parseParameters() {
@@ -1166,6 +1214,9 @@ class Request implements HttpServletRequest {
         int count = 0;
         if (queryString != null) {
             count = addLimitedParameters(accum, queryString, "UTF-8", count);
+        }
+        for (String earlier : earlierQueries) {
+            count = addLimitedParameters(accum, earlier, "UTF-8", count);
         }
         // Parameters in x-www-form-urlencoded POST body: only while the
         // body is still the container's to read. Once the servlet has

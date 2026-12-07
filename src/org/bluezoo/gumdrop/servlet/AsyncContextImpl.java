@@ -116,7 +116,11 @@ class AsyncContextImpl implements AsyncContext {
         if (pathInfo != null) {
             path = path + pathInfo;
         }
-        dispatch(request.context, path, false);
+        String query = source.getQueryString();
+        if (query != null && query.equals(request.getQueryString())) {
+            query = null;
+        }
+        dispatch(request.context, path, false, source.getRequestURI(), query);
     }
 
     @Override
@@ -126,10 +130,16 @@ class AsyncContextImpl implements AsyncContext {
 
     @Override
     public void dispatch(ServletContext context, String path) {
-        dispatch(context, path, true);
+        dispatch(context, path, true, null, null);
     }
 
-    private void dispatch(final ServletContext context, final String path, final boolean parsePath) {
+    /**
+     * @param parsePath whether the path may carry a query string
+     * @param sourceURI the request URI to show, if the path was not given
+     * @param sourceQuery the query string to add, if the path was not given
+     */
+    private void dispatch(final ServletContext context, final String path, final boolean parsePath,
+                          final String sourceURI, final String sourceQuery) {
         if (completed) {
             throw new IllegalStateException(L10N.getString("async.already_completed"));
         }
@@ -158,7 +168,15 @@ class AsyncContextImpl implements AsyncContext {
                         : ctx.getDispatcherForPath(path, null);
                     
                     if (dispatcher != null) {
-                        dispatcher.handleRequest(request, response);
+                        // The paths of another context mean nothing in
+                        // this one, so the request is then left as it is
+                        if (ctx == request.context) {
+                            request.asyncDispatched(
+                                    parsePath ? requestURI(ctx, path) : sourceURI,
+                                    dispatcher.match,
+                                    parsePath ? dispatcher.queryString : sourceQuery);
+                        }
+                        dispatcher.handleAsyncDispatch(request, response);
                     }
                     
                     // Complete after dispatch unless async was started again
@@ -176,6 +194,15 @@ class AsyncContextImpl implements AsyncContext {
                 }
             }
         });
+    }
+
+    private static String requestURI(Context context, String path) {
+        int end = 0;
+        while (end < path.length() && path.charAt(end) != '?' && path.charAt(end) != '#') {
+            end++;
+        }
+        String contextPath = "/".equals(context.contextPath) ? "" : context.contextPath;
+        return contextPath + path.substring(0, end);
     }
 
     @Override
