@@ -32,6 +32,7 @@ import org.bluezoo.gumdrop.mime.ContentType;
 import org.bluezoo.gumdrop.mime.ContentTypeParser;
 import org.bluezoo.gumdrop.util.IteratorEnumeration;
 
+import java.io.File;
 import java.io.InputStream;
 import java.io.FilterInputStream;
 import java.io.*;
@@ -40,6 +41,9 @@ import java.net.ProtocolException;
 import java.net.SocketAddress;
 import java.net.URI;
 import java.net.URLDecoder;
+import java.nio.file.Paths;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -782,7 +786,8 @@ class Request implements HttpServletRequest {
                     throw new IllegalStateException(Context.L10N.getString("err.request_body_exceeds_maximum_size"));
                 }
                 MultipartParser parser = new MultipartParser(multipartConfig, boundary)
-                        .maxParts(context.maxPartCount);
+                        .maxParts(context.maxPartCount)
+                        .directory(uploadDirectory(multipartConfig));
                 InputStream body = in;
                 if (multipartConfig.maxRequestSize >= 0L) {
                     body = new SizeLimitedStream(in, multipartConfig.maxRequestSize);
@@ -792,6 +797,23 @@ class Request implements HttpServletRequest {
             default:
                 throw new IllegalStateException(Context.L10N.getString("err.input_stream_state"));
         }
+    }
+
+    /**
+     * Returns the directory for uploads. A location that is empty or
+     * relative is taken within the context's temporary directory.
+     */
+    private Path uploadDirectory(MultipartConfigDef config) throws IOException {
+        if (config.locationPath != null) {
+            return config.locationPath;
+        }
+        String location = config.location == null ? "" : config.location;
+        Path path = Paths.get(location);
+        if (path.isAbsolute()) {
+            return path;
+        }
+        File temp = (File) context.getAttribute("jakarta.servlet.context.tempdir");
+        return Files.createDirectories(temp.toPath().resolve(path));
     }
 
     /** Deletes what is stored for the parts of a multipart request. */

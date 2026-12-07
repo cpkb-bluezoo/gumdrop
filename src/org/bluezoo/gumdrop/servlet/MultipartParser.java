@@ -34,6 +34,7 @@ import java.io.OutputStream;
 import java.io.SequenceInputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -52,6 +53,15 @@ class MultipartParser {
 	private final String boundary;
 
 	private int maxParts;
+	private Path directory;
+
+	/**
+	 * Sets the upload directory resolved for this request.
+	 */
+	MultipartParser directory(Path dir) {
+		directory = dir;
+		return this;
+	}
 
 	/**
 	 * Limits the number of parts accepted; 0 for no limit.
@@ -142,6 +152,7 @@ class MultipartParser {
 				throw new IllegalStateException(Context.L10N.getString("err.too_many_parts"));
 			}
 			currentPart = new MimePart(config);
+			currentPart.directory(directory);
 			try {
 				currentOutput = currentPart.getOutputStream();
 			} catch (IOException e) {

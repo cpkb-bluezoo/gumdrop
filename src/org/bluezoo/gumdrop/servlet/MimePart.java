@@ -59,6 +59,17 @@ class MimePart implements Part {
 	private ContentType contentType;
 	private ContentDisposition contentDisposition;
 
+	// Where this request's uploads go, if the configuration does not say
+	private Path directory;
+
+	/**
+	 * Sets the directory for this part's temporary file and for relative
+	 * names given to {@link #write}.
+	 */
+	void directory(Path dir) {
+		directory = dir;
+	}
+
 	// Content storage - either bytes (small) or file (large)
 	private byte[] bytes;
 	private Path tempFile;
@@ -200,6 +211,9 @@ class MimePart implements Part {
 	 * Returns the configured upload directory.
 	 */
 	private Path locationDir() {
+		if (directory != null) {
+			return directory;
+		}
 		if (config.locationPath != null) {
 			return config.locationPath;
 		}

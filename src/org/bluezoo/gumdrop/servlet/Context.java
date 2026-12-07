@@ -2758,9 +2758,8 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         }
         tempDirPending = false;
         try {
-            File tmpDir = File.createTempFile("gumdrop", contextPath.replace('/', '_'));
-            tmpDir.delete(); // delete file
-            tmpDir.mkdirs(); // replace by directory
+            // created in one step, readable only by this user
+            File tmpDir = Files.createTempDirectory("gumdrop" + contextPath.replace('/', '_')).toFile();
             tmpDir.deleteOnExit();
             attributes.put(TEMPDIR_ATTRIBUTE, tmpDir);
         } catch (IOException e) {

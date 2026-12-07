@@ -1020,6 +1020,41 @@ public class RequestApiTest {
         }
     }
 
+    // Servlet spec: a location that is empty or relative is within the
+    // context's temporary directory
+    private static void assertUploadStoredUnderTempDir(String location, String sub) throws Exception {
+        Request r = requestWithBody(plain, new StubState(), "POST", "/plain/a",
+                MULTIPART_BODY.getBytes(StandardCharsets.UTF_8),
+                "content-type", "multipart/form-data; boundary=bnd");
+        MultipartConfigDef config = new MultipartConfigDef();
+        config.location = location;
+        r.match.servletDef.multipartConfig = config;
+        java.io.File temp = (java.io.File) plain.getAttribute("jakarta.servlet.context.tempdir");
+        assertNotNull(temp);
+        java.io.File expected = new java.io.File(temp, sub);
+        try {
+            Part part = r.getPart("field");
+            part.write("kept-" + sub.length());
+            java.io.File written = new java.io.File(expected, "kept-" + sub.length());
+            assertTrue("not written under " + expected, written.isFile());
+            written.delete();
+        } finally {
+            r.deleteParts();
+        }
+        // nothing may be left in the working directory
+        assertFalse(new java.io.File("kept-" + sub.length()).exists());
+    }
+
+    @Test
+    public void testUploadWithNoLocationUsesContextTempDir() throws Exception {
+        assertUploadStoredUnderTempDir("", "");
+    }
+
+    @Test
+    public void testRelativeUploadLocationIsWithinContextTempDir() throws Exception {
+        assertUploadStoredUnderTempDir("incoming", "incoming");
+    }
+
     // ===== Regression tests =====
 
     private static final String MULTIPART_BODY = "--bnd\r\n"
