@@ -66,6 +66,7 @@ import org.bluezoo.gumdrop.http.Capsule;
 import org.bluezoo.gumdrop.http.CapsuleParser;
 import org.bluezoo.gumdrop.http.PriorityParams;
 import org.bluezoo.gumdrop.http.qpack.Decoder;
+import org.bluezoo.gumdrop.http.qpack.FieldSectionTooLargeException;
 import org.bluezoo.gumdrop.http.qpack.Encoder;
 import org.bluezoo.gumdrop.telemetry.ErrorCategory;
 import org.bluezoo.gumdrop.telemetry.Span;
@@ -447,7 +448,18 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                 state == State.IDLE ? FieldSectionAdapter.Kind.REQUEST : FieldSectionAdapter.Kind.TRAILERS,
                 collected);
         try {
-            qpackDecoder.decode(streamId, encodedFieldSection, adapter);
+            qpackDecoder.decode(streamId, encodedFieldSection, adapter,
+                    localMaxFieldSectionSize());
+        } catch (FieldSectionTooLargeException e) {
+            // RFC 9114 section 4.2.2 / 10.5.1: a stream error. Decoding was
+            // abandoned, so the peer encoder is told with a cancellation.
+            recordedEvents.clear();
+            headersDecoded = true;
+            abortExcessiveLoad();
+            if (connection != null) {
+                connection.cancelQpackStream(streamId);
+            }
+            return;
         } catch (ProtocolException e) {
             // Treated as this stream's own malformed HEADERS -- cancelling
             // just this stream, rather than tearing down the whole
@@ -476,15 +488,6 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         List<Header> headers = HeaderFields.collected(collected);
         if (H3Qlog.on(endpoint)) {
             H3Qlog.frameParsed(endpoint, streamId, H3Qlog.headersFrame(headers));
-        }
-        if (H3Writer.fieldSectionSize(headers) > localMaxFieldSectionSize()) {
-            // RFC 9114 section 4.2.2 / 10.5.1: refuse oversized field
-            // sections with a stream error rather than hanging the peer.
-            abortExcessiveLoad();
-            if (connection != null) {
-                connection.flushQpackDecoderInstructions();
-            }
-            return;
         }
         onHeaders(headers);
         // connection is only ever null in a test that constructs this
@@ -877,6 +880,12 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     public void frameError(String message) {
         events().warn("warn.frame_error").attr("message", message).emit();
         cancel();
+    }
+
+    @Override
+    public void excessiveFrame(String message) {
+        events().warn("warn.frame_error").attr("message", message).emit();
+        abortExcessiveLoad();
     }
 
     private void connectionError(long errorCode, String message) {
@@ -1580,12 +1589,12 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
 
     /**
      * Aborts this stream with {@link H3ErrorCode#H3_EXCESSIVE_LOAD}
-     * (RFC 9114 section 4.2.2 / 8.1) because a field section exceeded
-     * {@code SETTINGS_MAX_FIELD_SECTION_SIZE}.
+     * (RFC 9114 section 4.2.2 / 8.1) because a field section or frame was
+     * too large.
      */
     private void abortExcessiveLoad() {
         if (span != null && !span.isEnded()) {
-            span.recordError(ErrorCategory.PROTOCOL_ERROR, "Excessive field section size");
+            span.recordError(ErrorCategory.PROTOCOL_ERROR, "Excessive field section or frame size");
             span.end();
         }
         state = State.CLOSED;

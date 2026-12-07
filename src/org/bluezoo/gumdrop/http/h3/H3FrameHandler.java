@@ -230,4 +230,15 @@ public interface H3FrameHandler {
      * @param message a human-readable description of the error
      */
     void frameError(String message);
+
+    /**
+     * Called when a frame header declares a payload too large to be held
+     * in memory. The parser discards everything after it, so the stream
+     * or connection should be abandoned.
+     *
+     * @param message a human-readable description of the frame
+     */
+    default void excessiveFrame(String message) {
+        frameError(message);
+    }
 }

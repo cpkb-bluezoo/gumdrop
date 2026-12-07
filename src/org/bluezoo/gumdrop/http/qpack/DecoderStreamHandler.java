@@ -27,9 +27,8 @@ package org.bluezoo.gumdrop.http.qpack;
  * {@link Encoder} implements this directly. Semantic validation
  * (unknown Section Acknowledgment, zero/excessive Insert Count
  * Increment) is the implementor's responsibility and surfaces via
- * {@link Encoder#takeLastInstructionError}; the wire format itself is
- * only bare integers, so the parser has no distinct malformed-content
- * case beyond "not enough data yet".
+ * {@link Encoder#takeLastInstructionError}, as does an integer the parser
+ * cannot represent.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DecoderStreamParser
@@ -62,4 +61,11 @@ interface DecoderStreamHandler {
      * @param increment the increment
      */
     void insertCountIncrement(long increment);
+
+    /**
+     * The stream held something that is not a decoder instruction.
+     *
+     * @param message a description of the problem
+     */
+    void instructionError(String message);
 }

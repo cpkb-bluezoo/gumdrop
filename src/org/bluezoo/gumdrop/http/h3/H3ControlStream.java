@@ -528,6 +528,11 @@ class H3ControlStream implements ProtocolHandler, H3FrameHandler {
         connectionError(H3ErrorCode.H3_FRAME_UNEXPECTED, message);
     }
 
+    @Override
+    public void excessiveFrame(String message) {
+        connectionError(H3ErrorCode.H3_EXCESSIVE_LOAD, message);
+    }
+
     private void connectionError(long errorCode, String message) {
         if (closing) {
             return;

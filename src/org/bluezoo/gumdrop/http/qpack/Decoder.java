@@ -91,7 +91,7 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
      * is the only entry point a caller outside this package needs, so
      * the parser itself stays package-private.
      */
-    private final EncoderStreamParser encoderStreamParser = new EncoderStreamParser(this);
+    private final EncoderStreamParser encoderStreamParser;
 
     /**
      * Creates a decoder with the given dynamic table capacity, also
@@ -102,6 +102,9 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
     public Decoder(int capacity) {
         this.table = new DynamicTable(capacity);
         this.maxCapacity = capacity;
+        // Name and value must fit the table; Huffman coding can make them
+        // up to four times longer on the wire
+        this.encoderStreamParser = new EncoderStreamParser(this, 4 * capacity + 64);
     }
 
     /**
@@ -180,6 +183,25 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
      */
     public void decode(long streamId, ByteBuffer block, HeaderFieldHandler handler)
             throws ProtocolException {
+        decode(streamId, block, handler, Long.MAX_VALUE);
+    }
+
+    /**
+     * Decodes one field section, stopping as soon as it exceeds
+     * {@code maxFieldSectionSize}, measured as in RFC 9114 section 4.2.2.
+     * Short references to a large table entry can expand a small encoded
+     * section enormously, so a caller handling a peer's data should use
+     * this form.
+     *
+     * @param streamId the stream this field section was received on
+     * @param block the encoded field section
+     * @param handler receives each decoded field within the limit
+     * @param maxFieldSectionSize the largest decoded size to accept
+     * @throws FieldSectionTooLargeException if the limit is exceeded
+     * @throws ProtocolException if the field section is malformed
+     */
+    public void decode(long streamId, ByteBuffer block, HeaderFieldHandler handler,
+            long maxFieldSectionSize) throws ProtocolException {
         if (!block.hasRemaining()) {
             throw new ProtocolException("QPACK field section underflow reading prefix");
         }
@@ -213,26 +235,55 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
             base = ric + deltaBase;
         }
 
+        SizeLimit limited = new SizeLimit(handler, maxFieldSectionSize);
         while (block.hasRemaining()) {
             int first = block.get(block.position()) & 0xff;
             if ((first & 0x80) != 0) {
-                decodeIndexedFieldLine(block, base, handler);
+                decodeIndexedFieldLine(block, base, limited);
             } else if ((first & 0xc0) == 0x40) {
-                decodeLiteralFieldLineWithNameReference(block, base, handler);
+                decodeLiteralFieldLineWithNameReference(block, base, limited);
             } else if ((first & 0xe0) == 0x20) {
-                decodeLiteralFieldLineWithLiteralName(block, handler);
+                decodeLiteralFieldLineWithLiteralName(block, limited);
             } else if ((first & 0xf0) == 0x10) {
-                decodePostBaseIndexedFieldLine(block, base, handler);
+                decodePostBaseIndexedFieldLine(block, base, limited);
             } else if ((first & 0xf0) == 0x00) {
-                decodeLiteralFieldLineWithPostBaseNameReference(block, base, handler);
+                decodeLiteralFieldLineWithPostBaseNameReference(block, base, limited);
             } else {
                 throw new ProtocolException("QPACK unsupported field line representation");
+            }
+            if (limited.exceeded) {
+                throw new FieldSectionTooLargeException(maxFieldSectionSize);
             }
         }
 
         if (ric > 0) {
             DecoderStreamWriter.writeSectionAcknowledgment(pendingBuffer(), streamId);
             flushPendingBuffer();
+        }
+    }
+
+    /** Forwards fields until the section's decoded size passes the limit. */
+    private static final class SizeLimit implements HeaderFieldHandler {
+
+        private final HeaderFieldHandler target;
+        private final long limit;
+        private long size;
+        boolean exceeded;
+
+        SizeLimit(HeaderFieldHandler target, long limit) {
+            this.target = target;
+            this.limit = limit;
+        }
+
+        @Override
+        public void field(ByteBuffer name, ByteBuffer value) {
+            // RFC 9114 section 4.2.2: each field also counts 32 octets
+            size += name.remaining() + value.remaining() + 32;
+            if (size > limit) {
+                exceeded = true;
+                return;
+            }
+            target.field(name, value);
         }
     }
 
@@ -396,14 +447,12 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
             }
             name = entry.name;
         }
-        table.insertMirrored(name, decodeText(value));
-        queueInsertCountIncrement();
+        mirrorInsert(name, decodeText(value));
     }
 
     @Override
     public void insertWithLiteralName(byte[] name, byte[] value) {
-        table.insertMirrored(decodeText(name), decodeText(value));
-        queueInsertCountIncrement();
+        mirrorInsert(decodeText(name), decodeText(value));
     }
 
     @Override
@@ -414,13 +463,22 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
             lastInstructionError = "QPACK Duplicate: dynamic table index not live: " + absoluteIndex;
             return;
         }
-        table.insertMirrored(entry.name, entry.value);
-        queueInsertCountIncrement();
+        mirrorInsert(entry.name, entry.value);
     }
 
     @Override
     public void instructionError(String message) {
         lastInstructionError = message;
+    }
+
+    // RFC 9204 section 3.2.2: an entry that cannot fit is an encoder stream
+    // error, and was not inserted, so is not acknowledged
+    private void mirrorInsert(String name, String value) {
+        if (!table.insertMirrored(name, value)) {
+            lastInstructionError = "QPACK insert is larger than the dynamic table capacity";
+            return;
+        }
+        queueInsertCountIncrement();
     }
 
     private void queueInsertCountIncrement() {

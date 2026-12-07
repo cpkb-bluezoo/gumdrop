@@ -346,6 +346,10 @@ public class QpackEdgeBranchesTest {
     public void decoderStreamParserBuffersPartialInstructions() {
         final List<String> calls = new ArrayList<String>();
         DecoderStreamParser p = new DecoderStreamParser(new DecoderStreamHandler() {
+            @Override
+            public void instructionError(String message) {
+            }
+
             public void sectionAcknowledgment(long id) {
                 calls.add("ack" + id);
             }

@@ -446,6 +446,10 @@ public class QPACKDynamicTableTest {
 
     private static final class RecordingDecoderStreamHandler implements DecoderStreamHandler {
 
+        @Override
+        public void instructionError(String message) {
+        }
+
         final List<String> calls = new ArrayList<String>();
 
         @Override
