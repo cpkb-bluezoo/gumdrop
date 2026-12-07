@@ -880,6 +880,9 @@ public final class Http1Parser {
         if (d.get(i + 1) != '\n') {
             return fail(HttpError.MALFORMED, "bare CR in a chunk header");
         }
+        if (!isChunkExtension(d, start + digits, i)) {
+            return fail(HttpError.MALFORMED, "malformed chunk extension");
+        }
         d.position(i + 2);
         if (size == 0) {
             state = State.TRAILERS;
@@ -889,6 +892,61 @@ public final class Http1Parser {
             state = State.CHUNK_DATA;
         }
         return true;
+    }
+
+    /**
+     * Whether the octets from {@code i} to {@code end} are a chunk extension:
+     * {@code *( BWS ";" BWS name [ BWS "=" BWS ( token / quoted-string ) ] )}
+     * (RFC 9112 section 7.1.1). Control characters have been excluded already.
+     */
+    private static boolean isChunkExtension(ByteBuffer d, int i, int end) {
+        while (i < end) {
+            i = skipOws(d, i, end);
+            if (i >= end || d.get(i) != ';') {
+                return false;
+            }
+            int name = skipOws(d, i + 1, end);
+            i = skipToken(d, name, end);
+            if (i == name) {
+                return false;
+            }
+            int equals = skipOws(d, i, end);
+            if (equals >= end || d.get(equals) != '=') {
+                continue;
+            }
+            int value = skipOws(d, equals + 1, end);
+            if (value < end && d.get(value) == '"') {
+                i = value + 1;
+                while (i < end && d.get(i) != '"') {
+                    // quoted-pair: the next octet is taken as it is
+                    i += d.get(i) == '\\' ? 2 : 1;
+                }
+                if (i >= end) {
+                    return false;
+                }
+                i++;
+            } else {
+                i = skipToken(d, value, end);
+                if (i == value) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static int skipOws(ByteBuffer d, int i, int end) {
+        while (i < end && isOws(d.get(i))) {
+            i++;
+        }
+        return i;
+    }
+
+    private static int skipToken(ByteBuffer d, int i, int end) {
+        while (i < end && isTokenChar(d.get(i))) {
+            i++;
+        }
+        return i;
     }
 
     private boolean chunkDataEnd(ByteBuffer d) {

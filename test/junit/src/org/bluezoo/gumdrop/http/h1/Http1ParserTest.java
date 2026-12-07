@@ -442,6 +442,37 @@ public class Http1ParserTest {
                 "endHeaders", "endMessage");
     }
 
+    private static final String CHUNKED_POST =
+            "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+
+    // RFC 9112 section 7.1.1: chunk-ext has a grammar, and a peer that reads
+    // it differently from us could be made to disagree on where a chunk ends
+    @Test
+    public void malformedChunkExtensionsAreRejected() {
+        String[] bad = {
+            "1;", "1;;a", "1;=v", "1;a=", "1;a b", "1;a ", "1;\"a\"", "1;a=b c",
+            "1;a=\"open", "1;a=\"escaped\\\"", "1;a=\"x\"y", "1;a=x\"y\"", "1;a@b"
+        };
+        for (int i = 0; i < bad.length; i++) {
+            expectRequestError(CHUNKED_POST + bad[i] + "\r\nx\r\n0\r\n\r\n",
+                    "method POST", "target /", "version HTTP/1.1",
+                    "header transfer-encoding chunked", "endHeaders", "error MALFORMED");
+        }
+    }
+
+    @Test
+    public void wellFormedChunkExtensionsAreIgnored() {
+        String[] good = {
+            "1;a", "1;a=b", "1;a;b=c", "1; a = b ; c", "1;a=\"\"",
+            "1;a=\"q ; = \\\" \\\\ text\"", "1;a=\"b\";c=d", "1;a=\"\u00e9\""
+        };
+        for (int i = 0; i < good.length; i++) {
+            expectRequest(CHUNKED_POST + good[i] + "\r\nx\r\n0\r\n\r\n",
+                    "method POST", "target /", "version HTTP/1.1",
+                    "header transfer-encoding chunked", "endHeaders", "body x", "endMessage");
+        }
+    }
+
     @Test
     public void badChunkFramingIsMalformed() {
         expectRequestError("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n",
