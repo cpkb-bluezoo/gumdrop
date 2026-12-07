@@ -155,6 +155,15 @@ public class RequestHandler implements Runnable {
     ContextRequestDispatcher getRequestDispatcher(Request request, Response response) throws IOException {
         URI uri = request.getURI();
         String path = (uri == null) ? "" : uri.getPath();
+        // Servlet 6.1 section 3.5: empty and dot segments are removed before
+        // anything maps or matches the path, so that a security constraint
+        // sees the same path as whatever serves the request. getPath has
+        // already decoded the path, so this covers encoded dots too.
+        path = DefaultServlet.normalizeServletPath(collapseSlashes(path));
+        if (path == null) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return null;
+        }
 
         // Lookup context
         Context context = container.getContextByPath(path);
@@ -179,9 +188,6 @@ public class RequestHandler implements Runnable {
         if ("".equals(path)) {
             path = "/";
         }
-        // Resource lookup ignores empty segments, so they must be removed
-        // before anything matches a pattern against the path.
-        path = collapseSlashes(path);
         ContextRequestDispatcher crd =
             (ContextRequestDispatcher) context.getRequestDispatcher(path);
         request.match = crd.match;

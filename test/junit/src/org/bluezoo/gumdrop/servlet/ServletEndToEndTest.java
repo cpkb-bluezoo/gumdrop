@@ -1264,6 +1264,45 @@ public class ServletEndToEndTest {
     }
 
     /**
+     * Servlet 6.1 section 3.5: dot segments are removed before the path is
+     * mapped, so they cannot be used to step round a security constraint.
+     */
+    @Test
+    public void testDotSegmentsAreRemovedBeforeMatching() throws Exception {
+        String[] targets = {
+            "/app/./static/secret.txt",
+            "/app/x/../static/secret.txt",
+            "/app/static/./secret.txt",
+            "/app/%2e/static/secret.txt",
+            "/app/x/%2E%2e/static/secret.txt",
+            "/x/../app/static/secret.txt",
+            "/app/.//./static/secret.txt",
+            // Extension mapped servlet below a protected path
+            "/app/./static/thing.ext",
+            "/app/x/%2e%2e/static/thing.ext"
+        };
+        StringBuilder wrong = new StringBuilder();
+        for (String target : targets) {
+            Result r = send("GET", target);
+            if (r.status != 401 || "secret".equals(r.text())) {
+                wrong.append(' ').append(target).append('=').append(r.status);
+                if ("secret".equals(r.text())) {
+                    wrong.append("(served)");
+                }
+            }
+        }
+        assertEquals("", wrong.toString());
+    }
+
+    /** A path that climbs above the root is not a path at all. */
+    @Test
+    public void testDotSegmentsAboveRootAreRejected() throws Exception {
+        assertEquals(400, send("GET", "/../app/static/secret.txt").status);
+        assertEquals(400, send("GET", "/app/../../secret.txt").status);
+        assertEquals(400, send("GET", "/%2e%2e/secret.txt").status);
+    }
+
+    /**
      * Security constraints are matched against the name in the request, so a
      * file system that ignores case must not serve a file under another name.
      */
