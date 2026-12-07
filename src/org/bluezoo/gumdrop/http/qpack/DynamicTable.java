@@ -193,16 +193,19 @@ final class DynamicTable {
      *
      * @param name the field name
      * @param value the field value
+     * @return false, leaving the table unchanged, if the entry is larger
+     *         than the capacity
      */
-    void insertMirrored(String name, String value) {
+    boolean insertMirrored(String name, String value) {
         int size = entrySize(name, value);
         if (size > capacity) {
-            return; // peer's own accounting should prevent this; defensively ignore
+            return false;
         }
         while (byteSize + size > capacity && count > 0) {
             evictOldest();
         }
         addNewest(new Entry(name, value));
+        return true;
     }
 
     /**

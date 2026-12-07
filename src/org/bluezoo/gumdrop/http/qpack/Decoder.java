@@ -396,14 +396,12 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
             }
             name = entry.name;
         }
-        table.insertMirrored(name, decodeText(value));
-        queueInsertCountIncrement();
+        mirrorInsert(name, decodeText(value));
     }
 
     @Override
     public void insertWithLiteralName(byte[] name, byte[] value) {
-        table.insertMirrored(decodeText(name), decodeText(value));
-        queueInsertCountIncrement();
+        mirrorInsert(decodeText(name), decodeText(value));
     }
 
     @Override
@@ -414,13 +412,22 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
             lastInstructionError = "QPACK Duplicate: dynamic table index not live: " + absoluteIndex;
             return;
         }
-        table.insertMirrored(entry.name, entry.value);
-        queueInsertCountIncrement();
+        mirrorInsert(entry.name, entry.value);
     }
 
     @Override
     public void instructionError(String message) {
         lastInstructionError = message;
+    }
+
+    // RFC 9204 section 3.2.2: an entry that cannot fit is an encoder stream
+    // error, and was not inserted, so is not acknowledged
+    private void mirrorInsert(String name, String value) {
+        if (!table.insertMirrored(name, value)) {
+            lastInstructionError = "QPACK insert is larger than the dynamic table capacity";
+            return;
+        }
+        queueInsertCountIncrement();
     }
 
     private void queueInsertCountIncrement() {
