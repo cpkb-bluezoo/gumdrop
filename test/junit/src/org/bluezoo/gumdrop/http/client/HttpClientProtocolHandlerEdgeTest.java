@@ -311,6 +311,41 @@ public class HttpClientProtocolHandlerEdgeTest {
         };
     }
 
+    // ── authentication retry and request bodies ──
+
+    private static final String CHALLENGE = "HTTP/1.1 401 Unauthorized\r\n"
+            + "WWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\n\r\n";
+
+    /** The body is not kept, so a request that had one is not sent again. */
+    @Test
+    public void challengedRequestWithABodyIsNotResent() {
+        for (int pieces = 1; pieces <= 2; pieces++) {
+            newHandler(false);
+            handler.credentials("user", "pass");
+            Recorder r = new Recorder();
+            HttpRequest post = handler.post("/up", r);
+            for (int i = 0; i < pieces; i++) {
+                post.bodyContent(ByteBuffer.wrap(new byte[] {'o', 'k'}));
+            }
+            post.endMessage();
+            feed(CHALLENGE);
+            assertEquals(sent(), 1, count(sent(), "POST /up"));
+            assertEquals(1, r.errorCalls);
+        }
+    }
+
+    /** A challenge may arrive before the body has been given. */
+    @Test
+    public void challengeBeforeTheBodyDoesNotResend() {
+        handler.credentials("user", "pass");
+        Recorder r = new Recorder();
+        HttpRequest post = handler.post("/up", r);
+        post.endHeaders();
+        feed(CHALLENGE);
+        assertEquals(sent(), 1, count(sent(), "POST /up"));
+        assertEquals(1, r.errorCalls);
+    }
+
     // ── transfer codings (RFC 9112 section 6) ──
 
     /** Only chunked is decoded, so anything else must not reach the caller. */

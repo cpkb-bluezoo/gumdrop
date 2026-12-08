@@ -636,6 +636,30 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertEquals(1, chunked.errorCalls);
     }
 
+    @Test
+    public void challengedStreamedBodyIsNotRetried() throws Exception {
+        handler.credentials("user", "pass");
+        ready();
+        Recorder r = new Recorder();
+        HttpRequest post = handler.post("/up", r);
+        post.bodyContent(ByteBuffer.wrap(new byte[3]));
+        post.bodyContent(ByteBuffer.wrap(new byte[3]));
+        post.endMessage();
+        headers(1, true, ":status", "401", "www-authenticate", "Basic realm=\"r\"");
+        assertEquals(1, r.errorCalls);
+    }
+
+    @Test
+    public void challengeBeforeTheStreamedBodyIsNotRetried() throws Exception {
+        handler.credentials("user", "pass");
+        ready();
+        Recorder r = new Recorder();
+        HttpRequest post = handler.post("/up", r);
+        post.endHeaders();
+        headers(1, true, ":status", "401", "www-authenticate", "Basic realm=\"r\"");
+        assertEquals(1, r.errorCalls);
+    }
+
     // ── push promise variants ──
 
     @Test

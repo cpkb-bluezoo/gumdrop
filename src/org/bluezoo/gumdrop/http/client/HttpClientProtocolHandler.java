@@ -1902,7 +1902,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     // error response: swallowing it would leave the connection waiting
     // for a retry that is never sent
     private boolean canAnswerChallenge(String challenge) {
-        if (currentStream == null) {
+        if (currentStream == null || !currentStream.canResend()) {
             return false;
         }
         String authHeader = computeAuthorization(challenge, currentStream.getMethod(),
@@ -2001,7 +2001,8 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
      * Returns the Authorization (or Proxy-Authorization) value to retry an
      * HTTP/2 request with when its response is a 401/407 challenge this
      * client can answer, or null if the response is to be delivered as is.
-     * Requests that carried a body are not retried: the body is not kept.
+     * Requests that carried a body are not retried (see
+     * {@link HttpStream#canResend}).
      */
     private String h2AuthorizationFor(HttpStream stream, HttpStatus status, List<Header> headers) {
         if (username == null || password == null || stream.isAuthRetry()) {
@@ -2018,9 +2019,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         if (challenge == null) {
             return null;
         }
-        List<Header> requestHeaders = stream.getHeaders();
-        if (HeaderFields.containsName(requestHeaders, "Content-Length")
-                || HeaderFields.containsName(requestHeaders, "Transfer-Encoding")) {
+        if (!stream.canResend()) {
             return null;
         }
         return computeAuthorization(challenge, stream.getMethod(), stream.getPath());

@@ -400,6 +400,20 @@ class HttpStream implements HttpRequest {
         return pendingAuthorizationProxy;
     }
 
+    /**
+     * Returns whether this request can be sent again, as a credentials retry
+     * does. A body is not kept, so only a request that is complete and had
+     * none can be.
+     */
+    boolean canResend() {
+        if (!bodySent || bodyStarted || trailers != null
+                || HeaderFields.containsName(headers, "Transfer-Encoding")) {
+            return false;
+        }
+        String length = HeaderFields.getValue(headers, "Content-Length");
+        return length == null || "0".equals(length.trim());
+    }
+
     /** Returns whether this stream is itself a credentials retry. */
     boolean isAuthRetry() {
         return authRetry;
