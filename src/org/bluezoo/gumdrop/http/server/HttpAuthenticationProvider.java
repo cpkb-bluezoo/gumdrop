@@ -625,6 +625,12 @@ public abstract class HttpAuthenticationProvider {
         }
         final String username = digestResponse.get("username");
         final String realm = digestResponse.get("realm");
+        // The realm is the one in the challenge; the client does not get to
+        // choose which realm vouches for it
+        if (realm == null || !realm.equals(getRealmName())) {
+            callback.completed(AuthenticationResult.failure(L10N.getString("auth.err.invalid_digest_format")));
+            return;
+        }
         getDigestHA1(loop, realm, username, new RealmCallback<String>() {
             @Override
             public void completed(String ha1Hex) {

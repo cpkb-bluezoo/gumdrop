@@ -627,14 +627,16 @@ class Request implements HttpServletRequest {
         }
 
         // All other authentication methods (BASIC, DIGEST, BEARER, OAUTH, JWT)
-        // Create an authentication provider for this context and use it directly
-        ServletAuthenticationProvider authProvider = new ServletAuthenticationProvider(context);
+        ServletAuthenticationProvider authProvider = context.authenticationProvider();
         String authHeader = getHeader("Authorization");
         // The servlet worker waits for the answer; the realm works on a loop.
         RealmAwait<HttpAuthenticationProvider.AuthenticationResult> answer =
                 new RealmAwait<HttpAuthenticationProvider.AuthenticationResult>();
+        // RFC 7616 section 3.4: Digest covers the target as sent, query and all
+        String target = queryString == null ? getRequestURI()
+                : getRequestURI() + "?" + queryString;
         authProvider.authenticate(context.realmLoop(), authHeader,
-                getMethod(), getRequestURI(), answer);
+                getMethod(), target, answer);
         HttpAuthenticationProvider.AuthenticationResult result = answer.await();
 
         if (!result.success) {

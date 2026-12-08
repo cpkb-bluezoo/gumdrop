@@ -736,6 +736,83 @@ public class RequestApiTest {
         assertNull(ok.getUserPrincipal());
     }
 
+    /** A realm holding Digest hashes for one user. */
+    private static final class DigestRealm implements SynchronousRealm {
+        private final String password;
+
+        DigestRealm(String password) {
+            this.password = password;
+        }
+
+        @Override public Set<SaslMechanism> getSupportedSASLMechanisms() {
+            return java.util.Collections.<SaslMechanism>emptySet();
+        }
+        @Override public boolean supportsDigestHA1() {
+            return true;
+        }
+        @Override public boolean passwordMatch(String username, String candidate) {
+            return false;
+        }
+        @Override public String getDigestHA1(String username, String realmName) {
+            return sha256(username + ":" + realmName + ":" + password);
+        }
+        @Override public boolean isUserInRole(String username, String role) {
+            return false;
+        }
+    }
+
+    private static String sha256(String text) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : hash) {
+                hex.append(String.format("%02x", Integer.valueOf(b & 0xff)));
+            }
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static Context digestContext() throws Exception {
+        Context c = newContext("/digest",
+                "<login-config><auth-method>DIGEST</auth-method><realm-name>d</realm-name></login-config>");
+        c.addRealm("d", new DigestRealm("secret"));
+        c.addRealm("other", new DigestRealm("elsewhere"));
+        return c;
+    }
+
+    /** Asks for a challenge, then answers it as a user of {@code realm}. */
+    private static boolean answerChallenge(Context c, String target, String realm,
+            String password) throws Exception {
+        Request first = request(c, new StubState(), "GET", target);
+        assertFalse(first.authenticate(first.handler.getResponse()));
+        String challenge = first.handler.getResponse().getHeader("WWW-Authenticate");
+        int from = challenge.indexOf("nonce=\"") + 7;
+        String nonce = challenge.substring(from, challenge.indexOf('"', from));
+        String response = sha256(sha256("bob:" + realm + ":" + password) + ":" + nonce
+                + ":00000001:abc:auth:" + sha256("GET:" + target));
+        String authorization = "Digest username=\"bob\", realm=\"" + realm + "\", nonce=\"" + nonce
+                + "\", uri=\"" + target + "\", response=\"" + response
+                + "\", qop=auth, nc=00000001, cnonce=\"abc\", algorithm=SHA-256";
+        Request second = request(c, new StubState(), "GET", target, "authorization", authorization);
+        return second.authenticate(second.handler.getResponse());
+    }
+
+    @Test
+    public void testDigestAuthentication() throws Exception {
+        Context c = digestContext();
+        assertTrue(answerChallenge(c, "/digest/a", "d", "secret"));
+        assertTrue("with a query string", answerChallenge(c, "/digest/a?x=1", "d", "secret"));
+        assertFalse(answerChallenge(c, "/digest/a", "d", "wrong"));
+    }
+
+    @Test
+    public void testDigestAnswerForAnotherRealmIsRefused() throws Exception {
+        assertFalse(answerChallenge(digestContext(), "/digest/a", "other", "elsewhere"));
+    }
+
     @Test
     public void testFormAuthentication() throws Exception {
         Request missing = request(form, new StubState(), "GET", "/form/a");

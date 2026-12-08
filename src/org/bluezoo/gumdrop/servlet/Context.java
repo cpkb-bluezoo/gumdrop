@@ -1842,6 +1842,20 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         }
     }
 
+    private ServletAuthenticationProvider authenticationProvider;
+
+    /**
+     * The provider answering this context's HTTP authentication. There is
+     * one for the context, since a Digest answer comes in a later request
+     * than the nonce it must be checked against.
+     */
+    synchronized ServletAuthenticationProvider authenticationProvider() {
+        if (authenticationProvider == null) {
+            authenticationProvider = new ServletAuthenticationProvider(this);
+        }
+        return authenticationProvider;
+    }
+
     Realm getRealm(String name) {
         Realm realm = realms.get(name);
         if (realm == null && container != null) {
