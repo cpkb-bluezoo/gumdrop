@@ -1154,6 +1154,7 @@ class Stream implements HttpResponse {
                 }
             } catch (ContentEncoding.ContentEncodingException e) {
                 buf.position(buf.limit());
+                releaseRequestContentDecoder();
                 try {
                     sendError(400);
                 } catch (ProtocolException pe) {
@@ -1216,6 +1217,7 @@ class Stream implements HttpResponse {
             return;
         }
         requestBodyRejected = true;
+        releaseRequestContentDecoder();
         try {
             sendError(413);
         } catch (ProtocolException e) {
@@ -1299,13 +1301,16 @@ class Stream implements HttpResponse {
                 }
                 return;
             }
-            if (handlerBodyStarted && !handlerBodyEnded) {
-                // Body was started but not ended (no trailers)
-                handlerBodyEnded = true;
-            } else if (requestInboundCoding != null || requestContentDecoder != null) {
+            if (requestInboundCoding != null || requestContentDecoder != null) {
+                // Finishing the decoder flushes what it holds and rejects a
+                // truncated body
                 if (!drainDecodedRequestBody(true)) {
                     return;
                 }
+            }
+            if (handlerBodyStarted && !handlerBodyEnded) {
+                // Body was started but not ended (no trailers)
+                handlerBodyEnded = true;
             }
             // A handler that fully answered from endHeaders() must not
             // receive a second end; neither must a stream whose response
@@ -1741,6 +1746,21 @@ class Stream implements HttpResponse {
     }
 
     /**
+     * Frees the request body decoder, which may hold native memory. Any more
+     * of the body is discarded, as it can no longer be decoded.
+     */
+    private void releaseRequestContentDecoder() {
+        if (requestContentDecoder != null || requestInboundCoding != null) {
+            requestBodyRejected = true;
+            requestInboundCoding = null;
+        }
+        if (requestContentDecoder != null) {
+            requestContentDecoder.close();
+            requestContentDecoder = null;
+        }
+    }
+
+    /**
      * Drains decoded request body bytes to the handler.
      *
      * @param finish true to finish the compressed stream
@@ -1755,8 +1775,11 @@ class Stream implements HttpResponse {
             if (finish) {
                 requestContentDecoder.write(ByteBuffer.allocate(0), true);
             }
+            // the handler may end the stream while it is being given data
+            ContentEncoding.Decoder decoder = requestContentDecoder;
             ByteBuffer decoded;
-            while ((decoded = requestContentDecoder.readDecoded()) != null) {
+            while (requestContentDecoder == decoder
+                    && (decoded = decoder.readDecoded()) != null) {
                 if (handler == null) {
                     continue;
                 }
@@ -1773,13 +1796,13 @@ class Stream implements HttpResponse {
                 }
             }
             if (finish) {
-                requestContentDecoder.close();
-                requestContentDecoder = null;
+                releaseRequestContentDecoder();
                 if (handler != null && handlerBodyStarted && !handlerBodyEnded) {
                     handlerBodyEnded = true;
                 }
             }
         } catch (ContentEncoding.ContentEncodingException e) {
+            releaseRequestContentDecoder();
             try {
                 sendError(400);
             } catch (ProtocolException pe) {
@@ -2375,6 +2398,7 @@ class Stream implements HttpResponse {
      *                    header or normal WebSocket close), false if abnormal
      */
     void streamClose(boolean normalClose) {
+        releaseRequestContentDecoder();
         state = State.CLOSED;
         timestampCompleted = System.currentTimeMillis();
         // End telemetry span if still open
@@ -2784,6 +2808,7 @@ class Stream implements HttpResponse {
 
     @Override
     public void cancel() {
+        releaseRequestContentDecoder();
         try {
             // For HTTP/2, send RST_STREAM
             // For HTTP/1, close connection

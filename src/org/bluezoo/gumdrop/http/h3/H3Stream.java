@@ -391,6 +391,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
 
     @Override
     public void error(Exception cause) {
+        releaseRequestContentDecoder();
         if (!headersDecoded && connection != null) {
             connection.cancelQpackStream(streamId);
         }
@@ -779,6 +780,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     }
 
     private void abortStream(String reason, long errorCode) {
+        releaseRequestContentDecoder();
         if (span != null && !span.isEnded()) {
             span.recordError(ErrorCategory.PROTOCOL_ERROR, reason);
             span.end();
@@ -1197,6 +1199,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     }
 
     private void abortDatagramError() {
+        releaseRequestContentDecoder();
         state = State.CLOSED;
         if (endpoint != null) {
             endpoint.resetStream(H3ErrorCode.H3_DATAGRAM_ERROR);
@@ -1582,6 +1585,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
      */
     @Override
     public void cancel() {
+        releaseRequestContentDecoder();
         if (span != null && !span.isEnded()) {
             span.recordError(ErrorCategory.INTERNAL_ERROR, "Request cancelled");
             span.end();
@@ -1597,6 +1601,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
      * too large.
      */
     private void abortExcessiveLoad() {
+        releaseRequestContentDecoder();
         if (span != null && !span.isEnded()) {
             span.recordError(ErrorCategory.PROTOCOL_ERROR, "Excessive field section or frame size");
             span.end();
@@ -1726,6 +1731,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     // ── Internal ──
 
     private void sendErrorResponse(int statusCode) {
+        releaseRequestContentDecoder();
         pendingResponseHeaders = new ArrayList<Header>();
         pendingResponseHeaders.add(new Header(":status", Integer.toString(statusCode)));
         flushHeaders(true);
@@ -1956,6 +1962,15 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         return true;
     }
 
+    /** Frees the request body decoder, which may hold native memory. */
+    private void releaseRequestContentDecoder() {
+        requestInboundCoding = null;
+        if (requestContentDecoder != null) {
+            requestContentDecoder.close();
+            requestContentDecoder = null;
+        }
+    }
+
     private void ensureRequestContentDecoder() throws ContentEncoding.ContentEncodingException {
         if (requestContentDecoder != null || requestInboundCoding == null) {
             return;
@@ -1974,8 +1989,11 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             if (finish) {
                 requestContentDecoder.write(ByteBuffer.allocate(0), true);
             }
+            // the handler may end the stream while it is being given data
+            ContentEncoding.Decoder decoder = requestContentDecoder;
             ByteBuffer decoded;
-            while ((decoded = requestContentDecoder.readDecoded()) != null) {
+            while (requestContentDecoder == decoder
+                    && (decoded = decoder.readDecoded()) != null) {
                 if (handler == null) {
                     continue;
                 }
@@ -1986,8 +2004,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                 }
             }
             if (finish) {
-                requestContentDecoder.close();
-                requestContentDecoder = null;
+                releaseRequestContentDecoder();
             }
         } catch (ContentEncoding.ContentEncodingException e) {
             sendErrorResponse(400);

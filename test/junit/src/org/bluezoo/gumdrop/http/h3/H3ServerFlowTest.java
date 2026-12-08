@@ -973,6 +973,25 @@ public class H3ServerFlowTest {
     }
 
     @Test
+    public void testRequestDecoderIsReleasedWhenTheStreamFails() throws Exception {
+        Fixture f = new Fixture();
+        f.rec.decode = true;
+        H3Stream stream = f.open();
+        byte[] whole = gzip("hello world hello world".getBytes("UTF-8"));
+        byte[] part = java.util.Arrays.copyOf(whole, 14);
+        feed(stream, concat(
+                headersFrame(":method", "POST", ":scheme", "https", ":path", "/",
+                        ":authority", "x", "content-encoding", "gzip"),
+                dataFrame(part)));
+        java.lang.reflect.Field decoder =
+                H3Stream.class.getDeclaredField("requestContentDecoder");
+        decoder.setAccessible(true);
+        assertTrue(decoder.get(stream) != null);
+        stream.error(new IOException("reset"));
+        assertTrue(decoder.get(stream) == null);
+    }
+
+    @Test
     public void testCompleteGzipRequestBodyEndsTheDecoderAtEndOfRequest() throws Exception {
         Fixture f = new Fixture();
         f.rec.decode = true;

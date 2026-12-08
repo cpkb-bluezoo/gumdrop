@@ -809,6 +809,42 @@ public class HttpProtocolHandlerHttp1Test {
     }
 
     @Test
+    public void testTruncatedGzipRequestBodyIs400() throws Exception {
+        Fixture f = new Fixture();
+        f.rec.decode = true;
+        f.open();
+        byte[] whole = gzip("hello world hello world");
+        // all of the data, none of the trailer
+        byte[] body = java.util.Arrays.copyOf(whole, whole.length - 8);
+        f.feed("POST /g HTTP/1.1\r\nHost: h\r\nContent-Encoding: gzip\r\nContent-Length: "
+                + body.length + "\r\n\r\n" + latin1(body), 100);
+        assertTrue(f.wire(), f.wire().contains(" 400 "));
+        assertEquals(0, f.rec.completed);
+    }
+
+    /** The stream the connection is reading, and the decoder it holds. */
+    private static Object field(Object target, String name) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    @Test
+    public void testRequestDecoderIsReleasedWhenTheConnectionDrops() throws Exception {
+        Fixture f = new Fixture();
+        f.rec.decode = true;
+        f.open();
+        byte[] whole = gzip("hello world hello world");
+        f.feed("POST /g HTTP/1.1\r\nHost: h\r\nContent-Encoding: gzip\r\nContent-Length: "
+                + whole.length + "\r\n\r\n" + latin1(java.util.Arrays.copyOf(whole, 14)), 100);
+        java.util.Map<?, ?> streams = (java.util.Map<?, ?>) field(f.handler, "streams");
+        Object stream = streams.values().iterator().next();
+        assertTrue(field(stream, "requestContentDecoder") != null);
+        f.handler.disconnected();
+        assertTrue(field(stream, "requestContentDecoder") == null);
+    }
+
+    @Test
     public void testUnknownRequestContentCodingIs415() {
         Fixture f = new Fixture();
         f.rec.decode = true;
