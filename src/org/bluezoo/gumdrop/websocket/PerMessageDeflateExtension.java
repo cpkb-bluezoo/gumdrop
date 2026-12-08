@@ -249,7 +249,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
                 int len = inflater.inflate(buf);
                 if (len > 0) {
                     if (out.size() + len > MAX_DECOMPRESSED_SIZE) {
-                        throw new WebSocketProtocolException(
+                        throw new WebSocketMessageTooBigException(
                                 "permessage-deflate: decompressed size limit exceeded");
                     }
                     out.write(buf, 0, len);

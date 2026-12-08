@@ -182,9 +182,15 @@ public class WebSocketConnectionFlowTest {
             return out;
         }
 
+        boolean failDecode;
+        int decodedLength = -1;
+
         @Override
-        public byte[] decode(byte[] payload) {
-            return encode(payload);
+        public byte[] decode(byte[] payload) throws IOException {
+            if (failDecode) {
+                throw new WebSocketProtocolException("corrupt");
+            }
+            return decodedLength < 0 ? encode(payload) : new byte[decodedLength];
         }
 
         @Override
@@ -442,6 +448,70 @@ public class WebSocketConnectionFlowTest {
             assertEquals("pieces of " + step, 3,
                     java.util.Collections.frequency(c.events, text));
         }
+    }
+
+    private static Conn compressing(Ext ext) throws Exception {
+        Conn c = open();
+        List<WebSocketExtension> exts = new ArrayList<WebSocketExtension>();
+        exts.add(ext);
+        c.setExtensions(exts);
+        return c;
+    }
+
+    private static ByteBuffer compressedFrame(boolean fin, int opcode) throws IOException {
+        return new WebSocketFrame(fin, true, false, false, opcode, true, KEY, new byte[] {1}).encode();
+    }
+
+    /** The status code of the Close frame the connection sent, or -1. */
+    private static int closeCodeSent(Conn c) {
+        for (byte[] frame : c.sent) {
+            if ((frame[0] & 0x0F) == 8) {
+                return ((frame[2] & 0xFF) << 8) | (frame[3] & 0xFF);
+            }
+        }
+        return -1;
+    }
+
+    /** After a failed decompression nothing more can be read. */
+    @Test
+    public void failedDecompressionClosesTheConnection() throws Exception {
+        Ext ext = new Ext(true, false, false);
+        ext.failDecode = true;
+        Conn c = compressing(ext);
+        c.processIncomingData(compressedFrame(true, 2));
+        assertEquals(1002, closeCodeSent(c));
+        assertFalse("transport left open", c.transportClosed.isEmpty());
+        int events = c.events.size();
+        c.processIncomingData(clientFrame(1, new byte[] {'x'}));
+        assertEquals(events, c.events.size());
+    }
+
+    /** The message size limit applies to the message, not to its compressed form. */
+    @Test
+    public void decompressedMessageOverTheLimitClosesTheConnection() throws Exception {
+        Ext ext = new Ext(true, false, false);
+        ext.decodedLength = 200;
+        Conn c = compressing(ext);
+        c.setMaxMessageSize(100);
+        c.processIncomingData(compressedFrame(true, 2));
+        assertEquals(1009, closeCodeSent(c));
+        assertFalse("transport left open", c.transportClosed.isEmpty());
+    }
+
+    /** RFC 7692 section 6: RSV1 marks only the first frame of a message. */
+    @Test
+    public void compressionBitOnControlFrameIsAProtocolError() throws Exception {
+        Conn c = compressing(new Ext(true, false, false));
+        c.processIncomingData(compressedFrame(true, 9));
+        assertEquals(1002, closeCodeSent(c));
+    }
+
+    @Test
+    public void compressionBitOnContinuationFrameIsAProtocolError() throws Exception {
+        Conn c = compressing(new Ext(true, false, false));
+        c.processIncomingData(compressedFrame(false, 2));
+        c.processIncomingData(compressedFrame(true, 0));
+        assertEquals(1002, closeCodeSent(c));
     }
 
     @Test

@@ -619,6 +619,9 @@ public abstract class WebSocketConnection {
      * @throws IOException if an I/O error occurs
      */
     private void processFrame(WebSocketFrame frame) throws IOException {
+        if (state == State.CLOSED) {
+            return; // read after the connection was failed or closed
+        }
         // RFC 6455 §5.2 — validate RSV bits against active extensions
         if (!validateRsvBits(frame)) {
             close(CloseCodes.PROTOCOL_ERROR, "Unexpected RSV bits");
@@ -799,15 +802,27 @@ public abstract class WebSocketConnection {
         messagesReceived.incrementAndGet();
         bytesReceived.addAndGet(payload.length);
 
-        try {
-            // RFC 6455 §9 — apply extension decoding (reverse order)
-            byte[] decoded = payload;
-            if (rsv1 && !extensions.isEmpty()) {
+        // RFC 6455 §9 — apply extension decoding (reverse order)
+        byte[] decoded = payload;
+        if (rsv1 && !extensions.isEmpty()) {
+            try {
                 for (int i = extensions.size() - 1; i >= 0; i--) {
                     decoded = extensions.get(i).decode(decoded);
                 }
+                if (maxMessageSize > 0 && decoded.length > maxMessageSize) {
+                    throw new WebSocketMessageTooBigException(
+                            "Message exceeds maximum size of " + maxMessageSize + " bytes");
+                }
+            } catch (WebSocketMessageTooBigException e) {
+                fail(CloseCodes.MESSAGE_TOO_BIG, "Message too big", e);
+                return;
+            } catch (Exception e) {
+                fail(CloseCodes.PROTOCOL_ERROR, "Protocol error", e);
+                return;
             }
+        }
 
+        try {
             if (opcode == WebSocketFrame.OPCODE_TEXT) {
                 String message = new String(decoded, java.nio.charset.StandardCharsets.UTF_8);
                 textMessageReceived(message);
@@ -818,6 +833,23 @@ public abstract class WebSocketConnection {
             events().error("severe.message_delivery_error").thrown(e).emit();
             error(e);
         }
+    }
+
+    /**
+     * RFC 6455 §7.1.7 — fails the connection: sends a Close frame and drops
+     * the transport without waiting for a reply. Used when what follows
+     * cannot be read, as after a decompression failure.
+     */
+    private void fail(int code, String reason, Exception cause) {
+        JulWarnings.warn(LOGGER, "WebSocket message could not be decoded", cause);
+        recordTelemetryError(cause);
+        try {
+            close(code, reason);
+        } catch (IOException e) {
+            events().warn("fine.close_error").thrown(e).emit();
+        }
+        error(cause);
+        completeClose(code, reason);
     }
 
     /**
@@ -925,6 +957,11 @@ public abstract class WebSocketConnection {
         boolean rsv3 = frame.isRsv3();
         if (!rsv1 && !rsv2 && !rsv3) {
             return true;
+        }
+        // RFC 7692 section 6: RSV1 marks the first frame of a message only
+        if (rsv1 && frame.getOpcode() != WebSocketFrame.OPCODE_TEXT
+                && frame.getOpcode() != WebSocketFrame.OPCODE_BINARY) {
+            return false;
         }
         for (WebSocketExtension ext : extensions) {
             if (rsv1 && ext.usesRsv1()) { rsv1 = false; }
