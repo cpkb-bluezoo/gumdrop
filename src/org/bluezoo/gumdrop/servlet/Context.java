@@ -644,6 +644,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         servlets.clear();
         distributable = false;
         initialized = false;
+        sessionTimeout = -1;
 
         servletContextListeners.clear();
         servletContextAttributeListeners.clear();
@@ -694,6 +695,10 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         }
         if (!metadataComplete) {
             scan(parser);
+        }
+        // before the initializers, which may set a timeout of their own
+        if (sessionConfig != null && sessionConfig.sessionTimeout != SessionConfig.UNSET) {
+            sessionTimeout = sessionConfig.sessionTimeout;
         }
         processServletContainerInitializers();
         // digest

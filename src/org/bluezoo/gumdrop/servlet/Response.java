@@ -427,7 +427,7 @@ class Response implements HttpServletResponse {
                 CookieConfig cookieConfig = (CookieConfig) context.getSessionCookieConfig();
                 Cookie cookie = cookieConfig.createSessionCookie(
                         request.sessionId, request.getContextPath(), request.isSecure());
-                if (cookieConfig.getMaxAge() == -1) {
+                if (cookieConfig.getMaxAge() == -1 && session.getMaxInactiveInterval() > 0) {
                     cookie.setMaxAge(session.getMaxInactiveInterval());
                 }
                 addCookie(cookie);

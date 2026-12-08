@@ -59,7 +59,7 @@ public class SessionAttributeTypesTest {
     @Before
     public void setUp() {
         context = new MockSessionContext();
-        context.setSessionTimeout(600);
+        context.setSessionTimeout(10);
     }
 
     private SessionSerializer.DeltaUpdate roundTrip(Session session) throws IOException {

@@ -91,7 +91,7 @@ public class ContextSessionSweepOffRequestPathPerformanceTest {
                 lastAccessedTime = session.getClass().getDeclaredField("lastAccessedTime");
                 lastAccessedTime.setAccessible(true);
             }
-            lastAccessedTime.setLong(session, System.currentTimeMillis() - 1500);
+            lastAccessedTime.setLong(session, System.currentTimeMillis() - 61000);
         }
         context.sessionsLastInvalidated = System.currentTimeMillis() - 2000;
 

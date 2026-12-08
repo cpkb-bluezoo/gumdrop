@@ -259,7 +259,11 @@ class Request implements HttpServletRequest {
         } else {
             sessionType = Boolean.FALSE;
         }
-        // Session last accessed time is updated by SessionManager.getSession()
+        // A request carrying the id is an access of the session, whether or
+        // not the application asks for it
+        if (sessionId != null) {
+            context.getSessionManager().getSession(sessionId, false);
+        }
     }
 
     /**

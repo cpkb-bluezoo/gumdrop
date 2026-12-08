@@ -55,7 +55,7 @@ import jakarta.servlet.http.HttpSessionListener;
 class MockSessionContext implements SessionContext {
 
     private String contextPath = "/test";
-    private int sessionTimeout = 1800; // 30 minutes
+    private int sessionTimeout = 30; // minutes
     private boolean distributable = false;
     private byte[] contextDigest = new byte[16];
     private ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();

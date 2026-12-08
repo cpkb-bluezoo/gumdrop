@@ -116,18 +116,18 @@ public class ContextSessionExpiryIntegrationTest {
 
     @Test
     public void testExpiredSessionIsActuallyRemoved() throws Exception {
-        context.setSessionTimeout(1); // 1 second
+        context.setSessionTimeout(1); // 1 minute
         HttpSession session = context.getSessionManager().createSession();
         String id = session.getId();
         assertNotNull(context.getSessionManager().getSession(id, false));
 
         // Backdate the session's last-access time instead of sleeping a
-        // full second, and backdate sessionsLastInvalidated so the sweep
+        // full minute, and backdate sessionsLastInvalidated so the sweep
         // is not itself throttled. Session is package-private in
         // org.bluezoo.gumdrop.servlet.session, so use reflection.
         Field lastAccessedTime = session.getClass().getDeclaredField("lastAccessedTime");
         lastAccessedTime.setAccessible(true);
-        lastAccessedTime.setLong(session, System.currentTimeMillis() - 1500);
+        lastAccessedTime.setLong(session, System.currentTimeMillis() - 61000);
         context.sessionsLastInvalidated = System.currentTimeMillis() - 2000;
 
         context.invalidateSessions(false);

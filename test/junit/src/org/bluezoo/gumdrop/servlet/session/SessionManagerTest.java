@@ -50,7 +50,7 @@ public class SessionManagerTest {
     @Before
     public void setUp() {
         context = new MockSessionContext();
-        context.setSessionTimeout(1800);
+        context.setSessionTimeout(30);
         manager = new SessionManager(context);
     }
 
@@ -285,7 +285,7 @@ public class SessionManagerTest {
     @Test
     public void testExpiredSessionsUnbindTheirAttributes() {
         MockSessionContext context = new MockSessionContext();
-        context.setSessionTimeout(60);
+        context.setSessionTimeout(1);
         SessionManager manager = new SessionManager(context);
         Session first = (Session) manager.createSession();
         Session second = (Session) manager.createSession();
@@ -307,5 +307,46 @@ public class SessionManagerTest {
         org.junit.Assert.assertNull(manager.getSession(first.getId()));
         org.junit.Assert.assertNull(manager.getSession(second.getId()));
         org.junit.Assert.assertEquals(2, unbound.size());
+    }
+
+    @Test
+    public void testEachSessionExpiresByItsOwnInterval() {
+        MockSessionContext context = new MockSessionContext();
+        context.setSessionTimeout(10);
+        SessionManager manager = new SessionManager(context);
+        Session ordinary = (Session) manager.createSession();
+        Session shorter = (Session) manager.createSession();
+        Session longer = (Session) manager.createSession();
+        Session forever = (Session) manager.createSession();
+        org.junit.Assert.assertEquals(600, ordinary.getMaxInactiveInterval());
+        shorter.setMaxInactiveInterval(60);
+        longer.setMaxInactiveInterval(3600);
+        forever.setMaxInactiveInterval(0);
+        long fiveMinutesAgo = System.currentTimeMillis() - 300000L;
+        ordinary.lastAccessedTime = fiveMinutesAgo - 600000L;
+        shorter.lastAccessedTime = fiveMinutesAgo;
+        longer.lastAccessedTime = fiveMinutesAgo - 600000L;
+        forever.lastAccessedTime = 0L;
+
+        manager.invalidateExpiredSessions();
+
+        org.junit.Assert.assertNull(manager.getSession(ordinary.getId()));
+        org.junit.Assert.assertNull(manager.getSession(shorter.getId()));
+        org.junit.Assert.assertNotNull(manager.getSession(longer.getId()));
+        org.junit.Assert.assertNotNull(manager.getSession(forever.getId()));
+    }
+
+    @Test
+    public void testAnExpiredSessionIsRefusedBeforeTheSweep() {
+        MockSessionContext context = new MockSessionContext();
+        context.setSessionTimeout(10);
+        SessionManager manager = new SessionManager(context);
+        Session first = (Session) manager.createSession();
+        Session second = (Session) manager.createSession();
+        first.lastAccessedTime -= 700000L;
+        second.lastAccessedTime -= 700000L;
+
+        org.junit.Assert.assertNull(manager.getSession(first.getId(), false));
+        org.junit.Assert.assertNull(manager.getSession(second.getId()));
     }
 }

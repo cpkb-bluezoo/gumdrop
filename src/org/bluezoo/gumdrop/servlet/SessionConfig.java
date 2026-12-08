@@ -32,7 +32,11 @@ import jakarta.servlet.SessionTrackingMode;
  */
 final class SessionConfig {
 
-    int sessionTimeout;
+    /** The value of {@link #sessionTimeout} when none was given. */
+    static final int UNSET = Integer.MIN_VALUE;
+
+    /** In minutes; zero or less means sessions do not expire. */
+    int sessionTimeout = UNSET;
     CookieConfig cookieConfig;
     Set<SessionTrackingMode> trackingModes = new LinkedHashSet<>();
 

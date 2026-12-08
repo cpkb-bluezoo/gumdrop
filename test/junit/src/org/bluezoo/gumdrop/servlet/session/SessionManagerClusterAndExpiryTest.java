@@ -61,7 +61,7 @@ public class SessionManagerClusterAndExpiryTest {
     @Before
     public void setUp() {
         context = new MockSessionContext();
-        context.setSessionTimeout(60);
+        context.setSessionTimeout(1);
         listener = new RecordingActivationListener();
         context.addSessionActivationListener(listener);
         manager = new SessionManager(context);

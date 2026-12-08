@@ -41,9 +41,10 @@ import jakarta.servlet.http.HttpSessionListener;
 public interface SessionContext extends ServletContext {
 
     /**
-     * Returns the session timeout in seconds.
+     * Returns the session timeout of new sessions in minutes, as
+     * {@link ServletContext#getSessionTimeout} does.
      *
-     * @return the session timeout, or -1 if sessions never expire
+     * @return the session timeout; zero or less if sessions never expire
      */
     int getSessionTimeout();
 

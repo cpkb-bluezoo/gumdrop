@@ -56,7 +56,7 @@ public class SessionTest {
     @Before
     public void setUp() {
         context = new MockSessionContext();
-        context.setSessionTimeout(1800);
+        context.setSessionTimeout(30);
     }
 
     // ===== Basic Session Tests =====

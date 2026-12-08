@@ -31,6 +31,7 @@ import java.nio.file.Files;
 
 import jakarta.servlet.http.HttpSession;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.*;
 
 /**
@@ -83,13 +84,14 @@ public class ContextSessionSweepOffRequestPathIntegrationTest {
 
         Field lastAccessedTime = session.getClass().getDeclaredField("lastAccessedTime");
         lastAccessedTime.setAccessible(true);
-        lastAccessedTime.setLong(session, System.currentTimeMillis() - 1500);
+        lastAccessedTime.setLong(session, System.currentTimeMillis() - 61000);
         context.sessionsLastInvalidated = System.currentTimeMillis() - 2000;
 
         context.getRequestDispatcher("/");
 
-        assertNotNull("getRequestDispatcher must not run session expiry inline",
-                context.getSessionManager().getSession(id));
+        // counted, not looked up: a lookup refuses an expired session itself
+        assertEquals("getRequestDispatcher must not run session expiry inline",
+                1, context.getSessionManager().getAllSessions().size());
 
         context.invalidateSessions(true);
         assertNull("explicit sweep must still remove expired sessions",

@@ -198,9 +198,7 @@ public class SessionManager {
     public HttpSession getSession(String id, boolean create) {
         Session session = null;
         if (id != null) {
-            synchronized (sessions) {
-                session = sessions.get(id);
-            }
+            session = live(id);
             if (session != null) {
                 session.lastAccessedTime = System.currentTimeMillis();
             }
@@ -218,8 +216,31 @@ public class SessionManager {
      * @return the session, or null if not found
      */
     public HttpSession getSession(String id) {
+        return live(id);
+    }
+
+    /**
+     * Returns the session with this id unless it has expired, ending it if
+     * it has: the sweep may not have come round yet.
+     */
+    private Session live(String id) {
+        Session session;
         synchronized (sessions) {
-            return sessions.get(id);
+            session = sessions.get(id);
+        }
+        if (session != null && session.isExpired(System.currentTimeMillis())) {
+            expire(session);
+            return null;
+        }
+        return session;
+    }
+
+    private void expire(Session session) {
+        try {
+            // other nodes expire their own copies
+            session.invalidate(false);
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, e.getMessage(), e);
         }
     }
 
@@ -372,28 +393,18 @@ public class SessionManager {
      * Called periodically by the container.
      */
     public void invalidateExpiredSessions() {
-        int timeout = context.getSessionTimeout();
-        if (timeout <= 0) {
-            return; // Sessions never expire
-        }
         long now = System.currentTimeMillis();
-        long maxAge = timeout * 1000L;
         // Invalidating calls the application, so not while holding the map
         List<Session> expired = new ArrayList<Session>();
         synchronized (sessions) {
             for (Session session : sessions.values()) {
-                if (now - session.lastAccessedTime > maxAge) {
+                if (session.isExpired(now)) {
                     expired.add(session);
                 }
             }
         }
         for (Session session : expired) {
-            try {
-                // other nodes expire their own copies
-                session.invalidate(false);
-            } catch (RuntimeException e) {
-                LOGGER.log(Level.WARNING, e.getMessage(), e);
-            }
+            expire(session);
         }
     }
 

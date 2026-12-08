@@ -93,7 +93,10 @@ class Session implements HttpSession {
         this.id = id;
         creationTime = System.currentTimeMillis();
         lastAccessedTime = creationTime;
-        maxInactiveInterval = context.getSessionTimeout();
+        // the context's timeout is in minutes, a session's in seconds
+        int minutes = context.getSessionTimeout();
+        maxInactiveInterval = minutes > 0
+                ? (int) Math.min(minutes * 60L, Integer.MAX_VALUE) : -1;
         attributes = new LinkedHashMap<>();
         version = GLOBAL_VERSION.incrementAndGet();
         dirtyAttributes = new HashSet<>();
@@ -109,6 +112,12 @@ class Session implements HttpSession {
         id = newId;
         isNew = true;
         version = GLOBAL_VERSION.incrementAndGet();
+    }
+
+    /** Whether the session has been idle for longer than it is allowed. */
+    boolean isExpired(long now) {
+        int seconds = maxInactiveInterval;
+        return seconds > 0 && now - lastAccessedTime > seconds * 1000L;
     }
 
     // Serialize to a compact form for cluster replication

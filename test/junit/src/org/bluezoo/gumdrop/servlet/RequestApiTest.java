@@ -404,6 +404,19 @@ public class RequestApiTest {
         assertNull(r.getSession(false));
     }
 
+    @Test
+    public void testARequestCarryingTheSessionIdKeepsItAlive() throws Exception {
+        HttpSession session = request("GET", "/plain/a").getSession();
+        java.lang.reflect.Field accessed =
+                session.getClass().getDeclaredField("lastAccessedTime");
+        accessed.setAccessible(true);
+        long before = System.currentTimeMillis() - 60000L;
+        accessed.setLong(session, before);
+        Request next = request("GET", "/plain/a", "cookie", "JSESSIONID=" + session.getId());
+        next.initSession();
+        assertTrue(session.getLastAccessedTime() > before);
+    }
+
     // ===== Cookies =====
 
     @Test

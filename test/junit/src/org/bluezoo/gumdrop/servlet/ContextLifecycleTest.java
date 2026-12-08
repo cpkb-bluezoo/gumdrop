@@ -232,6 +232,7 @@ public class ContextLifecycleTest {
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         sb.append("<web-app xmlns=\"https://jakarta.ee/xml/ns/jakartaee\" version=\"6.1\">");
         sb.append("<module-name>mod</module-name>");
+        sb.append("<session-config><session-timeout>30</session-timeout></session-config>");
         sb.append("<display-name>Lifecycle</display-name>");
         sb.append("<context-param><param-name>cp</param-name><param-value>cv</param-value></context-param>");
         sb.append("<request-character-encoding>UTF-8</request-character-encoding>");
@@ -788,6 +789,15 @@ public class ContextLifecycleTest {
         } catch (RuntimeException e) {
             assertNotNull(e.getCause());
         }
+    }
+
+    @Test
+    public void testSessionTimeoutFromTheDescriptorIsApplied() throws Exception {
+        context.load();
+        assertEquals(30, context.getSessionTimeout());
+        // minutes for the context, seconds for a session
+        assertEquals(1800,
+                context.getSessionManager().createSession().getMaxInactiveInterval());
     }
 
     @Test
