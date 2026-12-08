@@ -125,6 +125,31 @@ public class FieldSectionAdapterTest {
                 "version HTTP/2.0", "method PURGE", "scheme https", "target /", "endHeaders");
     }
 
+    /** RFC 9113 section 8.2.3, RFC 9114 section 4.2.1. */
+    @Test
+    public void splitCookieFieldsAreJoinedIntoOne() {
+        final List<String> tapped = new ArrayList<String>();
+        HeaderFieldHandler tap = new HeaderFieldHandler() {
+            @Override
+            public void field(ByteBuffer name, ByteBuffer value) {
+                tapped.add(RecordingMessageHandler.text(name) + ": " + RecordingMessageHandler.text(value));
+            }
+        };
+        RecordingMessageHandler r = new RecordingMessageHandler();
+        FieldSectionAdapter a = new FieldSectionAdapter(r, HttpVersion.HTTP_2_0,
+                FieldSectionAdapter.Kind.REQUEST, tap);
+        String[] fields = with(GET, "cookie", "a=1", "accept", "*/*", "cookie", "b=2", "cookie", "c=3");
+        for (int i = 0; i < fields.length; i += 2) {
+            a.field(b(fields[i]), b(fields[i + 1]));
+        }
+        assertTrue(a.finish());
+        assertEvents(r, "version HTTP/2.0", "method GET", "scheme https", "target /x",
+                "authority example.test", "header accept */*", "header cookie a=1; b=2; c=3",
+                "endHeaders");
+        assertEquals(Arrays.asList(":method: GET", ":scheme: https", ":path: /x",
+                ":authority: example.test", "accept: */*", "cookie: a=1; b=2; c=3"), tapped);
+    }
+
     /** RFC 9113 section 8.3.1, RFC 9114 section 4.3.1. */
     @Test
     public void aHostFieldMustAgreeWithTheAuthority() {

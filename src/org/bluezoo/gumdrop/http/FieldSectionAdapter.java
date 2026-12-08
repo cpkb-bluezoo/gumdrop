@@ -21,7 +21,9 @@
 
 package org.bluezoo.gumdrop.http;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Turns one HTTP/2 or HTTP/3 field section into {@link HttpMessageHandler}
@@ -37,6 +39,10 @@ import java.nio.ByteBuffer;
  * {@code status}); the other fields go through a {@link FieldDispatcher}, so
  * they produce the same events as they do in HTTP/1.x. A {@code version} event
  * comes first.
+ *
+ * <p>A request's {@code Cookie} may be split into several fields to compress
+ * better. They are joined with {@code "; "} into one field, reported when the
+ * section ends (RFC 9113 section 8.2.3, RFC 9114 section 4.2.1).
  *
  * <p>The rules applied are those of RFC 9113 section 8.2 and 8.3 and
  * RFC 9114 section 4.2 and 4.3: names are lower case; values have no control
@@ -88,6 +94,7 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
     private boolean havePath;
     private boolean haveProtocol;
     private boolean haveStatus;
+    private ByteArrayOutputStream cookie;
 
     /**
      * Creates an adapter for one field section.
@@ -153,6 +160,11 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
             malformed = "invalid value for " + text(name);
             return;
         }
+        if (kind == Kind.REQUEST && !pseudo && text(name).equals("cookie")) {
+            sawRegularField = true;
+            appendCookie(value);
+            return;
+        }
         int namePosition = name.position();
         int valuePosition = value.position();
         if (pseudo) {
@@ -183,6 +195,12 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
         if (malformed == null) {
             malformed = missingPseudoHeader();
         }
+        if (malformed == null && cookie != null) {
+            joinedCookie();
+            if (failed) {
+                return false;
+            }
+        }
         if (malformed != null) {
             failed = true;
             handler.error(HttpError.MALFORMED, malformed);
@@ -192,6 +210,29 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
             handler.endHeaders();
         }
         return true;
+    }
+
+    /** Keeps one crumb of a request's Cookie, copying it from the decoder. */
+    private void appendCookie(ByteBuffer value) {
+        if (cookie == null) {
+            cookie = new ByteArrayOutputStream();
+        } else {
+            cookie.write(';');
+            cookie.write(' ');
+        }
+        for (int i = value.position(); i < value.limit(); i++) {
+            cookie.write(value.get(i));
+        }
+    }
+
+    private void joinedCookie() {
+        byte[] joined = cookie.toByteArray();
+        cookie = null;
+        regularField("cookie", ByteBuffer.wrap(joined));
+        if (tap != null && !failed && malformed == null) {
+            tap.field(ByteBuffer.wrap("cookie".getBytes(StandardCharsets.US_ASCII)),
+                    ByteBuffer.wrap(joined));
+        }
     }
 
     private void sendVersion() {
