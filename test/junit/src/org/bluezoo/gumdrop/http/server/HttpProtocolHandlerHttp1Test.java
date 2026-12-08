@@ -187,6 +187,18 @@ public class HttpProtocolHandlerHttp1Test {
         return f;
     }
 
+    private static Fixture runWithH2cUpgrade(String request) {
+        return runWithH2cUpgrade(request, Integer.MAX_VALUE);
+    }
+
+    private static Fixture runWithH2cUpgrade(String request, int chunk) {
+        Fixture f = new Fixture();
+        f.listener.h2cUpgrade(true);
+        f.open();
+        f.feed(request, chunk);
+        return f;
+    }
+
     private static Fixture run(String request) {
         return run(request, Integer.MAX_VALUE);
     }
@@ -704,22 +716,30 @@ public class HttpProtocolHandlerHttp1Test {
     }
 
     @Test
-    public void testH2cUpgradeBodyless() {
+    public void testH2cUpgradeIsIgnoredUnlessEnabled() {
         Fixture f = run("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
+                + "Upgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAAP__\r\n\r\n");
+        assertFalse(f.wire(), f.wire().contains(" 101 "));
+        assertEquals(1, f.rec.completed);
+    }
+
+    @Test
+    public void testH2cUpgradeBodyless() {
+        Fixture f = runWithH2cUpgrade("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
                 + "Upgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAAP__\r\n\r\n");
         assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 101"));
     }
 
     @Test
     public void testH2cUpgradeThenBadPreface() {
-        Fixture f = run("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
+        Fixture f = runWithH2cUpgrade("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
                 + "Upgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAAP__\r\n\r\nXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX");
         assertTrue(f.endpoint.getCloseCount() > 0);
     }
 
     @Test
     public void testH2cUpgradeThenGoodPreface() {
-        Fixture f = run("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
+        Fixture f = runWithH2cUpgrade("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
                 + "Upgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAAP__\r\n\r\n"
                 + "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", 7);
         assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 101"));
@@ -729,6 +749,7 @@ public class HttpProtocolHandlerHttp1Test {
     @Test
     public void testH2cUpgradeIsIgnoredOverTls() {
         Fixture f = new Fixture();
+        f.listener.h2cUpgrade(true);
         f.endpoint.setSecure(true);
         f.open();
         f.feed("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"

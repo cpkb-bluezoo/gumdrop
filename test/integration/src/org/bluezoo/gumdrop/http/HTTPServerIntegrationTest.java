@@ -56,6 +56,7 @@ public class HTTPServerIntegrationTest extends AbstractServerIntegrationTest {
         HttpServer server = HttpServer.compose()
                 .listener(new Http2Listener()
                         .port(18080)
+                        .h2cUpgrade(true)
                         .addresses(InetAddress.getByName("::1")))
                 .server();
         return Collections.singletonList(server);
@@ -199,17 +200,10 @@ public class HTTPServerIntegrationTest extends AbstractServerIntegrationTest {
         
         HTTPClientHelper.HttpResponse response = HTTPClientHelper.sendRequest("::1", 18080, request);
         
-        // Server should either:
-        // 1. Accept upgrade with 101 Switching Protocols, OR
-        // 2. Ignore upgrade and return 404
-        assertTrue("HTTP/2 upgrade should return 101 or 404",
-                  response.statusCode == 101 || response.statusCode == 404);
-        
-        if (response.statusCode == 101) {
-            assertTrue("101 response should have Upgrade header", response.hasHeader("Upgrade"));
-            String upgrade = response.getHeader("Upgrade");
-            assertEquals("Upgrade header should be h2c", "h2c", upgrade);
-        }
+        // The listener enables the upgrade
+        assertEquals("HTTP/2 upgrade should be accepted", 101, response.statusCode);
+        assertTrue("101 response should have Upgrade header", response.hasHeader("Upgrade"));
+        assertEquals("Upgrade header should be h2c", "h2c", response.getHeader("Upgrade"));
     }
     
     @Test

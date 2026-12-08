@@ -2754,7 +2754,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
     @Override
     boolean upgradesToHttp2(Stream stream) {
         // "h2c" is HTTP/2 over cleartext; over TLS, HTTP/2 is chosen by ALPN
-        return state != State.HTTP2 && !isSecure() && stream.upgrade != null
+        return state != State.HTTP2 && server.getH2cUpgrade() && !isSecure()
+                && stream.upgrade != null
                 && stream.upgrade.contains("h2c") && stream.h2cSettings != null;
     }
 

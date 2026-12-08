@@ -165,6 +165,8 @@ public class Http2Listener extends TcpListener {
      */
     private boolean compressResponses = ContentEncoding.isContentCodingEnabled();
 
+    private boolean h2cUpgrade;
+
     public String getDescription() {
         return secure ? "https" : "http";
     }
@@ -565,6 +567,28 @@ public class Http2Listener extends TcpListener {
             return null;
         }
         return buildHstsPolicy().headerValue();
+    }
+
+    /**
+     * Sets whether a cleartext HTTP/1.1 request may switch the connection to
+     * HTTP/2 with {@code Upgrade: h2c} (RFC 7540 section 3.2). Off by
+     * default: RFC 9113 dropped the mechanism, and a proxy in front of the
+     * server that passes the upgrade on stops seeing the requests that
+     * follow it. Clients that start in HTTP/2 without upgrading are accepted
+     * whatever this says, and over TLS HTTP/2 is chosen by ALPN.
+     *
+     * @return this
+     */
+    public Http2Listener h2cUpgrade(boolean h2cUpgrade) {
+        this.h2cUpgrade = h2cUpgrade;
+        return this;
+    }
+
+    /**
+     * Returns whether the cleartext upgrade to HTTP/2 is accepted.
+     */
+    public boolean getH2cUpgrade() {
+        return h2cUpgrade;
     }
 
     /**

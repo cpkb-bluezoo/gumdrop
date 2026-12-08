@@ -98,6 +98,7 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
         HttpServer plaintext = HttpServer.compose()
                 .listener(new Http2Listener()
                         .port(HTTP_PORT)
+                        .h2cUpgrade(true)
                         .addresses(InetAddress.getByName(TEST_HOST)))
                 .streamHandler(new EchoHandlerFactory())
                 .server();
@@ -868,8 +869,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
         assertNotNull("Should have response body", body);
         assertTrue("Response should contain echoed content", body.contains(testContent));
         
-        // Verify we upgraded to HTTP/2 (if server supports it)
-        // Note: If server doesn't support h2c, this will still pass as HTTP/1.1
+        // The listener enables the upgrade, so the connection must have switched
+        assertEquals("Connection should have upgraded to h2c",
+                HttpVersion.HTTP_2_0, version);
     }
 
     /**

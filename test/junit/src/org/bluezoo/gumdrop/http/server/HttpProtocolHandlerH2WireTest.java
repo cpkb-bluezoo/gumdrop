@@ -1308,6 +1308,7 @@ public class HttpProtocolHandlerH2WireTest {
     @Test
     public void testH2cUpgradeThenFrames() {
         Conn c = new Conn();
+        c.listener.h2cUpgrade(true);
         c.endpoint.setSecure(false);
         c.handler = new HttpProtocolHandler(c.listener);
         c.handler.connected(c.endpoint);
@@ -1331,6 +1332,7 @@ public class HttpProtocolHandlerH2WireTest {
     private Conn cleartextUpgrade(String request) {
         Conn c = new Conn();
         c.endpoint.setSecure(false);
+        c.listener.h2cUpgrade(true);
         c.handler = new HttpProtocolHandler(c.listener);
         c.handler.connected(c.endpoint);
         c.send(request.getBytes(StandardCharsets.ISO_8859_1));

@@ -871,7 +871,11 @@ public void bodyContent(ByteBuffer data) {
 
 <p>
 For non-TLS connections, HTTP/2 can be negotiated via the HTTP/1.1 Upgrade
-mechanism. The client sends:
+mechanism. The server accepts it only on a listener with
+<code>h2cUpgrade(true)</code>. Leave it off behind a proxy that passes
+<code>Upgrade</code> on, since the proxy no longer sees the requests that
+follow. Clients that start in HTTP/2 without upgrading need no setting.
+The client sends:
 </p>
 
 <pre>
@@ -1037,6 +1041,8 @@ after this many requests on a persistent connection; 0 for unlimited (default 0)
 keep-alive frames; 0 to disable (default 0, RFC 9113 section 6.7)</li>
 <li><code>.traceMethodEnabled(boolean)</code> - enable the HTTP TRACE method (default false)</li>
 <li><code>.compressResponses(boolean)</code> - compress responses for clients that accept it</li>
+<li><code>.h2cUpgrade(boolean)</code> - accept the cleartext
+<a href="#upgrades">upgrade to HTTP/2</a> (default false)</li>
 <li><code>.altSvc(String)</code> - override the <code>Alt-Svc</code> header value</li>
 <li><code>.streamHandler(HttpStreamHandler)</code> - bind a handler for this listener alone</li>
 <li><code>.authenticationProvider(HttpAuthenticationProvider)</code> - custom HTTP authentication</li>
