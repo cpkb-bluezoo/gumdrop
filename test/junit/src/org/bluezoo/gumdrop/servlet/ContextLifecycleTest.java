@@ -330,6 +330,9 @@ public class ContextLifecycleTest {
         c.load();
         assertNotNull(c.defaultServletDef);
         assertTrue(c.servletDefs.containsKey("jsp"));
+        // nothing configured: sessions still expire
+        assertEquals(30, c.getSessionTimeout());
+        assertEquals(1800, c.getSessionManager().createSession().getMaxInactiveInterval());
     }
 
     @Test

@@ -365,7 +365,10 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
     Collection<ServletRequestAttributeListener> servletRequestAttributeListeners = new ConcurrentLinkedDeque<>();
 
     SessionManager sessionManager;
-    int sessionTimeout = -1;
+    /** Session timeout in minutes where the application gives none. */
+    private static final int DEFAULT_SESSION_TIMEOUT = 30;
+
+    int sessionTimeout = DEFAULT_SESSION_TIMEOUT;
     long sessionsLastInvalidated;
     /** Interval between timer-driven session expiry sweeps (issue #311). */
     private static final long SESSION_SWEEP_INTERVAL_MS = 1000;
@@ -644,7 +647,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         servlets.clear();
         distributable = false;
         initialized = false;
-        sessionTimeout = -1;
+        sessionTimeout = DEFAULT_SESSION_TIMEOUT;
 
         servletContextListeners.clear();
         servletContextAttributeListeners.clear();

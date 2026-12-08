@@ -929,7 +929,9 @@ omitted for security; the full trace is always logged server-side. Enable
 
 <ul>
 <li><code>jsp-config</code> - JSP property groups and taglib declarations</li>
-<li><code>session-config</code> - session timeout and tracking modes</li>
+<li><code>session-config</code> - session timeout and tracking modes. The
+timeout is in minutes and defaults to 30; zero or less means sessions do not
+expire</li>
 <li><code>multipart-config</code> - file upload configuration</li>
 <li><code>async-supported</code> - asynchronous processing enablement</li>
 </ul>
