@@ -43,10 +43,14 @@ import org.bluezoo.gumdrop.websocket.WebSocketServerMetrics;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -76,6 +80,9 @@ import java.util.logging.Logger;
  *         .server();
  * }</pre>
  *
+ * <p>An upgrade from a browser page of another origin is refused unless that
+ * origin is listed with {@link Builder#allowedOrigins}.
+ *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://tools.ietf.org/html/rfc6455">RFC 6455: The WebSocket Protocol</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc8441">RFC 8441: Bootstrapping WebSockets with HTTP/2</a>
@@ -93,11 +100,14 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
     private final SubprotocolSelector subprotocolSelector;
     private final List<WebSocketExtension> supportedExtensions;
     private final WebSocketServerMetrics wsMetrics;
+    private final Set<String> allowedOrigins;
 
     private WebSocketRequestHandler(ConnectionHandlerFactory connectionHandlerFactory,
                                     SubprotocolSelector subprotocolSelector,
                                     List<WebSocketExtension> supportedExtensions,
-                                    WebSocketServerMetrics wsMetrics) {
+                                    WebSocketServerMetrics wsMetrics,
+                                    Set<String> allowedOrigins) {
+        this.allowedOrigins = allowedOrigins;
         this.connectionHandlerFactory = connectionHandlerFactory;
         this.subprotocolSelector = subprotocolSelector;
         this.supportedExtensions = supportedExtensions;
@@ -182,6 +192,7 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
         private boolean deflateEnabled = true;
         private long maxMessageSize = -1L;
         private TelemetryConfig telemetryConfig;
+        private final Set<String> allowedOrigins = new HashSet<String>();
 
         private Builder() {
         }
@@ -196,6 +207,49 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
             }
             this.connectionHandlerFactory = connectionHandlerFactory;
             return this;
+        }
+
+        /**
+         * Names origins, besides the server's own, whose pages may open a
+         * WebSocket connection.
+         *
+         * <p>A browser sends the user's cookies and HTTP authentication with
+         * a WebSocket upgrade whichever page asked for it, and says which
+         * page that was only in {@code Origin}. An upgrade carrying an
+         * {@code Origin} is therefore refused with 403 unless its host and
+         * port are those the request was addressed to, or it is listed here.
+         * A request with no {@code Origin}, as clients other than browsers
+         * send, is not affected.
+         *
+         * <p>List an origin as a browser writes it, for example
+         * {@code "https://app.example.com"} or
+         * {@code "http://localhost:3000"}. Behind a proxy that replaces
+         * {@code Host}, list the origin of the public site. {@code "null"}
+         * accepts the opaque origin of sandboxed frames and local files.
+         * {@code "*"} accepts any origin, and is safe only where the
+         * connection grants nothing on the strength of what the browser
+         * sends by itself.
+         *
+         * @param origins the origins to accept
+         * @throws IllegalArgumentException if one is not an origin
+         */
+        public Builder allowedOrigins(String... origins) {
+            for (String origin : origins) {
+                if (!isOriginPattern(origin)) {
+                    throw new IllegalArgumentException("not an origin: " + origin);
+                }
+                allowedOrigins.add(origin.toLowerCase(Locale.ROOT));
+            }
+            return this;
+        }
+
+        private static boolean isOriginPattern(String origin) {
+            if ("*".equals(origin) || "null".equals(origin)) {
+                return true;
+            }
+            int separator = origin.indexOf("://");
+            return separator > 0 && separator + 3 < origin.length()
+                    && origin.indexOf('/', separator + 3) < 0;
         }
 
         /**
@@ -263,7 +317,8 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
                 factory = new LimitedConnectionHandlerFactory(factory, maxMessageSize);
             }
             return new WebSocketRequestHandler(
-                    factory, selector, extensions, wsMetrics);
+                    factory, selector, extensions, wsMetrics,
+                    new HashSet<String>(allowedOrigins));
         }
 
         /** Wraps what a factory returns so the connection gets a message size limit. */
@@ -293,6 +348,33 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
                 };
     }
 
+    /**
+     * Whether a page at {@code origin} may connect to this server as
+     * {@code host}. Schemes are not compared with the server's own: behind a
+     * proxy that terminates TLS the server does not know the public one.
+     */
+    private boolean originAllowed(String origin, String host) {
+        if (origin == null || allowedOrigins.contains("*")
+                || allowedOrigins.contains(origin.toLowerCase(Locale.ROOT))) {
+            return true;
+        }
+        int separator = origin.indexOf("://");
+        if (separator < 0 || host == null) {
+            return false;
+        }
+        String scheme = origin.substring(0, separator);
+        String defaultPort = "https".equalsIgnoreCase(scheme) ? ":443" : ":80";
+        return withoutPort(origin.substring(separator + 3), defaultPort)
+                .equalsIgnoreCase(withoutPort(host, defaultPort));
+    }
+
+    private static String withoutPort(String authority, String port) {
+        if (authority.endsWith(port)) {
+            return authority.substring(0, authority.length() - port.length());
+        }
+        return authority;
+    }
+
     // ── Internal HTTP upgrade machinery ──
 
     /**
@@ -315,6 +397,8 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
         private String key;
         private String version;
         private String extensions;
+        private String host;
+        private String origin;
         private final List<String> subprotocols = new ArrayList<String>();
 
         UpgradeHandler(HttpResponse response) {
@@ -355,6 +439,7 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
 
         @Override
         public void authority(ByteBuffer authority) {
+            host = text(authority);
             recorder.authority(authority);
         }
 
@@ -396,6 +481,13 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
                 upgrade = combine(upgrade, text);
             } else if ("connection".equalsIgnoreCase(name)) {
                 connection = combine(connection, text);
+            } else if ("host".equalsIgnoreCase(name)) {
+                if (host == null) {
+                    host = text;
+                }
+            } else if ("origin".equalsIgnoreCase(name)) {
+                // two fields make a value that matches no origin
+                origin = combine(origin, text);
             } else if ("sec-websocket-key".equalsIgnoreCase(name)) {
                 if (key == null) {
                     key = text;
@@ -436,6 +528,15 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
             if (!extendedConnect
                     && !WebSocketHandshake.isValidWebSocketUpgrade(upgrade, connection, key, version)) {
                 sendError(HttpStatus.BAD_REQUEST);
+                return;
+            }
+
+            if (!originAllowed(origin, host)) {
+                if (LOGGER.isLoggable(Level.FINE)) {
+                    LOGGER.fine(MessageFormat.format(
+                            L10N.getString("debug.origin_refused"), origin, host));
+                }
+                sendError(HttpStatus.FORBIDDEN);
                 return;
             }
 

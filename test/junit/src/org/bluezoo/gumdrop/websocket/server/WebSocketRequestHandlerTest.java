@@ -168,6 +168,95 @@ public class WebSocketRequestHandlerTest {
         assertFalse(state.recorder.isStarted());
     }
 
+    /** Opens an upgrade for a request to {@code host} from a page at {@code origins}. */
+    private void openFrom(WebSocketRequestHandler h, String hostField, String host,
+            String... origins) {
+        state = new StubState();
+        seenPath = null;
+        List<Header> headers = upgradeRequest();
+        if (host != null) {
+            HeaderFields.add(headers, hostField, host);
+        }
+        for (String origin : origins) {
+            HeaderFields.add(headers, "Origin", origin);
+        }
+        open(h, headers);
+    }
+
+    private void assertAccepted(String message) {
+        assertSame(message, appHandler, state.handler);
+    }
+
+    private void assertRefused(String message) {
+        assertEquals(message, "403", state.status());
+        assertNull(message, state.handler);
+        assertNull(message, seenPath);
+    }
+
+    @Test
+    public void sameOriginIsAccepted() {
+        WebSocketRequestHandler h = builder(appHandler).build();
+        openFrom(h, "Host", "example.test", "http://example.test");
+        assertAccepted("Host");
+        openFrom(h, ":authority", "example.test:8443", "https://Example.Test:8443");
+        assertAccepted(":authority with a port");
+        openFrom(h, "Host", "example.test:443", "https://example.test");
+        assertAccepted("default port written out");
+        openFrom(h, "Host", "[::1]:8080", "http://[::1]:8080");
+        assertAccepted("IPv6");
+    }
+
+    @Test
+    public void anotherOriginIsRefused() {
+        WebSocketRequestHandler h = builder(appHandler).build();
+        openFrom(h, "Host", "example.test", "https://evil.test");
+        assertRefused("another host");
+        openFrom(h, "Host", "example.test", "https://example.test:8443");
+        assertRefused("another port");
+        openFrom(h, "Host", "example.test", "https://example.test.evil.test");
+        assertRefused("longer host");
+        openFrom(h, "Host", "example.test", "null");
+        assertRefused("opaque origin");
+        openFrom(h, "Host", null, "https://example.test");
+        assertRefused("no Host to compare with");
+        openFrom(h, "Host", "example.test", "http://example.test", "https://evil.test");
+        assertRefused("two Origin fields");
+    }
+
+    @Test
+    public void listedOriginsAreAccepted() {
+        WebSocketRequestHandler h = builder(appHandler)
+                .allowedOrigins("https://app.test", "null").build();
+        openFrom(h, "Host", "example.test", "https://APP.test");
+        assertAccepted("listed");
+        openFrom(h, "Host", "example.test", "null");
+        assertAccepted("null listed");
+        openFrom(h, "Host", "example.test", "http://example.test");
+        assertAccepted("same origin still accepted");
+        openFrom(h, "Host", "example.test", "http://app.test");
+        assertRefused("another scheme from the one listed");
+    }
+
+    @Test
+    public void asteriskAcceptsAnyOrigin() {
+        WebSocketRequestHandler h = builder(appHandler).allowedOrigins("*").build();
+        openFrom(h, "Host", "example.test", "https://evil.test");
+        assertAccepted("any");
+    }
+
+    @Test
+    public void somethingThatIsNotAnOriginCannotBeListed() {
+        String[] wrong = {"app.test", "https://app.test/", "https://app.test/page", ""};
+        for (String origin : wrong) {
+            try {
+                builder(appHandler).allowedOrigins(origin);
+                fail(origin);
+            } catch (IllegalArgumentException e) {
+                assertTrue(e.getMessage().contains(origin));
+            }
+        }
+    }
+
     @Test
     public void invalidUpgradeGets400() {
         List<Header> h = upgradeRequest();

@@ -51,6 +51,7 @@ either role or both.
 <li><a href="#overview">Overview</a></li>
 <li><a href="#service">WebSocket service</a></li>
 <li><a href="#handler">Event handler API</a></li>
+<li><a href="#origins">Allowed origins</a></li>
 <li><a href="#subprotocols">Subprotocol negotiation</a></li>
 <li><a href="#extensions">Extensions and permessage-deflate</a></li>
 <li><a href="#max-message-size">Maximum message size</a></li>
@@ -238,6 +239,30 @@ Standard close codes are defined in <code>WebSocketConnection.CloseCodes</code>:
 <li><code>1010</code> &ndash; Missing extension</li>
 <li><code>1011</code> &ndash; Internal server error</li>
 </ul>
+
+<h3 id="origins">Allowed origins</h3>
+
+<p>
+A browser sends the user's cookies and HTTP authentication with a WebSocket
+upgrade whichever page asked for it. <code>WebSocketRequestHandler</code>
+therefore refuses, with 403, an upgrade whose <code>Origin</code> names a
+host and port other than those the request was addressed to. Clients other
+than browsers send no <code>Origin</code> and are not affected.
+</p>
+
+<p>
+List other origins whose pages may connect. Behind a proxy that replaces
+<code>Host</code>, list the origin of the public site.
+<code>allowedOrigins("*")</code> accepts any origin; use it only where the
+connection grants nothing on the strength of what the browser sends by
+itself.
+</p>
+
+<pre><code>WebSocketRequestHandler.builder()
+        .onConnect(factory)
+        .allowedOrigins("https://app.example.com", "http://localhost:3000")
+        .build();
+</code></pre>
 
 <h3 id="subprotocols">Subprotocol negotiation</h3>
 
