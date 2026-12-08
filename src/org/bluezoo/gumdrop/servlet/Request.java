@@ -1162,11 +1162,12 @@ class Request implements HttpServletRequest {
      * keeping what it arrived with in the {@code jakarta.servlet.async}
      * attributes (Servlet spec section 9.7.2).
      *
+     * @param targetContext the application dispatched to
      * @param requestURI the request URI of the target
      * @param target the mapping of the target
      * @param query the query string given with the target, or null
      */
-    void asyncDispatched(String requestURI, ServletMatch target, String query) {
+    void asyncDispatched(Context targetContext, String requestURI, ServletMatch target, String query) {
         if (attributes.get(AsyncContext.ASYNC_REQUEST_URI) == null) {
             attributes.put(AsyncContext.ASYNC_REQUEST_URI, getRequestURI());
             attributes.put(AsyncContext.ASYNC_CONTEXT_PATH, getContextPath());
@@ -1174,6 +1175,17 @@ class Request implements HttpServletRequest {
             attributes.put(AsyncContext.ASYNC_PATH_INFO, getPathInfo());
             attributes.put(AsyncContext.ASYNC_QUERY_STRING, getQueryString());
             attributes.put(AsyncContext.ASYNC_MAPPING, getHttpServletMapping());
+        }
+        if (targetContext != context) {
+            // Sessions belong to their application: only keep the id if
+            // the target has a session of its own under it
+            if (sessionId != null
+                    && targetContext.getSessionManager().getSession(sessionId) == null) {
+                sessionId = null;
+                sessionType = null;
+            }
+            context = targetContext;
+            contextPath = targetContext.contextPath;
         }
         dispatchedURI = requestURI;
         match = target;

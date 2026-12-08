@@ -68,9 +68,12 @@ public class RequestHandler implements Runnable {
                     response.sendError(404, message);
                 }
             } else {
+                // An asynchronous dispatch may move the request to another
+                // application before the listeners of this one are done
+                Context initial = request.context;
                 notifyRequestInitialized(request);
                 dispatcher.handleRequest(request, response);
-                notifyRequestDestroyed(request);
+                notifyRequestDestroyed(initial, request);
 
                 // Replicate session if necessary
                 if (request.sessionId != null && dispatcher.context != null) {
@@ -119,10 +122,10 @@ public class RequestHandler implements Runnable {
         }
     }
 
-    void notifyRequestDestroyed(Request request) {
+    void notifyRequestDestroyed(Context context, Request request) {
         try {
-            ServletRequestEvent event = new ServletRequestEvent(request.context, request);
-            for (ServletRequestListener l : request.context.servletRequestListeners) {
+            ServletRequestEvent event = new ServletRequestEvent(context, request);
+            for (ServletRequestListener l : context.servletRequestListeners) {
                 l.requestDestroyed(event);
             }
         } catch (Exception e) {

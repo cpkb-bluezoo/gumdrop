@@ -433,6 +433,11 @@ public class ServletEndToEndTest {
                 ac.dispatch("/echo/async");
                 return;
             }
+            if ("across".equals(mode)) {
+                req.getSession(true).setAttribute("owner", "app");
+                ac.dispatch(getServletContext().getContext("/other"), "/target");
+                return;
+            }
             if ("to".equals(mode)) {
                 ac.dispatch(req.getParameter("to"));
                 return;
@@ -448,6 +453,25 @@ public class ServletEndToEndTest {
             }
             ac.getResponse().getWriter().print("async=" + req.isAsyncStarted());
             ac.complete();
+        }
+    }
+
+    /** Reports what it can see after a dispatch from another application. */
+    public static class ForeignServlet extends HttpServlet {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            boolean inherited = req.getSession(false) != null;
+            HttpSession session = req.getSession(true);
+            boolean kept = req.getSession(false) == session;
+            boolean loader = Thread.currentThread().getContextClassLoader()
+                    == getServletContext().getClassLoader();
+            resp.getWriter().print(req.getContextPath()
+                    + "|" + req.getServletContext().getContextPath()
+                    + "|" + req.getRequestURI()
+                    + "|" + req.getAttribute(AsyncContext.ASYNC_CONTEXT_PATH)
+                    + "|inherited=" + inherited + "|kept=" + kept + "|loader=" + loader);
         }
     }
 
@@ -1227,6 +1251,28 @@ public class ServletEndToEndTest {
         assertTrue(unmapped.done.await(10, TimeUnit.SECONDS));
         assertFalse(unmapped.text(), "blocked".equals(unmapped.text()));
         assertEquals(200, unmapped.status);
+    }
+
+    /** A dispatch to another application leaves the first one behind. */
+    @Test
+    public void testAsyncDispatchToAnotherContext() throws Exception {
+        java.nio.file.Path otherRoot = tmp.newFolder("other");
+        MemoryFolder.write(otherRoot, "WEB-INF/web.xml",
+                ("<web-app xmlns=\"https://jakarta.ee/xml/ns/jakartaee\" version=\"6.1\">"
+                        + "<servlet><servlet-name>f</servlet-name><servlet-class>"
+                        + ForeignServlet.class.getName() + "</servlet-class></servlet>"
+                        + "<servlet-mapping><servlet-name>f</servlet-name>"
+                        + "<url-pattern>/target</url-pattern></servlet-mapping></web-app>")
+                        .getBytes(StandardCharsets.UTF_8));
+        Container shared = SharedContainer.get();
+        Context other = new Context(shared, "/other", otherRoot);
+        shared.addContext(other);
+        other.load();
+        other.init();
+        Result r = send("GET", "/app/async?mode=across");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertEquals("/other|/other|/other/target|/app|inherited=false|kept=true|loader=true",
+                r.text());
     }
 
     @Test

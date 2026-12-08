@@ -157,6 +157,7 @@ class AsyncContextImpl implements AsyncContext {
         container.getWorkerThreadPool().submit(new Runnable() {
             @Override
             public void run() {
+                ClassLoader loader = Thread.currentThread().getContextClassLoader();
                 try {
                     // Notify listeners of start
                     notifyListeners(new AsyncEvent(AsyncContextImpl.this, request, response), true);
@@ -168,14 +169,12 @@ class AsyncContextImpl implements AsyncContext {
                         : ctx.getDispatcherForPath(path, null);
                     
                     if (dispatcher != null) {
-                        // The paths of another context mean nothing in
-                        // this one, so the request is then left as it is
-                        if (ctx == request.context) {
-                            request.asyncDispatched(
-                                    parsePath ? requestURI(ctx, path) : sourceURI,
-                                    dispatcher.match,
-                                    parsePath ? dispatcher.queryString : sourceQuery);
-                        }
+                        Thread.currentThread().setContextClassLoader(ctx.getContextClassLoader());
+                        request.asyncDispatched(ctx,
+                                parsePath ? requestURI(ctx, path) : sourceURI,
+                                dispatcher.match,
+                                parsePath ? dispatcher.queryString : sourceQuery);
+                        response.context = ctx;
                         dispatcher.handleAsyncDispatch(request, response);
                     }
                     
@@ -191,6 +190,8 @@ class AsyncContextImpl implements AsyncContext {
                     } catch (Exception ex) {
                         events().error("async.error_listener").thrown(ex).emit();
                     }
+                } finally {
+                    Thread.currentThread().setContextClassLoader(loader);
                 }
             }
         });
