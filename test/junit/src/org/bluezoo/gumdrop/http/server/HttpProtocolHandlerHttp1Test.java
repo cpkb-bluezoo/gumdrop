@@ -501,6 +501,68 @@ public class HttpProtocolHandlerHttp1Test {
         }
     }
 
+    /** RFC 9110 section 5.6.1: empty list elements are ignored. */
+    @Test
+    public void testEmptyElementsInTransferEncodingAreIgnored() {
+        String[] values = { "chunked,", ", chunked" };
+        for (String value : values) {
+            Fixture f = run("POST /c HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: " + value
+                    + "\r\n\r\n3\r\nabc\r\n0\r\n\r\n");
+            assertTrue(value + ": " + f.wire(), f.wire().startsWith("HTTP/1.1 200"));
+        }
+    }
+
+    /** What is sent in response to a request whose application sets Transfer-Encoding. */
+    private static String respondingWithCoding(String request, final String coding) {
+        Fixture f = new Fixture();
+        f.rec.hook = new HeadersHook() {
+            @Override
+            public void run(HttpResponse state, List<Header> headers) {
+                state.status(200);
+                state.header("Transfer-Encoding", coding);
+                state.endHeaders();
+                state.bodyContent(ByteBuffer.wrap(new byte[] {'o', 'k'}));
+                state.endMessage();
+            }
+        };
+        f.open();
+        f.feed(request, Integer.MAX_VALUE);
+        return f.wire();
+    }
+
+    /**
+     * Framing belongs to the server: a Transfer-Encoding set by the
+     * application must not leave the header and the body disagreeing.
+     */
+    @Test
+    public void testApplicationTransferEncodingIsReplaced() {
+        for (String coding : new String[] { "chunked", "gzip" }) {
+            String wire = respondingWithCoding("GET /x HTTP/1.1\r\nHost: h\r\n\r\n", coding);
+            assertTrue(wire, wire.contains("Transfer-Encoding: chunked\r\n"));
+            assertFalse(wire, wire.contains("gzip"));
+            assertTrue(wire, wire.endsWith("\r\n\r\n2\r\nok\r\n0\r\n\r\n"));
+        }
+    }
+
+    /** RFC 9112 section 6.1: never to an HTTP/1.0 client. */
+    @Test
+    public void testNoTransferEncodingToHttp10() {
+        String wire = respondingWithCoding("GET /x HTTP/1.0\r\n\r\n", "chunked");
+        assertFalse(wire, wire.contains("Transfer-Encoding"));
+        assertTrue(wire, wire.endsWith("\r\n\r\nok"));
+    }
+
+    /** RFC 9112 section 6.1: none in a successful response to CONNECT. */
+    @Test
+    public void testNoTransferEncodingInResponseToConnect() {
+        Fixture f = new Fixture();
+        f.rec.withLength = false;
+        f.open();
+        f.feed("CONNECT a.test:443 HTTP/1.1\r\nHost: a.test:443\r\n\r\n", Integer.MAX_VALUE);
+        assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 200"));
+        assertFalse(f.wire(), f.wire().contains("Transfer-Encoding"));
+    }
+
     @Test
     public void testInvalidHostIs400() {
         Fixture f = run("GET /x HTTP/1.1\r\nHost: a b\r\n\r\n");

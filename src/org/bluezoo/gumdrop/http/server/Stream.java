@@ -1363,8 +1363,10 @@ class Stream implements HttpResponse {
         boolean hasXFrameOptions = false;
         boolean hasXContentTypeOptions = false;
         boolean hasContentLength = false;
-        boolean hasTransferEncoding = false;
         boolean hasContentEncoding = false;
+        // Framing is the server's: a Transfer-Encoding from the application
+        // would not describe what is written
+        HeaderFields.removeAll(headers, "Transfer-Encoding");
         for (Header existing : headers) {
             String existingName = existing.getName();
             if ("x-frame-options".equalsIgnoreCase(existingName)) {
@@ -1373,8 +1375,6 @@ class Stream implements HttpResponse {
                 hasXContentTypeOptions = true;
             } else if ("content-length".equalsIgnoreCase(existingName)) {
                 hasContentLength = true;
-            } else if ("transfer-encoding".equalsIgnoreCase(existingName)) {
-                hasTransferEncoding = true;
             } else if ("content-encoding".equalsIgnoreCase(existingName)) {
                 hasContentEncoding = true;
             }
@@ -1422,7 +1422,7 @@ class Stream implements HttpResponse {
         }
 
         if (shouldCompressResponse(statusCode, endStream, hasContentLength,
-                hasTransferEncoding, hasContentEncoding)) {
+                hasContentEncoding)) {
             String acceptEncoding = this.headers != null
                     ? HeaderFields.getCombinedValue(this.headers, "Accept-Encoding") : null;
             ContentEncoding.Coding coding =
@@ -1440,8 +1440,9 @@ class Stream implements HttpResponse {
         if (connection.getVersion() == HttpVersion.HTTP_1_1
                 && statusCode >= 200 && statusCode != 204 && statusCode != 304
                 && !"HEAD".equals(method)
-                && !hasContentLength
-                && !hasTransferEncoding) {
+                // RFC 9112 section 6.1: a tunnel has no framing
+                && !("CONNECT".equals(method) && statusCode < 300)
+                && !hasContentLength) {
             if (endStream) {
                 // The response ends with its headers: there is no body and
                 // so no last-chunk will ever follow. Chunked framing here
@@ -1668,15 +1669,15 @@ class Stream implements HttpResponse {
     }
 
     private boolean shouldCompressResponse(int statusCode, boolean endStream,
-            boolean hasContentLength, boolean hasTransferEncoding,
-            boolean hasContentEncoding) {
+            boolean hasContentLength, boolean hasContentEncoding) {
         if (responseContentEncoder != null || endStream) {
             return false;
         }
-        if (hasContentEncoding || hasTransferEncoding || hasContentLength) {
+        if (hasContentEncoding || hasContentLength) {
             return false;
         }
-        if ("HEAD".equals(method) || statusCode == 204 || statusCode == 304) {
+        if ("HEAD".equals(method) || "CONNECT".equals(method)
+                || statusCode == 204 || statusCode == 304) {
             return false;
         }
         if (statusCode < 200 || statusCode >= 300) {

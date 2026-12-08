@@ -355,11 +355,15 @@ public final class HttpUtils {
             if (end < 0) {
                 end = len;
             }
-            lastToken = value.substring(start, end).trim();
-            tokenCount++;
+            String token = value.substring(start, end).trim();
+            // RFC 9110 section 5.6.1: empty list elements are ignored
+            if (!token.isEmpty()) {
+                lastToken = token;
+                tokenCount++;
+            }
             start = end + 1;
         }
-        return tokenCount == 1 && lastToken != null && "chunked".equalsIgnoreCase(lastToken);
+        return tokenCount == 1 && "chunked".equalsIgnoreCase(lastToken);
     }
 
     /**

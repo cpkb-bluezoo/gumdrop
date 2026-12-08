@@ -55,6 +55,7 @@ import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.http.Header;
 import org.bluezoo.gumdrop.http.ContentEncoding;
 import org.bluezoo.gumdrop.http.HttpStatus;
+import org.bluezoo.gumdrop.http.HttpUtils;
 import org.bluezoo.gumdrop.http.HttpVersion;
 import org.bluezoo.gumdrop.http.h2.H2FlowControl;
 import org.bluezoo.gumdrop.http.h2.H2FrameHandler;
@@ -1270,6 +1271,11 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         sb.append(request.getPath());
         sb.append(" HTTP/1.1\r\n");
 
+        // RFC 9112 section 6.2: no Content-Length with Transfer-Encoding
+        if (HeaderFields.containsName(request.getHeaders(), "Transfer-Encoding")) {
+            HeaderFields.removeAll(request.getHeaders(), "Content-Length");
+        }
+
         // RFC 9110 section 7.2: Host header
         String hostHeader = formatHost();
         if ((secure && port != 443) || (!secure && port != 80)) {
@@ -1603,6 +1609,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
 
         /** Set once the header section has ended: further fields are trailers. */
         private boolean headersDone;
+        private HttpVersion responseVersion;
         /** The response is a 1xx interim response, which is not delivered. */
         private boolean interim;
         /** Body content has been given to the handler (so its end must be too). */
@@ -1646,7 +1653,10 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         @Override public void scheme(ByteBuffer scheme) { }
         @Override public void authority(ByteBuffer authority) { h1Events.authority(authority); }
         @Override public void protocol(ByteBuffer protocol) { }
-        @Override public void version(HttpVersion version) { h1Events.version(version); }
+        @Override public void version(HttpVersion version) {
+            responseVersion = version;
+            h1Events.version(version);
+        }
 
         @Override
         public void status(int code) {
@@ -1680,6 +1690,16 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         public void endHeaders() {
             headersDone = true;
             HttpStatus status = responseStatus;
+
+            // RFC 9112 section 6.1: only chunked is decoded here, and in an
+            // HTTP/1.0 message Transfer-Encoding means the framing is wrong
+            String coding = HeaderFields.getCombinedValue(responseHeaders, "Transfer-Encoding");
+            if (coding != null && (responseVersion == HttpVersion.HTTP_1_0
+                    || !HttpUtils.isChunkedTransferEncoding(coding))) {
+                reportParseError(HttpError.UNSUPPORTED_TRANSFER_CODING,
+                        "unsupported transfer coding in response");
+                return;
+            }
 
             // RFC 9110 section 15.2.2: 101 Switching Protocols
             if (status == HttpStatus.SWITCHING_PROTOCOLS) {

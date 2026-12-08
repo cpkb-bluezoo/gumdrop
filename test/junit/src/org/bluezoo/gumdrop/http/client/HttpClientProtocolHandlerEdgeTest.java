@@ -311,6 +311,51 @@ public class HttpClientProtocolHandlerEdgeTest {
         };
     }
 
+    // ── transfer codings (RFC 9112 section 6) ──
+
+    /** Only chunked is decoded, so anything else must not reach the caller. */
+    @Test
+    public void responseWithUnsupportedTransferCodingFails() {
+        String[] responses = {
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\nabc",
+            "HTTP/1.0 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n"
+        };
+        for (String response : responses) {
+            newHandler(false);
+            Recorder r = get();
+            feed(response);
+            assertEquals(response, 1, r.failures.size());
+            assertEquals(response, 0, r.body.size());
+            assertEquals(response, 0, r.okCalls);
+        }
+    }
+
+    @Test
+    public void applicationTransferEncodingIsNotSent() {
+        Recorder r = new Recorder();
+        HttpRequest request = handler.post("/p", r);
+        request.header("Transfer-Encoding", "gzip");
+        request.header("Content-Length", "2");
+        request.bodyContent(ByteBuffer.wrap(new byte[] {'o', 'k'}));
+        request.endMessage();
+        assertFalse(sent(), sent().contains("Transfer-Encoding"));
+        assertTrue(sent(), sent().endsWith("\r\n\r\nok"));
+    }
+
+    /** RFC 9112 section 6.2: never Content-Length with Transfer-Encoding. */
+    @Test
+    public void chunkedRequestIsSentWithoutContentLength() {
+        Recorder r = new Recorder();
+        HttpRequest request = handler.post("/p", r);
+        request.header("Content-Length", "2");
+        request.header("Transfer-Encoding", "chunked");
+        request.bodyContent(ByteBuffer.wrap(new byte[] {'o', 'k'}));
+        request.endMessage();
+        assertFalse(sent(), sent().contains("Content-Length"));
+        assertTrue(sent(), sent().endsWith("\r\n\r\n2\r\nok\r\n0\r\n\r\n"));
+    }
+
     // ── connections without a connection handler ──
 
     @Test

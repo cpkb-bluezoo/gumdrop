@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.http.client;
 
 import org.bluezoo.gumdrop.http.HeaderFields;
+import org.bluezoo.gumdrop.http.HttpUtils;
 import java.util.List;
 import java.util.ArrayList;
 import org.bluezoo.gumdrop.http.Header;
@@ -309,6 +310,12 @@ class HttpStream implements HttpRequest {
             // the header section is sent, or the body has begun, so this is
             // a trailer field (RFC 9110 section 6.5)
             addTrailer(name, value);
+            return;
+        }
+        if ("Transfer-Encoding".equalsIgnoreCase(name)
+                && !HttpUtils.isChunkedTransferEncoding(value)) {
+            // chunked asks for a chunked body; nothing here applies any
+            // other coding, so it must not be claimed (RFC 9112 section 6)
             return;
         }
         HeaderFields.add(headers, name, value);
