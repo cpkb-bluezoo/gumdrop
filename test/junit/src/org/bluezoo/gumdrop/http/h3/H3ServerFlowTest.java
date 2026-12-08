@@ -852,6 +852,24 @@ public class H3ServerFlowTest {
     }
 
     @Test
+    public void testWebSocketFrameSplitAcrossDataFrames() throws Exception {
+        Fixture f = new Fixture();
+        H3Stream stream = f.open();
+        feed(stream, headersFrame(":method", "CONNECT", ":protocol", "websocket",
+                ":scheme", "https", ":path", "/ws", ":authority", "x"));
+        byte[] frame = new byte[] {(byte) 0x81, (byte) 0x82, 1, 2, 3, 4,
+                (byte) ('h' ^ 1), (byte) ('i' ^ 2)};
+        // one piece arrives before the upgrade is accepted
+        feed(stream, dataFrame(java.util.Arrays.copyOfRange(frame, 0, 3)));
+        RecordingWebSocketEventHandler ws = new RecordingWebSocketEventHandler();
+        stream.upgradeToWebSocket(null, ws);
+        feed(stream, dataFrame(java.util.Arrays.copyOfRange(frame, 3, 7)));
+        feed(stream, dataFrame(java.util.Arrays.copyOfRange(frame, 7, 8)));
+        assertEquals(1, ws.texts.size());
+        assertEquals("hi", ws.texts.get(0));
+    }
+
+    @Test
     public void testDataAheadOfAnUnansweredUpgradeIsBounded() throws Exception {
         Fixture f = new Fixture();
         H3Stream stream = f.open();

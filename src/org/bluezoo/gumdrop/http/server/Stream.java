@@ -1925,15 +1925,6 @@ class Stream implements HttpResponse {
     }
 
     private void processWebSocketInput(ByteBuffer buf) {
-        // Unlike the general body path below, WebSocket frames are
-        // push-parsed the same way as H2Parser: processIncomingData()
-        // consumes as many complete frames as the buffer holds and
-        // leaves the position at the start of any incomplete trailing
-        // frame (WebSocketFrame.parse() rewinds on insufficient data).
-        // That leftover MUST NOT be force-consumed here — it needs to
-        // survive to the next receiveRequestBody() call the same way
-        // an incomplete H2 frame or line-lexer token does, relying on
-        // the transport to compact and preserve it across reads.
         try {
             webSocketAdapter.processIncomingData(buf);
         } catch (IOException e) {

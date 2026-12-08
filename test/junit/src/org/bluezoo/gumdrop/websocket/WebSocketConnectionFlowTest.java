@@ -413,8 +413,35 @@ public class WebSocketConnectionFlowTest {
         full.get(bytes);
         c.processIncomingData(ByteBuffer.wrap(bytes, 0, 3));
         assertFalse(c.events.contains("text:split"));
-        c.processIncomingData(ByteBuffer.wrap(bytes));
+        c.processIncomingData(ByteBuffer.wrap(bytes, 3, bytes.length - 3));
         assertTrue(c.events.contains("text:split"));
+    }
+
+    /**
+     * A carrier such as an HTTP/2 DATA frame does not keep what is left in
+     * its buffer, so a frame may arrive in pieces that are each seen once.
+     */
+    @Test
+    public void frameSplitAcrossSeparateBuffersIsDelivered() throws Exception {
+        Conn c = open();
+        byte[] payload = new byte[300];
+        java.util.Arrays.fill(payload, (byte) 'a');
+        java.io.ByteArrayOutputStream wire = new java.io.ByteArrayOutputStream();
+        for (int i = 0; i < 3; i++) {
+            ByteBuffer frame = clientFrame(1, payload);
+            wire.write(frame.array(), frame.position(), frame.remaining());
+        }
+        byte[] bytes = wire.toByteArray();
+        for (int step : new int[] { 1, 7, 400 }) {
+            c.events.clear();
+            for (int i = 0; i < bytes.length; i += step) {
+                int n = Math.min(step, bytes.length - i);
+                c.processIncomingData(ByteBuffer.wrap(java.util.Arrays.copyOfRange(bytes, i, i + n)));
+            }
+            String text = "text:" + new String(payload, StandardCharsets.UTF_8);
+            assertEquals("pieces of " + step, 3,
+                    java.util.Collections.frequency(c.events, text));
+        }
     }
 
     @Test

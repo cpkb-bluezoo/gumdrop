@@ -134,6 +134,8 @@ public abstract class WebSocketConnection {
 
     // RFC 6455 §7.4.1 — configurable maximum assembled message size (0 = unlimited)
     private long maxMessageSize = DEFAULT_MAX_MESSAGE_SIZE;
+    /** The start of a frame that is not yet complete, ready for more. */
+    private ByteBuffer partialFrame;
     
     // Telemetry support
     private static final ResourceBundle L10N = ResourceBundle.getBundle(
@@ -512,13 +514,23 @@ public abstract class WebSocketConnection {
     /**
      * RFC 6455 §5 — processes incoming WebSocket frame data from the transport.
      *
+     * <p>The buffer is always consumed. The start of a frame that is not yet
+     * complete is kept here for the next call, because not every carrier can
+     * keep it: the payload of an HTTP/2 or HTTP/3 DATA frame is seen once.
+     *
      * @param buffer the buffer containing frame data
      * @throws IOException if an I/O error occurs
      */
     public final void processIncomingData(ByteBuffer buffer) throws IOException {
+        ByteBuffer input = buffer;
+        if (partialFrame != null) {
+            append(buffer);
+            input = partialFrame.duplicate();
+            input.flip();
+        }
         try {
-            while (buffer.hasRemaining()) {
-                WebSocketFrame frame = WebSocketFrame.parse(buffer,
+            while (input.hasRemaining()) {
+                WebSocketFrame frame = WebSocketFrame.parse(input,
                         maxPayloadLengthForNextFrame());
                 if (frame == null) {
                     break; // Insufficient data for complete frame
@@ -539,12 +551,41 @@ public abstract class WebSocketConnection {
             close(CloseCodes.MESSAGE_TOO_BIG,
                     "Message exceeds maximum size of " + maxMessageSize + " bytes");
             error(e);
+            input.position(input.limit());
         } catch (WebSocketProtocolException e) {
             JulWarnings.warn(LOGGER, "WebSocket protocol error", e);
             recordTelemetryError(e);
             close(CloseCodes.PROTOCOL_ERROR, "Protocol error");
             error(e);
+            // the framing is lost, so nothing more can be read
+            input.position(input.limit());
         }
+        keepIncomplete(buffer, input);
+    }
+
+    // Adds to the incomplete frame, growing by doubling so that a large
+    // frame arriving in small pieces is not copied over and over
+    private void append(ByteBuffer buffer) {
+        if (buffer.remaining() > partialFrame.remaining()) {
+            int needed = partialFrame.position() + buffer.remaining();
+            ByteBuffer larger = ByteBuffer.allocate(Math.max(needed, 2 * partialFrame.capacity()));
+            partialFrame.flip();
+            larger.put(partialFrame);
+            partialFrame = larger;
+        }
+        partialFrame.put(buffer);
+    }
+
+    // After parsing: remembers what is left of the input
+    private void keepIncomplete(ByteBuffer buffer, ByteBuffer input) {
+        if (!input.hasRemaining()) {
+            partialFrame = null;
+        } else if (partialFrame == null || input.position() > 0) {
+            // a new array: delivered frames may still refer to the old one
+            partialFrame = ByteBuffer.allocate(input.remaining());
+            partialFrame.put(input);
+        }
+        buffer.position(buffer.limit());
     }
 
     /**
