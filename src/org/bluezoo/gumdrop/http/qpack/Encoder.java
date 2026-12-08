@@ -23,7 +23,9 @@ package org.bluezoo.gumdrop.http.qpack;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,17 +70,23 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
     private long knownReceivedCount;
 
     /**
-     * Per-outstanding (not yet acknowledged/cancelled) stream: the
-     * Required Insert Count it was encoded with, and the absolute
-     * indices it references, so {@link #sectionAcknowledgment}/
-     * {@link #streamCancellation} can release the right table refs.
-     * A stream is registered whenever {@code Base > 0} (the peer
-     * decoder will Section-Acknowledge it, RFC 9204 section 4.5.1 /
-     * {@link Decoder#decode}), not only when dynamic-table refs are
-     * held -- otherwise a valid ack for a static/literal-only section
-     * would be mistaken for {@code QPACK_DECODER_STREAM_ERROR}.
+     * The most field sections awaiting acknowledgment at once. A peer that
+     * stops acknowledging would otherwise make the record of them grow with
+     * every message; while it is full the dynamic table is not referenced.
      */
-    private final Map<Long, OutstandingSection> outstanding = new HashMap<Long, OutstandingSection>();
+    private static final int MAX_OUTSTANDING_SECTIONS = 1000;
+
+    /**
+     * Sections referencing the dynamic table that are not yet acknowledged
+     * or cancelled, by stream and in the order sent: a stream may have
+     * several, such as a header section and a trailer section, and they are
+     * acknowledged in turn (RFC 9204 section 4.4.1). Each records the
+     * Required Insert Count it was encoded with and the entries it
+     * references, which stay in the table until then.
+     */
+    private final Map<Long, Deque<OutstandingSection>> outstanding =
+            new HashMap<Long, Deque<OutstandingSection>>();
+    private int outstandingSections;
 
     /**
      * Owns the incremental parse state for this connection's one
@@ -160,7 +168,9 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
      */
     public void encode(ByteBuffer fieldSection, ByteBuffer encoderInstructions,
             long streamId, List<Header> fields) {
-        long base = knownReceivedCount; // non-blocking policy: Base = RIC = KRC
+        // non-blocking policy: Base = Known Received Count. A base of 0
+        // makes no entry referenceable.
+        long base = outstandingSections < MAX_OUTSTANDING_SECTIONS ? knownReceivedCount : 0;
         ByteBuffer fieldLines = ByteBuffer.allocate(estimateFieldLinesCapacity(fields));
         List<Long> referenced = new ArrayList<Long>();
         // One more than the largest absolute index referenced, 0 if none.
@@ -222,6 +232,8 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
             } else if (dynamicNameMatch != null && !dynamicNameMatch.fullMatch) {
                 // RFC 9204 section 4.5.4: Literal Field Line with Name
                 // Reference, N=0, T=0 (dynamic)
+                table.addRef(dynamicNameMatch.absoluteIndex);
+                referenced.add(dynamicNameMatch.absoluteIndex);
                 requiredInsertCount = Math.max(requiredInsertCount, dynamicNameMatch.absoluteIndex + 1);
                 PrefixedInteger.encode(fieldLines, 0x40, base - 1 - dynamicNameMatch.absoluteIndex, 4);
                 QpackStrings.write(fieldLines, valueBytes(value), 7, 0x00);
@@ -246,7 +258,13 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
         // Decoder sends Section Acknowledgment iff the Required Insert
         // Count is above 0, and the Known Received Count then rises to it.
         if (requiredInsertCount > 0) {
-            outstanding.put(streamId, new OutstandingSection(requiredInsertCount, referenced));
+            Deque<OutstandingSection> sections = outstanding.get(streamId);
+            if (sections == null) {
+                sections = new ArrayDeque<OutstandingSection>(2);
+                outstanding.put(streamId, sections);
+            }
+            sections.add(new OutstandingSection(requiredInsertCount, referenced));
+            outstandingSections++;
         }
     }
 
@@ -287,15 +305,17 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
      */
     @Override
     public void sectionAcknowledgment(long streamId) {
-        OutstandingSection section = outstanding.remove(streamId);
-        if (section == null) {
+        Deque<OutstandingSection> sections = outstanding.get(streamId);
+        if (sections == null) {
             lastInstructionError = "QPACK Section Acknowledgment for unknown or already-acknowledged stream: "
                     + streamId;
             return;
         }
-        for (long absoluteIndex : section.referencedIndices) {
-            table.releaseRef(absoluteIndex);
+        OutstandingSection section = sections.remove();
+        if (sections.isEmpty()) {
+            outstanding.remove(streamId);
         }
+        release(section);
         knownReceivedCount = Math.max(knownReceivedCount, section.requiredInsertCount);
     }
 
@@ -305,12 +325,19 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
      */
     @Override
     public void streamCancellation(long streamId) {
-        OutstandingSection section = outstanding.remove(streamId);
-        if (section != null) {
-            for (long absoluteIndex : section.referencedIndices) {
-                table.releaseRef(absoluteIndex);
+        Deque<OutstandingSection> sections = outstanding.remove(streamId);
+        if (sections != null) {
+            for (OutstandingSection section : sections) {
+                release(section);
             }
         }
+    }
+
+    private void release(OutstandingSection section) {
+        for (long absoluteIndex : section.referencedIndices) {
+            table.releaseRef(absoluteIndex);
+        }
+        outstandingSections--;
     }
 
     /**
