@@ -102,6 +102,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **A servlet user no longer follows a dispatch to another application.** The
   target saw the first application's user, with that application's roles, after
   a cross-context `forward`, `include` or asynchronous dispatch.
+- **An application forwarded to or included has its own session.** It was given
+  the caller's, and could read and change it. `getServletContext()` on the
+  dispatched request now returns the target too.
 
 ### Fixed
 

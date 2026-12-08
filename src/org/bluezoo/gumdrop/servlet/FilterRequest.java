@@ -32,10 +32,12 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletRequestWrapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * A wrapper request used to wrap requests during forward and include.
@@ -52,10 +54,10 @@ class FilterRequest extends HttpServletRequestWrapper {
     final DispatcherType dispatcherType;
     Map<String,String[]> parameters;
     boolean parametersParsed;
-    // Whether the target is another application than the request's own
-    private boolean foreign;
-    // The request to ask who the user is, or null for the wrapped one
-    private Request userSource;
+    // The application dispatched to, if it is not the request's own
+    private Context foreign;
+    // The container's request, once the dispatch has left its application
+    private Request home;
 
     FilterRequest(HttpServletRequest request, String uri, String contextPath, ServletMatch match, String queryString, Map<String,Object> attrs, DispatcherType dispatcherType) {
         super(request);
@@ -69,53 +71,92 @@ class FilterRequest extends HttpServletRequestWrapper {
     }
 
     /**
-     * Notes the application dispatched to. A user and their roles belong to
-     * the application that authenticated them, so another one sees none.
+     * Notes the application dispatched to. Users, roles and sessions belong
+     * to one application, so another is not shown those of the request.
      */
     void dispatchedTo(Context target) {
         boolean leftHome = false;
         ServletRequest current = getRequest();
         while (current instanceof ServletRequestWrapper) {
-            if (current instanceof FilterRequest && ((FilterRequest) current).foreign) {
+            if (current instanceof FilterRequest && ((FilterRequest) current).foreign != null) {
                 leftHome = true;
             }
             current = ((ServletRequestWrapper) current).getRequest();
         }
         if (current instanceof Request) {
-            Request home = (Request) current;
-            foreign = home.context != target;
-            if (!foreign && leftHome) {
-                userSource = home;
+            Request request = (Request) current;
+            if (request.context != target) {
+                foreign = target;
+                home = request;
+            } else if (leftHome) {
+                home = request;
             }
         }
     }
 
+    @Override public ServletContext getServletContext() {
+        if (foreign != null) {
+            return foreign;
+        }
+        return home != null ? home.getServletContext() : super.getServletContext();
+    }
+
+    @Override public HttpSession getSession(boolean create) {
+        if (foreign != null) {
+            return home.getSession(foreign, create);
+        }
+        return home != null ? home.getSession(create) : super.getSession(create);
+    }
+
+    @Override public HttpSession getSession() {
+        return getSession(true);
+    }
+
+    @Override public String changeSessionId() {
+        if (foreign == null) {
+            return home != null ? home.changeSessionId() : super.changeSessionId();
+        }
+        HttpSession session = home.getSession(foreign, false);
+        if (session == null) {
+            throw new IllegalStateException("No session associated with request");
+        }
+        return home.changeSessionId(foreign, session.getId());
+    }
+
+    @Override public boolean isRequestedSessionIdValid() {
+        if (foreign == null) {
+            return home != null ? home.isRequestedSessionIdValid() : super.isRequestedSessionIdValid();
+        }
+        String id = getRequestedSessionId();
+        return id != null && foreign.getSessionManager().getSession(id) != null;
+    }
+
     @Override public String getRemoteUser() {
-        if (foreign) {
+        if (foreign != null) {
             return null;
         }
-        return userSource != null ? userSource.getRemoteUser() : super.getRemoteUser();
+        return home != null ? home.getRemoteUser() : super.getRemoteUser();
     }
 
     @Override public Principal getUserPrincipal() {
-        if (foreign) {
+        if (foreign != null) {
             return null;
         }
-        return userSource != null ? userSource.getUserPrincipal() : super.getUserPrincipal();
+        return home != null ? home.getUserPrincipal() : super.getUserPrincipal();
     }
 
     @Override public boolean isUserInRole(String role) {
-        if (foreign) {
+        if (foreign != null) {
             return false;
         }
-        return userSource != null ? userSource.isUserInRole(role) : super.isUserInRole(role);
+        return home != null ? home.isUserInRole(role) : super.isUserInRole(role);
     }
 
     @Override public String getAuthType() {
-        if (foreign) {
+        if (foreign != null) {
             return null;
         }
-        return userSource != null ? userSource.getAuthType() : super.getAuthType();
+        return home != null ? home.getAuthType() : super.getAuthType();
     }
 
     @Override public String getRequestURI() {

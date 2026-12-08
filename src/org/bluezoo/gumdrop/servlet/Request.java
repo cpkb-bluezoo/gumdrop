@@ -57,6 +57,8 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import java.text.MessageFormat;
 import java.text.ParseException;
+import org.bluezoo.gumdrop.servlet.session.SessionManager;
+import java.util.HashMap;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -571,6 +573,51 @@ class Request implements HttpServletRequest {
             }
         }
         return session;
+    }
+
+    // Sessions given to applications dispatched to that have no id to
+    // share with this request's own
+    private Map<Context,String> dispatchedSessionIds;
+
+    /**
+     * Returns the session of an application this request was forwarded to
+     * or included from. It has the id of this request's own session where
+     * there is one, so that a later request finds it again.
+     */
+    HttpSession getSession(Context target, boolean create) {
+        SessionManager manager = target.getSessionManager();
+        String id = null;
+        if (dispatchedSessionIds != null) {
+            id = dispatchedSessionIds.get(target);
+        }
+        HttpSession session = manager.getSession(id != null ? id : sessionId, false);
+        if (session != null || !create) {
+            return session;
+        }
+        if (sessionId != null && context.getSessionManager().getSession(sessionId) != null) {
+            session = manager.createSession(sessionId);
+        } else {
+            session = manager.createSession();
+        }
+        if (dispatchedSessionIds == null) {
+            dispatchedSessionIds = new HashMap<Context,String>();
+        }
+        dispatchedSessionIds.put(target, session.getId());
+        HttpSessionEvent event = new HttpSessionEvent(session);
+        for (HttpSessionListener l : target.sessionListeners) {
+            l.sessionCreated(event);
+        }
+        return session;
+    }
+
+    /** Changes the id of a session given to an application dispatched to. */
+    String changeSessionId(Context target, String id) {
+        String newId = target.getSessionManager().changeSessionId(id);
+        if (dispatchedSessionIds == null) {
+            dispatchedSessionIds = new HashMap<Context,String>();
+        }
+        dispatchedSessionIds.put(target, newId);
+        return newId;
     }
 
     @Override public HttpSession getSession() {

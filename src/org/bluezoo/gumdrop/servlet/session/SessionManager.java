@@ -153,7 +153,18 @@ public class SessionManager {
      * @return the new session
      */
     public HttpSession createSession() {
-        String id = generateSessionId();
+        return createSession(generateSessionId());
+    }
+
+    /**
+     * Creates a session under an id this server already issued, for another
+     * application. The container uses this to give an application that is
+     * dispatched to a session of its own that it can find again.
+     *
+     * @param id the id of a live session of another context
+     * @return the new session
+     */
+    public HttpSession createSession(String id) {
         Session session = new Session(context, id);
         session.manager = this;
         synchronized (sessions) {

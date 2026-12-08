@@ -431,6 +431,15 @@ public class ServletEndToEndTest {
             if (req.getParameter("login") != null) {
                 req.login("alice", "pw");
             }
+            if ("visit".equals(mode)) {
+                HttpSession own = req.getSession(true);
+                own.setAttribute("owner", "app");
+                getServletContext().getContext("/whoapp")
+                        .getRequestDispatcher("/visit").include(req, resp);
+                resp.getWriter().print("|mine=" + own.getAttribute("mark")
+                        + "|id=" + own.getId());
+                return;
+            }
             if ("forward".equals(mode) || "include".equals(mode)) {
                 jakarta.servlet.RequestDispatcher rd = getServletContext()
                         .getContext("/whoapp").getRequestDispatcher("/who");
@@ -491,6 +500,24 @@ public class ServletEndToEndTest {
                     + "|" + req.getRequestURI()
                     + "|" + req.getAttribute(AsyncContext.ASYNC_CONTEXT_PATH)
                     + "|inherited=" + inherited + "|kept=" + kept + "|loader=" + loader);
+        }
+    }
+
+    /** Reports on the session it is given, and counts its visits there. */
+    public static class VisitServlet extends HttpServlet {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            HttpSession session = req.getSession(true);
+            Integer before = (Integer) session.getAttribute("visits");
+            int visits = before == null ? 1 : before.intValue() + 1;
+            session.setAttribute("visits", Integer.valueOf(visits));
+            session.setAttribute("mark", "other");
+            resp.getWriter().print("owner=" + session.getAttribute("owner")
+                    + "|visits=" + visits
+                    + "|same=" + (req.getSession(false) == session)
+                    + "|context=" + req.getServletContext().getContextPath());
         }
     }
 
@@ -1292,7 +1319,11 @@ public class ServletEndToEndTest {
                         + "<servlet><servlet-name>w</servlet-name><servlet-class>"
                         + WhoServlet.class.getName() + "</servlet-class></servlet>"
                         + "<servlet-mapping><servlet-name>w</servlet-name>"
-                        + "<url-pattern>/who</url-pattern></servlet-mapping></web-app>")
+                        + "<url-pattern>/who</url-pattern></servlet-mapping>"
+                        + "<servlet><servlet-name>v</servlet-name><servlet-class>"
+                        + VisitServlet.class.getName() + "</servlet-class></servlet>"
+                        + "<servlet-mapping><servlet-name>v</servlet-name>"
+                        + "<url-pattern>/visit</url-pattern></servlet-mapping></web-app>")
                         .getBytes(StandardCharsets.UTF_8));
         Container shared = SharedContainer.get();
         Context other = new Context(shared, "/whoapp", root);
@@ -1326,6 +1357,23 @@ public class ServletEndToEndTest {
         Result r = send("GET", "/app/async?login=1&mode=include");
         assertTrue(r.done.await(10, TimeUnit.SECONDS));
         assertEquals(NOBODY + "|after=alice", r.text());
+    }
+
+    /** An included application has a session of its own, kept between requests. */
+    @Test
+    public void testIncludedContextHasItsOwnSession() throws Exception {
+        deployWho();
+        Result first = send("GET", "/app/async?mode=visit");
+        assertTrue(first.done.await(10, TimeUnit.SECONDS));
+        String text = first.text();
+        assertTrue(text, text.startsWith(
+                "owner=null|visits=1|same=true|context=/whoapp|mine=null|id="));
+        String id = text.substring(text.lastIndexOf('=') + 1);
+
+        Result second = send("GET", "/app/async?mode=visit", "cookie", "JSESSIONID=" + id);
+        assertTrue(second.done.await(10, TimeUnit.SECONDS));
+        assertEquals("owner=null|visits=2|same=true|context=/whoapp|mine=null|id=" + id,
+                second.text());
     }
 
     /** A dispatch to another application leaves the first one behind. */
