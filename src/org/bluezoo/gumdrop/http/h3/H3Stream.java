@@ -1564,6 +1564,11 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     }
 
     @Override
+    public int pendingResponseBytes() {
+        return endpoint.pendingWriteBytes();
+    }
+
+    @Override
     public void onWritable(Runnable callback) {
         endpoint.onWriteReady(callback);
     }

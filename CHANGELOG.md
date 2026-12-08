@@ -96,6 +96,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **HTTP/3 and DNS over QUIC listeners now apply their access controls.**
   `maxConnections`, `maxConnectionsPerIP`, `rateLimit`, `allowedNetworks` and
   `blockedNetworks` were accepted but not enforced.
+- **A slow HTTP/3 client now holds back the response.** Unsent data was reported
+  as none, so servlet and gRPC responses were buffered in memory as fast as they
+  were produced.
 
 ### Fixed
 

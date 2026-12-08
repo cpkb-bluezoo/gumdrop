@@ -1921,6 +1921,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             addPendingStreamChunks(key, chunks);
         }
         chunks.add(new PendingChunk(offset, copy, fin));
+        updateUnsentBytes(key);
         if (qlog != null) {
             if (copy.length > 0) {
                 qlogDataMoved(QlogEvents.STREAM_DATA_MOVED, streamId, offset, copy.length,
@@ -1933,6 +1934,23 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
         }
         requestFlush();
+    }
+
+    // Tells a stream how much of what it was given has never been sent.
+    // Data awaiting retransmission is not counted: the congestion window
+    // bounds it.
+    private void updateUnsentBytes(Long key) {
+        QuicStreamEndpoint stream = streams.get(key);
+        if (stream == null) {
+            return;
+        }
+        long unsent = 0;
+        Long queued = streamSendOffset.get(key);
+        if (queued != null && !resetStreamIds.contains(key)) {
+            Long sent = streamBytesSent.get(key);
+            unsent = queued.longValue() - (sent == null ? 0 : sent.longValue());
+        }
+        stream.setUnsentBytes((int) Math.max(0, Math.min(unsent, Integer.MAX_VALUE)));
     }
 
     // Registers a brand-new pendingStream entry (chunks must not already
@@ -2060,6 +2078,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         long finalSize = streamSendOffset.containsKey(key) ? streamSendOffset.get(key).longValue() : 0;
         pendingResetStreams.add(new long[] { streamId, errorCode, finalSize });
         removePendingStream(Long.valueOf(streamId));
+        updateUnsentBytes(key);
         requestFlush();
     }
 
@@ -5247,6 +5266,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // contains() scan per element of queued (O(n*m) total);
             // truncating the known prefix is a single O(m) shift.
             queued.subList(0, entry.getValue().size()).clear();
+            updateUnsentBytes(entry.getKey());
             if (queued.isEmpty()) {
                 removePendingStream(entry.getKey());
                 QuicStreamEndpoint stream = streams.get(entry.getKey());
@@ -5563,6 +5583,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // See buildProtectedPacket's identical drain-truncation site
             // for why this is a subList clear rather than removeAll.
             queued.subList(0, entry.getValue().size()).clear();
+            updateUnsentBytes(entry.getKey());
             if (queued.isEmpty()) {
                 removePendingStream(entry.getKey());
                 QuicStreamEndpoint stream = streams.get(entry.getKey());

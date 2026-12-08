@@ -74,6 +74,7 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
     private ByteBuffer pendingIn;
     private Runnable pendingCompletion;
     private Runnable writeReadyCallback;
+    private volatile int unsentBytes;
     private Trace trace;
 
     QuicStreamEndpoint(QuicConnection connection, long streamId, ProtocolHandler handler) {
@@ -346,6 +347,15 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
         if (connection != null) {
             connection.streamReadResumed(streamId);
         }
+    }
+
+    @Override
+    public int pendingWriteBytes() {
+        return unsentBytes;
+    }
+
+    void setUnsentBytes(int bytes) {
+        unsentBytes = bytes;
     }
 
     @Override

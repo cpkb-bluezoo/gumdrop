@@ -235,6 +235,19 @@ public class H3ServerFlowTest {
     }
 
     @Test
+    public void testUnsentResponseBodyIsReported() throws Exception {
+        // The connection is not established, so nothing can be sent
+        Fixture f = new Fixture();
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        stream.readFinished();
+        f.rec.state.status(HttpStatus.OK.code);
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100000]));
+        assertTrue("unsent " + f.rec.state.pendingResponseBytes(),
+                f.rec.state.pendingResponseBytes() >= 100000);
+    }
+
+    @Test
     public void testSimpleGetAndResponse() throws Exception {
         Fixture f = new Fixture();
         H3Stream stream = f.open();
