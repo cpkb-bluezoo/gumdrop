@@ -262,7 +262,7 @@ class Request implements HttpServletRequest {
         // A request carrying the id is an access of the session, whether or
         // not the application asks for it
         if (sessionId != null) {
-            context.getSessionManager().getSession(sessionId, false);
+            restoreFormUser(context.getSessionManager().getSession(sessionId, false));
         }
     }
 
@@ -675,28 +675,91 @@ class Request implements HttpServletRequest {
         return path;
     }
 
-    /**
-     * Handle FORM authentication (servlet-specific).
+    /*
+     * FORM authentication (Servlet spec section 13.6.3). An unauthenticated
+     * request is sent to the login page; the page posts to j_security_check;
+     * the user is then remembered in the session.
      */
+
+    /** Session attribute naming the user who logged in by form. */
+    private static final String FORM_USER =
+            "org.bluezoo.gumdrop.servlet.auth.user";
+    /** Session attribute holding where the user was going. */
+    private static final String FORM_TARGET =
+            "org.bluezoo.gumdrop.servlet.auth.target";
+
     private boolean authenticateForm(HttpServletResponse response) throws IOException {
+        if (userPrincipal != null) {
+            return true;
+        }
+        String target = getRequestURI();
+        if (queryString != null) {
+            target = target + "?" + queryString;
+        }
+        // only the first request that was turned away is returned to
+        HttpSession session = getSession(true);
+        if (session.getAttribute(FORM_TARGET) == null && "GET".equals(method)) {
+            session.setAttribute(FORM_TARGET, target);
+        }
+        response.sendRedirect(contextRelative(context.getFormLoginPage()));
+        return false;
+    }
+
+    /**
+     * Whether this request submits the login form.
+     */
+    boolean isFormLogin(String path) {
+        return "POST".equals(method) && path.endsWith("/j_security_check")
+                && HttpServletRequest.FORM_AUTH.equals(context.getAuthMethod());
+    }
+
+    /**
+     * Checks the submitted login form, and answers with a redirect: to where
+     * the user was going, or to the error page.
+     */
+    void formLogin(HttpServletResponse response) throws IOException {
         String username = getParameter("j_username");
         String password = getParameter("j_password");
         String realm = context.getRealmName();
+        if (username == null || password == null
+                || !context.passwordMatch(realm, username, password)) {
+            events().warn("err.auth_fail").attr("username", String.valueOf(username)).emit();
+            response.sendRedirect(contextRelative(context.getFormErrorPage()));
+            return;
+        }
+        userPrincipal = new ServletPrincipal(context, realm, username);
+        HttpSession session = getSession(true);
+        // a new id, so that one known before the login is no use after it
+        changeSessionId();
+        session.setAttribute(FORM_USER, username);
+        Object target = session.getAttribute(FORM_TARGET);
+        session.removeAttribute(FORM_TARGET);
+        response.sendRedirect(target == null ? contextRelative("/")
+                : onThisServer((String) target));
+    }
 
-        if (username == null) {
-            response.sendRedirect(contextRelative(context.getFormLoginPage()));
-            return false;
-        } else {
-            if (!context.passwordMatch(realm, username, password)) {
-                events().warn("err.auth_fail").attr("username", username).emit();
-                response.sendRedirect(contextRelative(context.getFormErrorPage()));
-                return false;
+    /**
+     * Makes sure a path cannot be read as naming another host, which one
+     * beginning with two slashes, or a slash and a backslash, would be.
+     */
+    private static String onThisServer(String path) {
+        int start = 0;
+        while (start < path.length()
+                && (path.charAt(start) == '/' || path.charAt(start) == '\\')) {
+            start++;
+        }
+        return "/" + path.substring(start);
+    }
+
+    /** Restores the user who logged in by form earlier in this session. */
+    private void restoreFormUser(HttpSession session) {
+        if (session != null && HttpServletRequest.FORM_AUTH.equals(context.getAuthMethod())) {
+            Object username = session.getAttribute(FORM_USER);
+            if (username instanceof String) {
+                userPrincipal = new ServletPrincipal(context, context.getRealmName(),
+                        (String) username);
             }
         }
-
-        userPrincipal = new ServletPrincipal(context, realm, username);
-        rotateSessionIdIfPresent();
-        return true;
     }
 
     /**
@@ -765,10 +828,19 @@ class Request implements HttpServletRequest {
         }
         userPrincipal = new ServletPrincipal(context, realm, username);
         rotateSessionIdIfPresent();
+        if (HttpServletRequest.FORM_AUTH.equals(context.getAuthMethod())) {
+            getSession(true).setAttribute(FORM_USER, username);
+        }
     }
 
     @Override public void logout() throws ServletException {
         userPrincipal = null;
+        if (sessionId != null) {
+            HttpSession session = context.getSessionManager().getSession(sessionId, false);
+            if (session != null) {
+                session.removeAttribute(FORM_USER);
+            }
+        }
     }
 
     @Override public Collection<Part> getParts() throws IOException, ServletException {

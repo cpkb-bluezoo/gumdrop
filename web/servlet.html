@@ -921,7 +921,11 @@ omitted for security; the full trace is always logged server-side. Enable
 
 <ul>
 <li><code>security-constraint</code> - declarative security with URL patterns</li>
-<li><code>login-config</code> - authentication method (BASIC, FORM, CLIENT-CERT)</li>
+<li><code>login-config</code> - authentication method (BASIC, FORM, CLIENT-CERT).
+With FORM, the login page posts <code>j_username</code> and
+<code>j_password</code> to <code>j_security_check</code> within the context;
+the user then stays logged in for the session, until
+<code>logout()</code></li>
 <li><code>security-role</code> - role definitions</li>
 </ul>
 

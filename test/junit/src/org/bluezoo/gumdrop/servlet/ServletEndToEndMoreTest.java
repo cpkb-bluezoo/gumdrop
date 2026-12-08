@@ -721,6 +721,17 @@ public class ServletEndToEndMoreTest {
         }
     }
 
+    public static class LogoutServlet extends HttpServlet {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void service(HttpServletRequest req, HttpServletResponse resp)
+                throws ServletException, IOException {
+            req.logout();
+            resp.getWriter().print("who=" + req.getRemoteUser());
+        }
+    }
+
     /** An application that upgrades from doGet and reports the method it sees. */
     public static class WsGateServlet extends HttpServlet {
         private static final long serialVersionUID = 1L;
@@ -962,6 +973,8 @@ public class ServletEndToEndMoreTest {
         StringBuilder sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         sb.append(NS);
         sb.append(servlet("who", "WhoServlet", "/private/*", ""));
+        sb.append(servlet("open", "WhoServlet", "/open/*", ""));
+        sb.append(servlet("leave", "LogoutServlet", "/leave", ""));
         sb.append(constraint("/private/*", null,
                 "<auth-constraint><role-name>admin</role-name></auth-constraint>", null));
         sb.append("<login-config><auth-method>FORM</auth-method><realm-name>morerealm</realm-name>"
@@ -1499,17 +1512,55 @@ public class ServletEndToEndMoreTest {
 
     // ===== FORM login =====
 
+    private static String sessionCookie(Result r) {
+        String header = r.header("set-cookie");
+        assertHas(String.valueOf(header), "JSESSIONID=");
+        int end = header.indexOf(';');
+        return end < 0 ? header : header.substring(0, end);
+    }
+
+    private static Result submitLogin(String cookie, String password) throws Exception {
+        byte[] body = ("j_username=alice&j_password=" + password)
+                .getBytes(StandardCharsets.UTF_8);
+        return send(new StubState(), "POST", "/form/j_security_check", body,
+                "cookie", cookie, "content-type", "application/x-www-form-urlencoded",
+                "content-length", String.valueOf(body.length));
+    }
+
     @Test
     public void testFormLogin() throws Exception {
-        Result login = get("/form/private/a");
-        assertEquals(302, login.status);
-        assertHas(login.header("location"), "/form/login.html");
-        Result wrong = get("/form/private/a?j_username=alice&j_password=wrong");
+        Result challenge = get("/form/private/a?x=1");
+        assertEquals(302, challenge.status);
+        assertHas(challenge.header("location"), "/form/login.html");
+        String before = sessionCookie(challenge);
+
+        Result wrong = submitLogin(before, "wrong");
         assertEquals(302, wrong.status);
         assertHas(wrong.header("location"), "/form/error.html");
-        Result ok = get("/form/private/a?j_username=alice&j_password=pw");
-        assertEquals(200, ok.status);
-        assertHas(ok.text(), "who=alice");
+
+        Result ok = submitLogin(before, "pw");
+        assertEquals(302, ok.status);
+        assertHas(ok.header("location"), "/form/private/a?x=1");
+        String after = sessionCookie(ok);
+        assertFalse("the session id changes at login", before.equals(after));
+
+        Result in = get("/form/private/a", "cookie", after);
+        assertEquals(200, in.status);
+        assertHas(in.text(), "who=alice");
+        assertHas(in.text(), "auth=FORM");
+        assertHas(get("/form/open/b", "cookie", after).text(), "who=alice");
+        assertEquals("the old id is no use", 302,
+                get("/form/private/a", "cookie", before).status);
+
+        assertHas(get("/form/leave", "cookie", after).text(), "who=null");
+        assertEquals(302, get("/form/private/a", "cookie", after).status);
+    }
+
+    @Test
+    public void testCredentialsInTheAddressDoNotLogIn() throws Exception {
+        Result r = get("/form/private/a?j_username=alice&j_password=pw");
+        assertEquals(302, r.status);
+        assertHas(r.header("location"), "/form/login.html");
     }
 
     // ===== CLIENT-CERT login =====

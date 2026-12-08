@@ -100,6 +100,12 @@ private static final Logger LOGGER = Logger.getLogger(ContextRequestDispatcher.c
         
         originalRequest = request;
         originalResponse = response;
+        String path = request.match.pathInfo == null ? request.match.servletPath
+                : request.match.servletPath + request.match.pathInfo;
+        if (request.isFormLogin(path)) {
+            request.formLogin(response);
+            return;
+        }
         if (!context.authentication || authorize(request, response)) {
             doFilter(request, response);
         }

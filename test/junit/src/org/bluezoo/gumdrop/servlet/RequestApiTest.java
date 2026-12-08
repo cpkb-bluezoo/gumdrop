@@ -237,6 +237,7 @@ public class RequestApiTest {
         Request r = handler.getRequest();
         r.context = ctx;
         r.contextPath = ctx.contextPath;
+        handler.getResponse().context = ctx;
         ServletMatch match = new ServletMatch();
         ServletDef def = new ServletDef();
         def.name = "svc";
@@ -739,9 +740,11 @@ public class RequestApiTest {
     public void testFormAuthentication() throws Exception {
         Request missing = request(form, new StubState(), "GET", "/form/a");
         assertFalse(missing.authenticate(missing.handler.getResponse()));
-        Request wrong = request(form, new StubState(), "GET", "/form/a?j_username=bob&j_password=nope");
-        assertFalse(wrong.authenticate(wrong.handler.getResponse()));
-        Request ok = request(form, new StubState(), "GET", "/form/a?j_username=bob&j_password=secret");
+        // credentials count only where the login form sends them
+        Request query = request(form, new StubState(), "GET", "/form/a?j_username=bob&j_password=secret");
+        assertFalse(query.authenticate(query.handler.getResponse()));
+        Request ok = request(form, new StubState(), "GET", "/form/a");
+        ok.login("bob", "secret");
         assertTrue(ok.authenticate(ok.handler.getResponse()));
         assertEquals("bob", ok.getRemoteUser());
     }
