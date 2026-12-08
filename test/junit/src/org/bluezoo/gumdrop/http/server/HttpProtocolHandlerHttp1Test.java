@@ -725,6 +725,18 @@ public class HttpProtocolHandlerHttp1Test {
         assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 101"));
     }
 
+    /** RFC 9113 section 3.2: over TLS, HTTP/2 is chosen by ALPN alone. */
+    @Test
+    public void testH2cUpgradeIsIgnoredOverTls() {
+        Fixture f = new Fixture();
+        f.endpoint.setSecure(true);
+        f.open();
+        f.feed("GET /x HTTP/1.1\r\nHost: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
+                + "Upgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAAP__\r\n\r\n", 100);
+        assertFalse(f.wire(), f.wire().contains(" 101 "));
+        assertEquals(1, f.rec.completed);
+    }
+
     @Test
     public void testDisconnectMidBodyFailsHandlerOnce() {
         Fixture f = run("POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 10\r\n\r\nabc");
