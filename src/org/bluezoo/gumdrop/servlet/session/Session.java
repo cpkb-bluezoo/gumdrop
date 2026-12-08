@@ -25,6 +25,7 @@ import org.bluezoo.gumdrop.util.IteratorEnumeration;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.ResourceBundle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -56,6 +57,9 @@ import jakarta.servlet.http.HttpSessionListener;
  */
 class Session implements HttpSession {
 
+    private static final ResourceBundle L10N =
+            ResourceBundle.getBundle("org.bluezoo.gumdrop.servlet.session.L10N");
+
     /**
      * Global version counter for ordering session updates across the cluster.
      * Each session modification increments this counter.
@@ -78,6 +82,11 @@ class Session implements HttpSession {
     private Set<String> removedAttributes;
     /** True if the session is new and hasn't been replicated yet */
     boolean isNew;
+
+    /** The manager holding this session, or null if none does. */
+    SessionManager manager;
+    private boolean invalidating;
+    private volatile boolean invalid;
 
     Session(SessionContext context, String id) {
         this.context = context;
@@ -137,6 +146,7 @@ class Session implements HttpSession {
 
     @Override
     public long getCreationTime() {
+        checkValid();
         return creationTime;
     }
 
@@ -147,6 +157,7 @@ class Session implements HttpSession {
 
     @Override
     public long getLastAccessedTime() {
+        checkValid();
         return lastAccessedTime;
     }
 
@@ -167,16 +178,19 @@ class Session implements HttpSession {
 
     @Override
     public synchronized Object getAttribute(String name) {
+        checkValid();
         return attributes.get(name);
     }
 
     @Override
     public synchronized Enumeration<String> getAttributeNames() {
+        checkValid();
         return new IteratorEnumeration<String>(attributes.keySet());
     }
 
     @Override
     public synchronized void setAttribute(String name, Object value) {
+        checkValid();
         Object oldValue = attributes.put(name, value);
         // Track as dirty for cluster replication
         dirtyAttributes.add(name);
@@ -202,6 +216,7 @@ class Session implements HttpSession {
 
     @Override
     public synchronized void removeAttribute(String name) {
+        checkValid();
         Object oldValue = attributes.remove(name);
         if (oldValue != null) {
             // Track removal for cluster replication
@@ -221,17 +236,56 @@ class Session implements HttpSession {
 
     @Override
     public void invalidate() {
-        // Note: The actual removal from the session map is handled by
-        // SessionManager, not directly by the session. This method notifies
-        // listeners. The caller (usually Request) should call
-        // sessionManager.removeSession(id) after this.
-        for (HttpSessionListener l : context.getSessionListeners()) {
-            l.sessionDestroyed(new jakarta.servlet.http.HttpSessionEvent(this));
+        invalidate(true);
+    }
+
+    /**
+     * Ends the session: tells the session listeners, takes it out of its
+     * manager so that its id no longer finds it, and unbinds its
+     * attributes.
+     *
+     * @param notifyCluster whether other nodes are to drop it too
+     * @throws IllegalStateException if the session is already invalid
+     */
+    void invalidate(boolean notifyCluster) {
+        synchronized (this) {
+            if (invalid || invalidating) {
+                throw new IllegalStateException(L10N.getString("err.session_invalidated"));
+            }
+            invalidating = true;
+        }
+        try {
+            // the listeners may still read the attributes
+            for (HttpSessionListener l : context.getSessionListeners()) {
+                l.sessionDestroyed(new jakarta.servlet.http.HttpSessionEvent(this));
+            }
+        } finally {
+            if (manager != null) {
+                manager.discard(this, notifyCluster);
+            }
+            List<String> names;
+            synchronized (this) {
+                names = new ArrayList<String>(attributes.keySet());
+            }
+            try {
+                for (String name : names) {
+                    removeAttribute(name);
+                }
+            } finally {
+                invalid = true;
+            }
+        }
+    }
+
+    private void checkValid() {
+        if (invalid) {
+            throw new IllegalStateException(L10N.getString("err.session_invalidated"));
         }
     }
 
     @Override
     public boolean isNew() {
+        checkValid();
         return lastAccessedTime == creationTime;
     }
 

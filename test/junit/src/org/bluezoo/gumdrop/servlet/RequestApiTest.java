@@ -368,6 +368,19 @@ public class RequestApiTest {
         assertNull(r.getPathTranslated());
     }
 
+    @Test
+    public void testNewSessionAfterInvalidationReplacesTheRequestedId() throws Exception {
+        Request r = request("GET", "/plain/a", "cookie", "JSESSIONID=stale");
+        r.initSession();
+        HttpSession first = r.getSession();
+        assertSame(first, r.getSession());
+        first.invalidate();
+        assertNull(r.getSession(false));
+        HttpSession second = r.getSession();
+        assertFalse(first.getId().equals(second.getId()));
+        assertSame(second, r.getSession());
+    }
+
     // ===== Cookies =====
 
     @Test

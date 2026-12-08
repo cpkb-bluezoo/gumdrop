@@ -243,4 +243,69 @@ public class SessionManagerTest {
         assertEquals("value", retrieved.getAttribute("key"));
     }
 
+
+    @Test
+    public void testInvalidatedSessionIsGone() {
+        SessionManager manager = new SessionManager(new MockSessionContext());
+        jakarta.servlet.http.HttpSession session = manager.createSession();
+        String id = session.getId();
+        final java.util.List<String> unbound = new java.util.ArrayList<String>();
+        session.setAttribute("watcher", new jakarta.servlet.http.HttpSessionBindingListener() {
+            @Override
+            public void valueUnbound(jakarta.servlet.http.HttpSessionBindingEvent event) {
+                unbound.add(event.getName());
+            }
+        });
+
+        session.invalidate();
+
+        org.junit.Assert.assertNull(manager.getSession(id));
+        org.junit.Assert.assertNull(manager.getSession(id, false));
+        org.junit.Assert.assertEquals(java.util.Collections.singletonList("watcher"), unbound);
+        try {
+            session.getAttribute("watcher");
+            org.junit.Assert.fail("attribute read from an invalidated session");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+        try {
+            session.setAttribute("user", "alice");
+            org.junit.Assert.fail("attribute set on an invalidated session");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+        try {
+            session.invalidate();
+            org.junit.Assert.fail("invalidated twice");
+        } catch (IllegalStateException e) {
+            // expected
+        }
+    }
+
+    @Test
+    public void testExpiredSessionsUnbindTheirAttributes() {
+        MockSessionContext context = new MockSessionContext();
+        context.setSessionTimeout(60);
+        SessionManager manager = new SessionManager(context);
+        Session first = (Session) manager.createSession();
+        Session second = (Session) manager.createSession();
+        final java.util.List<String> unbound = new java.util.ArrayList<String>();
+        jakarta.servlet.http.HttpSessionBindingListener watcher =
+                new jakarta.servlet.http.HttpSessionBindingListener() {
+                    @Override
+                    public void valueUnbound(jakarta.servlet.http.HttpSessionBindingEvent event) {
+                        unbound.add(event.getName());
+                    }
+                };
+        first.setAttribute("a", watcher);
+        second.setAttribute("b", watcher);
+        first.lastAccessedTime -= 120000L;
+        second.lastAccessedTime -= 120000L;
+
+        manager.invalidateExpiredSessions();
+
+        org.junit.Assert.assertNull(manager.getSession(first.getId()));
+        org.junit.Assert.assertNull(manager.getSession(second.getId()));
+        org.junit.Assert.assertEquals(2, unbound.size());
+    }
 }

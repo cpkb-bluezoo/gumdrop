@@ -23,9 +23,10 @@ package org.bluezoo.gumdrop.servlet.session;
 
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.UUID;
@@ -154,6 +155,7 @@ public class SessionManager {
     public HttpSession createSession() {
         String id = generateSessionId();
         Session session = new Session(context, id);
+        session.manager = this;
         synchronized (sessions) {
             sessions.put(id, session);
         }
@@ -237,6 +239,27 @@ public class SessionManager {
     }
 
     /**
+     * Forgets a session that has been invalidated. Unlike
+     * {@link #removeSession}, this is the end of the session rather than
+     * its moving elsewhere, so activation listeners are not told.
+     */
+    void discard(Session session, boolean notifyCluster) {
+        synchronized (sessions) {
+            if (sessions.get(session.getId()) != session) {
+                return;
+            }
+            sessions.remove(session.getId());
+        }
+        if (notifyCluster && cluster != null) {
+            try {
+                cluster.passivate(contextUuid, session);
+            } catch (IOException e) {
+                LOGGER.log(Level.WARNING, L10N.getString("err.session_replication"), e);
+            }
+        }
+    }
+
+    /**
      * Replicates a session to the cluster if clustering is enabled
      * and the session is dirty.
      *
@@ -276,6 +299,7 @@ public class SessionManager {
             if (existing != null) {
                 existing.updateFrom(session);
             } else {
+                session.manager = this;
                 sessions.put(session.getId(), session);
             }
         }
@@ -328,15 +352,21 @@ public class SessionManager {
         }
         long now = System.currentTimeMillis();
         long maxAge = timeout * 1000L;
+        // Invalidating calls the application, so not while holding the map
+        List<Session> expired = new ArrayList<Session>();
         synchronized (sessions) {
-            Iterator<Map.Entry<String, Session>> it = sessions.entrySet().iterator();
-            while (it.hasNext()) {
-                Map.Entry<String, Session> entry = it.next();
-                Session session = entry.getValue();
+            for (Session session : sessions.values()) {
                 if (now - session.lastAccessedTime > maxAge) {
-                    session.invalidate();
-                    it.remove();
+                    expired.add(session);
                 }
+            }
+        }
+        for (Session session : expired) {
+            try {
+                // other nodes expire their own copies
+                session.invalidate(false);
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, e.getMessage(), e);
             }
         }
     }

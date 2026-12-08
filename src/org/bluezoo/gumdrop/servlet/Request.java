@@ -557,7 +557,8 @@ class Request implements HttpServletRequest {
 
     @Override public HttpSession getSession(boolean create) {
         HttpSession session = context.getSessionManager().getSession(sessionId, create);
-        if (session != null && sessionId == null) {
+        // A new session, whether the request named none or one that is gone
+        if (session != null && !session.getId().equals(sessionId)) {
             sessionId = session.getId();
             // Notify session listeners for new sessions
             HttpSessionEvent event = new HttpSessionEvent(session);
