@@ -121,6 +121,13 @@ class WebDAVRequestParser extends AbstractXMLHandler {
         }
         // Block external entity resolution (XXE) for untrusted request bodies.
         this.parser.setEntityResolver(XMLParseUtils.DENY_EXTERNAL_ENTITIES);
+        // No WebDAV request needs a DTD, and the entities one declares can
+        // make a small body expand into a very large one
+        try {
+            this.parser.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        } catch (SAXException e) {
+            throw new IllegalStateException(e);
+        }
         try {
             this.parser.setFeature("http://xml.org/sax/features/namespaces", true);
         } catch (Exception e) {

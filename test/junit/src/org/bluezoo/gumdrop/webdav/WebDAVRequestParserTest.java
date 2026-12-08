@@ -169,12 +169,49 @@ public class WebDAVRequestParserTest {
         }
     }
 
+    private static final String DOCTYPE_BODY = HEAD
+            + "<!DOCTYPE d [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;\">]>"
+            + "<D:propertyupdate xmlns:D=\"DAV:\" xmlns:X=\"urn:x\"><D:set><D:prop>"
+            + "<X:t>&b;&b;</X:t></D:prop></D:set></D:propertyupdate>";
+
+    /** No WebDAV body needs a DTD, and one allows expansion attacks. */
     @Test
-    public void externalEntitiesAreDenied() {
+    public void documentTypeDeclarationsAreRefused() {
         try {
-            parse(HEAD + "<!DOCTYPE d [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>"
-                    + "<D:propertyupdate xmlns:D=\"DAV:\" xmlns:X=\"urn:x\"><D:set><D:prop>"
-                    + "<X:t>&x;</X:t></D:prop></D:set></D:propertyupdate>");
+            parse(DOCTYPE_BODY);
+            fail("expected IOException");
+        } catch (IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+    }
+
+    @Test
+    public void documentTypeDeclarationsAreRefusedAfterReset() throws IOException {
+        WebDAVRequestParser p = parse(HEAD + "<D:propfind xmlns:D=\"DAV:\"><D:propname/></D:propfind>");
+        p.reset();
+        try {
+            p.receive(ByteBuffer.wrap(DOCTYPE_BODY.getBytes(StandardCharsets.UTF_8)));
+            p.close();
+            fail("expected IOException");
+        } catch (IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+    }
+
+    /** The caller reports an error only at the end of the body. */
+    @Test
+    public void anErrorInOneChunkIsReportedAtClose() {
+        WebDAVRequestParser p = new WebDAVRequestParser();
+        try {
+            p.receive(ByteBuffer.wrap((HEAD + "<D:propfind xmlns:D=\"DAV:\"></D:wrong>")
+                    .getBytes(StandardCharsets.UTF_8)));
+            fail("expected IOException");
+        } catch (IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        try {
+            p.close();
+            fail("expected IOException again");
         } catch (IOException expected) {
             assertNotNull(expected.getMessage());
         }
