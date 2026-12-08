@@ -140,6 +140,18 @@ public class HttpAuthenticationProviderDigestEdgeTest {
     }
 
     @Test
+    public void aRepeatedResponseIsRejected() throws Exception {
+        Provider p = new Provider();
+        String nonce = nonceOf(p);
+        String resp = response(nonce, "00000001", "c1", "GET", "/r");
+        String header = "Digest username=\"alice\", realm=\"" + REALM + "\", nonce=\"" + nonce
+                + "\", uri=\"/r\", response=\"" + resp
+                + "\", qop=auth, nc=00000001, cnonce=\"c1\", algorithm=SHA-256";
+        assertTrue(run(p, header).success);
+        assertFalse(run(p, header).success);
+    }
+
+    @Test
     public void explicitAlgorithmsAreHonoured() throws Exception {
         Provider p = new Provider();
         String nonce = nonceOf(p);

@@ -72,13 +72,6 @@ public class HTTPAuthenticationProviderEvictionTest {
         return (Map<String, Object>) field.get(provider);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Long> cnonces(HttpAuthenticationProvider provider) throws Exception {
-        Field field = HttpAuthenticationProvider.class.getDeclaredField("cnonces");
-        field.setAccessible(true);
-        return (Map<String, Long>) field.get(provider);
-    }
-
     /** Backdates a tracked nonce's issue time so it reads as already expired. */
     private static void ageNonce(HttpAuthenticationProvider provider, String nonce, long ageMs) throws Exception {
         Object entry = nonces(provider).get(nonce);
@@ -115,22 +108,17 @@ public class HTTPAuthenticationProviderEvictionTest {
     }
 
     @Test
-    public void testEvictionSweepRemovesOnlyExpiredEntries() throws Exception {
+    public void testTheNumberOfNoncesIsLimited() throws Exception {
         TestProvider provider = new TestProvider();
-
-        String freshNonce = extractNonce(provider.generateChallenge());
-        String staleNonce = extractNonce(provider.generateChallenge());
-        ageNonce(provider, staleNonce, 6L * 60L * 1000L);
-
-        // Push nonces + cnonces past EVICTION_SWEEP_THRESHOLD (10,000) so the
-        // next tracked-entry insertion triggers a sweep.
-        for (int i = 0; i < 10_000; i++) {
-            extractNonce(provider.generateChallenge());
+        String first = extractNonce(provider.generateChallenge());
+        String last = first;
+        // a challenge costs a client nothing, so none of these has expired
+        for (int i = 0; i < 25_000; i++) {
+            last = extractNonce(provider.generateChallenge());
         }
 
-        assertTrue("a fresh nonce must survive an eviction sweep",
-                nonces(provider).containsKey(freshNonce));
-        assertFalse("a nonce older than the TTL must not survive an eviction sweep",
-                nonces(provider).containsKey(staleNonce));
+        assertEquals(10_000, nonces(provider).size());
+        assertFalse("the oldest goes first", nonces(provider).containsKey(first));
+        assertTrue(nonces(provider).containsKey(last));
     }
 }

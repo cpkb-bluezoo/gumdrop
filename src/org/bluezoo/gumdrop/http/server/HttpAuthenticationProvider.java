@@ -37,13 +37,10 @@ import java.util.Base64;
 import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Abstract base class for HTTP authentication providers.
@@ -89,7 +86,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * }</pre>
  * 
  * <h4>Thread Safety</h4>
- * <p>This class is thread-safe. Nonce management uses concurrent data structures.</p>
+ * <p>This class is thread-safe. The Digest nonce table is guarded by its own lock.</p>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see AuthenticationResult
@@ -123,31 +120,30 @@ public abstract class HttpAuthenticationProvider {
     private static final long NONCE_TTL_MS = 5L * 60L * 1000L;
 
     /**
-     * Once {@link #nonces} plus {@link #cnonces} together exceed this
-     * many tracked entries, a sweep removes anything past {@link
-     * #NONCE_TTL_MS}. Keeps both maps bounded under sustained traffic
-     * (or a client deliberately churning 401 challenges) without needing
-     * a dedicated background thread: the sweep piggybacks on whatever
-     * request happens to push the count over the threshold.
+     * The most nonces held at once. Any client can have one issued, simply
+     * by asking for something protected, so the lifetime alone does not
+     * bound them. When there is no room the oldest is forgotten, and a
+     * client still using it is challenged afresh.
      */
-    private static final int EVICTION_SWEEP_THRESHOLD = 10_000;
+    private static final int MAX_NONCES = 10_000;
 
     /** A tracked nonce: its replay count plus when it was issued, for TTL eviction. */
     private static final class NonceEntry {
-        final AtomicInteger count = new AtomicInteger(0);
+        int count;
         final long createdAt = System.currentTimeMillis();
     }
 
-    // Nonce management for Digest authentication (RFC 7616 section 3.3).
-    // Both maps are bounded by opportunistic TTL eviction -- see
-    // evictExpiredIfNeeded() -- rather than left to grow without limit.
-    // cnonces uses a ConcurrentHashMap keyed by cnonce+nc (the value is
-    // just the insertion time, for eviction) instead of a synchronized
-    // HashSet, so replay checks for different cnonces no longer
-    // contend on one global lock across every connection this provider
-    // instance serves.
-    private final Map<String, NonceEntry> nonces = new ConcurrentHashMap<String, NonceEntry>();
-    private final Map<String, Long> cnonces = new ConcurrentHashMap<String, Long>();
+    // Nonce management for Digest authentication (RFC 7616 section 3.3),
+    // in order of issue. Guarded by itself. A response is accepted only
+    // with the next count for its nonce, so none can be replayed.
+    private final Map<String, NonceEntry> nonces = new LinkedHashMap<String, NonceEntry>() {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, NonceEntry> eldest) {
+            return size() > MAX_NONCES;
+        }
+    };
 
     /**
      * Authentication result containing outcome and principal information.
@@ -680,8 +676,7 @@ public abstract class HttpAuthenticationProvider {
         try {
             int clientNonceCount = Integer.parseInt(nc, 16); // hexadecimal
             int serverNonceCount = getNonceCount(nonce);
-            if (clientNonceCount != serverNonceCount || serverNonceCount < 1
-                    || !seenCnonce(cnonce + nc)) {
+            if (clientNonceCount != serverNonceCount || serverNonceCount < 1) {
                 return AuthenticationResult.failure(L10N.getString("auth.err.nonce_invalid"));
             }
         } catch (Exception e) {
@@ -902,8 +897,9 @@ public abstract class HttpAuthenticationProvider {
      * @param nonce the nonce to register
      */
     private void newNonce(String nonce) {
-        nonces.put(nonce, new NonceEntry());
-        evictExpiredIfNeeded();
+        synchronized (nonces) {
+            nonces.put(nonce, new NonceEntry());
+        }
     }
 
     /**
@@ -916,56 +912,16 @@ public abstract class HttpAuthenticationProvider {
      * @return the incremented nonce count, or -1 if the nonce is unknown or expired
      */
     private int getNonceCount(String nonce) {
-        NonceEntry entry = nonces.get(nonce);
-        if (entry == null) {
-            return -1;
-        }
-        if (System.currentTimeMillis() - entry.createdAt > NONCE_TTL_MS) {
-            nonces.remove(nonce);
-            return -1;
-        }
-        return entry.count.incrementAndGet();
-    }
-
-    /**
-     * Checks if a client nonce has been seen before (replay attack prevention).
-     *
-     * @param cnonce the client nonce concatenated with nonce count
-     * @return true if this is a new cnonce, false if it was already seen
-     */
-    private boolean seenCnonce(String cnonce) {
-        boolean isNew = cnonces.putIfAbsent(cnonce, System.currentTimeMillis()) == null;
-        evictExpiredIfNeeded();
-        return isNew;
-    }
-
-    /**
-     * Opportunistically sweeps entries older than {@link #NONCE_TTL_MS}
-     * out of {@link #nonces} and {@link #cnonces} once their combined
-     * size passes {@link #EVICTION_SWEEP_THRESHOLD}, so both stay
-     * bounded under sustained Digest traffic without a dedicated
-     * background thread.
-     */
-    private void evictExpiredIfNeeded() {
-        if (nonces.size() + cnonces.size() < EVICTION_SWEEP_THRESHOLD) {
-            return;
-        }
-        long cutoff = System.currentTimeMillis() - NONCE_TTL_MS;
-
-        Iterator<Map.Entry<String, NonceEntry>> nonceIterator = nonces.entrySet().iterator();
-        while (nonceIterator.hasNext()) {
-            Map.Entry<String, NonceEntry> entry = nonceIterator.next();
-            if (entry.getValue().createdAt < cutoff) {
-                nonceIterator.remove();
+        synchronized (nonces) {
+            NonceEntry entry = nonces.get(nonce);
+            if (entry == null) {
+                return -1;
             }
-        }
-
-        Iterator<Map.Entry<String, Long>> cnonceIterator = cnonces.entrySet().iterator();
-        while (cnonceIterator.hasNext()) {
-            Map.Entry<String, Long> entry = cnonceIterator.next();
-            if (entry.getValue() < cutoff) {
-                cnonceIterator.remove();
+            if (System.currentTimeMillis() - entry.createdAt > NONCE_TTL_MS) {
+                nonces.remove(nonce);
+                return -1;
             }
+            return ++entry.count;
         }
     }
 
