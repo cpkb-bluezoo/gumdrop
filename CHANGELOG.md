@@ -6,6 +6,106 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+This release is mostly the result of reviewing Gumdrop against the
+vulnerabilities reported in other HTTP servers over the past year. Upgrading is
+recommended. Several fixes change behaviour; check the breaking changes first.
+
+### Breaking changes
+
+- **HTTP connections time out.** A listener now closes a connection idle for 60
+  seconds (counted only while it is waiting on the client) and a request whose
+  header section takes more than 30 seconds, and gives up on response data that
+  makes no progress for 60 seconds, resetting an HTTP/2 stream left without a
+  flow control window. Set `idleTimeoutMs`, `requestHeaderTimeoutMs` or
+  `responseStallTimeoutMs` to 0 for the previous behaviour.
+- **The cleartext upgrade to HTTP/2 is off by default.** Set `h2cUpgrade(true)`
+  on a listener to accept `Upgrade: h2c`. HTTP/2 with prior knowledge and over
+  TLS is unaffected. Gumdrop's client still offers the upgrade, so against a
+  server with the default setting it stays on HTTP/1.1.
+- **WebSocket upgrades from other origins are refused.**
+  `WebSocketRequestHandler` answers 403 to an `Origin` that does not match the
+  host and port the request was addressed to; requests without `Origin` are
+  unaffected. List other origins, including the public one of a site behind a
+  proxy that replaces `Host`, with `Builder.allowedOrigins()`.
+- **Servlet sessions expire after 30 minutes of inactivity** where the
+  application gives no timeout. Set `session-timeout` to 0 to keep them
+  indefinitely. A `session-timeout` that was configured is now applied, and the
+  context timeout is read in minutes, not seconds.
+- **CLIENT-CERT: a configured realm decides.** With a realm name in the login
+  configuration, a certificate is refused if the realm is missing, has no
+  certificate mapping or does not accept it. The subject DN names the user only
+  when no realm name is configured.
+- **A user name is no longer a role.** Users named in an `auth-constraint` must
+  be granted a role by the realm.
+- **Uploads are limited and temporary.** A request with more than 1000 parts or
+  10000 parameters is refused, and an uploaded part cannot be read once its
+  request has finished; use `Part.write()` to keep one.
+- **Encoded slashes are rejected.** A servlet request with `%2F` in its path is
+  answered with 400. Pass such values in the query string or the body.
+
+### Added
+
+- `Http2Listener.h2cUpgrade`, `requestHeaderTimeoutMs` and
+  `responseStallTimeoutMs`.
+- `WebSocketRequestHandler.Builder.allowedOrigins`.
+- `Context.maxPartCount` and `maxParameterCount`.
+- Servlet FORM login: `j_security_check` is implemented, the session id changes
+  on login and the user is remembered until `logout()`.
+
+### Changed
+
+- A filter that is to run on asynchronous dispatches now needs
+  `<dispatcher>ASYNC</dispatcher>` in its mapping, as the Servlet specification
+  requires.
+- After `AsyncContext.dispatch(path)` the request describes the target, with the
+  original values in the `jakarta.servlet.async` attributes. A cross-context
+  dispatch moves the request to the target application.
+- The servlet path of a request for the default servlet is the whole path, and
+  repeated slashes in request paths are collapsed.
+- Uploads and `Part.write()` with no location, or a relative one, use the
+  context's temporary directory instead of the server's working directory.
+- The HTTP client no longer resends a request that had a body after a 401 or
+  407; the challenge is delivered to the response handler. It also fails a
+  response in a transfer coding other than chunked.
+- The server chooses the transfer coding of a response itself, and answers 501
+  to a request coding it does not decode.
+
+### Security
+
+- **Servlet access control could be bypassed** for static and welcome files, for
+  the path named by a `/a/*` pattern (constraints and filter mappings), with
+  `.` and `..` segments in the path, and with a differently cased name on a
+  case-insensitive filesystem.
+- **Servlet authentication and sessions.** `invalidate()` did not end the
+  session; `changeSessionId()` left earlier references on a dead copy;
+  credentials were accepted from the parameters of any protected request; Digest
+  authentication never succeeded and looked up whichever realm the client named.
+- **LDAP realm:** an empty password could log in as any known user where the
+  directory permits unauthenticated binds.
+- **Response and request confusion.** Pipelined HTTP/1.x responses could be sent
+  out of order; a request could name two hosts; chunk extensions were not
+  validated; the `h2c` upgrade was honoured over TLS.
+- **Memory and CPU exhaustion** by a remote peer, in HTTP/2 (SETTINGS changing
+  the receiver's own limits, in server and client, and state for streams never
+  opened), HTTP/3 and QPACK (frame size, decoded field section size, malformed
+  instructions, priorities and unacknowledged sections), QUIC (credit given to
+  paused streams), data held for an unaccepted WebSocket upgrade or while
+  authenticating, compressed WebSocket messages, Digest nonces, request content
+  decoders left open, and entity expansion in WebDAV request bodies, which may
+  no longer contain a document type declaration.
+
+### Fixed
+
+- A truncated compressed request body was accepted as complete over HTTP/1.1 and
+  HTTP/2.
+- WebSocket frames spanning two HTTP/2 or HTTP/3 DATA frames were lost.
+- Split `Cookie` fields in HTTP/2 and HTTP/3 are joined, so the session cookie
+  is no longer missed.
+- A malformed cookie made every servlet request from that client fail.
+- `AsyncContext.dispatch()` ended in a 404.
+- A QPACK entry larger than the dynamic table is reported as an error instead of
+  being acknowledged.
+
 ## [3.3.0] - 2026-11-21
 
 ### Added
