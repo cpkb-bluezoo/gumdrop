@@ -4626,6 +4626,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      * @param highestOffset the highest offset+length seen on this stream so far
      */
     private void maybeGrowStreamLimit(long streamId, Long key, long highestOffset) {
+        if (isStreamReadPaused(key)) {
+            return;
+        }
         long windowSize = currentStreamReceiveWindow(streamId, key);
         if (windowSize <= 0) {
             return;
@@ -4634,6 +4637,30 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // A full window ahead, for the reason maybeGrowConnectionLimit gives.
         if (highestOffset > currentLimit - windowSize / 2) {
             growStreamLimit(streamId, key, highestOffset + nextStreamReceiveWindow(streamId, key));
+        }
+    }
+
+    // A paused stream's data is held, so it gets no more credit until its
+    // reader asks for more (RFC 9000 section 4.1)
+    private boolean isStreamReadPaused(Long key) {
+        QuicStreamEndpoint stream = streams.get(key);
+        return stream != null && stream.isReadPaused();
+    }
+
+    /**
+     * Gives a stream the credit that was withheld while its reading was
+     * paused.
+     */
+    void streamReadResumed(long streamId) {
+        Long key = Long.valueOf(streamId);
+        Long received = streamBytesReceived.get(key);
+        if (received == null || !streams.containsKey(key)) {
+            return;
+        }
+        long before = currentLocalStreamLimit(streamId, key);
+        maybeGrowStreamLimit(streamId, key, received.longValue());
+        if (currentLocalStreamLimit(streamId, key) > before) {
+            requestFlush();
         }
     }
 
@@ -4693,7 +4720,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      */
     private void growStreamLimitOnBlocked(long streamId) {
         Long key = Long.valueOf(streamId);
-        if (currentStreamReceiveWindow(streamId, key) <= 0) {
+        if (isStreamReadPaused(key) || currentStreamReceiveWindow(streamId, key) <= 0) {
             return;
         }
         growStreamLimit(streamId, key, currentLocalStreamLimit(streamId, key) + nextStreamReceiveWindow(streamId, key));

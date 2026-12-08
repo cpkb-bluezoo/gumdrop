@@ -552,6 +552,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                     return;
                 }
                 authPending = true;
+                // Let flow control hold the body back, rather than keeping
+                // all that arrives while the realm decides
+                pauseRequestBody();
                 authProvider.authenticate(connection.getSelectorLoop(), authHeader,
                         method, requestTarget,
                         new HttpAuthenticationProvider.AuthenticationCallback() {
@@ -563,6 +566,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                             deferredWhileAuthenticating = null;
                             return;
                         }
+                        resumeRequestBody();
                         if (result.success) {
                             connection.recordAuthSuccess(result.username);
                         } else if (authHeader != null) {

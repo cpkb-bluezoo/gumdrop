@@ -343,6 +343,9 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
     public void resumeRead() {
         readPaused = false;
         drain();
+        if (connection != null) {
+            connection.streamReadResumed(streamId);
+        }
     }
 
     @Override

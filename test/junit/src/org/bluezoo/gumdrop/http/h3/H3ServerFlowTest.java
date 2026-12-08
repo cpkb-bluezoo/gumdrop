@@ -552,6 +552,74 @@ public class H3ServerFlowTest {
         assertNotNull(f.server.getAuthenticationProvider());
     }
 
+    /** The body waits in the network, not in memory, while the realm decides. */
+    @Test
+    public void testReadingPausesWhileAuthenticating() throws Exception {
+        final List<org.bluezoo.gumdrop.auth.RealmCallback<Boolean>> pending =
+                new ArrayList<org.bluezoo.gumdrop.auth.RealmCallback<Boolean>>();
+        HttpAuthenticationProvider auth = new LaterAuthentication(pending);
+        Fixture f = new Fixture(auth, null, null, false, false, null);
+        H3Stream stream = f.open();
+        feed(stream, headersFrame(":method", "POST", ":scheme", "https", ":path", "/",
+                ":authority", "x", "authorization", "Basic dTpw"));
+        assertTrue("reading not paused", isReadPaused(stream));
+        pending.get(0).completed(Boolean.TRUE);
+        assertFalse("reading not resumed", isReadPaused(stream));
+        assertTrue(f.rec.events.contains("headers"));
+    }
+
+    private static boolean isReadPaused(H3Stream stream) throws Exception {
+        java.lang.reflect.Field endpoint = H3Stream.class.getDeclaredField("endpoint");
+        endpoint.setAccessible(true);
+        Object quic = endpoint.get(stream);
+        java.lang.reflect.Field paused = quic.getClass().getDeclaredField("readPaused");
+        paused.setAccessible(true);
+        return paused.getBoolean(quic);
+    }
+
+    /** Basic authentication whose answer the test gives later. */
+    private static class LaterAuthentication extends HttpAuthenticationProvider {
+        private final List<org.bluezoo.gumdrop.auth.RealmCallback<Boolean>> pending;
+
+        LaterAuthentication(List<org.bluezoo.gumdrop.auth.RealmCallback<Boolean>> pending) {
+            this.pending = pending;
+        }
+
+        @Override
+        protected String getAuthMethod() {
+            return "BASIC";
+        }
+
+        @Override
+        protected String getRealmName() {
+            return "realm";
+        }
+
+        @Override
+        protected void passwordMatch(SelectorLoop loop, String realm, String username,
+                String password, org.bluezoo.gumdrop.auth.RealmCallback<Boolean> callback) {
+            pending.add(callback);
+        }
+
+        @Override
+        protected void getDigestHA1(SelectorLoop loop, String realm, String username,
+                org.bluezoo.gumdrop.auth.RealmCallback<String> callback) {
+            callback.completed(null);
+        }
+
+        @Override
+        protected void validateBearerToken(SelectorLoop loop, String token,
+                org.bluezoo.gumdrop.auth.RealmCallback<org.bluezoo.gumdrop.auth.Realm.TokenValidationResult> callback) {
+            callback.completed(null);
+        }
+
+        @Override
+        protected void validateOAuthToken(SelectorLoop loop, String token,
+                org.bluezoo.gumdrop.auth.RealmCallback<org.bluezoo.gumdrop.auth.Realm.TokenValidationResult> callback) {
+            callback.completed(null);
+        }
+    }
+
     @Test
     public void testFrameErrorsOnRequestStream() throws Exception {
         long[] settings = new long[] {1, 1};
