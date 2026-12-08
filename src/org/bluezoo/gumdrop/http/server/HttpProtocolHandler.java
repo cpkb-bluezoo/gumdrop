@@ -2317,6 +2317,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
         private boolean ignoring;
         /** Set once the header section has ended: further fields are trailers. */
         private boolean headersDone;
+        /** The authority of an absolute-form target, or null. */
+        private String targetAuthority;
 
         private Stream current() {
             if (stream == null) {
@@ -2350,7 +2352,11 @@ public class HttpProtocolHandler extends HttpConnectionLike
                 return;
             }
             try {
-                current().addHeader(Header.ofOctets(name, value));
+                Header header = Header.ofOctets(name, value);
+                if (targetAuthority != null && header.getName().equalsIgnoreCase("host")) {
+                    header = new Header(header.getName(), targetAuthority);
+                }
+                current().addHeader(header);
             } catch (IllegalArgumentException e) {
                 refuse(400);
             }
@@ -2375,6 +2381,13 @@ public class HttpProtocolHandler extends HttpConnectionLike
             }
             String t = text(target);
             if (!HttpUtils.isValidRequestTarget(t)) {
+                refuse(400);
+                return;
+            }
+            // RFC 9112 section 3.2.2: the authority of an absolute-form
+            // target replaces whatever Host says
+            targetAuthority = absoluteFormAuthority(t);
+            if (targetAuthority != null && !HttpUtils.isValidHost(targetAuthority)) {
                 refuse(400);
                 return;
             }
@@ -2407,7 +2420,12 @@ public class HttpProtocolHandler extends HttpConnectionLike
         @Override public void reason(ByteBuffer phrase) { }
 
         @Override public void authority(ByteBuffer authority) {
-            if (!ignoring) { recorder().authority(authority); }
+            if (!ignoring) {
+                if (targetAuthority != null) {
+                    authority = ByteBuffer.wrap(targetAuthority.getBytes(StandardCharsets.ISO_8859_1));
+                }
+                recorder().authority(authority);
+            }
         }
         @Override public void contentType(ContentType contentType) {
             if (!ignoring) { recorder().contentType(contentType); }
@@ -2508,6 +2526,26 @@ public class HttpProtocolHandler extends HttpConnectionLike
     }
 
     /**
+     * Returns the authority of an absolute-form request target, or null if
+     * the target is in another form.
+     */
+    private static String absoluteFormAuthority(String target) {
+        int start;
+        if (target.regionMatches(true, 0, "http://", 0, 7)) {
+            start = 7;
+        } else if (target.regionMatches(true, 0, "https://", 0, 8)) {
+            start = 8;
+        } else {
+            return null;
+        }
+        int end = start;
+        while (end < target.length() && "/?#".indexOf(target.charAt(end)) < 0) {
+            end++;
+        }
+        return target.substring(start, end);
+    }
+
+    /**
      * What the server does when it has the whole header section of an HTTP/1.x
      * request: the checks that need all of it, the requests it answers itself,
      * and handing the request to the stream.
@@ -2517,14 +2555,18 @@ public class HttpProtocolHandler extends HttpConnectionLike
         // HTTP/1.1 request that lacks a Host header field and to any request
         // that contains more than one Host header field line or a Host header
         // field with an invalid field-value.
-        if (this.version == HttpVersion.HTTP_1_1) {
-            int hostCount = 0;
-            for (Header header : stream.getHeaders()) {
-                if (header.getName().equalsIgnoreCase("host")
-                        || header.getName().equals(":authority")) {
-                    hostCount++;
-                }
+        int hostCount = 0;
+        for (Header header : stream.getHeaders()) {
+            if (header.getName().equalsIgnoreCase("host")
+                    || header.getName().equals(":authority")) {
+                hostCount++;
             }
+        }
+        if (hostCount > 1) {
+            requestEvents.refuse(400);
+            return;
+        }
+        if (this.version == HttpVersion.HTTP_1_1) {
             if (hostCount != 1) {
                 requestEvents.refuse(400);
                 return;

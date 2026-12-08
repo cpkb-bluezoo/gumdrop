@@ -439,6 +439,49 @@ public class HttpProtocolHandlerHttp1Test {
     }
 
     @Test
+    public void testDuplicateHostIs400InHttp10() {
+        Fixture f = run("GET /x HTTP/1.0\r\nHost: a\r\nHost: b\r\n\r\n");
+        assertTrue(f.wire(), f.wire().startsWith("HTTP/1.0 400")
+                || f.wire().startsWith("HTTP/1.1 400"));
+    }
+
+    /** Returns the Host the application was given for a request. */
+    private static String hostSeen(String request) {
+        final List<String> hosts = new ArrayList<String>();
+        Fixture f = new Fixture();
+        f.rec.hook = new HeadersHook() {
+            @Override
+            public void run(HttpResponse state, List<Header> headers) {
+                for (Header header : headers) {
+                    if (header.getName().equalsIgnoreCase("host")
+                            || header.getName().equals(":authority")) {
+                        hosts.add(header.getValue());
+                    }
+                }
+            }
+        };
+        f.open();
+        f.feed(request, 1);
+        return hosts.toString();
+    }
+
+    /** RFC 9112 section 3.2.2: the authority of an absolute-form target wins. */
+    @Test
+    public void testAbsoluteFormAuthorityReplacesHost() {
+        assertEquals("[a.test]", hostSeen("GET http://a.test/x HTTP/1.1\r\nHost: b.test\r\n\r\n"));
+        assertEquals("[a.test:8080]",
+                hostSeen("GET HTTP://a.test:8080?q HTTP/1.1\r\nHost: b.test\r\n\r\n"));
+        assertEquals("[b.test]",
+                hostSeen("GET /x?u=http://a.test/ HTTP/1.1\r\nHost: b.test\r\n\r\n"));
+    }
+
+    @Test
+    public void testAbsoluteFormWithUserinfoIs400() {
+        Fixture f = run("GET http://u@a.test/x HTTP/1.1\r\nHost: a.test\r\n\r\n");
+        assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 400"));
+    }
+
+    @Test
     public void testInvalidHostIs400() {
         Fixture f = run("GET /x HTTP/1.1\r\nHost: a b\r\n\r\n");
         assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 400"));

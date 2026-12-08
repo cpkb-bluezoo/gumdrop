@@ -83,6 +83,8 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
     private HttpMethod method;
     private boolean haveScheme;
     private boolean haveAuthority;
+    private String authority;
+    private boolean haveHost;
     private boolean havePath;
     private boolean haveProtocol;
     private boolean haveStatus;
@@ -247,6 +249,7 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
                 return;
             }
             haveAuthority = true;
+            authority = text(value.duplicate());
             handler.authority(value);
         } else if (name.equals(":path")) {
             if (havePath) {
@@ -281,6 +284,19 @@ public final class FieldSectionAdapter implements HeaderFieldHandler {
         if (name.equals("te") && !isTrailers(value)) {
             malformed = "TE other than trailers";
             return;
+        }
+        if (kind == Kind.REQUEST && name.equals("host")) {
+            // RFC 9113 section 8.3.1, RFC 9114 section 4.3.1: whoever reads
+            // the request must find one authority, whichever field they use
+            if (haveHost) {
+                malformed = "duplicate Host";
+                return;
+            }
+            haveHost = true;
+            if (haveAuthority && !authority.equalsIgnoreCase(text(value.duplicate()))) {
+                malformed = "Host differs from :authority";
+                return;
+            }
         }
         if (kind == Kind.TRAILERS) {
             dispatcher.trailerField(name, value);

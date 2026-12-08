@@ -125,6 +125,25 @@ public class FieldSectionAdapterTest {
                 "version HTTP/2.0", "method PURGE", "scheme https", "target /", "endHeaders");
     }
 
+    /** RFC 9113 section 8.3.1, RFC 9114 section 4.3.1. */
+    @Test
+    public void aHostFieldMustAgreeWithTheAuthority() {
+        String[][] refused = {
+            with(GET, "host", "other.test"),
+            with(GET, "host", "example.test:8443"),
+            with(GET, "host", "example.test", "host", "example.test"),
+            {":method", "GET", ":scheme", "https", ":path", "/", "host", "a.test", "host", "b.test"},
+        };
+        for (String[] section : refused) {
+            boolean[] finished = new boolean[1];
+            run(FieldSectionAdapter.Kind.REQUEST, finished, section);
+            assertFalse(Arrays.toString(section), finished[0]);
+        }
+        boolean[] finished = new boolean[1];
+        run(FieldSectionAdapter.Kind.REQUEST, finished, with(GET, "host", "EXAMPLE.test"));
+        assertTrue(finished[0]);
+    }
+
     @Test
     public void aHostFieldIsAnOrdinaryHeaderAlongsideTheAuthority() {
         assertEvents(request(with(GET, "host", "example.test")),
