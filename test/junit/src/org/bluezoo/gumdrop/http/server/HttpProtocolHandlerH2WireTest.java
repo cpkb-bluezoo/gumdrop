@@ -525,6 +525,36 @@ public class HttpProtocolHandlerH2WireTest {
         assertTrue(c.app.events.contains("complete"));
     }
 
+    /** Flow control holds the peer back while the realm decides. */
+    @Test
+    public void testNoWindowUpdatesWhileAuthenticating() {
+        DeferredAuthenticationProvider auth = new DeferredAuthenticationProvider();
+        Conn c = new Conn();
+        c.listener.authenticationProvider(auth);
+        c.handshake();
+        c.send(frame(1, 4, 1, c.headerBlock("POST", "/up",
+                new String[] { "authorization", DeferredAuthenticationProvider.CREDENTIALS })));
+        int before = streamWindowUpdates(c.frames(), 1);
+        byte[] chunk = new byte[16384];
+        for (int i = 0; i < 3; i++) {
+            c.send(frame(0, 0, 1, chunk));
+        }
+        assertEquals(before, streamWindowUpdates(c.frames(), 1));
+        auth.answer(true);
+        assertEquals(3 * 16384, c.app.body.size());
+        assertTrue(streamWindowUpdates(c.frames(), 1) > before);
+    }
+
+    private static int streamWindowUpdates(List<Frame> frames, int streamId) {
+        int n = 0;
+        for (Frame frame : frames) {
+            if (frame.type == 8 && frame.streamId == streamId) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     @Test
     public void testLargeUploadSendsWindowUpdates() {
         Conn c = new Conn();

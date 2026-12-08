@@ -563,6 +563,24 @@ public class HttpProtocolHandlerHttp1Test {
         assertFalse(f.wire(), f.wire().contains("Transfer-Encoding"));
     }
 
+    /** The body waits in the network, not in memory, while the realm decides. */
+    @Test
+    public void testReadingPausesWhileAuthenticating() {
+        for (boolean accepted : new boolean[] { true, false }) {
+            DeferredAuthenticationProvider auth = new DeferredAuthenticationProvider();
+            Fixture f = new Fixture();
+            f.listener.authenticationProvider(auth);
+            f.open();
+            f.feed("POST /x HTTP/1.1\r\nHost: h\r\nContent-Length: 4\r\nAuthorization: "
+                    + DeferredAuthenticationProvider.CREDENTIALS + "\r\n\r\nab", Integer.MAX_VALUE);
+            assertTrue("reading not paused", f.endpoint.isReadPaused());
+            auth.answer(accepted);
+            assertFalse("reading not resumed", f.endpoint.isReadPaused());
+            f.feed("cd", Integer.MAX_VALUE);
+            assertEquals(accepted ? "abcd" : "", f.rec.body.toString());
+        }
+    }
+
     @Test
     public void testInvalidHostIs400() {
         Fixture f = run("GET /x HTTP/1.1\r\nHost: a b\r\n\r\n");
