@@ -481,6 +481,26 @@ public class HttpProtocolHandlerHttp1Test {
         assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 400"));
     }
 
+    /**
+     * RFC 9112 section 6.1: a request with a transfer coding the server does
+     * not decode is answered with 501, not passed on still encoded.
+     */
+    @Test
+    public void testUnsupportedTransferCodingIs501() {
+        String[] codings = {
+            "Transfer-Encoding: gzip, chunked\r\n",
+            "Transfer-Encoding: identity,chunked\r\n",
+            "Transfer-Encoding: x-unknown\r\nTransfer-Encoding: chunked\r\n"
+        };
+        for (String coding : codings) {
+            Fixture f = run("POST /c HTTP/1.1\r\nHost: h\r\n" + coding
+                    + "\r\n3\r\nabc\r\n0\r\n\r\n");
+            assertTrue(f.wire(), f.wire().startsWith("HTTP/1.1 501"));
+            assertEquals(coding, 0, f.rec.methods.size());
+            assertEquals(coding, 0, f.rec.body.size());
+        }
+    }
+
     @Test
     public void testInvalidHostIs400() {
         Fixture f = run("GET /x HTTP/1.1\r\nHost: a b\r\n\r\n");

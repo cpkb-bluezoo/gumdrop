@@ -766,8 +766,11 @@ class Stream implements HttpResponse {
                         chunked = true;
                         i.remove(); // do not pass this on to stream implementation
                         } else {
+                            // RFC 9112 section 6.1: a coding we do not
+                            // decode is 501. The parser has already answered
+                            // 400 to a list that does not end in chunked.
                             try {
-                                sendError(400);
+                                sendError(501);
                             } catch (ProtocolException e) {
                                 events().warn("warn.invalid_transfer_encoding")
                                         .attr("value", value).emit();
