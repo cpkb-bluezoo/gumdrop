@@ -389,6 +389,32 @@ public class RequestApiTest {
     }
 
     @Test
+    public void testMalformedCookieIsSkipped() throws Exception {
+        Request r = request("GET", "/plain/a", "cookie",
+                "a=1; =nameless; two words=x; b=2");
+        Cookie[] cookies = r.getCookies();
+        assertEquals(2, cookies.length);
+        assertEquals("a", cookies[0].getName());
+        assertEquals("b", cookies[1].getName());
+    }
+
+    @Test
+    public void testMalformedCookieVersionIsIgnored() throws Exception {
+        Request r = request("GET", "/plain/a", "cookie", "$Version=x; a=1");
+        Cookie[] cookies = r.getCookies();
+        assertEquals(1, cookies.length);
+        assertEquals("a", cookies[0].getName());
+    }
+
+    @Test
+    public void testSessionIdFoundAfterMalformedCookie() throws Exception {
+        Request r = request("GET", "/plain/a", "cookie",
+                "=nameless; JSESSIONID=abc123");
+        r.initSession();
+        assertEquals("abc123", r.getRequestedSessionId());
+    }
+
+    @Test
     public void testNoCookieHeader() throws Exception {
         Request r = request("GET", "/plain/a");
         assertNull(r.getCookies());

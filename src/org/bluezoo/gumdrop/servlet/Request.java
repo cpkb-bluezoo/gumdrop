@@ -356,9 +356,21 @@ class Request implements HttpServletRequest {
                     }
                 }
                 if ("$Version".equals(name)) {
-                    version = Integer.parseInt(value);
+                    try {
+                        version = Integer.parseInt(value);
+                    } catch (NumberFormatException e) {
+                        version = -1;
+                    }
                 } else {
-                    Cookie cookie = new Cookie(name, value);
+                    Cookie cookie;
+                    try {
+                        cookie = new Cookie(name, value);
+                    } catch (IllegalArgumentException e) {
+                        // Not a cookie name. The header is the client's, and
+                        // may hold cookies set by other applications on the
+                        // domain: skip this one and keep the rest.
+                        continue;
+                    }
                     if (version != -1) {
                         cookie.setVersion(version);
                     }
