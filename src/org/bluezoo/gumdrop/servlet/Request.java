@@ -574,21 +574,13 @@ class Request implements HttpServletRequest {
     }
 
     @Override public String changeSessionId() { // @since 3.1
-        HttpSession session = context.getSessionManager().getSession(sessionId, false);
-        if (session == null) {
+        String newId = sessionId == null ? null
+                : context.getSessionManager().changeSessionId(sessionId);
+        if (newId == null) {
             throw new IllegalStateException("No session associated with request");
         }
-        // Remove old session and create new one with same data
-        context.getSessionManager().removeSession(sessionId);
-        HttpSession newSession = context.getSessionManager().createSession();
-        sessionId = newSession.getId();
-        // Copy attributes from old to new session
-        Enumeration<?> names = session.getAttributeNames();
-        while (names.hasMoreElements()) {
-            String name = (String) names.nextElement();
-            newSession.setAttribute(name, session.getAttribute(name));
-        }
-        return sessionId;
+        sessionId = newId;
+        return newId;
     }
 
     /** Rotates the session ID if a session already exists, to prevent fixation. */

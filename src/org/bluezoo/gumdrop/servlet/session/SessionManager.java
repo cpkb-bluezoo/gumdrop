@@ -163,6 +163,32 @@ public class SessionManager {
     }
 
     /**
+     * Gives a session a new id, after which the old one no longer finds it.
+     * It remains the same session, so that references to it held by the
+     * application still apply to it.
+     *
+     * @param id the present session ID
+     * @return the new ID, or null if there is no such session
+     */
+    public String changeSessionId(String id) {
+        String newId = generateSessionId();
+        Session session;
+        synchronized (sessions) {
+            session = sessions.get(id);
+        }
+        if (session == null) {
+            return null;
+        }
+        // other nodes drop the old id; this must be sent while it is current
+        discard(session, true);
+        session.changeId(newId);
+        synchronized (sessions) {
+            sessions.put(newId, session);
+        }
+        return newId;
+    }
+
+    /**
      * Gets or creates a session.
      *
      * @param id the session ID to look up, or null to create a new session
@@ -239,9 +265,9 @@ public class SessionManager {
     }
 
     /**
-     * Forgets a session that has been invalidated. Unlike
-     * {@link #removeSession}, this is the end of the session rather than
-     * its moving elsewhere, so activation listeners are not told.
+     * Forgets the id of a session that is ending or being renamed. Unlike
+     * {@link #removeSession}, the session is not moving elsewhere, so
+     * activation listeners are not told.
      */
     void discard(Session session, boolean notifyCluster) {
         synchronized (sessions) {

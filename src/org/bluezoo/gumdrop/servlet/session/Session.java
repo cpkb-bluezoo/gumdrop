@@ -67,7 +67,7 @@ class Session implements HttpSession {
     private static final AtomicLong GLOBAL_VERSION = new AtomicLong(0);
 
     final SessionContext context;
-    final String id; // 32 chars, hex representation of MD5 digest
+    volatile String id; // 32 chars, hex representation of 16 octets
     long creationTime;
     long lastAccessedTime;
     int maxInactiveInterval;
@@ -99,6 +99,16 @@ class Session implements HttpSession {
         dirtyAttributes = new HashSet<>();
         removedAttributes = new HashSet<>();
         isNew = true;
+    }
+
+    /**
+     * Gives the session a new id. Other nodes know it by the old one, so
+     * the next replication must send the whole of it.
+     */
+    synchronized void changeId(String newId) {
+        id = newId;
+        isNew = true;
+        version = GLOBAL_VERSION.incrementAndGet();
     }
 
     // Serialize to a compact form for cluster replication

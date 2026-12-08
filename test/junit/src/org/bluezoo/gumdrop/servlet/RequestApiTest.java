@@ -381,6 +381,29 @@ public class RequestApiTest {
         assertSame(second, r.getSession());
     }
 
+    @Test
+    public void testChangingTheSessionIdKeepsTheSession() throws Exception {
+        Request r = request("GET", "/plain/a");
+        HttpSession session = r.getSession();
+        String oldId = session.getId();
+        session.setAttribute("a", "1");
+        session.setMaxInactiveInterval(90);
+
+        String newId = r.changeSessionId();
+
+        assertSame(session, r.getSession(false));
+        assertEquals(newId, session.getId());
+        assertEquals("1", session.getAttribute("a"));
+        assertEquals(90, session.getMaxInactiveInterval());
+        Request old = request("GET", "/plain/a", "cookie", "JSESSIONID=" + oldId);
+        old.initSession();
+        assertNull(old.getSession(false));
+
+        // a reference taken before the change still ends the session
+        session.invalidate();
+        assertNull(r.getSession(false));
+    }
+
     // ===== Cookies =====
 
     @Test
@@ -635,8 +658,9 @@ public class RequestApiTest {
         assertTrue(r.isRequestedSessionIdValid());
         assertSame(s, r.getSession(false));
         s.setAttribute("a", "1");
+        String oldId = s.getId();
         String newId = r.changeSessionId();
-        assertFalse(newId.equals(s.getId()));
+        assertFalse(newId.equals(oldId));
         assertEquals(newId, r.getRequestedSessionId());
         Request none = request("GET", "/plain/a");
         try {
