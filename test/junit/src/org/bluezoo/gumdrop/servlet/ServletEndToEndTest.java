@@ -406,7 +406,8 @@ public class ServletEndToEndTest {
         private static final long serialVersionUID = 1L;
 
         @Override
-        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+                throws ServletException, IOException {
             if ("landed".equals(req.getParameter("mode"))) {
                 if (req.getAttribute("twice") == null && req.getParameter("twice") != null) {
                     req.setAttribute("twice", Boolean.TRUE);
@@ -426,11 +427,29 @@ public class ServletEndToEndTest {
                         + "|" + req.getQueryString());
                 return;
             }
+            String mode = req.getParameter("mode");
+            if (req.getParameter("login") != null) {
+                req.login("alice", "pw");
+            }
+            if ("forward".equals(mode) || "include".equals(mode)) {
+                jakarta.servlet.RequestDispatcher rd = getServletContext()
+                        .getContext("/whoapp").getRequestDispatcher("/who");
+                if ("forward".equals(mode)) {
+                    rd.forward(req, resp);
+                } else {
+                    rd.include(req, resp);
+                    resp.getWriter().print("|after=" + req.getRemoteUser());
+                }
+                return;
+            }
             AsyncContext ac = req.startAsync();
             ac.setTimeout(5000L);
-            String mode = req.getParameter("mode");
             if ("dispatch".equals(mode)) {
                 ac.dispatch("/echo/async");
+                return;
+            }
+            if ("to-other".equals(mode)) {
+                ac.dispatch(getServletContext().getContext("/whoapp"), "/who");
                 return;
             }
             if ("across".equals(mode)) {
@@ -472,6 +491,19 @@ public class ServletEndToEndTest {
                     + "|" + req.getRequestURI()
                     + "|" + req.getAttribute(AsyncContext.ASYNC_CONTEXT_PATH)
                     + "|inherited=" + inherited + "|kept=" + kept + "|loader=" + loader);
+        }
+    }
+
+    /** Reports who it takes the user to be. */
+    public static class WhoServlet extends HttpServlet {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            resp.getWriter().print("user=" + req.getRemoteUser()
+                    + "|principal=" + req.getUserPrincipal()
+                    + "|type=" + req.getAuthType()
+                    + "|admin=" + req.isUserInRole("admin"));
         }
     }
 
@@ -1251,6 +1283,49 @@ public class ServletEndToEndTest {
         assertTrue(unmapped.done.await(10, TimeUnit.SECONDS));
         assertFalse(unmapped.text(), "blocked".equals(unmapped.text()));
         assertEquals(200, unmapped.status);
+    }
+
+    private void deployWho() throws Exception {
+        java.nio.file.Path root = tmp.newFolder("whoapp");
+        MemoryFolder.write(root, "WEB-INF/web.xml",
+                ("<web-app xmlns=\"https://jakarta.ee/xml/ns/jakartaee\" version=\"6.1\">"
+                        + "<servlet><servlet-name>w</servlet-name><servlet-class>"
+                        + WhoServlet.class.getName() + "</servlet-class></servlet>"
+                        + "<servlet-mapping><servlet-name>w</servlet-name>"
+                        + "<url-pattern>/who</url-pattern></servlet-mapping></web-app>")
+                        .getBytes(StandardCharsets.UTF_8));
+        Container shared = SharedContainer.get();
+        Context other = new Context(shared, "/whoapp", root);
+        shared.addContext(other);
+        other.load();
+        other.init();
+    }
+
+    private static final String NOBODY = "user=null|principal=null|type=null|admin=false";
+
+    /** A user of one application is not thereby a user of another. */
+    @Test
+    public void testUserDoesNotFollowAnAsyncDispatchToAnotherContext() throws Exception {
+        deployWho();
+        Result r = send("GET", "/app/async?login=1&mode=to-other");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertEquals(NOBODY, r.text());
+    }
+
+    @Test
+    public void testUserDoesNotFollowAForwardToAnotherContext() throws Exception {
+        deployWho();
+        Result r = send("GET", "/app/async?login=1&mode=forward");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertEquals(NOBODY, r.text());
+    }
+
+    @Test
+    public void testUserIsStillThereAfterIncludingAnotherContext() throws Exception {
+        deployWho();
+        Result r = send("GET", "/app/async?login=1&mode=include");
+        assertTrue(r.done.await(10, TimeUnit.SECONDS));
+        assertEquals(NOBODY + "|after=alice", r.text());
     }
 
     /** A dispatch to another application leaves the first one behind. */

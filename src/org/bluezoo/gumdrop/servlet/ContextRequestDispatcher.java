@@ -167,6 +167,7 @@ private static final Logger LOGGER = Logger.getLogger(ContextRequestDispatcher.c
             attrs.put("jakarta.servlet.forward.path_info", hq.getPathInfo());
             attrs.put("jakarta.servlet.forward.query_string", hq.getQueryString());
             request = new FilterRequest(hq, uri.toString(), contextPath, match, queryString, attrs, DispatcherType.FORWARD);
+            ((FilterRequest) request).dispatchedTo(context);
         }
         DispatcherType oldMode = mode;
         mode = DispatcherType.FORWARD;
@@ -210,6 +211,7 @@ private static final Logger LOGGER = Logger.getLogger(ContextRequestDispatcher.c
             attrs.put("jakarta.servlet.include.path_info", hq.getPathInfo());
             attrs.put("jakarta.servlet.include.query_string", hq.getQueryString());
             request = new FilterRequest(hq, uri.toString(), contextPath, match, queryString, attrs, DispatcherType.INCLUDE);
+            ((FilterRequest) request).dispatchedTo(context);
         }
         if (response instanceof HttpServletResponse) {
             HttpServletResponse hr = (HttpServletResponse) response;

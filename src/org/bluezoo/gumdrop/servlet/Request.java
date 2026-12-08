@@ -1269,6 +1269,12 @@ class Request implements HttpServletRequest {
             }
             context = targetContext;
             contextPath = targetContext.contextPath;
+            // So do users and their roles: only a user the target itself
+            // remembers is carried over
+            userPrincipal = null;
+            if (sessionId != null) {
+                restoreFormUser(targetContext.getSessionManager().getSession(sessionId, false));
+            }
         }
         dispatchedURI = requestURI;
         match = target;

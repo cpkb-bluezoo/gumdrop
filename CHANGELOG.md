@@ -99,6 +99,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **A slow HTTP/3 client now holds back the response.** Unsent data was reported
   as none, so servlet and gRPC responses were buffered in memory as fast as they
   were produced.
+- **A servlet user no longer follows a dispatch to another application.** The
+  target saw the first application's user, with that application's roles, after
+  a cross-context `forward`, `include` or asynchronous dispatch.
 
 ### Fixed
 

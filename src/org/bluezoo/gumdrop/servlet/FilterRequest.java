@@ -23,6 +23,7 @@ package org.bluezoo.gumdrop.servlet;
 
 import org.bluezoo.gumdrop.util.IteratorEnumeration;
 
+import java.security.Principal;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Iterator;
@@ -31,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletRequestWrapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
@@ -49,6 +52,10 @@ class FilterRequest extends HttpServletRequestWrapper {
     final DispatcherType dispatcherType;
     Map<String,String[]> parameters;
     boolean parametersParsed;
+    // Whether the target is another application than the request's own
+    private boolean foreign;
+    // The request to ask who the user is, or null for the wrapped one
+    private Request userSource;
 
     FilterRequest(HttpServletRequest request, String uri, String contextPath, ServletMatch match, String queryString, Map<String,Object> attrs, DispatcherType dispatcherType) {
         super(request);
@@ -59,6 +66,56 @@ class FilterRequest extends HttpServletRequestWrapper {
         this.attrs = attrs;
         parameters = new LinkedHashMap<String,String[]>();
         this.dispatcherType = dispatcherType;
+    }
+
+    /**
+     * Notes the application dispatched to. A user and their roles belong to
+     * the application that authenticated them, so another one sees none.
+     */
+    void dispatchedTo(Context target) {
+        boolean leftHome = false;
+        ServletRequest current = getRequest();
+        while (current instanceof ServletRequestWrapper) {
+            if (current instanceof FilterRequest && ((FilterRequest) current).foreign) {
+                leftHome = true;
+            }
+            current = ((ServletRequestWrapper) current).getRequest();
+        }
+        if (current instanceof Request) {
+            Request home = (Request) current;
+            foreign = home.context != target;
+            if (!foreign && leftHome) {
+                userSource = home;
+            }
+        }
+    }
+
+    @Override public String getRemoteUser() {
+        if (foreign) {
+            return null;
+        }
+        return userSource != null ? userSource.getRemoteUser() : super.getRemoteUser();
+    }
+
+    @Override public Principal getUserPrincipal() {
+        if (foreign) {
+            return null;
+        }
+        return userSource != null ? userSource.getUserPrincipal() : super.getUserPrincipal();
+    }
+
+    @Override public boolean isUserInRole(String role) {
+        if (foreign) {
+            return false;
+        }
+        return userSource != null ? userSource.isUserInRole(role) : super.isUserInRole(role);
+    }
+
+    @Override public String getAuthType() {
+        if (foreign) {
+            return null;
+        }
+        return userSource != null ? userSource.getAuthType() : super.getAuthType();
     }
 
     @Override public String getRequestURI() {
