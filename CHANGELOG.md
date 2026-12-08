@@ -93,6 +93,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   authenticating, compressed WebSocket messages, Digest nonces, request content
   decoders left open, and entity expansion in WebDAV request bodies, which may
   no longer contain a document type declaration.
+- **HTTP/3 and DNS over QUIC listeners now apply their access controls.**
+  `maxConnections`, `maxConnectionsPerIP`, `rateLimit`, `allowedNetworks` and
+  `blockedNetworks` were accepted but not enforced.
 
 ### Fixed
 

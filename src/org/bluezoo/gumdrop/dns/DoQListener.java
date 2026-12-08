@@ -325,6 +325,7 @@ public class DoQListener extends TcpListener
             factory.setKeyFile(keyFile);
         }
         factory.setRequireRetry(requireRetry);
+        factory.setListener(this);
         return factory;
     }
 

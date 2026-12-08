@@ -1317,6 +1317,17 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         this.tlsEngine = tlsEngine;
     }
 
+    // The address the listener counted this connection against, or null
+    private InetSocketAddress admittedFrom;
+
+    InetSocketAddress getAdmittedFrom() {
+        return admittedFrom;
+    }
+
+    void setAdmittedFrom(InetSocketAddress address) {
+        admittedFrom = address;
+    }
+
     /**
      * Marks the peer's address as already validated -- called by
      * {@link QuicEngine} when accepting a connection whose client Initial

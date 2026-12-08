@@ -45,6 +45,7 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
+import org.bluezoo.gumdrop.Listener;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.StreamAcceptHandler;
@@ -148,6 +149,7 @@ public class QuicTransportFactory extends TransportFactory {
     private byte[] retryTokenKey;
     private TicketKeys ticketKeys;
     private boolean requireRetry;
+    private Listener listener;
     private volatile QuicLbConfig quicLbConfig;
     private final List<QuicLbConfig> retiredQuicLbConfigs = new CopyOnWriteArrayList<QuicLbConfig>();
 
@@ -646,6 +648,22 @@ public class QuicTransportFactory extends TransportFactory {
 
     CongestionAlgorithm getCongestionAlgorithm() {
         return congestionControl == CC_CUBIC ? CongestionAlgorithm.CUBIC : CongestionAlgorithm.NEW_RENO;
+    }
+
+    /**
+     * Sets the listener whose admission rules apply to connections accepted
+     * by server engines from this factory: its connection limits, rate limit
+     * and allowed and blocked networks. The engines also keep its count of
+     * open connections.
+     *
+     * @param listener the listener, or null to admit every client
+     */
+    public void setListener(Listener listener) {
+        this.listener = listener;
+    }
+
+    Listener getListener() {
+        return listener;
     }
 
     /**

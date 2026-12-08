@@ -32,6 +32,7 @@ import java.nio.channels.ClosedChannelException;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 
+import org.bluezoo.gumdrop.Listener;
 import org.bluezoo.gumdrop.crypto.CryptoServices;
 import java.util.ArrayList;
 import java.util.List;
@@ -527,6 +528,11 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                     // find nobody home and it fails over to another server.
                     return;
                 }
+                Listener listener = factory.getListener();
+                if (listener != null && !listener.acceptConnection(source)) {
+                    // Refused before anything is sent, a Retry included
+                    return;
+                }
                 if (factory.isRequireRetry()) {
                     byte[] originalDcid = null;
                     byte[] token = prefix.getToken();
@@ -663,6 +669,12 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         // must be routed to this connection, not accepted as a new one.
         // (After a Retry that ID is the server's own, registered above.)
         connections.put(new ConnectionIdKey(clientDcid), conn);
+        Listener listener = factory.getListener();
+        if (listener != null) {
+            // The address is kept: the connection may migrate from it
+            conn.setAdmittedFrom(source);
+            listener.connectionOpened(source);
+        }
         return conn;
     }
 
@@ -698,9 +710,18 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             markResetEligible(connectionId);
         }
         removeConnection(connection);
+        releaseAdmission(connection);
         QuicServerMetrics m = getMetrics();
         if (m != null && connection.isServerSide()) {
             m.connectionClosed();
+        }
+    }
+
+    private void releaseAdmission(QuicConnection connection) {
+        InetSocketAddress source = connection.getAdmittedFrom();
+        if (source != null) {
+            connection.setAdmittedFrom(null);
+            factory.getListener().connectionClosed(source);
         }
     }
 
@@ -1238,6 +1259,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             } else {
                 conn.abort();
             }
+            releaseAdmission(conn);
         }
         connections.clear();
         if (path != null) {

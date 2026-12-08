@@ -589,6 +589,7 @@ public class Http3Listener extends TcpListener
             factory.setKeyFile(keyFile);
         }
         factory.setRequireRetry(requireRetry);
+        factory.setListener(this);
         try {
             factory.setQuicLbConfig(buildQuicLbConfig());
         } catch (IOException e) {
