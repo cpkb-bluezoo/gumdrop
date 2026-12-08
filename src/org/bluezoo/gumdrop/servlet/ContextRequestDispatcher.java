@@ -113,6 +113,7 @@ private static final Logger LOGGER = Logger.getLogger(ContextRequestDispatcher.c
     void handleAsyncDispatch(Request request, Response response) throws ServletException, IOException {
         originalRequest = request;
         originalResponse = response;
+        mode = DispatcherType.ASYNC;
         doFilter(request, response);
     }
 

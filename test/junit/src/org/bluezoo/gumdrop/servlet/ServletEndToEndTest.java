@@ -433,6 +433,10 @@ public class ServletEndToEndTest {
                 ac.dispatch("/echo/async");
                 return;
             }
+            if ("to".equals(mode)) {
+                ac.dispatch(req.getParameter("to"));
+                return;
+            }
             if ("hop".equals(mode)) {
                 ac.dispatch("/async2?mode=landed" + (req.getParameter("t") != null ? "&twice=1" : ""));
                 return;
@@ -706,6 +710,8 @@ public class ServletEndToEndTest {
         sb.append("<filter-mapping><filter-name>block</filter-name><url-pattern>/blocked</url-pattern>"
                 + "</filter-mapping>");
         sb.append("<filter-mapping><filter-name>mark</filter-name><servlet-name>bin</servlet-name></filter-mapping>");
+        sb.append("<filter-mapping><filter-name>block</filter-name><url-pattern>/asynconly</url-pattern>"
+                + "<dispatcher>ASYNC</dispatcher></filter-mapping>");
         sb.append("<servlet><servlet-name>blockedservlet</servlet-name><servlet-class>").append(p)
                 .append("$EchoServlet</servlet-class></servlet>");
         sb.append("<servlet-mapping><servlet-name>blockedservlet</servlet-name><url-pattern>/blocked</url-pattern>"
@@ -1208,6 +1214,19 @@ public class ServletEndToEndTest {
         Result r = send("GET", "/app/async?mode=hop&t=1");
         assertTrue(r.done.await(10, TimeUnit.SECONDS));
         assertTrue(r.text(), r.text().startsWith("/async2|/app/async2|"));
+    }
+
+    /** A dispatch runs the filters mapped for ASYNC, and only those. */
+    @Test
+    public void testAsyncDispatchRunsAsyncFilters() throws Exception {
+        Result mapped = send("GET", "/app/async?mode=to&to=/asynconly");
+        assertTrue(mapped.done.await(10, TimeUnit.SECONDS));
+        assertEquals("blocked", mapped.text());
+        // /blocked has a filter for REQUEST only
+        Result unmapped = send("GET", "/app/async?mode=to&to=/blocked");
+        assertTrue(unmapped.done.await(10, TimeUnit.SECONDS));
+        assertFalse(unmapped.text(), "blocked".equals(unmapped.text()));
+        assertEquals(200, unmapped.status);
     }
 
     @Test
