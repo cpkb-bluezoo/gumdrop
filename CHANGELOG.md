@@ -80,6 +80,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Security
 
+- **Commands sent in the same read as a TLS upgrade were run in cleartext.** A
+  client or an attacker on the path could append commands to `AUTH TLS`
+  (FTP), `STARTTLS` (SMTP, IMAP) or `STLS` (POP3) in one segment, and the
+  server ran them as if they had arrived over the protected connection. Input
+  that follows the command starting TLS is now discarded.
 - **Servlet access control could be bypassed** for static and welcome files, for
   the path named by a `/a/*` pattern (constraints and filter mappings), with
   `.` and `..` segments in the path, and with a differently cased name on a

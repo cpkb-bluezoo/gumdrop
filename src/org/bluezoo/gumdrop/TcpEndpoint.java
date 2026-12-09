@@ -646,6 +646,13 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         if (secure) {
             throw new IOException("Endpoint is already secure");
         }
+        if (deliveringPlaintext && netIn != null) {
+            // Whatever followed the command that started TLS in the same
+            // read was not protected by it, and may have been put there by
+            // someone else: it is dropped, not parsed as if it were
+            // (RFC 3207 section 4.2, RFC 4217, CVE-2011-0411)
+            netIn.limit(netIn.position());
+        }
         secure = true;
         handshakeStartTime = System.currentTimeMillis();
         if (tlsVersionPolicy == TlsVersion.NEGOTIATE && config != null && config12 != null) {
@@ -885,10 +892,19 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
                         channel.socket().getRemoteSocketAddress());
                 LOGGER.finest(message);
             }
-            handler.receive(netIn);
+            deliveringPlaintext = true;
+            try {
+                handler.receive(netIn);
+            } finally {
+                deliveringPlaintext = false;
+            }
             netIn.compact();
         }
     }
+
+    // Whether the handler is being given plaintext from netIn: a call to
+    // startTLS() now comes from a command in that very input
+    private boolean deliveringPlaintext;
 
     /**
      * Feeds the start of {@link #netIn} to the PROXY header parser. Returns
