@@ -48,6 +48,7 @@ import org.bluezoo.gumdrop.http.Rfc9218NonIncrementalSlots;
 import org.bluezoo.gumdrop.http.qpack.Decoder;
 import org.bluezoo.gumdrop.http.qpack.Encoder;
 import org.bluezoo.gumdrop.quic.QuicConnection;
+import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.quic.QuicStreamEndpoint;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.Trace;
@@ -724,6 +725,58 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
      */
     HttpAuthenticationProvider getAuthenticationProvider() {
         return authenticationProvider;
+    }
+
+    private long requestHeaderTimeoutMs;
+    private long responseStallTimeoutMs;
+
+    /**
+     * Sets how long a client may take to send a request's header section
+     * and how long unsent response data may make no progress. Zero disables
+     * either.
+     */
+    void setTimeouts(long requestHeaderTimeoutMs, long responseStallTimeoutMs) {
+        this.requestHeaderTimeoutMs = requestHeaderTimeoutMs;
+        this.responseStallTimeoutMs = responseStallTimeoutMs;
+    }
+
+    long getRequestHeaderTimeoutMs() {
+        return requestHeaderTimeoutMs;
+    }
+
+    long getResponseStallTimeoutMs() {
+        return responseStallTimeoutMs;
+    }
+
+    /** Where stream timers come from; replaced by tests. */
+    interface Timers {
+        TimerHandle schedule(QuicStreamEndpoint endpoint, long delayMs, Runnable callback);
+
+        long nowMs();
+    }
+
+    private Timers timers = new Timers() {
+        @Override
+        public TimerHandle schedule(QuicStreamEndpoint endpoint, long delayMs, Runnable callback) {
+            return endpoint.scheduleTimer(delayMs, callback);
+        }
+
+        @Override
+        public long nowMs() {
+            return System.currentTimeMillis();
+        }
+    };
+
+    void setTimersForTesting(Timers timers) {
+        this.timers = timers;
+    }
+
+    TimerHandle scheduleStreamTimer(QuicStreamEndpoint endpoint, long delayMs, Runnable callback) {
+        return timers.schedule(endpoint, delayMs, callback);
+    }
+
+    long clockMs() {
+        return timers.nowMs();
     }
 
     /**

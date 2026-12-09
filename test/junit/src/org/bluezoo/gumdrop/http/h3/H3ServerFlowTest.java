@@ -146,6 +146,25 @@ public class H3ServerFlowTest {
         @Override public void error(Exception cause) { }
     }
 
+    static final class FakeTimer implements org.bluezoo.gumdrop.TimerHandle {
+        final Runnable callback;
+        boolean cancelled;
+
+        FakeTimer(Runnable callback) {
+            this.callback = callback;
+        }
+
+        @Override
+        public void cancel() {
+            cancelled = true;
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return cancelled;
+        }
+    }
+
     static final class Fixture {
         final QuicConnection conn;
         final Http3ServerHandler server;
@@ -173,6 +192,34 @@ public class H3ServerFlowTest {
                 }
             };
             server = new Http3ServerHandler(conn, sh, auth, metrics, tc, secHeaders, compress, hsts);
+            server.setTimersForTesting(new Http3ServerHandler.Timers() {
+                @Override
+                public org.bluezoo.gumdrop.TimerHandle schedule(
+                        org.bluezoo.gumdrop.quic.QuicStreamEndpoint endpoint, long delayMs, Runnable callback) {
+                    FakeTimer timer = new FakeTimer(callback);
+                    timers.add(timer);
+                    return timer;
+                }
+
+                @Override
+                public long nowMs() {
+                    return clock;
+                }
+            });
+        }
+
+        final List<FakeTimer> timers = new ArrayList<FakeTimer>();
+        long clock = 1000000L;
+
+        // Runs the timers due now, as the loop would; a timer may schedule another
+        void fireTimers() {
+            List<FakeTimer> due = new ArrayList<FakeTimer>(timers);
+            timers.clear();
+            for (FakeTimer timer : due) {
+                if (!timer.cancelled) {
+                    timer.callback.run();
+                }
+            }
         }
 
         Fixture() {
@@ -232,6 +279,62 @@ public class H3ServerFlowTest {
         gz.write(in);
         gz.close();
         return bos.toByteArray();
+    }
+
+    @Test
+    public void testSlowRequestHeadersAreReset() throws Exception {
+        Fixture f = new Fixture();
+        f.server.setTimeouts(30000L, 0L);
+        H3Stream stream = f.open();
+        byte[] headers = get("/");
+        feed(stream, java.util.Arrays.copyOf(headers, headers.length - 2));
+        f.clock += 31000L;
+        f.fireTimers();
+        assertEquals(H3ErrorCode.H3_EXCESSIVE_LOAD,
+                QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
+    }
+
+    @Test
+    public void testRequestHeadersSentInTimeAreKept() throws Exception {
+        Fixture f = new Fixture();
+        f.server.setTimeouts(30000L, 0L);
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        f.clock += 31000L;
+        f.fireTimers();
+        assertEquals(-1L,
+                QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
+    }
+
+    @Test
+    public void testStalledResponseIsReset() throws Exception {
+        // The connection is not established, so nothing can be sent
+        Fixture f = new Fixture();
+        f.server.setTimeouts(0L, 60000L);
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        stream.readFinished();
+        f.rec.state.status(HttpStatus.OK.code);
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100000]));
+        f.clock += 61000L;
+        f.fireTimers();
+        assertEquals(H3ErrorCode.H3_REQUEST_CANCELLED,
+                QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
+    }
+
+    @Test
+    public void testResponseWithinTheStallTimeIsKept() throws Exception {
+        Fixture f = new Fixture();
+        f.server.setTimeouts(0L, 60000L);
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        stream.readFinished();
+        f.rec.state.status(HttpStatus.OK.code);
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100000]));
+        f.clock += 30000L;
+        f.fireTimers();
+        assertEquals(-1L,
+                QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
     }
 
     @Test

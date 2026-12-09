@@ -329,7 +329,82 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         this.streamId = this.endpoint.getStreamId();
         if (connection != null) {
             connection.registerRequestStream(this);
+            startHeaderTimer();
         }
+    }
+
+    // How long the client has to send this request's header section, from
+    // the stream's opening. Further octets do not restart it.
+    private TimerHandle headerTimer;
+
+    // Unsent response data is watched while there is any: progress is
+    // octets taken off the stream's queue since the last look.
+    private TimerHandle stallTimer;
+    private long sentTotal;
+    private long stallSeen;
+    private long stallProgressMs;
+
+    private void startHeaderTimer() {
+        long timeoutMs = connection.getRequestHeaderTimeoutMs();
+        if (timeoutMs <= 0 || headersDecoded) {
+            return;
+        }
+        headerTimer = connection.scheduleStreamTimer(endpoint, timeoutMs, new Runnable() {
+            @Override
+            public void run() {
+                headerTimer = null;
+                if (!headersDecoded && state == State.IDLE) {
+                    abortExcessiveLoad();
+                    connection.cancelQpackStream(streamId);
+                }
+            }
+        });
+    }
+
+    private void cancelHeaderTimer() {
+        if (headerTimer != null) {
+            headerTimer.cancel();
+            headerTimer = null;
+        }
+    }
+
+    // Called after octets are queued for the client
+    private void watchResponse(int queued) {
+        sentTotal += queued;
+        long timeoutMs = connection == null ? 0L : connection.getResponseStallTimeoutMs();
+        if (stallTimer != null || timeoutMs <= 0 || endpoint.pendingWriteBytes() <= 0) {
+            return;
+        }
+        stallSeen = sentTotal - endpoint.pendingWriteBytes();
+        stallProgressMs = connection.clockMs();
+        scheduleStallCheck(timeoutMs);
+    }
+
+    // Not cancelled when the stream closes: a close waits for unsent data,
+    // which a client that has stopped reading never allows
+    private void scheduleStallCheck(final long timeoutMs) {
+        stallTimer = connection.scheduleStreamTimer(endpoint, Math.max(1L, timeoutMs / 4),
+                new Runnable() {
+            @Override
+            public void run() {
+                stallTimer = null;
+                int pending = endpoint.pendingWriteBytes();
+                if (pending <= 0) {
+                    return;
+                }
+                long now = connection.clockMs();
+                long sent = sentTotal - pending;
+                if (sent > stallSeen) {
+                    stallSeen = sent;
+                    stallProgressMs = now;
+                } else if (now - stallProgressMs >= timeoutMs) {
+                    // the client is not reading: drop what cannot be sent
+                    endpoint.resetStream(H3ErrorCode.H3_REQUEST_CANCELLED);
+                    return;
+                }
+                scheduleStallCheck(timeoutMs);
+            }
+        });
     }
 
     @Override
@@ -370,6 +445,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     }
 
     private void handlePeerSendFinished() {
+        cancelHeaderTimer();
         // connection is only ever null when a test constructs this class
         // directly without going through Http3ServerHandler (see
         // H3StreamTest) -- never in production.
@@ -456,6 +532,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             // abandoned, so the peer encoder is told with a cancellation.
             recordedEvents.clear();
             headersDecoded = true;
+            cancelHeaderTimer();
             abortExcessiveLoad();
             if (connection != null) {
                 connection.cancelQpackStream(streamId);
@@ -474,6 +551,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             return;
         }
         headersDecoded = true;
+        cancelHeaderTimer();
         if (!adapter.finish() || collected.isMalformed()) {
             // RFC 9114 section 4.1.2: a field that breaks the rules, or is not
             // valid field syntax, makes the request malformed, a stream error.
@@ -1863,7 +1941,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         if (H3Qlog.on(endpoint)) {
             H3Qlog.frameCreated(endpoint, streamId, H3Qlog.headersFrame(fields));
         }
+        int queued = out.remaining();
         endpoint.send(out);
+        watchResponse(queued);
         if (fin) {
             endpoint.close();
         }
@@ -2058,7 +2138,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         if (H3Qlog.on(endpoint)) {
             H3Qlog.frameCreated(endpoint, streamId, H3Qlog.dataFrame(bytes.length));
         }
+        int queued = out.remaining();
         endpoint.send(out);
+        watchResponse(queued);
     }
 
     private static int estimateFieldSectionCapacity(List<Header> fields) {

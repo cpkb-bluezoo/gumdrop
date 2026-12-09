@@ -223,7 +223,8 @@ HTTP listeners use `idle-timeout-ms` (default 60000, counted only while the
 server is waiting on the client), `request-header-timeout-ms` (default
 30000, the time allowed to send a request's header section) and
 `response-stall-timeout-ms` (default 60000, the time unsent response data may
-make no progress).
+make no progress). HTTP/3 listeners apply the last two to each request
+stream.
 
 Timeout strings accept forms like `60s`, `5m`.
 

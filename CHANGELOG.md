@@ -17,7 +17,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   header section takes more than 30 seconds, and gives up on response data that
   makes no progress for 60 seconds, resetting an HTTP/2 stream left without a
   flow control window. Set `idleTimeoutMs`, `requestHeaderTimeoutMs` or
-  `responseStallTimeoutMs` to 0 for the previous behaviour.
+  `responseStallTimeoutMs` to 0 for the previous behaviour. HTTP/3 listeners
+  apply the header and response timeouts to each request stream, resetting it;
+  they had neither.
 - **The cleartext upgrade to HTTP/2 is off by default.** Set `h2cUpgrade(true)`
   on a listener to accept `Upgrade: h2c`. HTTP/2 with prior knowledge and over
   TLS is unaffected. Gumdrop's client still offers the upgrade, so against a

@@ -121,6 +121,8 @@ public class Http3Listener extends TcpListener
 
     // RFC 9000 section 18: configurable QUIC transport parameters
     private long quicMaxIdleTimeout = -1;
+    private long requestHeaderTimeoutMs = 30000L;
+    private long responseStallTimeoutMs = 60000L;
     private long quicMaxData = -1;
     private long quicMaxStreamDataBidiLocal = -1;
     private long quicMaxStreamDataBidiRemote = -1;
@@ -555,6 +557,43 @@ public class Http3Listener extends TcpListener
 
     // ── RFC 9000 section 18: QUIC transport parameter setters ──
 
+    /**
+     * How long a client may take to send the header section of a request.
+     * @return the timeout in milliseconds, or 0 for no timeout
+     */
+    public long getRequestHeaderTimeoutMs() { return requestHeaderTimeoutMs; }
+
+    /**
+     * Sets how long a client may take to send the header section of a
+     * request, counted from the opening of its stream. A request that takes
+     * longer is reset. XML property name: {@code request-header-timeout-ms}
+     * @param requestHeaderTimeoutMs timeout in milliseconds, 0 to disable
+     * @return this
+     */
+    public Http3Listener requestHeaderTimeoutMs(long requestHeaderTimeoutMs) {
+        this.requestHeaderTimeoutMs = requestHeaderTimeoutMs;
+        return this;
+    }
+
+    /**
+     * How long unsent response data may make no progress.
+     * @return the timeout in milliseconds, or 0 for no timeout
+     */
+    public long getResponseStallTimeoutMs() { return responseStallTimeoutMs; }
+
+    /**
+     * Sets how long unsent response data may make no progress, because the
+     * client is not reading it or not opening its flow control window. The
+     * response is then reset. XML property name:
+     * {@code response-stall-timeout-ms}
+     * @param responseStallTimeoutMs timeout in milliseconds, 0 to disable
+     * @return this
+     */
+    public Http3Listener responseStallTimeoutMs(long responseStallTimeoutMs) {
+        this.responseStallTimeoutMs = responseStallTimeoutMs;
+        return this;
+    }
+
     /** XML: {@code quic-max-idle-timeout} (milliseconds) */
     public Http3Listener quicMaxIdleTimeout(long ms) { this.quicMaxIdleTimeout = ms; return this; }
     /** XML: {@code quic-max-data} (bytes) */
@@ -729,6 +768,7 @@ public class Http3Listener extends TcpListener
                 getTelemetryConfig(), addSecurityHeaders, compressResponses,
                 getStrictTransportSecurityHeaderValue());
         handler.authLockoutFrom(this);
+        handler.setTimeouts(requestHeaderTimeoutMs, responseStallTimeoutMs);
     }
 
     /**
