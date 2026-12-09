@@ -355,6 +355,16 @@ class FtpClientDataConnectionCoordinator {
      * either order is legal.
      */
     private void onActiveAccept(SocketChannel sc) {
+        if (!fromControlPeer(sc)) {
+            // someone else got to the announced port first: refuse it and
+            // keep listening for the server
+            try {
+                sc.close();
+            } catch (IOException e) {
+                // nothing more can be done with it
+            }
+            return;
+        }
         ProtocolHandler handler;
         synchronized (this) {
             // Only one connection is expected per PORT/EPRT. We are on
@@ -368,6 +378,19 @@ class FtpClientDataConnectionCoordinator {
             pendingActiveHandler = null;
         }
         wireActiveConnection(sc, handler);
+    }
+
+    /** Whether a connection to the active listener is from the control connection's host. */
+    private boolean fromControlPeer(SocketChannel sc) {
+        try {
+            java.net.SocketAddress peer = sc.getRemoteAddress();
+            java.net.SocketAddress server = controlEndpoint.getRemoteAddress();
+            return peer instanceof InetSocketAddress && server instanceof InetSocketAddress
+                    && ((InetSocketAddress) peer).getAddress()
+                            .equals(((InetSocketAddress) server).getAddress());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**

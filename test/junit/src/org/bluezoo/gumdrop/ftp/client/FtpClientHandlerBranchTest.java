@@ -621,6 +621,33 @@ public class FtpClientHandlerBranchTest {
         assertEvents("ok", "ok", "path:n", "ok", "error:550:no", "ok", "ok", "ok", "ok");
     }
 
+    // ── a server that never ends a reply ──
+
+    @Test
+    public void replyLineWithoutAnEndIsRefused() {
+        handler.maxReplyLine = 1000;
+        byte[] chunk = new byte[400];
+        java.util.Arrays.fill(chunk, (byte) 'a');
+        handler.receive(ByteBuffer.wrap("220 ".getBytes(StandardCharsets.US_ASCII)));
+        for (int i = 0; i < 4; i++) {
+            handler.receive(ByteBuffer.wrap(chunk.clone()));
+        }
+        assertEquals(1, errors.size());
+        assertTrue(endpoint.closed);
+    }
+
+    @Test
+    public void multiLineReplyWithoutAnEndIsRefused() {
+        handler.maxReplyBytes = 1000;
+        handler.receive(ByteBuffer.wrap("220-first\r\n".getBytes(StandardCharsets.US_ASCII)));
+        for (int i = 0; i < 50 && errors.isEmpty(); i++) {
+            handler.receive(ByteBuffer.wrap(
+                    "a line of text that goes on and on\r\n".getBytes(StandardCharsets.US_ASCII)));
+        }
+        assertEquals(1, errors.size());
+        assertTrue(endpoint.closed);
+    }
+
     // ── PASV / EPSV ──
 
     @Test
@@ -629,7 +656,8 @@ public class FtpClientHandlerBranchTest {
         handler.pasv(r);
         assertEquals("PASV", lastSent());
         reply("227 Entering Passive Mode (192,168,1,2,4,1).\r\n");
-        assertEvents("passive:192.168.1.2:1025");
+        // the address in the reply is not used: see pasvIgnoresTheAddressInTheReply
+        assertEvents("passive:127.0.0.1:1025");
     }
 
     @Test
@@ -683,24 +711,40 @@ public class FtpClientHandlerBranchTest {
         assertEquals(80, r.passive.getPort());
     }
 
+    /**
+     * A server that answers PASV with another host's address would make the
+     * client connect to it (FTP bounce, or SSRF into the client's network).
+     */
     @Test
-    public void pasvOnIpv6ControlWithRoutableTupleKeepsTuple() throws Exception {
+    public void pasvIgnoresTheAddressInTheReply() throws Exception {
+        Recorder r = ready();
+        handler.pasv(r);
+        reply("227 Entering Passive Mode (10,0,0,5,0,22)\r\n");
+        assertNotNull(r.passive);
+        assertEquals("127.0.0.1", r.passive.getAddress().getHostAddress());
+        assertEquals(22, r.passive.getPort());
+    }
+
+    @Test
+    public void pasvOnIpv6ControlWithRoutableTupleUsesControlHost() throws Exception {
         endpoint.remote = new InetSocketAddress(InetAddress.getByName("::1"), 21);
         Recorder r = ready();
         handler.pasv(r);
         reply("227 (10,1,2,3,0,80)\r\n");
-        assertEquals("10.1.2.3", r.passive.getAddress().getHostAddress());
+        assertEquals(InetAddress.getByName("::1"), r.passive.getAddress());
     }
 
     @Test
-    public void pasvWithNonInetControlAddressKeepsTuple() {
+    public void pasvWithNonInetControlAddressIsAnError() {
         endpoint.remote = new SocketAddress() {
             private static final long serialVersionUID = 1L;
         };
         Recorder r = ready();
         handler.pasv(r);
         reply("227 (127,0,0,1,0,80)\r\n");
-        assertEquals("127.0.0.1", r.passive.getAddress().getHostAddress());
+        assertNull(r.passive);
+        assertEquals(1, events.size());
+        assertTrue(events.toString(), events.get(0).startsWith("error:227"));
     }
 
     @Test

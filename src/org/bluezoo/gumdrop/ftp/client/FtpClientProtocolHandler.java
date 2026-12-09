@@ -101,6 +101,13 @@ public final class FtpClientProtocolHandler
 
     // Multi-line response accumulation
     private final List<String> multiLineResponse = new ArrayList<String>();
+    // The server's replies and listings are not trusted to be of a
+    // reasonable size: a server that never ends one would otherwise grow
+    // this client's heap without limit.
+    int maxReplyLine = 65536;
+    int maxReplyBytes = 1048576;
+    int maxListingBytes = 33554432;
+    private int multiLineBytes;
     private boolean inMultiLineResponse;
     private int multiLineCode;
 
@@ -127,7 +134,7 @@ public final class FtpClientProtocolHandler
     private Endpoint dataEndpoint;
     private boolean dataConnClosed;
     private boolean controlAckReceived;
-    private final StringBuilder listingBuffer = new StringBuilder();
+    private final java.io.ByteArrayOutputStream listingBuffer = new java.io.ByteArrayOutputStream();
     private List<FtpFileEntry> pendingListEntries;
 
     // RFC 4217 §9 (PROT). The client credentials are supplied by FtpClient
@@ -137,9 +144,9 @@ public final class FtpClientProtocolHandler
     private ServerCredentials dataClientCredentials;
     private String pendingProtLevel;
 
-    // Streaming lexer (issue #85) and per-line parse state. No cap on
-    // structured tokens: this client trusts the remote server, same
-    // principle as SmtpClientLexer/Pop3ClientLexer.
+    // Streaming lexer (issue #85) and per-line parse state. The structured
+    // tokens (a reply code and its separator) are short; the length of the
+    // text of a reply is limited in token(), where it is read.
     private final FtpClientLexer lexer = new FtpClientLexer(this, Integer.MAX_VALUE);
     private boolean pendingHasCode;
     private int pendingCode;
@@ -217,6 +224,10 @@ public final class FtpClientProtocolHandler
     /** RFC 959 §4.2 — replies are line-oriented: code SP text CRLF. */
     @Override
     public void receive(ByteBuffer data) {
+        if (state == FtpState.ERROR) {
+            data.position(data.limit());
+            return;
+        }
         lexer.feed(data);
     }
 
@@ -286,6 +297,10 @@ public final class FtpClientProtocolHandler
                 pendingSeparator = decodeAscii(window);
                 return true; // latch text mode for the rest of the line
             case TEXT:
+                if (replyTextBuilder.length() + window.remaining() > maxReplyLine) {
+                    protocolFailure("Reply line too long");
+                    return false;
+                }
                 replyTextBuilder.append(decodeAscii(window));
                 return false;
             case CRLF:
@@ -294,6 +309,17 @@ public final class FtpClientProtocolHandler
                 return false;
             default:
                 return false;
+        }
+    }
+
+    // The server broke the protocol: report it and drop the connection
+    private void protocolFailure(String reason) {
+        if (state == FtpState.ERROR) {
+            return;
+        }
+        handleError(new FtpException(reason));
+        if (endpoint != null) {
+            endpoint.close();
         }
     }
 
@@ -308,9 +334,9 @@ public final class FtpClientProtocolHandler
 
     @Override
     public void tokenTooLong() {
-        // FtpClientLexer is constructed with an unbounded per-token cap
-        // (Integer.MAX_VALUE) — this client trusts the remote server —
-        // so this is structurally unreachable.
+        // Only the reply code and its separator are structured tokens, and
+        // the lexer is built with no cap on them: the reply text, which
+        // can be long, is bounded in token(). Structurally unreachable.
         events().warn("warn.unexpected_token_too_long_client").emit();
     }
 
@@ -363,6 +389,11 @@ public final class FtpClientProtocolHandler
         // the opening code followed by a space ends it; any other line, with
         // or without a leading code, is free-form body text.
         if (inMultiLineResponse && (error != null || code != multiLineCode)) {
+            multiLineBytes += rawLine.length();
+            if (multiLineBytes > maxReplyBytes) {
+                protocolFailure("Reply too long");
+                return;
+            }
             multiLineResponse.add(rawLine);
             return;
         }
@@ -382,6 +413,12 @@ public final class FtpClientProtocolHandler
                     inMultiLineResponse = true;
                     multiLineCode = code;
                     multiLineResponse.clear();
+                    multiLineBytes = 0;
+                }
+                multiLineBytes += message.length();
+                if (multiLineBytes > maxReplyBytes) {
+                    protocolFailure("Reply too long");
+                    return;
                 }
                 multiLineResponse.add(message);
             } else {
@@ -730,15 +767,16 @@ public final class FtpClientProtocolHandler
         this.dataEndpoint = null;
         this.dataConnClosed = false;
         this.controlAckReceived = false;
-        this.listingBuffer.setLength(0);
+        this.listingBuffer.reset();
         this.pendingListEntries = null;
     }
 
     // ── Command sending ──
 
     private static void rejectCrlf(String text) {
-        if (text != null && (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0)) {
-            throw new IllegalArgumentException("FTP command must not contain CRLF");
+        if (text != null && (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0
+                || text.indexOf('\u0000') >= 0)) {
+            throw new IllegalArgumentException("FTP command must not contain CR, LF or NUL");
         }
     }
 
@@ -994,7 +1032,7 @@ public final class FtpClientProtocolHandler
 
         if (code == 227) {
             try {
-                callback.handlePassive(resolvePasvDataAddress(parsePasvAddress(message)), this);
+                callback.handlePassive(controlHostAddress(parsePasvPort(message)), this);
             } catch (RuntimeException e) {
                 callback.handleError(this, code, "Malformed PASV reply: " + message);
             }
@@ -1137,31 +1175,26 @@ public final class FtpClientProtocolHandler
     }
 
     /**
-     * Parses a 227 reply's address: {@code (h1,h2,h3,h4,p1,p2)} anywhere
-     * in the reply text (RFC 959 §4.1.2 does not fix the surrounding
-     * wording, only the parenthesised tuple).
+     * The data connection goes to the host the control connection is
+     * connected to, as EPSV does, whatever address the server puts in its
+     * 227 reply: a server could otherwise send the client to another host
+     * (FTP bounce, or a request into the client's own network).
      */
-    /**
-     * RFC 959 PASV returns an IPv4 tuple even when the control connection
-     * is IPv6. For same-host loopback, prefer the control channel's remote
-     * address so the data connect hits the same stack path as EPSV.
-     */
-    private InetSocketAddress resolvePasvDataAddress(InetSocketAddress pasv) {
-        if (endpoint == null) {
-            return pasv;
-        }
-        SocketAddress remote = endpoint.getRemoteAddress();
+    private InetSocketAddress controlHostAddress(int port) {
+        SocketAddress remote = endpoint == null ? null : endpoint.getRemoteAddress();
         if (!(remote instanceof InetSocketAddress)) {
-            return pasv;
+            throw new IllegalArgumentException("no control connection address");
         }
-        InetAddress controlHost = ((InetSocketAddress) remote).getAddress();
-        if (controlHost instanceof Inet6Address && pasv.getAddress().isLoopbackAddress()) {
-            return new InetSocketAddress(controlHost, pasv.getPort());
-        }
-        return pasv;
+        return new InetSocketAddress(((InetSocketAddress) remote).getAddress(), port);
     }
 
-    private static InetSocketAddress parsePasvAddress(String message) {
+    /**
+     * Parses a 227 reply's port: {@code (h1,h2,h3,h4,p1,p2)} anywhere in
+     * the reply text (RFC 959 §4.1.2 does not fix the surrounding wording,
+     * only the parenthesised tuple). The address fields are checked but
+     * not used.
+     */
+    private static int parsePasvPort(String message) {
         int start = message.indexOf('(');
         int end = message.indexOf(')', start + 1);
         if (start < 0 || end < 0) {
@@ -1171,29 +1204,18 @@ public final class FtpClientProtocolHandler
         if (parts.length != 6) {
             throw new IllegalArgumentException("expected 6 fields in PASV reply");
         }
-        byte[] addr = new byte[4];
         for (int i = 0; i < 4; i++) {
             int octet = Integer.parseInt(parts[i].trim());
             if (octet < 0 || octet > 255) {
                 throw new IllegalArgumentException("invalid PASV octet: " + octet);
             }
-            addr[i] = (byte) octet;
-        }
-        if (addr[0] == 0 && addr[1] == 0 && addr[2] == 0 && addr[3] == 0) {
-            // Some servers truncate IPv6 loopback into 0.0.0.0; same-host clients
-            // should use IPv4 loopback for the data connection.
-            addr = new byte[] {127, 0, 0, 1};
         }
         int p1 = Integer.parseInt(parts[4].trim());
         int p2 = Integer.parseInt(parts[5].trim());
-        int port = (p1 << 8) | p2;
-        try {
-            return new InetSocketAddress(InetAddress.getByAddress(addr), port);
-        } catch (UnknownHostException e) {
-            // getByAddress() with a literal 4-byte array never resolves,
-            // so this is unreachable.
-            throw new IllegalArgumentException(e);
+        if (p1 < 0 || p1 > 255 || p2 < 0 || p2 > 255) {
+            throw new IllegalArgumentException("invalid PASV port");
         }
+        return (p1 << 8) | p2;
     }
 
     /**
@@ -1236,7 +1258,9 @@ public final class FtpClientProtocolHandler
      */
     private List<FtpFileEntry> parseListingBuffer(String command) {
         List<FtpFileEntry> entries = new ArrayList<FtpFileEntry>();
-        String text = listingBuffer.toString();
+        // decoded once the whole listing is in: a name must not be cut
+        // part way through a multi-byte character by where a read ended
+        String text = new String(listingBuffer.toByteArray(), StandardCharsets.UTF_8);
         int len = text.length();
         int start = 0;
         while (start < len) {
@@ -1253,12 +1277,17 @@ public final class FtpClientProtocolHandler
             if (line.isEmpty()) {
                 continue;
             }
+            FtpFileEntry entry;
             if ("NLST".equals(command)) {
-                entries.add(FtpFileEntry.parseNlstLine(line));
+                entry = FtpFileEntry.parseNlstLine(line);
             } else if ("MLSD".equals(command)) {
-                entries.add(FtpFileEntry.parseMlsdLine(line));
+                entry = FtpFileEntry.parseMlsdLine(line);
             } else {
-                entries.add(FtpFileEntry.parseListLine(line));
+                entry = FtpFileEntry.parseListLine(line);
+            }
+            if (entry != null) {
+                // an entry with an unsafe name is not passed on
+                entries.add(entry);
             }
         }
         return entries;
@@ -1406,6 +1435,7 @@ public final class FtpClientProtocolHandler
         private final String pathname;
         private final ListReplyHandler callback;
         private final boolean activeMode;
+        private boolean listingTooLarge;
 
         ListingDataHandler(String command, String pathname, ListReplyHandler callback,
                 boolean activeMode) {
@@ -1425,9 +1455,19 @@ public final class FtpClientProtocolHandler
 
         @Override
         public void receive(ByteBuffer data) {
+            if (listingTooLarge) {
+                data.position(data.limit());
+                return;
+            }
+            if (listingBuffer.size() + (long) data.remaining() > maxListingBytes) {
+                listingTooLarge = true;
+                data.position(data.limit());
+                failActiveTransfer(0, "Listing too large");
+                return;
+            }
             byte[] bytes = new byte[data.remaining()];
             data.get(bytes);
-            listingBuffer.append(new String(bytes, StandardCharsets.UTF_8));
+            listingBuffer.write(bytes, 0, bytes.length);
         }
 
         @Override

@@ -119,6 +119,9 @@ public final class FtpFileEntry {
      * @return the parsed entry
      */
     static FtpFileEntry parseNlstLine(String line) {
+        if (!isSafeName(line, true)) {
+            return null;
+        }
         return new FtpFileEntry(line, -1, false,
                 java.util.Collections.<String, String>emptyMap(), line);
     }
@@ -134,6 +137,9 @@ public final class FtpFileEntry {
         int sp = line.indexOf(' ');
         String factsPart = sp >= 0 ? line.substring(0, sp) : line;
         String filename = sp >= 0 ? line.substring(sp + 1) : "";
+        if (!isSafeName(filename, false)) {
+            return null;
+        }
 
         Map<String, String> facts = new HashMap<String, String>();
         for (String fact : factsPart.split(";")) {
@@ -201,7 +207,54 @@ public final class FtpFileEntry {
             }
             name = parts[8];
         }
+        String entryName = name;
+        if (line.charAt(0) == 'l') {
+            // a symbolic link's name is followed by " -> target"
+            int arrow = name.indexOf(" -> ");
+            if (arrow >= 0) {
+                entryName = name.substring(0, arrow);
+            }
+        }
+        if (!isSafeName(entryName, false)) {
+            return null;
+        }
 
         return new FtpFileEntry(name, size, directory, facts, line);
+    }
+
+    /**
+     * Whether a name from a listing is safe to hand to the application. A
+     * listing comes from the server, which may be hostile, and applications
+     * commonly save a file under the name they are given: a name with a
+     * control character, a backslash, or a {@code ..} segment could place it
+     * outside the directory it was meant for. A name from LIST or MLSD is
+     * one path segment, so it may not contain a separator either; NLST may
+     * return a path, so it may.
+     *
+     * @param name the name
+     * @param allowSlash whether {@code /} is allowed (NLST)
+     */
+    private static boolean isSafeName(String name, boolean allowSlash) {
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 0x20 || c == 0x7F || c == '\\' || (c == '/' && !allowSlash)) {
+                return false;
+            }
+        }
+        if (allowSlash) {
+            int start = 0;
+            while (start <= name.length()) {
+                int slash = name.indexOf('/', start);
+                int end = slash < 0 ? name.length() : slash;
+                if (end - start == 2 && name.charAt(start) == '.' && name.charAt(start + 1) == '.') {
+                    return false;
+                }
+                if (slash < 0) {
+                    break;
+                }
+                start = slash + 1;
+            }
+        }
+        return true;
     }
 }

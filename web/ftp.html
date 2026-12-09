@@ -160,6 +160,30 @@ in PORT/EPRT), call <code>allowActiveModeBounce(true)</code> on the listener.
 This should be used only in explicitly trusted deployments.
 </p>
 
+<h4>The FTP client and a hostile server</h4>
+
+<p>
+The client treats the server's replies and listings as untrusted:
+</p>
+
+<ul>
+<li>The data connection after <code>PASV</code> goes to the host the control
+connection is connected to, as for <code>EPSV</code>. The address in the
+<code>227</code> reply is not used, so a server cannot send the client to another
+host.</li>
+<li>In active mode the client accepts the data connection only from the host of
+the control connection.</li>
+<li>A name from a listing that could place a file outside the directory it is
+saved in is dropped from the entries given to the application: any name with a
+control character or a backslash; for <code>LIST</code> and <code>MLSD</code>,
+one with a <code>/</code>; for <code>NLST</code>, one with a <code>..</code>
+segment. An application that builds local paths from names should still check
+them, as other entries may be unsafe in ways particular to it.</li>
+<li>A reply line may be at most 64 KiB and a multi-line reply 1 MiB, and a
+listing 32 MiB; a server that sends more has its connection dropped, or its
+transfer failed.</li>
+</ul>
+
 <h3 id="authentication">Authentication</h3>
 
 <p>
@@ -396,7 +420,10 @@ FtpServer ftps = FtpServer.compose()
 
 <p>
 The FTP server supports storage quotas to limit disk usage per user. Quotas
-are enforced on upload operations and can be queried via SITE commands.
+are enforced on upload operations and can be queried via SITE commands. An
+upload is counted against the quota as the data arrives, and is ended with
+<code>552</code> when it would pass it. Replacing or deleting a file gives its
+size back.
 </p>
 
 <h4>SITE QUOTA Command</h4>

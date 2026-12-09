@@ -121,6 +121,17 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The FTP client followed the address in a `PASV` reply, so a malicious server
+  could send it to another host: a request into the client's own network, or a
+  bounce. It now connects to the server it is connected to, as for `EPSV`. In
+  active mode it accepts the data connection only from that server.
+- File names in FTP client listings that could leave the directory a download
+  is saved in (`../`, a path separator in a `LIST` or `MLSD` name, control
+  characters) are dropped. A listing is also decoded as a whole, so a name is
+  no longer damaged where a multi-byte character spans two reads.
+- The FTP client limits a reply line to 64 KiB, a multi-line reply to 1 MiB and
+  a listing to 32 MiB, where a hostile server could previously grow them
+  without limit.
 - FTP storage quotas were checked before an upload but never charged or
   enforced during it, so a user could fill the disk with one large upload or
   many small ones. Uploads are now counted as they arrive and stopped with 552

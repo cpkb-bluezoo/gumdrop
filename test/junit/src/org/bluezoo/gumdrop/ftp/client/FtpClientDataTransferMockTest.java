@@ -409,6 +409,36 @@ public class FtpClientDataTransferMockTest {
     }
 
     @Test
+    public void listedNameSplitAcrossChunksKeepsItsCharacters() {
+        Listing l = new Listing();
+        handler.nlst(null, dataAddress, l);
+        MockDataConnector.Connect c = connector.lastConnect();
+        c.handler.connected(new MockDataConnector.MockDataEndpoint());
+        byte[] name = "caf\u00e9.txt\r\n".getBytes(StandardCharsets.UTF_8);
+        // the two octets of the accented letter arrive in different reads
+        c.handler.receive(ByteBuffer.wrap(name, 0, 4));
+        c.handler.receive(ByteBuffer.wrap(name, 4, name.length - 4));
+        c.handler.disconnected();
+        reply("226 done\r\n");
+        assertEquals("caf\u00e9.txt", l.entries.get(0).getName());
+    }
+
+    @Test
+    public void listingBeyondTheLimitFailsTheTransfer() {
+        handler.maxListingBytes = 100;
+        Listing l = new Listing();
+        handler.nlst(null, dataAddress, l);
+        MockDataConnector.Connect c = connector.lastConnect();
+        c.handler.connected(new MockDataConnector.MockDataEndpoint());
+        for (int i = 0; i < 20; i++) {
+            deliver(c.handler, "a-long-enough-name-" + i + "\r\n");
+        }
+        assertNotNull(l.failure);
+        assertTrue(l.failure, l.failure.contains("too large"));
+        assertNull(l.entries);
+    }
+
+    @Test
     public void passiveMlsdParsesFacts() {
         Listing l = new Listing();
         handler.mlsd("", dataAddress, l);
@@ -494,6 +524,25 @@ public class FtpClientDataTransferMockTest {
         reply("150 ok\r\n");
         reply("226 done\r\n");
         assertFalse(dl.complete);
+    }
+
+    // Only the server the control connection is to may connect: another host
+    // that gets there first could supply the listing or the file.
+
+    @Test
+    public void activeConnectionFromAnotherHostIsRefused() throws Exception {
+        port();
+        MockActiveListenerOpener.Listener l = listeners.last;
+        StubSocketChannel stranger = new StubSocketChannel(new InetSocketAddress("127.0.0.1", 40000),
+                new InetSocketAddress("10.1.2.3", 20));
+        l.accept(stranger);
+        assertFalse("stranger left open", stranger.isOpen());
+        assertFalse("listener kept for the real server", l.closed);
+        Download dl = new Download();
+        handler.retr("a.bin", null, dl);
+        assertTrue(connector.adopted.isEmpty());
+        l.accept(serverChannel());
+        assertFalse(connector.adopted.isEmpty());
     }
 
     @Test

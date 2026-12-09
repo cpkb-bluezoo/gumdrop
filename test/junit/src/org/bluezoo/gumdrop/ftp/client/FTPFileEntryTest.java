@@ -96,4 +96,46 @@ public class FTPFileEntryTest {
         assertEquals(raw, entry.toString());
         assertEquals(raw, entry.getRawLine());
     }
+
+    // A listing comes from the server, which may be hostile: a name that
+    // would leave the directory it is saved in is not passed on.
+
+    @Test
+    public void testNlstTraversalIsRejected() {
+        assertNull(FtpFileEntry.parseNlstLine("../../.ssh/authorized_keys"));
+        assertNull(FtpFileEntry.parseNlstLine("a/../../b"));
+        assertNull(FtpFileEntry.parseNlstLine(".."));
+        assertNull(FtpFileEntry.parseNlstLine("a\\..\\b"));
+        assertNull(FtpFileEntry.parseNlstLine("x\u0000.txt"));
+        assertNull(FtpFileEntry.parseNlstLine("x\ny"));
+    }
+
+    @Test
+    public void testNlstPathsWithinTheDirectoryAreKept() {
+        assertEquals("dir/file.txt", FtpFileEntry.parseNlstLine("dir/file.txt").getName());
+        assertEquals("/pub/file.txt", FtpFileEntry.parseNlstLine("/pub/file.txt").getName());
+        assertEquals("a b.txt", FtpFileEntry.parseNlstLine("a b.txt").getName());
+    }
+
+    @Test
+    public void testMlsdNameWithSeparatorIsRejected() {
+        assertNull(FtpFileEntry.parseMlsdLine("Type=file;Size=1; ../../x"));
+        assertNull(FtpFileEntry.parseMlsdLine("Type=file;Size=1; a/b"));
+        assertNull(FtpFileEntry.parseMlsdLine("Type=file;Size=1; a\\b"));
+        assertNull(FtpFileEntry.parseMlsdLine("Type=file;Size=1; x\u0000"));
+    }
+
+    @Test
+    public void testMlsdCurrentAndParentDirectoryEntriesAreKept() {
+        assertEquals(".", FtpFileEntry.parseMlsdLine("Type=cdir; .").getName());
+        assertEquals("..", FtpFileEntry.parseMlsdLine("Type=pdir; ..").getName());
+    }
+
+    @Test
+    public void testListNameWithSeparatorIsRejected() {
+        assertNull(FtpFileEntry.parseListLine("-rw-r--r-- 1 o g 5 Jan 01 00:00 ../../x"));
+        assertNull(FtpFileEntry.parseListLine("-rw-r--r-- 1 o g 5 Jan 01 00:00 a/b"));
+        assertNull(FtpFileEntry.parseListLine("-rw-r--r-- 1 o g 5 Jan 01 00:00 x\u0007y"));
+        assertEquals("a b", FtpFileEntry.parseListLine("-rw-r--r-- 1 o g 5 Jan 01 00:00 a b").getName());
+    }
 }
