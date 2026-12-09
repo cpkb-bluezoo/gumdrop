@@ -108,6 +108,21 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
     void markClosed() {
         open = false;
         closing = true;
+        releaseWriteWaiter();
+    }
+
+    /**
+     * Runs the {@link #onWriteReady} callback, if there is one, because
+     * nothing more will be sent on this stream: a thread that is waiting for
+     * the stream to drain would otherwise wait for ever (or, in the servlet
+     * container, for its own timeout).
+     */
+    private void releaseWriteWaiter() {
+        Runnable callback = writeReadyCallback;
+        writeReadyCallback = null;
+        if (callback != null) {
+            callback.run();
+        }
     }
 
     /**
@@ -308,6 +323,7 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
         closing = true;
         open = false;
         connection.resetStream(streamId, errorCode);
+        releaseWriteWaiter();
     }
 
     @Override

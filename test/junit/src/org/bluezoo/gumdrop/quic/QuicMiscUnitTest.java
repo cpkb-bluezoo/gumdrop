@@ -384,6 +384,38 @@ public class QuicMiscUnitTest {
     }
 
     @Test
+    public void aWriterWaitingToSendIsReleasedWhenThePeerResetsTheStream() throws Exception {
+        QuicConnection conn = QuicConnectionTestFactory.create(false);
+        QuicStreamEndpoint s = (QuicStreamEndpoint) conn.openStream(new Rec());
+        final int[] released = new int[1];
+        s.onWriteReady(new Runnable() {
+            @Override
+            public void run() {
+                released[0]++;
+            }
+        });
+        // the peer's RESET_STREAM, or the end of the connection: nothing
+        // will ever drain, so a thread waiting for it must not wait on
+        s.markClosed();
+        assertEquals(1, released[0]);
+    }
+
+    @Test
+    public void aWriterWaitingToSendIsReleasedWhenTheStreamIsReset() throws Exception {
+        QuicConnection conn = QuicConnectionTestFactory.create(false);
+        QuicStreamEndpoint s = (QuicStreamEndpoint) conn.openStream(new Rec());
+        final int[] released = new int[1];
+        s.onWriteReady(new Runnable() {
+            @Override
+            public void run() {
+                released[0]++;
+            }
+        });
+        s.resetStream(8);
+        assertEquals(1, released[0]);
+    }
+
+    @Test
     public void openStreamOnClosedConnectionReportsError() throws Exception {
         QuicConnection conn = QuicConnectionTestFactory.create(false);
         conn.close();

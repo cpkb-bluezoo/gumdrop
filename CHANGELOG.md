@@ -131,6 +131,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An HTTP/3 response that a client abandoned by resetting its stream, or that
+  was lost with its connection, left the servlet thread writing it blocked for
+  30 seconds. The thread is now released as soon as the stream closes.
 - A TCP connection that went quiet after its first byte was never closed, on
   any protocol but HTTP: `idleTimeoutMs`, documented as closing idle
   connections, was read only by the HTTP/2 and HTTP/3 code. A client could
