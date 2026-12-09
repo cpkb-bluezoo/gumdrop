@@ -117,6 +117,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   towards the listener's connection limits.
 - A truncated compressed request body was accepted as complete over HTTP/1.1 and
   HTTP/2.
+- A WebSocket protocol error or oversized message now fails the connection at
+  once (RFC 6455 section 7.1.7) instead of waiting for the peer to echo the
+  Close frame, as a decompression error already did.
 - WebSocket frames spanning two HTTP/2 or HTTP/3 DATA frames were lost.
 - Split `Cookie` fields in HTTP/2 and HTTP/3 are joined, so the session cookie
   is no longer missed.

@@ -411,6 +411,40 @@ public class WebSocketConnectionFlowTest {
         assertTrue(c.events.contains("error"));
     }
 
+    // RFC 6455 section 7.1.7: after a protocol error the connection is
+    // failed, not left waiting for the peer to echo the Close frame
+
+    @Test
+    public void continuationWithoutStartDropsTheTransport() throws Exception {
+        Conn c = open();
+        c.processIncomingData(clientFragment(true, 0, new byte[] {1}));
+        assertEquals(Boolean.FALSE, c.transportClosed.get(0));
+    }
+
+    @Test
+    public void dataFrameInsideFragmentedMessageDropsTheTransport() throws Exception {
+        Conn c = open();
+        c.processIncomingData(clientFragment(false, 1, new byte[] {1}));
+        c.processIncomingData(clientFrame(1, new byte[] {2}));
+        assertEquals(Boolean.FALSE, c.transportClosed.get(0));
+    }
+
+    @Test
+    public void unmaskedClientFrameDropsTheTransport() throws Exception {
+        Conn c = open();
+        WebSocketFrame f = new WebSocketFrame(1, new byte[] {1}, false);
+        c.processIncomingData(f.encode());
+        assertEquals(Boolean.FALSE, c.transportClosed.get(0));
+    }
+
+    @Test
+    public void invalidCloseCodeDropsTheTransport() throws Exception {
+        Conn c = open();
+        c.processIncomingData(clientFrame(8, new byte[] {0x03, (byte) 0xF7}));
+        assertEquals(1002, firstCloseCode(c));
+        assertEquals(Boolean.FALSE, c.transportClosed.get(0));
+    }
+
     @Test
     public void partialFrameWaitsForMoreData() throws Exception {
         Conn c = open();

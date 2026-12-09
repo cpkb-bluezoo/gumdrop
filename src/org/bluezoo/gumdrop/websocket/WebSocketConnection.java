@@ -548,14 +548,14 @@ public abstract class WebSocketConnection {
         } catch (WebSocketMessageTooBigException e) {
             JulWarnings.warn(LOGGER, "WebSocket message too big", e);
             recordTelemetryError(e);
-            close(CloseCodes.MESSAGE_TOO_BIG,
+            failConnection(CloseCodes.MESSAGE_TOO_BIG,
                     "Message exceeds maximum size of " + maxMessageSize + " bytes");
             error(e);
             input.position(input.limit());
         } catch (WebSocketProtocolException e) {
             JulWarnings.warn(LOGGER, "WebSocket protocol error", e);
             recordTelemetryError(e);
-            close(CloseCodes.PROTOCOL_ERROR, "Protocol error");
+            failConnection(CloseCodes.PROTOCOL_ERROR, "Protocol error");
             error(e);
             // the framing is lost, so nothing more can be read
             input.position(input.limit());
@@ -624,7 +624,7 @@ public abstract class WebSocketConnection {
         }
         // RFC 6455 §5.2 — validate RSV bits against active extensions
         if (!validateRsvBits(frame)) {
-            close(CloseCodes.PROTOCOL_ERROR, "Unexpected RSV bits");
+            failConnection(CloseCodes.PROTOCOL_ERROR, "Unexpected RSV bits");
             return;
         }
 
@@ -650,7 +650,7 @@ public abstract class WebSocketConnection {
                 break;
             default:
                 events().warn("log.unknown_opcode").attr("opcode", frame.getOpcode()).emit();
-                close(CloseCodes.PROTOCOL_ERROR, "Unknown opcode");
+                failConnection(CloseCodes.PROTOCOL_ERROR, "Unknown opcode");
         }
     }
 
@@ -660,7 +660,7 @@ public abstract class WebSocketConnection {
      */
     private void processDataFrame(WebSocketFrame frame) throws IOException {
         if (messageOpcode != -1) {
-            close(CloseCodes.PROTOCOL_ERROR, "Unexpected data frame during fragmented message");
+            failConnection(CloseCodes.PROTOCOL_ERROR, "Unexpected data frame during fragmented message");
             return;
         }
 
@@ -668,7 +668,7 @@ public abstract class WebSocketConnection {
 
         // RFC 6455 §7.4.1 — enforce maximum message size
         if (maxMessageSize > 0 && payloadLength > maxMessageSize) {
-            close(CloseCodes.MESSAGE_TOO_BIG,
+            failConnection(CloseCodes.MESSAGE_TOO_BIG,
                     "Message exceeds maximum size of " + maxMessageSize + " bytes");
             return;
         }
@@ -696,7 +696,7 @@ public abstract class WebSocketConnection {
      */
     private void processContinuationFrame(WebSocketFrame frame) throws IOException {
         if (messageOpcode == -1) {
-            close(CloseCodes.PROTOCOL_ERROR, "Unexpected continuation frame");
+            failConnection(CloseCodes.PROTOCOL_ERROR, "Unexpected continuation frame");
             return;
         }
 
@@ -707,7 +707,7 @@ public abstract class WebSocketConnection {
         if (maxMessageSize > 0 && messageSize > maxMessageSize) {
             messageOpcode = -1;
             messageBuffer = null;
-            close(CloseCodes.MESSAGE_TOO_BIG,
+            failConnection(CloseCodes.MESSAGE_TOO_BIG,
                     "Message exceeds maximum size of " + maxMessageSize + " bytes");
             return;
         }
@@ -763,7 +763,7 @@ public abstract class WebSocketConnection {
                 closeCode = CloseCodes.NORMAL_CLOSURE;
             } else if (!isValidCloseCode(closeCode)) {
                 // RFC 6455 §7.4 — invalid close code → protocol error
-                close(CloseCodes.PROTOCOL_ERROR, "Invalid close code: " + closeCode);
+                failConnection(CloseCodes.PROTOCOL_ERROR, "Invalid close code: " + closeCode);
                 return;
             }
 
@@ -843,12 +843,20 @@ public abstract class WebSocketConnection {
     private void fail(int code, String reason, Exception cause) {
         JulWarnings.warn(LOGGER, "WebSocket message could not be decoded", cause);
         recordTelemetryError(cause);
+        failConnection(code, reason);
+        error(cause);
+    }
+
+    /**
+     * RFC 6455 §7.1.7 — fails the connection: sends a Close frame and drops
+     * the transport without waiting for the peer to reply.
+     */
+    private void failConnection(int code, String reason) {
         try {
             close(code, reason);
         } catch (IOException e) {
             events().warn("fine.close_error").thrown(e).emit();
         }
-        error(cause);
         completeClose(code, reason);
     }
 
