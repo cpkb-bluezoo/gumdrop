@@ -498,7 +498,7 @@ to, the peer for this long (default: 5 minutes). It applies to every TCP protoco
 the connection is made. A protocol may replace it for a stage of its own (the login of IMAP, an
 MQTT keep-alive, a SOCKS relay) and may say when the connection is quiet for a reason of its
 own, as an FTP control connection is during a transfer. Zero turns it off.</li>
-<li><b>Read timeout</b> - maximum wait for data during active read (default: 30 seconds)</li>
+<li><b>Read timeout</b> - the time allowed for the first data after connecting, and for a command or frame that has begun to arrive to be finished (default: 30 seconds); bytes that follow do not extend it</li>
 <li><b>Connection timeout</b> - time allowed for initial connection and TLS handshake
 (default: 60 seconds)</li>
 </ul>

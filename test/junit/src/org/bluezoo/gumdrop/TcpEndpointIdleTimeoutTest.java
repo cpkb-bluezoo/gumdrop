@@ -53,6 +53,20 @@ public class TcpEndpointIdleTimeoutTest {
         @Override public void error(Exception cause) { }
     }
 
+    /** Takes a byte at a time, leaving the rest: never finds the end of its token. */
+    private static final class Partial implements ProtocolHandler {
+        boolean consumeAll;
+        @Override public void receive(ByteBuffer data) {
+            if (consumeAll) {
+                data.position(data.limit());
+            }
+        }
+        @Override public void connected(Endpoint ep) { }
+        @Override public void securityEstablished(SecurityInfo info) { }
+        @Override public void disconnected() { }
+        @Override public void error(Exception cause) { }
+    }
+
     private static final class Plain extends TcpListener {
         @Override
         protected ProtocolHandler createHandler() {
@@ -190,5 +204,57 @@ public class TcpEndpointIdleTimeoutTest {
         TcpEndpoint ep = accepted(0L);
         age(ep, 3600000L);
         assertFalse(ep.isClosing());
+    }
+
+    private static TcpEndpoint acceptedPartial(Partial handler, long readMs) throws IOException {
+        TcpEndpoint ep = new TcpEndpoint(handler);
+        ep.setChannel(new StubSocketChannel(LOCAL, REMOTE));
+        ep.setSelectorLoop(new InlineSelectorLoop());
+        ep.init();
+        Plain listener = new Plain();
+        listener.idleTimeoutMs(0L);
+        listener.readTimeoutMs(readMs);
+        ep.setListener(listener, REMOTE);
+        ep.connected();
+        // the first bytes have come: the first-byte timeout is over
+        read(ep);
+        return ep;
+    }
+
+    @Test
+    public void aTokenThatIsNeverCompletedIsGivenTheReadTimeout() throws IOException {
+        TcpEndpoint ep = acceptedPartial(new Partial(), 1000L);
+        age(ep, 800L);
+        read(ep);
+        read(ep);
+        ep.checkPartialInput();
+        assertFalse("more bytes do not start it again", ep.isClosing());
+        ep.advanceClockForTesting(300L);
+        ep.checkPartialInput();
+        assertTrue("1100 ms after the first of them", ep.isClosing());
+    }
+
+    @Test
+    public void inputThatIsConsumedStopsTheReadTimeout() throws IOException {
+        Partial handler = new Partial();
+        TcpEndpoint ep = acceptedPartial(handler, 1000L);
+        ep.advanceClockForTesting(800L);
+        handler.consumeAll = true;
+        read(ep);
+        ep.advanceClockForTesting(800L);
+        ep.checkPartialInput();
+        assertFalse(ep.isClosing());
+    }
+
+    @Test
+    public void aBusyHandlerIsNotTimedOutOnPartialInput() throws IOException {
+        TcpEndpoint ep = acceptedPartial(new Partial(), 1000L);
+        Watcher w = new Watcher();
+        w.busy = true;
+        ep.setIdleTimeout(0L, w);
+        ep.advanceClockForTesting(1500L);
+        ep.checkPartialInput();
+        assertFalse(ep.isClosing());
+        assertEquals(0, w.expired);
     }
 }

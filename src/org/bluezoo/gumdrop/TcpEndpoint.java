@@ -324,6 +324,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         cancelFirstByteTimeout();
         cancelProxyHeaderTimeout();
         cancelIdleTimeout();
+        cancelPartialInputTimeout();
         releaseBuffers();
         if (clientMode && selectorLoop != null) {
             Gumdrop gumdrop = selectorLoop.getGumdrop();
@@ -914,6 +915,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
                 deliveringPlaintext = false;
             }
             netIn.compact();
+            notePartialInput(netIn.position() > 0);
         }
     }
 
@@ -1343,6 +1345,10 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
                     Gumdrop.L10N.getString("log.idle_timeout"),
                     idleTimeoutMs, getRemoteAddress()));
         }
+        expire(h);
+    }
+
+    private void expire(Endpoint.IdleHandler h) {
         if (h != null) {
             h.idleExpired();
         } else if (pendingNetOutBytes() > 0) {
@@ -1351,6 +1357,80 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         } else {
             close();
         }
+    }
+
+    // -- Partial input timeout --
+    //
+    // Input that the handler has left unconsumed is the start of a token (a
+    // command line, a frame) that has not been completed. The listener's
+    // read timeout bounds how long that may go on, counted from the first
+    // byte of it and not moved by the bytes that follow, so a client that
+    // sends a command a byte at a time cannot hold the connection with it
+    // however often it writes (the idle timeout is moved by every read).
+
+    private long partialSinceMs;
+    private TimerHandle partialInputHandle;
+
+    private final Runnable partialInputRunnable = new Runnable() {
+        @Override
+        public void run() {
+            checkPartialInput();
+        }
+    };
+
+    private void notePartialInput(boolean leftover) {
+        if (!leftover) {
+            cancelPartialInputTimeout();
+            return;
+        }
+        if (partialSinceMs != 0L || closing || listener == null) {
+            return;
+        }
+        long t = listener.getReadTimeoutMs();
+        if (t > 0) {
+            partialSinceMs = clockMs();
+            partialInputHandle = scheduleTimer(t, partialInputRunnable);
+        }
+    }
+
+    private void cancelPartialInputTimeout() {
+        partialSinceMs = 0L;
+        TimerHandle h = partialInputHandle;
+        if (h != null) {
+            partialInputHandle = null;
+            h.cancel();
+        }
+    }
+
+    /** Runs when the partial input timer fires; package-private for tests. */
+    void checkPartialInput() {
+        partialInputHandle = null;
+        if (closing || partialSinceMs == 0L || listener == null) {
+            return;
+        }
+        long t = listener.getReadTimeoutMs();
+        Endpoint.IdleHandler h = idleHandler;
+        long now = clockMs();
+        if (t <= 0) {
+            partialSinceMs = 0L;
+            return;
+        }
+        if (readPaused || (h != null && h.isBusy())) {
+            // not reading, or not waiting on the peer: not the peer's fault
+            partialSinceMs = now;
+        }
+        long remaining = partialSinceMs + t - now;
+        if (remaining > 0) {
+            partialInputHandle = scheduleTimer(remaining, partialInputRunnable);
+            return;
+        }
+        partialSinceMs = 0L;
+        if (LOGGER.isLoggable(Level.FINE)) {
+            LOGGER.fine(MessageFormat.format(
+                    Gumdrop.L10N.getString("log.partial_input_timeout"),
+                    t, getRemoteAddress()));
+        }
+        expire(h);
     }
 
     private void armHandshakeTimeout() {
@@ -1467,6 +1547,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         cancelHandshakeTimeout();
         cancelFirstByteTimeout();
         cancelIdleTimeout();
+        cancelPartialInputTimeout();
         releaseBuffers();
         releaseAdmission();
         if (clientMode && selectorLoop != null) {
@@ -1547,6 +1628,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
             tlsPendingIn = null;
         }
         handler.receive(input);
+        notePartialInput(input.hasRemaining());
         if (input.hasRemaining()) {
             int maxSize = factory != null ? factory.getMaxNetInSize() : 0;
             if (maxSize > 0 && input.remaining() > maxSize) {

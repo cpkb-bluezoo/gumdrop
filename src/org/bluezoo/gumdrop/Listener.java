@@ -567,10 +567,29 @@ public abstract class Listener {
         return this;
     }
 
+    /**
+     * Returns the read timeout. See {@link #readTimeoutMs(long)}.
+     *
+     * @return the read timeout in milliseconds; zero for none
+     */
     public long getReadTimeoutMs() {
         return readTimeoutMs;
     }
 
+    /**
+     * Sets the read timeout, in milliseconds: how long a client may take to
+     * send its first data after connecting, and to finish what it has
+     * started to send. A command, or a frame, that is only partly received
+     * is closed on when this long has passed from its first byte; later
+     * bytes of it do not extend that, so a client that sends a command a
+     * byte at a time does not hold the connection. It does not apply while
+     * the protocol is not waiting on the client, to an HTTP request being
+     * answered, say, or to a read that has been paused. Zero turns it off.
+     * The default is {@link #DEFAULT_READ_TIMEOUT_MS}.
+     *
+     * @param readTimeoutMs the timeout in milliseconds, or zero for none
+     * @return this
+     */
     public Listener readTimeoutMs(long readTimeoutMs) {
         this.readTimeoutMs = readTimeoutMs;
         return this;

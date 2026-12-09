@@ -131,6 +131,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A client that sent a command a byte at a time was never timed out, as every
+  byte moved the idle timeout on. On every TCP protocol, input that the server
+  has not been able to use yet (a command line, a frame) must now be completed
+  within `readTimeoutMs` (30 seconds by default) of its first byte, and the
+  connection is closed if it is not. It does not apply while a response is
+  being sent or a read is paused. This is also a change in behaviour: a client
+  that takes longer than 30 seconds to send one command line or frame is closed;
+  raise `readTimeoutMs`, or set it to 0, for such clients.
 - A QUIC client could move to an address that the listener's `blockedNetworks`
   or `allowedNetworks` refuse. The lists were applied to the address a client
   connected from, not to the one it migrated to, so the server validated, and
