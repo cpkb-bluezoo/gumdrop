@@ -1046,6 +1046,39 @@ public abstract class Listener {
             return false;
         }
 
+        if (!isAddressPermitted(remoteAddress)) {
+            return false;
+        }
+        if (!(remoteAddress instanceof InetSocketAddress)) {
+            return true;
+        }
+        InetAddress addr =
+                ((InetSocketAddress) remoteAddress).getAddress();
+
+        if (connectionRateLimiter != null) {
+            if (!connectionRateLimiter.allowConnection(addr)) {
+                if (LOGGER.isLoggable(Level.FINE)) {
+                    LOGGER.fine(MessageFormat.format(L10N.getString("log.rate_limit_exceeded_for_0"), addr));
+                }
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks a remote address against the CIDR allow and block lists alone.
+     * Unlike {@link #acceptConnection} it counts nothing, so it can be asked
+     * again about a client that is already connected: a QUIC client that
+     * moves to a new address is checked with it before the server sends to
+     * that address.
+     *
+     * @param remoteAddress the remote address
+     * @return false if the address is blocked, or is not in the allowed
+     * networks that were set
+     */
+    public boolean isAddressPermitted(SocketAddress remoteAddress) {
         if (!(remoteAddress instanceof InetSocketAddress)) {
             return true;
         }
@@ -1076,15 +1109,6 @@ public abstract class Listener {
             if (!allowed) {
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(MessageFormat.format(L10N.getString("log.connection_not_in_allowed_networks_0"), addr));
-                }
-                return false;
-            }
-        }
-
-        if (connectionRateLimiter != null) {
-            if (!connectionRateLimiter.allowConnection(addr)) {
-                if (LOGGER.isLoggable(Level.FINE)) {
-                    LOGGER.fine(MessageFormat.format(L10N.getString("log.rate_limit_exceeded_for_0"), addr));
                 }
                 return false;
             }

@@ -28,6 +28,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
@@ -56,6 +57,7 @@ import org.bluezoo.gumdrop.tls.CipherSuite;
 import org.bluezoo.gumdrop.tls.SessionTicket;
 
 import org.bluezoo.gumdrop.Endpoint;
+import org.bluezoo.gumdrop.Listener;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.SelectorLoop;
@@ -4570,6 +4572,194 @@ public class QuicProductionEndToEndTest {
             assertTrue("Server should have delivered stream data sent over the new path within 10s",
                     serverReceivedRebindStream.await(10, TimeUnit.SECONDS));
             assertArrayEquals(rebindStreamData, serverReceivedRebindData.get());
+        } finally {
+            if (rebindChannel != null) {
+                rebindChannel.close();
+            }
+            loop.shutdown();
+            loop.awaitQuiesce(2000);
+            if (clientEngine != null) {
+                IntegrationLoop.close(clientEngine);
+            }
+            if (serverEngine != null) {
+                IntegrationLoop.close(serverEngine);
+            }
+        }
+    }
+
+    /**
+     * A client that moves to an address the listener blocks is not sent
+     * anything there: the server must not PATH_CHALLENGE (and so, once
+     * answered, switch to) an address that the listener's allow and block
+     * lists would have refused at the handshake. Same rebind as above, from
+     * a port the listener refuses; the server sends no challenge to it.
+     */
+    @Test
+    public void testServerDoesNotValidateAMigrationToABlockedAddress() throws Exception {
+        SelectorLoop loop = new SelectorLoop(0);
+        loop.start();
+        QuicEngine serverEngine = null;
+        QuicEngine clientEngine = null;
+        DatagramChannel rebindChannel = null;
+        try {
+            QuicTransportFactory serverFactory = new QuicTransportFactory();
+            serverFactory.setApplicationProtocols(ALPN);
+            serverFactory.setCertFile(certFile);
+            serverFactory.setKeyFile(keyFile);
+            final AtomicReference<Integer> blockedPort = new AtomicReference<Integer>();
+            serverFactory.setListener(new Listener() {
+                @Override
+                public String getDescription() {
+                    return "migration-test";
+                }
+
+                @Override
+                public boolean isAddressPermitted(SocketAddress address) {
+                    Integer blocked = blockedPort.get();
+                    return blocked == null || !(address instanceof InetSocketAddress)
+                            || ((InetSocketAddress) address).getPort() != blocked.intValue();
+                }
+            });
+            serverFactory.start();
+
+            final CountDownLatch serverReceivedRebindStream = new CountDownLatch(1);
+            final AtomicReference<byte[]> serverReceivedRebindData = new AtomicReference<byte[]>();
+
+            serverEngine = serverFactory.createServerEngine(
+                    InetAddress.getLoopbackAddress(), 0,
+                    new StreamAcceptHandler() {
+                        @Override
+                        public ProtocolHandler acceptStream(Endpoint stream) {
+                            return new ProtocolHandler() {
+                                @Override
+                                public void connected(Endpoint endpoint) {
+                                }
+
+                                @Override
+                                public void receive(ByteBuffer data) {
+                                    byte[] bytes = new byte[data.remaining()];
+                                    data.get(bytes);
+                                    serverReceivedRebindData.set(bytes);
+                                    // Close out this stream promptly, same as every
+                                    // other test in this file does, rather than
+                                    // leaving the connection open and idle for the
+                                    // rest of the JVM's lifetime once this test returns.
+                                    stream.close();
+                                    serverReceivedRebindStream.countDown();
+                                }
+
+                                @Override
+                                public void securityEstablished(SecurityInfo info) {
+                                }
+
+                                @Override
+                                public void disconnected() {
+                                }
+
+                                @Override
+                                public void error(Exception cause) {
+                                }
+                            };
+                        }
+                    }, loop);
+
+            InetSocketAddress serverAddress = (InetSocketAddress) serverEngine.getLocalAddress();
+
+            QuicTransportFactory clientFactory = new QuicTransportFactory();
+            clientFactory.setApplicationProtocols(ALPN);
+            clientFactory.setVerifyPeer(false);
+            clientFactory.start();
+
+            final CountDownLatch clientConnected = new CountDownLatch(1);
+
+            clientEngine = clientFactory.connect(
+                    InetAddress.getLoopbackAddress(), serverAddress.getPort(),
+                    new ProtocolHandler() {
+                        @Override
+                        public void connected(Endpoint endpoint) {
+                            clientConnected.countDown();
+                        }
+
+                        @Override
+                        public void receive(ByteBuffer data) {
+                        }
+
+                        @Override
+                        public void securityEstablished(SecurityInfo info) {
+                        }
+
+                        @Override
+                        public void disconnected() {
+                        }
+
+                        @Override
+                        public void error(Exception cause) {
+                        }
+                    }, loop, SERVER_NAME);
+
+            assertTrue("Client should have connected within 5s", clientConnected.await(5, TimeUnit.SECONDS));
+
+            QuicConnection clientConnection = getPrivateField(clientEngine, "clientConnection", QuicConnection.class);
+            waitForConnectionIdle(clientConnection);
+
+            // Reach into the real, negotiated key material and packet
+            // number counter -- the only way to construct further packets
+            // for this same connection that the server will actually
+            // accept, exactly as a genuine rebinding client's own
+            // networking stack would (same connection, same keys, just a
+            // different local port).
+            @SuppressWarnings("unchecked")
+            Map<EncryptionLevel, PacketProtectionKeys> clientSendKeys =
+                    getPrivateField(clientConnection, "sendKeys", Map.class);
+            @SuppressWarnings("unchecked")
+            Map<EncryptionLevel, PacketProtectionKeys> clientRecvKeys =
+                    getPrivateField(clientConnection, "recvKeys", Map.class);
+            PacketProtectionKeys clientToServerKeys = clientSendKeys.get(EncryptionLevel.ONE_RTT);
+            PacketProtectionKeys serverToClientKeys = clientRecvKeys.get(EncryptionLevel.ONE_RTT);
+            byte[] serverConnectionId = getPrivateField(clientConnection, "peerConnectionId", byte[].class);
+            byte[] clientConnectionId = getPrivateField(clientConnection, "ourConnectionId", byte[].class);
+            long[] clientSendPacketNumber = getPrivateField(clientConnection, "sendPacketNumber", long[].class);
+
+            // From here on, every further packet for this connection is
+            // forged by hand and sent from rebindChannel; clientEngine's
+            // own channel is simply left idle (it has nothing to
+            // proactively send -- an ACK-only packet from the server
+            // isn't itself ack-eliciting, RFC 9000 section 13.2, so it
+            // won't trigger a reply).
+            rebindChannel = DatagramChannel.open();
+            // An explicit loopback bind, not bind(null)'s wildcard address --
+            // the server observes a datagram's concrete source address
+            // (127.0.0.1:port), so the two must match for the address
+            // comparison in QuicConnection.receive to work as intended.
+            rebindChannel.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            rebindChannel.configureBlocking(false);
+            InetSocketAddress rebindLocalAddress = (InetSocketAddress) rebindChannel.getLocalAddress();
+
+            // A single real (correctly encrypted/header-protected) PING
+            // packet, sent from the new local address -- decrypting
+            // successfully with the connection's real 1-RTT keys is
+            // exactly the proof the server needs that this isn't spoofed.
+            long pingPacketNumber = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
+            byte[] pingPacket = forgePingPacket(clientToServerKeys, serverConnectionId, pingPacketNumber);
+            final CountDownLatch rejected = new CountDownLatch(1);
+            QuicConnection.PathValidationRejectedObserver previous = QuicConnection.pathValidationRejectedObserver;
+            QuicConnection.pathValidationRejectedObserver = new QuicConnection.PathValidationRejectedObserver() {
+                @Override
+                public void pathValidationRejected(QuicConnection connection, InetSocketAddress candidate) {
+                    rejected.countDown();
+                }
+            };
+            try {
+                blockedPort.set(Integer.valueOf(rebindLocalAddress.getPort()));
+                sendReliably(rebindChannel, pingPacket, serverAddress);
+                byte[] challengeData = receivePathChallengeData(rebindChannel, serverToClientKeys,
+                        clientConnectionId.length, 1500);
+                assertNull("No PATH_CHALLENGE should be sent to a blocked address", challengeData);
+                assertTrue("The candidate path should have been refused",
+                        rejected.await(5, TimeUnit.SECONDS));
+            } finally {
+                QuicConnection.pathValidationRejectedObserver = previous;
+            }
         } finally {
             if (rebindChannel != null) {
                 rebindChannel.close();

@@ -131,6 +131,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A QUIC client could move to an address that the listener's `blockedNetworks`
+  or `allowedNetworks` refuse. The lists were applied to the address a client
+  connected from, not to the one it migrated to, so the server validated, and
+  then sent to, a blocked address. The server now ignores such a migration and
+  sends nothing to the address.
 - An HTTP/3 response that a client abandoned by resetting its stream, or that
   was lost with its connection, left the servlet thread writing it blocked for
   30 seconds. The thread is now released as soon as the stream closes.

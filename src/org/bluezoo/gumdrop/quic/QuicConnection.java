@@ -4195,6 +4195,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      */
     private void beginMigrationValidation(PathKey candidate, byte[] destinationConnectionId,
             long destinationConnectionIdSequence) {
+        if (isServer && !engine.isMigrationPermitted(candidate.remote)) {
+            // The listener would have refused this address at the
+            // handshake: send it nothing, not even a challenge
+            PathValidationRejectedObserver blocked = pathValidationRejectedObserver;
+            if (blocked != null) {
+                blocked.pathValidationRejected(this, candidate.remote);
+            }
+            return;
+        }
         if (pathValidationAttempts.size() >= MAX_CONCURRENT_PATH_VALIDATIONS) {
             if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(MessageFormat.format(

@@ -717,6 +717,16 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         }
     }
 
+    /**
+     * Whether a client that is already connected may move to this address.
+     * The listener's allow and block lists were applied to the address it
+     * connected from; they apply to the address it moves to as well.
+     */
+    boolean isMigrationPermitted(InetSocketAddress address) {
+        Listener listener = factory.getListener();
+        return listener == null || listener.isAddressPermitted(address);
+    }
+
     private void releaseAdmission(QuicConnection connection) {
         InetSocketAddress source = connection.getAdmittedFrom();
         if (source != null) {
