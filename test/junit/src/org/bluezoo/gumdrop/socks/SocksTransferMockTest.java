@@ -35,7 +35,7 @@ import org.junit.Test;
 
 import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.SelectorLoop;
-import org.bluezoo.gumdrop.TimerHandle;
+import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.socks.server.SocksServer;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.testsupport.StubSocketChannel;
@@ -57,21 +57,23 @@ import static org.bluezoo.gumdrop.socks.SocksConstants.*;
  */
 public class SocksTransferMockTest {
 
-    /** The client's control connection, capturing timers. */
+    /** The client's control connection, capturing its idle timeout. */
     private static final class Control extends StubEndpoint {
-        final List<Runnable> timers = new ArrayList<Runnable>();
+        Endpoint.IdleHandler idleHandler;
         SelectorLoop loop;
+
+        @Override
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+            if (handler != null && timeoutMs > 0) {
+                idleHandler = handler;
+            }
+        }
 
         @Override
         public SelectorLoop getSelectorLoop() {
             return loop;
         }
 
-        @Override
-        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
-            timers.add(callback);
-            return super.scheduleTimer(delayMs, callback);
-        }
     }
 
     private SocksServer server;
@@ -423,8 +425,8 @@ public class SocksTransferMockTest {
     public void bindTimeoutReportsTtlExpired() throws Exception {
         greet5();
         feed(request5(SOCKS5_CMD_BIND, new byte[4], 0));
-        assertFalse(control.timers.isEmpty());
-        control.timers.get(0).run();
+        assertNotNull(control.idleHandler);
+        control.idleHandler.idleExpired();
         assertEquals(SOCKS5_REPLY_TTL_EXPIRED, lastReply()[1]);
         assertTrue(transport.lastListener().closed);
     }
@@ -432,7 +434,7 @@ public class SocksTransferMockTest {
     @Test
     public void socks4BindTimeoutIsRejected() throws Exception {
         feed(request4(SOCKS4_CMD_BIND, new byte[4], 0));
-        control.timers.get(0).run();
+        control.idleHandler.idleExpired();
         assertEquals(SOCKS4_REPLY_REJECTED, lastReply()[1]);
     }
 
@@ -602,8 +604,8 @@ public class SocksTransferMockTest {
     @Test
     public void udpIdleTimerClosesTheRelay() throws Exception {
         associate();
-        assertFalse(control.timers.isEmpty());
-        control.timers.get(control.timers.size() - 1).run();
+        assertNotNull(control.idleHandler);
+        control.idleHandler.idleExpired();
         assertEquals(0, server.getActiveRelayCount());
         assertFalse(transport.clientPort().open);
         assertFalse(transport.upstreamPort().open);

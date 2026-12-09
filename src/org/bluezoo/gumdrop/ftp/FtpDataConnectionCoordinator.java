@@ -556,6 +556,14 @@ public class FtpDataConnectionCoordinator {
     }
     
     /**
+     * Whether a transfer has been started and has not finished: the control
+     * connection is quiet for its sake, and is not idle.
+     */
+    public synchronized boolean isTransferActive() {
+        return pendingTransfer != null;
+    }
+
+    /**
      * Checks if a data connection is currently active.
      */
     public boolean hasActiveDataConnection() {
@@ -563,6 +571,30 @@ public class FtpDataConnectionCoordinator {
     }
 
     // ── Event-driven data transfer ──
+
+    // Passes the outcome of a transfer on, and then stops counting the
+    // control connection as busy for it: it is over, however it ended
+    private TransferCallback untilFinished(final TransferCallback inner) {
+        return new TransferCallback() {
+            @Override
+            public void transferComplete(long bytesTransferred) {
+                finished();
+                inner.transferComplete(bytesTransferred);
+            }
+
+            @Override
+            public void transferFailed(IOException cause) {
+                finished();
+                inner.transferFailed(cause);
+            }
+
+            private void finished() {
+                synchronized (FtpDataConnectionCoordinator.this) {
+                    pendingTransfer = null;
+                }
+            }
+        };
+    }
 
     /**
      * Callback for asynchronous transfer completion.
@@ -821,7 +853,8 @@ public class FtpDataConnectionCoordinator {
     public synchronized void startAsyncDownload(
             Endpoint controlEndpoint,
             PendingTransfer transfer,
-            TransferCallback callback) throws IOException {
+            TransferCallback outcome) throws IOException {
+        final TransferCallback callback = untilFinished(outcome);
 
         if (mode == DataConnectionMode.NONE) {
             throw new IOException("No data connection mode configured");
@@ -952,6 +985,11 @@ public class FtpDataConnectionCoordinator {
         }
 
         transport.registerDataEndpoint(loop, dataSc, dataEndpoint);
+        // a transfer whose peer has gone quiet does not hold the connection
+        FtpListener limits = controlConnection.getServer();
+        if (limits != null) {
+            dataEndpoint.setIdleTimeout(limits.getIdleTimeoutMs(), null);
+        }
         return dataEndpoint;
     }
 
@@ -985,7 +1023,8 @@ public class FtpDataConnectionCoordinator {
     public synchronized void startAsyncListing(
             Endpoint controlEndpoint,
             PendingTransfer transfer,
-            TransferCallback callback) throws IOException {
+            TransferCallback outcome) throws IOException {
+        final TransferCallback callback = untilFinished(outcome);
 
         if (mode == DataConnectionMode.NONE) {
             throw new IOException("No data connection mode configured");
@@ -1093,7 +1132,8 @@ public class FtpDataConnectionCoordinator {
     public synchronized void startAsyncUpload(
             Endpoint controlEndpoint,
             PendingTransfer transfer,
-            TransferCallback callback) throws IOException {
+            TransferCallback outcome) throws IOException {
+        final TransferCallback callback = untilFinished(outcome);
 
         if (mode == DataConnectionMode.NONE) {
             throw new IOException("No data connection mode configured");
@@ -1966,17 +2006,22 @@ public class FtpDataConnectionCoordinator {
         }
     }
 
+    // The transfer is over, however it ended: tell its handler, and stop
+    // counting the control connection as busy for it
     private void notifyTransferHandler(boolean success) {
-        if (pendingTransfer != null
-                && pendingTransfer.getHandler() != null) {
-            boolean isUpload =
-                    (pendingTransfer.getType() == TransferType.UPLOAD);
-            pendingTransfer.getHandler().transferCompleted(
-                    pendingTransfer.getPath(),
+        PendingTransfer transfer;
+        synchronized (this) {
+            transfer = pendingTransfer;
+            pendingTransfer = null;
+        }
+        if (transfer != null && transfer.getHandler() != null) {
+            boolean isUpload = (transfer.getType() == TransferType.UPLOAD);
+            transfer.getHandler().transferCompleted(
+                    transfer.getPath(),
                     isUpload,
                     totalBytesTransferred,
                     success,
-                    pendingTransfer.getMetadata());
+                    transfer.getMetadata());
         }
     }
 

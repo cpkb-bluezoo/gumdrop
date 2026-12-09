@@ -50,7 +50,7 @@ import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.GumdropConfig;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.TcpTransportFactory;
-import org.bluezoo.gumdrop.TimerHandle;
+import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.socks.server.SocksServer;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.util.CidrNetwork;
@@ -80,8 +80,8 @@ public class SocksLiveLoopIntegrationTest {
     private static final class LiveEndpoint extends StubEndpoint {
         final BlockingQueue<byte[]> replies =
                 new LinkedBlockingQueue<byte[]>();
-        final List<Runnable> timers =
-                Collections.synchronizedList(new ArrayList<Runnable>());
+        // the idle timeout the relay asked for, as the endpoint would run it
+        volatile Endpoint.IdleHandler idleHandler;
         final CountDownLatch closed = new CountDownLatch(1);
         private final SelectorLoop loop;
 
@@ -102,9 +102,10 @@ public class SocksLiveLoopIntegrationTest {
         }
 
         @Override
-        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
-            timers.add(callback);
-            return super.scheduleTimer(delayMs, callback);
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+            if (handler != null && timeoutMs > 0) {
+                idleHandler = handler;
+            }
         }
 
         @Override
@@ -387,8 +388,7 @@ public class SocksLiveLoopIntegrationTest {
         feed(buf(request5(SOCKS5_CMD_BIND, new byte[4], 0)));
         byte[] first = endpoint.next();
         assertEquals(SOCKS5_REPLY_SUCCEEDED, first[1]);
-        Runnable timer = endpoint.timers.get(0);
-        timer.run();
+        endpoint.idleHandler.idleExpired();
         byte[] second = endpoint.next();
         assertEquals(SOCKS5_REPLY_TTL_EXPIRED, second[1]);
     }
@@ -512,8 +512,7 @@ public class SocksLiveLoopIntegrationTest {
         feed(buf(request5(SOCKS5_CMD_UDP_ASSOCIATE, new byte[4],
                 0)));
         endpoint.next();
-        Runnable timer = endpoint.timers.get(0);
-        timer.run();
+        endpoint.idleHandler.idleExpired();
         assertEquals(0, server.getActiveRelayCount());
     }
 }

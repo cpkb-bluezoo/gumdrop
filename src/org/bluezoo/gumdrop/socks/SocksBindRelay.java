@@ -33,7 +33,6 @@ import java.util.logging.Logger;
 import org.bluezoo.gumdrop.AcceptSelectorLoop;
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.Gumdrop;
-import org.bluezoo.gumdrop.TimerHandle;
 
 /**
  * Manages a single SOCKS BIND session (RFC 1928 §4, SOCKS4 CD=2).
@@ -84,7 +83,6 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
 
     private SocksTransport.BindListener listener;
     private boolean closed;
-    private TimerHandle idleTimer;
 
     /**
      * Creates a new BIND relay.
@@ -256,33 +254,37 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
         }
     }
 
+    // The wait for the peer to connect is the connection's idle timeout: the
+    // control connection is quiet until it has
     private void startIdleTimer() {
-        if (idleTimeoutMs <= 0) {
-            return;
-        }
-        idleTimer = controlEndpoint.scheduleTimer(idleTimeoutMs,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (!closed) {
-                            if (LOGGER.isLoggable(Level.FINE)) {
-                                LOGGER.fine(L10N.getString(
-                                        "log.bind_timeout"));
-                            }
-                            closeServerChannel();
-                            callback.bindFailed(
-                                    SocksConstants
-                                            .SOCKS5_REPLY_TTL_EXPIRED);
-                        }
+        controlEndpoint.setIdleTimeout(idleTimeoutMs, new Endpoint.IdleHandler() {
+            @Override
+            public boolean isBusy() {
+                return false;
+            }
+
+            @Override
+            public boolean countsWrites() {
+                return true;
+            }
+
+            @Override
+            public void idleExpired() {
+                if (!closed) {
+                    if (LOGGER.isLoggable(Level.FINE)) {
+                        LOGGER.fine(L10N.getString("log.bind_timeout"));
                     }
-                });
+                    closeServerChannel();
+                    callback.bindFailed(SocksConstants.SOCKS5_REPLY_TTL_EXPIRED);
+                }
+            }
+        });
     }
 
+    // The relay that takes over sets the timeout it needs
     private void cancelIdleTimer() {
-        if (idleTimer != null) {
-            idleTimer.cancel();
-            idleTimer = null;
-        }
+        controlEndpoint.setIdleTimeout(0L, null);
     }
+
 
 }

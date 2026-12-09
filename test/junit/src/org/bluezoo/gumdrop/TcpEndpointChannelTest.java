@@ -286,6 +286,7 @@ public class TcpEndpointChannelTest {
     public void silentPlaintextConnectionIsClosedByTheFirstByteTimeout() throws IOException {
         Counting listener = new Counting();
         listener.readTimeoutMs(5000L);
+        listener.idleTimeoutMs(0L);
         endpoint.setListener(listener, REMOTE);
         endpoint.connected();
         assertEquals("connected", handler.events.get(0));
@@ -330,6 +331,7 @@ public class TcpEndpointChannelTest {
         Counting listener = new Counting();
         listener.readTimeoutMs(0L);
         listener.connectionTimeoutMs(0L);
+        listener.idleTimeoutMs(0L);
         endpoint.setListener(listener, REMOTE);
         endpoint.connected();
         assertTrue(loop.timer.entries().isEmpty());

@@ -156,6 +156,29 @@ public final class FtpProtocolHandler
     // USER named someone the handler does not know: the reply to USER does
     // not say so, and PASS fails without being tried
     private boolean userRejected;
+
+    private final Endpoint.IdleHandler idleHandler = new Endpoint.IdleHandler() {
+        @Override
+        public boolean isBusy() {
+            return dataCoordinator.isTransferActive();
+        }
+
+        @Override
+        public boolean countsWrites() {
+            return true;
+        }
+
+        @Override
+        public void idleExpired() {
+            // RFC 959 section 5.4: 421 and the end of the connection
+            try {
+                reply(421, L10N.getString("ftp.err.idle_timeout"));
+            } catch (IOException e) {
+                // closing anyway
+            }
+            closeEndpoint();
+        }
+    };
     private boolean utf8Enabled = false;
 
     // Streaming lexer (issue #85) and per-line parse state
@@ -253,6 +276,10 @@ public final class FtpProtocolHandler
 
         initConnectionTrace();
         startSessionSpan();
+
+        // The control connection is quiet while a transfer runs on the data
+        // connection, which has an idle timeout of its own
+        endpoint.setIdleTimeout(server.getIdleTimeoutMs(), idleHandler);
 
         try {
             if (sessionHandler != null) {
@@ -1569,6 +1596,10 @@ public final class FtpProtocolHandler
                 clientPort |= f;
             }
 
+            if (!activePortAllowed(clientPort)) {
+                reply(501, L10N.getString("ftp.err.active_mode_port_refused"));
+                return;
+            }
             if (!dataCoordinator.setupActiveMode(clientHost, clientPort)) {
                 reply(501, L10N.getString("ftp.err.active_mode_address_mismatch"));
                 return;
@@ -1578,6 +1609,13 @@ public final class FtpProtocolHandler
             String message = L10N.getString("ftp.err.invalid_port_arguments");
             reply(501, MessageFormat.format(message, args));
         }
+    }
+
+    // The server connects out from a privileged port of its own, to the port
+    // it is given: not one that a service on the client's host listens on,
+    // unless the listener is set to allow the old behaviour
+    private boolean activePortAllowed(int port) {
+        return port >= 1024 || (server != null && server.isAllowActiveModeBounce());
     }
 
     // RFC 959 section 4.1.2: PASV <CRLF>
@@ -1685,6 +1723,10 @@ public final class FtpProtocolHandler
                 return;
             }
 
+            if (!activePortAllowed(port)) {
+                reply(501, L10N.getString("ftp.err.active_mode_port_refused"));
+                return;
+            }
             if (!dataCoordinator.setupActiveMode(addr.getHostAddress(), port)) {
                 reply(501, L10N.getString("ftp.err.active_mode_address_mismatch"));
                 return;

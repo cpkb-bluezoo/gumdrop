@@ -177,6 +177,20 @@ in PORT/EPRT), call <code>allowActiveModeBounce(true)</code> on the listener.
 This should be used only in explicitly trusted deployments.
 </p>
 
+<h4 id="timeouts">Timeouts</h4>
+
+<p>
+A control connection that has sent and been sent nothing for
+<code>idleTimeoutMs</code> (default 5 minutes) is closed with
+<code>421</code>. It is not idle while a transfer is under way, as the control
+connection is quiet then. Each data connection has the same limit of its own,
+so a client that opens one and stops sending, or stops reading, does not hold
+it. A client that does not log in is closed the same way, so unauthenticated
+connections cannot use up the connection limit by saying nothing.
+<code>PORT</code> and <code>EPRT</code> refuse a port below 1024 unless
+<code>allowActiveModeBounce(true)</code> is set.
+</p>
+
 <h4>The FTP client and a hostile server</h4>
 
 <p>
@@ -397,7 +411,8 @@ firewall</li>
 <li><code>rateLimit(String)</code>, <code>maxAuthFailures(int)</code>,
 <code>authLockoutTimeMs(long)</code> - abuse protection</li>
 <li><code>allowedNetworks</code> and <code>blockedNetworks</code> - CIDR allow and block lists</li>
-<li><code>idleTimeoutMs</code>, <code>readTimeoutMs</code>, <code>connectionTimeoutMs</code> - timeouts</li>
+<li><code>idleTimeoutMs</code>, <code>readTimeoutMs</code>, <code>connectionTimeoutMs</code> - timeouts
+(see <a href="#timeouts">Timeouts</a>)</li>
 </ul>
 
 <h4>Session provider settings</h4>

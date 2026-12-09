@@ -35,7 +35,7 @@ import org.junit.Test;
 
 import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.SelectorLoop;
-import org.bluezoo.gumdrop.TimerHandle;
+import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.dns.client.ResolveCallback;
 import org.bluezoo.gumdrop.socks.server.SocksServer;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
@@ -59,21 +59,33 @@ import static org.bluezoo.gumdrop.socks.SocksConstants.*;
  */
 public class SocksEdgeMockTest {
 
-    /** The control connection, capturing timers. */
+    /** The control connection, capturing the idle timeout. */
     private static final class Control extends StubEndpoint {
-        final List<Runnable> timers = new ArrayList<Runnable>();
+        // what the relay asked of the endpoint's idle timeout
+        long idleMs = -1L;
+        Endpoint.IdleHandler idleHandler;
+        int touches;
         SelectorLoop loop;
+
+        @Override
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+            idleMs = timeoutMs;
+            if (handler != null) {
+                // kept after the relay ends, to fire a timer that was late
+                idleHandler = handler;
+            }
+        }
+
+        @Override
+        public void touchIdle() {
+            touches++;
+        }
 
         @Override
         public SelectorLoop getSelectorLoop() {
             return loop;
         }
 
-        @Override
-        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
-            timers.add(callback);
-            return super.scheduleTimer(delayMs, callback);
-        }
     }
 
     /** BIND callback recording the outcome. */
@@ -137,13 +149,12 @@ public class SocksEdgeMockTest {
     @Test
     public void relayWithoutIdleTimeoutOrMetricsForwardsBothWays() throws Exception {
         SocksUdpRelay relay = startRelay(null, 0L);
-        assertTrue(control.timers.isEmpty());
+        assertEquals(0L, control.idleMs);
         byte[] request = udp(new byte[] {(byte) 192, 0, 2, 9}, 53, new byte[] {'q'});
         transport.clientPort().deliver(request, client());
         assertEquals(1, transport.upstreamPort().sent.size());
         transport.upstreamPort().deliver(new byte[] {'a'}, new InetSocketAddress("192.0.2.9", 53));
         assertEquals(1, transport.clientPort().sent.size());
-        assertTrue(control.timers.isEmpty());
         relay.close();
         assertEquals(0, server.getActiveRelayCount());
     }
@@ -206,11 +217,23 @@ public class SocksEdgeMockTest {
     }
 
     @Test
+    public void datagramsKeepTheAssociationAliveThoughTheControlConnectionIsSilent() throws Exception {
+        startRelay(null, 1000L);
+        int before = control.touches;
+        transport.clientPort().deliver(
+                udp(new byte[] {(byte) 192, 0, 2, 9}, 53, new byte[] {'q'}), client());
+        assertTrue("a datagram from the client", control.touches > before);
+        before = control.touches;
+        transport.upstreamPort().deliver(new byte[] {'a'}, new InetSocketAddress("192.0.2.9", 53));
+        assertTrue("a datagram from upstream", control.touches > before);
+    }
+
+    @Test
     public void idleTimerFiringAfterCloseIsIgnored() throws Exception {
         SocksUdpRelay relay = startRelay(null, 1000L);
-        assertEquals(1, control.timers.size());
+        assertEquals(1000L, control.idleMs);
         relay.close();
-        control.timers.get(0).run();
+        control.idleHandler.idleExpired();
         assertEquals(0, server.getActiveRelayCount());
     }
 
@@ -232,7 +255,7 @@ public class SocksEdgeMockTest {
         SocksBindRelay relay = new SocksBindRelay(transport, control, server, 0L,
                 InetAddress.getByAddress(new byte[4]), recorder);
         relay.start();
-        assertTrue(control.timers.isEmpty());
+        assertEquals(0L, control.idleMs);
         StubSocketChannel channel = new StubSocketChannel(
                 new InetSocketAddress("127.0.0.1", 45000), new InetSocketAddress("192.0.2.7", 41000));
         transport.lastListener().accept(channel);
@@ -245,9 +268,9 @@ public class SocksEdgeMockTest {
         Recorder recorder = new Recorder();
         SocksBindRelay relay = new SocksBindRelay(transport, control, server, 500L, null, recorder);
         relay.start();
-        assertEquals(1, control.timers.size());
+        assertEquals(500L, control.idleMs);
         relay.close();
-        control.timers.get(0).run();
+        control.idleHandler.idleExpired();
         assertEquals(0, recorder.failed);
         assertTrue(transport.lastListener().closed);
     }

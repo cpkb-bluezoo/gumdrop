@@ -279,6 +279,58 @@ public class GumdropLiveConnectionIntegrationTest {
     }
 
     @Test
+    public void aSilentClientIsClosedWhenTheIdleTimeoutPasses() throws Exception {
+        TestListener listener = new TestListener(false);
+        listener.idleTimeoutMs(500L);
+        listener.readTimeoutMs(0L);
+        TestListener l = startListener(listener);
+        Handler client = new Handler(false, false);
+        connect(plainClientFactory(), l.boundPort, client);
+        await(client.connected);
+        Handler server = serverSide(l, 0);
+        long start = System.nanoTime();
+        // sends nothing; the server closes the connection on its own
+        await(server.disconnected);
+        long elapsedMs = (System.nanoTime() - start) / 1000000L;
+        assertTrue("closed no sooner than the timeout: " + elapsedMs, elapsedMs >= 400L);
+        await(client.disconnected);
+    }
+
+    @Test
+    public void aClientThatKeepsTalkingIsNotClosedByTheIdleTimeout() throws Exception {
+        TestListener listener = new TestListener(false);
+        listener.idleTimeoutMs(600L);
+        listener.readTimeoutMs(0L);
+        TestListener l = startListener(listener);
+        final Handler client = new Handler(false, false);
+        client.expect = 9;
+        connect(plainClientFactory(), l.boundPort, client);
+        await(client.connected);
+        Handler server = serverSide(l, 0);
+        // nine words, 200 ms apart: three times the timeout, with no gap
+        // as long as it
+        final int[] sent = new int[1];
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (sent[0] < 9) {
+                    sent[0]++;
+                    client.endpoint.send(ByteBuffer.wrap("x".getBytes(StandardCharsets.UTF_8)));
+                    client.endpoint.scheduleTimer(200L, this);
+                }
+            }
+        };
+        long start = System.nanoTime();
+        client.endpoint.execute(tick);
+        await(client.dataLatch);
+        long elapsedMs = (System.nanoTime() - start) / 1000000L;
+        assertTrue("outlasted the timeout: " + elapsedMs, elapsedMs >= 1000L);
+        assertEquals("still connected", 1L, server.disconnected.getCount());
+        closeOnLoop(client.endpoint);
+        await(server.disconnected);
+    }
+
+    @Test
     public void tlsFromPemFilesOnListenerAndClient() throws Exception {
         TestCertificates.Identity id = TestCertificates.ec256();
         Path dir = tmp.getRoot().toPath();

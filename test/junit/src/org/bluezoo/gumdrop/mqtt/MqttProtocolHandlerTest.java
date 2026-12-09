@@ -233,16 +233,10 @@ public class MqttProtocolHandlerTest {
     }
 
     @Test
-    public void keepAliveSchedulesTimerAndExpiryCloses() {
+    public void keepAliveSetsTheIdleTimeoutAndExpiryCloses() {
         send(MqttPacketEncoder.encodeConnect(connectPacket("k", true, 10)));
-        boolean found = false;
-        for (BinaryRecordingEndpoint.StubTimer t : endpoint.getTimers()) {
-            if (t.getDelayMs() == 15000 && !t.isCancelled()) {
-                found = true;
-            }
-        }
-        assertTrue(found);
-        endpoint.fireTimers();
+        assertEquals("1.5 x the keep-alive", 15000L, endpoint.getIdleTimeoutMs());
+        endpoint.expireIdle();
         assertFalse(endpoint.isOpen());
     }
 

@@ -1274,8 +1274,7 @@ public class HttpProtocolHandlerH2WireTest {
         c.handshake();
         byte[] ack = frame(4, 1, 0, new byte[0]);
         c.send(ack);
-        c.handler.advanceClockForTesting(2000L);
-        c.endpoint.fireTimers();
+        c.endpoint.expireIdle();
         List<Frame> frames = c.frames();
         assertTrue(count(frames, 7) >= 1);
     }
@@ -2317,8 +2316,7 @@ public class HttpProtocolHandlerH2WireTest {
         c.handshake();
         c.send(frame(4, 1, 0, new byte[0]));
         c.request(1, "GET", "/w", true);
-        c.handler.advanceClockForTesting(600000L);
-        c.endpoint.fireTimers();
+        c.endpoint.expireIdle();
         assertNull(first(c.frames(), 7));
     }
 
@@ -2328,8 +2326,7 @@ public class HttpProtocolHandlerH2WireTest {
         c.handshake();
         c.send(frame(4, 1, 0, new byte[0]));
         c.request(1, "GET", "/a", true);
-        c.handler.advanceClockForTesting(61000L);
-        c.endpoint.fireTimers();
+        c.endpoint.expireIdle();
         assertNotNull(first(c.frames(), 7));
     }
 

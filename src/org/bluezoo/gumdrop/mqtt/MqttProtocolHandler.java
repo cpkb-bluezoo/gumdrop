@@ -118,7 +118,25 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
 
     // Timers
     private TimerHandle connectTimer;
-    private TimerHandle keepAliveTimer;
+    // MQTT 3.1.1 section 3.1.2.10: the server closes a connection that sends
+    // nothing for 1.5 times the keep-alive. It is the client who must be
+    // heard from, so what is sent to it does not count.
+    private final Endpoint.IdleHandler keepAliveHandler = new Endpoint.IdleHandler() {
+        @Override
+        public boolean isBusy() {
+            return false;
+        }
+
+        @Override
+        public boolean countsWrites() {
+            return false;
+        }
+
+        @Override
+        public void idleExpired() {
+            keepAliveExpired();
+        }
+    };
 
     // Streaming PUBLISH accumulation
     private int pubQoS;
@@ -410,15 +428,10 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             startAuthenticatedSpan(packet.getUsername());
         }
 
-        if (keepAlive > 0) {
-            long keepAliveMs = (long) (keepAlive * 1500);
-            keepAliveTimer = endpoint.scheduleTimer(keepAliveMs, new Runnable() {
-                @Override
-                public void run() {
-                    keepAliveExpired();
-                }
-            });
-        }
+        // none at all for a keep-alive of zero, where the listener has no
+        // default to give; otherwise 1.5 times it
+        endpoint.setIdleTimeout(keepAlive > 0 ? (long) (keepAlive * 1500) : 0L,
+                keepAliveHandler);
 
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(
@@ -443,7 +456,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                     L10N.getString("err.publish_wrong_state"), state));
             return;
         }
-        resetKeepAliveTimer();
 
         pubQoS = qos;
         pubRetain = retain;
@@ -550,7 +562,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (state != State.CONNECTED) {
             return;
         }
-        resetKeepAliveTimer();
         if (session != null) {
             session.getQoSManager().completeQoS1Outbound(packetId);
         }
@@ -562,7 +573,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (state != State.CONNECTED) {
             return;
         }
-        resetKeepAliveTimer();
         if (session != null) {
             session.getQoSManager().receivedPubRec(packetId);
             sendPacket(MqttPacketEncoder.encodePubRel(
@@ -576,7 +586,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (state != State.CONNECTED) {
             return;
         }
-        resetKeepAliveTimer();
         if (session != null) {
             QoSManager.InFlightMessage msg =
                     session.getQoSManager().receivedPubRel(packetId);
@@ -595,7 +604,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (state != State.CONNECTED) {
             return;
         }
-        resetKeepAliveTimer();
         if (session != null) {
             session.getQoSManager().completePubComp(packetId);
         }
@@ -610,7 +618,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                     L10N.getString("err.subscribe_wrong_state"), state));
             return;
         }
-        resetKeepAliveTimer();
         addSessionEvent("SUBSCRIBE");
         MqttServerMetrics metrics = getServerMetrics();
         if (metrics != null) {
@@ -651,7 +658,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                     L10N.getString("err.unsubscribe_wrong_state"), state));
             return;
         }
-        resetKeepAliveTimer();
         addSessionEvent("UNSUBSCRIBE");
         MqttServerMetrics metrics = getServerMetrics();
         if (metrics != null) {
@@ -686,7 +692,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (state != State.CONNECTED) {
             return;
         }
-        resetKeepAliveTimer();
         sendPacket(MqttPacketEncoder.encodePingResp());
     }
 
@@ -1245,22 +1250,8 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
-    private void resetKeepAliveTimer() {
-        cancelTimer(keepAliveTimer);
-        if (session != null && session.getKeepAlive() > 0) {
-            long keepAliveMs = (long) (session.getKeepAlive() * 1500);
-            keepAliveTimer = endpoint.scheduleTimer(keepAliveMs, new Runnable() {
-                @Override
-                public void run() {
-                    keepAliveExpired();
-                }
-            });
-        }
-    }
-
     private void cancelTimers() {
         cancelTimer(connectTimer);
-        cancelTimer(keepAliveTimer);
     }
 
     private void cancelTimer(TimerHandle timer) {

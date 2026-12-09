@@ -384,7 +384,7 @@ settings and may override the shared ones.
 <li><code>sessionProvider(ImapServerSessionProvider)</code> - the handler factory</li>
 <li><code>realm(Realm)</code> - realm for authentication</li>
 <li><code>quotaManager(QuotaManager)</code> - quotas (see <a href="#quota">Quota Management</a>)</li>
-<li><code>loginTimeoutMs(long)</code> - maximum time for authentication (default: 60000)</li>
+<li><code>loginTimeoutMs(long)</code> - how long a connection may be idle before the client has logged in (default: 60000); after that <code>idleTimeoutMs</code> applies</li>
 <li><code>commandTimeoutMs(long)</code> - maximum time per command (default: 300000)</li>
 <li><code>maxLineLength(int)</code> - maximum command line length (default: 8192)</li>
 <li><code>maxLiteralSize(int)</code> - maximum literal size for APPEND (default: 25MB)</li>

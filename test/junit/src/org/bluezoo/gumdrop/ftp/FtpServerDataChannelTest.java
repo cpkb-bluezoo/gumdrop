@@ -153,6 +153,23 @@ public class FtpServerDataChannelTest {
         assertTrue(r, r.startsWith("150"));
     }
 
+    // ── PORT and EPRT ──
+
+    @Test
+    public void activeModeWillNotConnectToAPrivilegedPort() {
+        // 127.0.0.1:21 is the host's own FTP port; 127.0.0.1:22 its ssh
+        String r = cmd("PORT 127,0,0,1,0,22");
+        assertTrue(r, r.startsWith("501"));
+        r = cmd("EPRT |1|127.0.0.1|22|");
+        assertTrue(r, r.startsWith("501"));
+        r = cmd("PORT 127,0,0,1,4,0");
+        assertTrue("1024 is not privileged: " + r, r.startsWith("200"));
+        r = cmd("EPRT |1|127.0.0.1|1023|");
+        assertTrue(r, r.startsWith("501"));
+        r = cmd("EPRT |1|127.0.0.1|1024|");
+        assertTrue(r, r.startsWith("200"));
+    }
+
     // ── RNTO ──
 
     @Test

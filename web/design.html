@@ -493,7 +493,11 @@ Servers provide configurable endpoint lifecycle management:
 </p>
 
 <ul>
-<li><b>Idle timeout</b> - close endpoints with no activity (default: 5 minutes)</li>
+<li><b>Idle timeout</b> - close a TCP connection with no data received from, or written
+to, the peer for this long (default: 5 minutes). It applies to every TCP protocol, from the time
+the connection is made. A protocol may replace it for a stage of its own (the login of IMAP, an
+MQTT keep-alive, a SOCKS relay) and may say when the connection is quiet for a reason of its
+own, as an FTP control connection is during a transfer. Zero turns it off.</li>
 <li><b>Read timeout</b> - maximum wait for data during active read (default: 30 seconds)</li>
 <li><b>Connection timeout</b> - time allowed for initial connection and TLS handshake
 (default: 60 seconds)</li>

@@ -321,6 +321,7 @@ public class TcpEndpointEdgeTest {
         ep.init();
         Counting listener = new Counting();
         listener.connectionTimeoutMs(5000L);
+        listener.idleTimeoutMs(0L);
         ep.setListener(listener, REMOTE);
         ep.connected();
         ep.connected();

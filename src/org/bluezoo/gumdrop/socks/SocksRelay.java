@@ -27,7 +27,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.bluezoo.gumdrop.Endpoint;
-import org.bluezoo.gumdrop.TimerHandle;
 
 /**
  * Bidirectional byte relay between a SOCKS client endpoint and an
@@ -77,7 +76,6 @@ class SocksRelay {
     private boolean closed;
     private long relayStartTimeMillis;
 
-    private TimerHandle idleTimer;
 
     // Backpressure: track whether each direction is paused
     private boolean clientReadPaused;
@@ -101,7 +99,29 @@ class SocksRelay {
         if (metrics != null) {
             metrics.relayOpened();
         }
-        resetIdleTimer();
+        // from here the connection is a relay, with the relay's idle
+        // timeout in place of the listener's; both directions count
+        clientEndpoint.setIdleTimeout(idleTimeoutMs, new Endpoint.IdleHandler() {
+            @Override
+            public boolean isBusy() {
+                return false;
+            }
+
+            @Override
+            public boolean countsWrites() {
+                return true;
+            }
+
+            @Override
+            public void idleExpired() {
+                if (!closed) {
+                    if (LOGGER.isLoggable(Level.FINE)) {
+                        LOGGER.fine(L10N.getString("log.relay_idle_timeout"));
+                    }
+                    closeRelay();
+                }
+            }
+        });
     }
 
     /**
@@ -112,7 +132,6 @@ class SocksRelay {
             return;
         }
         int bytes = data.remaining();
-        resetIdleTimer();
         if (bytes > 0) {
             // Pause before sending: the drain callback then always follows.
             clientReadPaused = true;
@@ -141,7 +160,6 @@ class SocksRelay {
             return;
         }
         int bytes = data.remaining();
-        resetIdleTimer();
         if (bytes > 0) {
             // Pause before sending: the drain callback then always follows.
             upstreamReadPaused = true;
@@ -178,28 +196,6 @@ class SocksRelay {
         closeRelay();
     }
 
-    private void resetIdleTimer() {
-        if (idleTimeoutMs <= 0) {
-            return;
-        }
-        if (idleTimer != null) {
-            idleTimer.cancel();
-        }
-        idleTimer = clientEndpoint.scheduleTimer(idleTimeoutMs,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (!closed) {
-                            if (LOGGER.isLoggable(Level.FINE)) {
-                                LOGGER.fine(
-                                        L10N.getString("log.relay_idle_timeout"));
-                            }
-                            closeRelay();
-                        }
-                    }
-                });
-    }
-
     private void closeRelay() {
         if (closed) {
             return;
@@ -210,10 +206,6 @@ class SocksRelay {
         clientEndpoint.onWriteReady(null);
         if (upstreamEndpoint != null) {
             upstreamEndpoint.onWriteReady(null);
-        }
-        if (idleTimer != null) {
-            idleTimer.cancel();
-            idleTimer = null;
         }
         if (metrics != null && relayStartTimeMillis > 0) {
             double durationMs = (double) (System.currentTimeMillis()

@@ -648,13 +648,7 @@ public class MqttProtocolHandlerEdgeTest {
     }
 
     private long armedKeepAliveMs() {
-        long armed = -1;
-        for (BinaryRecordingEndpoint.StubTimer t : endpoint.getTimers()) {
-            if (!t.isCancelled()) {
-                armed = t.getDelayMs();
-            }
-        }
-        return armed;
+        return endpoint.getIdleTimeoutMs();
     }
 
     @Test
@@ -691,11 +685,11 @@ public class MqttProtocolHandlerEdgeTest {
     }
 
     @Test
-    public void keepAliveTimerIsNotArmedForSessionsWithoutKeepAlive() {
+    public void noIdleTimeoutForSessionsWithoutKeepAlive() {
         connect("c1");
         handler.receive(MqttPacketEncoder.encodePingReq());
         assertEquals(1, endpoint.getWrites().size());
-        assertTrue(endpoint.getTimers().size() >= 1);
+        assertEquals("a keep-alive of zero means none", 0L, endpoint.getIdleTimeoutMs());
         for (BinaryRecordingEndpoint.StubTimer t : endpoint.getTimers()) {
             assertTrue("only the cancelled connect timer exists", t.isCancelled());
         }
@@ -882,12 +876,8 @@ public class MqttProtocolHandlerEdgeTest {
                     connectPacket("fine", true, 5, MqttVersion.V3_1_1)));
             handler.auth(0, MqttProperties.EMPTY);
             assertEquals(MqttProtocolHandler.State.CONNECTED, handler.getState());
-            for (BinaryRecordingEndpoint.StubTimer t : endpoint.getTimers()) {
-                if (!t.isCancelled()) {
-                    assertTrue(t.getDelayMs() > 0);
-                }
-            }
-            endpoint.fireTimers();
+            assertEquals(7500L, endpoint.getIdleTimeoutMs());
+            endpoint.expireIdle();
             assertFalse(endpoint.isOpen());
         } finally {
             logger.setLevel(saved);

@@ -109,6 +109,19 @@ public class POP3ProtocolHandlerTest {
         handler.connected(endpoint);
     }
 
+    @Test
+    public void transactionTimeoutIsTheIdleTimeout() {
+        listener.transactionTimeoutMs(123000L);
+        connectPlaintext();
+        assertEquals(123000L, endpoint.idleMs);
+    }
+
+    @Test
+    public void theIdleTimeoutIsAtLeastTenMinutesByDefault() {
+        connectPlaintext();
+        assertTrue("RFC 1939 section 3: at least 10 minutes", endpoint.idleMs >= 600000L);
+    }
+
     private void connectSecure() {
         endpoint.secure = true;
         handler.connected(endpoint);
@@ -1582,7 +1595,13 @@ public class POP3ProtocolHandlerTest {
         boolean open = true;
         boolean startTLSCalled;
         boolean secure;
+        long idleMs = -1L;
         SocketAddress localAddress = new InetSocketAddress("127.0.0.1", 110);
+
+        @Override
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+            idleMs = timeoutMs;
+        }
 
         @Override
         public void send(ByteBuffer data) {

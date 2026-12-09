@@ -197,6 +197,60 @@ public class FtpDataTransferMockTest {
         return n;
     }
 
+    // ── Idle timeouts ──
+
+    @Test
+    public void anIdleControlConnectionIsClosedWith421() throws Exception {
+        assertEquals(listener.getIdleTimeoutMs(), control.getIdleTimeoutMs());
+        control.clearResponses();
+        control.expireIdle();
+        assertNotNull(control.findLineStartingWith("421"));
+        assertFalse(control.isOpen());
+    }
+
+    @Test
+    public void theControlConnectionIsNotIdleWhileATransferWaitsOnTheDataConnection() throws Exception {
+        expectCmd("200", "TYPE I");
+        expectCmd("227", "PASV");
+        String r = cmd("STOR up.bin");
+        runStorage();
+        control.expireIdle();
+        assertTrue("a transfer is under way", control.isOpen());
+    }
+
+    @Test
+    public void afterATransferTheControlConnectionCanIdleOutAgain() throws Exception {
+        Files.write(root.resolve("f.bin"), pattern(100));
+        expectCmd("200", "TYPE I");
+        passive();
+        cmd("RETR f.bin");
+        pump();
+        assertNotNull(control.findLineStartingWith("226"));
+        control.expireIdle();
+        assertFalse(control.isOpen());
+    }
+
+    @Test
+    public void afterAFailedTransferTheControlConnectionCanIdleOutAgain() throws Exception {
+        Files.write(root.resolve("f.bin"), pattern(5000));
+        expectCmd("200", "TYPE I");
+        passive();
+        cmd("RETR f.bin");
+        transport.lastEndpoint().handler.error(new java.io.IOException("reset"));
+        control.expireIdle();
+        assertFalse(control.isOpen());
+    }
+
+    @Test
+    public void dataConnectionsAreGivenTheIdleTimeout() throws Exception {
+        Files.write(root.resolve("f.bin"), pattern(100));
+        expectCmd("200", "TYPE I");
+        passive();
+        cmd("RETR f.bin");
+        pump();
+        assertEquals(listener.getIdleTimeoutMs(), transport.lastEndpoint().idleMs);
+    }
+
     // ── Passive downloads ──
 
     @Test

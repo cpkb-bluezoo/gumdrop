@@ -122,6 +122,32 @@ public class IMAPNotifyTest {
         handler.receive(ByteBuffer.wrap(data));
     }
 
+    @Test(timeout = 20000)
+    public void theLoginTimeoutAppliesUntilTheClientHasLoggedIn() throws Exception {
+        Path mailRoot = mem.getPath("/maildir");
+        Path userDir = mailRoot.resolve("editor");
+        Files.createDirectories(userDir.resolve("INBOX/cur"));
+        Files.createDirectories(userDir.resolve("INBOX/new"));
+        Files.createDirectories(userDir.resolve("INBOX/tmp"));
+
+        ImapListener listener = new ImapListener();
+        listener.realm(new AcceptingRealm("editor", "editor"));
+        listener.mailboxFactory(new MaildirMailboxFactory(mailRoot));
+        listener.allowPlaintextLogin(true);
+        listener.loginTimeoutMs(45000L);
+        listener.idleTimeoutMs(1800000L);
+
+        ImapProtocolHandler handler = new ImapProtocolHandler(listener);
+        RecordingStubEndpoint endpoint = new RecordingStubEndpoint(143);
+        endpoint.setSelectorLoop(gumdrop.nextWorkerLoop());
+        handler.connected(endpoint);
+        assertEquals("before login", 45000L, endpoint.getIdleTimeoutMs());
+
+        sendLine(handler, "a1 LOGIN editor editor");
+        endpoint.awaitLineContaining("a1 OK");
+        assertEquals("after login", 1800000L, endpoint.getIdleTimeoutMs());
+    }
+
     private static final class AcceptingRealm implements SynchronousRealm {
         private final String user;
         private final String pass;

@@ -35,7 +35,6 @@ import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.SelectorLoop;
-import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.dns.client.ResolveCallback;
 import org.bluezoo.gumdrop.util.ByteBufferPool;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
@@ -95,7 +94,6 @@ class SocksUdpRelay {
 
     private boolean closed;
     private long startTimeMillis;
-    private TimerHandle idleTimer;
 
     /**
      * Creates a new UDP ASSOCIATE relay.
@@ -153,7 +151,29 @@ class SocksUdpRelay {
             metrics.udpAssociationOpened();
         }
 
-        resetIdleTimer();
+        // the association lives as long as datagrams flow; the TCP control
+        // connection that it hangs on is usually silent
+        tcpControlEndpoint.setIdleTimeout(idleTimeoutMs, new Endpoint.IdleHandler() {
+            @Override
+            public boolean isBusy() {
+                return false;
+            }
+
+            @Override
+            public boolean countsWrites() {
+                return true;
+            }
+
+            @Override
+            public void idleExpired() {
+                if (!closed) {
+                    if (LOGGER.isLoggable(Level.FINE)) {
+                        LOGGER.fine(L10N.getString("log.relay_idle_timeout"));
+                    }
+                    close();
+                }
+            }
+        });
 
         InetSocketAddress boundAddress = clientFacingEndpoint.localAddress();
         if (LOGGER.isLoggable(Level.FINE)) {
@@ -175,11 +195,6 @@ class SocksUdpRelay {
         }
         closed = true;
 
-        if (idleTimer != null) {
-            idleTimer.cancel();
-            idleTimer = null;
-        }
-
         if (clientFacingEndpoint != null
                 && clientFacingEndpoint.isOpen()) {
             clientFacingEndpoint.close();
@@ -199,32 +214,6 @@ class SocksUdpRelay {
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(L10N.getString("log.udp_relay_closed"));
         }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // Idle timeout
-    // ═══════════════════════════════════════════════════════════════════
-
-    private void resetIdleTimer() {
-        if (idleTimeoutMs <= 0) {
-            return;
-        }
-        if (idleTimer != null) {
-            idleTimer.cancel();
-        }
-        idleTimer = tcpControlEndpoint.scheduleTimer(idleTimeoutMs,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (!closed) {
-                            if (LOGGER.isLoggable(Level.FINE)) {
-                                LOGGER.fine(L10N.getString(
-                                        "log.relay_idle_timeout"));
-                            }
-                            close();
-                        }
-                    }
-                });
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -278,7 +267,7 @@ class SocksUdpRelay {
                     }
 
                     clientDatagramAddress = source;
-                    resetIdleTimer();
+                    tcpControlEndpoint.touchIdle();
 
                     if (!payload.hasRemaining()) {
                         return;
@@ -338,7 +327,7 @@ class SocksUdpRelay {
             // UdpEndpoint sets remoteAddress before calling receive()
             InetSocketAddress source = upstreamEndpoint.remoteAddress();
 
-            resetIdleTimer();
+            tcpControlEndpoint.touchIdle();
 
             int bytes = data.remaining();
 

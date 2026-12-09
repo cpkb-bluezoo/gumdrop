@@ -272,6 +272,37 @@ public final class RecordingStubEndpoint implements Endpoint {
     @Override public void startTLS() { }
     @Override public SelectorLoop getSelectorLoop() { return selectorLoop; }
     @Override public void execute(Runnable task) { task.run(); }
+
+    private long idleTimeoutMs;
+    private Endpoint.IdleHandler idleHandler;
+
+    @Override
+    public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+        this.idleTimeoutMs = timeoutMs;
+        this.idleHandler = handler;
+    }
+
+    /** The idle timeout the protocol set, or 0. */
+    public long getIdleTimeoutMs() {
+        return idleTimeoutMs;
+    }
+
+    /**
+     * Runs out the idle timeout, as the real endpoint does when the whole of
+     * it has passed with no activity: nothing happens if the protocol says
+     * the connection is busy, and otherwise it is closed, or the protocol's
+     * own goodbye runs.
+     */
+    public void expireIdle() {
+        if (idleTimeoutMs <= 0) {
+            return;
+        }
+        if (idleHandler == null) {
+            close();
+        } else if (!idleHandler.isBusy()) {
+            idleHandler.idleExpired();
+        }
+    }
     @Override public TimerHandle scheduleTimer(long delayMs, Runnable cb) {
         final Runnable callback = cb;
         TimerHandle handle = new TimerHandle() {

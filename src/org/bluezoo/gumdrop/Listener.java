@@ -534,10 +534,34 @@ public abstract class Listener {
         this.trustManager = trustManager;
     }
 
+    /**
+     * Returns the idle timeout: how long a connection to this listener may
+     * go without data being received from, or written to, the peer before it
+     * is closed. See {@link #idleTimeoutMs(long)}.
+     *
+     * @return the idle timeout in milliseconds; zero for none
+     */
     public long getIdleTimeoutMs() {
         return idleTimeoutMs;
     }
 
+    /**
+     * Sets the idle timeout of connections to this listener, in
+     * milliseconds. A connection, over TCP, that neither sends nor is sent
+     * anything for this long is closed; a client that connects and says
+     * nothing, or goes quiet, does not hold one of the listener's
+     * connections for ever. It starts when the connection is made.
+     *
+     * <p>A protocol that has a timeout of its own at some stage (before
+     * login, an MQTT keep-alive, a SOCKS relay) replaces this one for that
+     * stage, and one that is quiet for a good reason (an FTP control
+     * connection during a transfer, an HTTP request that is being answered)
+     * is not counted as idle. Zero turns it off. The default is
+     * {@link #DEFAULT_IDLE_TIMEOUT_MS}.
+     *
+     * @param idleTimeoutMs the timeout in milliseconds, or zero for none
+     * @return this
+     */
     public Listener idleTimeoutMs(long idleTimeoutMs) {
         this.idleTimeoutMs = idleTimeoutMs;
         return this;

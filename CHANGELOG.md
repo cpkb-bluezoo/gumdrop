@@ -20,6 +20,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   `responseStallTimeoutMs` to 0 for the previous behaviour. HTTP/3 listeners
   apply the header and response timeouts to each request stream, resetting it;
   they had neither.
+- **Idle connections are closed on every TCP protocol.** A connection that
+  neither sends nor is sent anything for `idleTimeoutMs` is closed: 5 minutes by
+  default (SMTP, NNTP, FTP, DNS, SOCKS before a relay); 10 minutes for POP3
+  (`transactionTimeoutMs`); 60 seconds for IMAP until login
+  (`loginTimeoutMs`) and 30 minutes after; 1.5 times the keep-alive for MQTT.
+  Raise the timeout of a listener whose clients are quiet for longer, or set
+  `idleTimeoutMs` to 0 to turn it off.
 - **The cleartext upgrade to HTTP/2 is off by default.** Set `h2cUpgrade(true)`
   on a listener to accept `Upgrade: h2c`. HTTP/2 with prior knowledge and over
   TLS is unaffected. Gumdrop's client still offers the upgrade, so against a
@@ -124,6 +131,22 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A TCP connection that went quiet after its first byte was never closed, on
+  any protocol but HTTP: `idleTimeoutMs`, documented as closing idle
+  connections, was read only by the HTTP/2 and HTTP/3 code. A client could
+  connect, send one byte and hold a slot against `maxConnections` and
+  `maxConnectionsPerIP` for as long as it liked, before login as well as after.
+  SMTP, POP3, IMAP, NNTP, FTP, DNS over TCP and TLS, and the rest now close a
+  connection that neither sends nor is sent anything for `idleTimeoutMs`. It
+  is one timer in the endpoint, which HTTP, SOCKS and MQTT now use as well, in
+  place of timers of their own. An FTP control connection is not counted idle
+  during a transfer, and each FTP data connection has the same limit.
+- IMAP `loginTimeoutMs` and POP3 `transactionTimeoutMs` were documented, and
+  never used. They are now the idle timeout before an IMAP login and of a POP3
+  session. IMAP `commandTimeoutMs` is still not enforced.
+- FTP `PORT` and `EPRT` refuse a port below 1024, which the server would
+  otherwise connect out to on the client's host (an SSH or SMTP port, say),
+  unless `allowActiveModeBounce(true)` is set.
 - `requireTLSForData` on the FTP server was never enforced. With it set,
   `PASV`, `EPSV`, `PORT` and `EPRT` are now refused with 522 until `PROT P`, and
   `PROT C` with 534.

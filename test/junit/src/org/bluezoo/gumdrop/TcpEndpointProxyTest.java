@@ -144,7 +144,7 @@ public class TcpEndpointProxyTest {
         }
         endpoint.setChannel(channel);
         endpoint.setSelectorLoop(loop);
-        endpoint.setListener(new TcpListener() {
+        TcpListener proxyListener = new TcpListener() {
             @Override
             protected ProtocolHandler createHandler() {
                 return null;
@@ -154,7 +154,10 @@ public class TcpEndpointProxyTest {
             public String getDescription() {
                 return "proxy-test";
             }
-        }, REMOTE);
+        };
+        // the timers counted here are the establishment ones
+        proxyListener.idleTimeoutMs(0L);
+        endpoint.setListener(proxyListener, REMOTE);
         endpoint.init();
         endpoint.requireProxyHeader(HEADER_TIMEOUT_MS);
         endpoint.connected();

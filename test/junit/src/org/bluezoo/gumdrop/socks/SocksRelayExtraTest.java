@@ -28,7 +28,7 @@ import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
 
-import org.bluezoo.gumdrop.TimerHandle;
+import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.socks.server.SocksServer;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 
@@ -41,20 +41,18 @@ import static org.junit.Assert.*;
  */
 public class SocksRelayExtraTest {
 
-    /** Endpoint that records timers and write-ready callbacks. */
+    /** Endpoint that records the idle timeout and write-ready callbacks. */
     private static final class CapturingEndpoint extends StubEndpoint {
-        final List<Runnable> timers = new ArrayList<Runnable>();
-        final List<TimerHandle> handles = new ArrayList<TimerHandle>();
+        long idleMs = -1L;
+        Endpoint.IdleHandler idleHandler;
         Runnable writeReady;
         int resumed;
         int paused;
 
         @Override
-        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
-            timers.add(callback);
-            TimerHandle h = super.scheduleTimer(delayMs, callback);
-            handles.add(h);
-            return h;
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+            idleMs = timeoutMs;
+            idleHandler = handler;
         }
 
         @Override
@@ -102,26 +100,24 @@ public class SocksRelayExtraTest {
     }
 
     @Test
-    public void idleTimerIsRescheduledAndCancelled() {
+    public void theRelayAsksForItsOwnIdleTimeoutCountingBothDirections() {
+        assertEquals("not before the upstream is connected", -1L, client.idleMs);
         relay.upstreamConnected(upstream);
-        assertEquals(1, client.timers.size());
-        relay.clientData(ByteBuffer.wrap(new byte[]{1}));
-        assertEquals(2, client.timers.size());
-        assertTrue(client.handles.get(0).isCancelled());
-        relay.upstreamData(ByteBuffer.wrap(new byte[]{1}));
-        assertEquals(3, client.timers.size());
+        assertEquals(1000L, client.idleMs);
+        assertFalse(client.idleHandler.isBusy());
+        assertTrue(client.idleHandler.countsWrites());
     }
 
     @Test
     public void idleTimeoutClosesBothEnds() {
         relay.upstreamConnected(upstream);
-        Runnable timer = client.timers.get(0);
-        timer.run();
+        Endpoint.IdleHandler idle = client.idleHandler;
+        idle.idleExpired();
         assertFalse(client.isOpen());
         assertFalse(upstream.isOpen());
         assertEquals(0, server.getActiveRelayCount());
         // firing again after close is a no-op
-        timer.run();
+        idle.idleExpired();
         assertEquals(0, server.getActiveRelayCount());
     }
 
@@ -269,9 +265,9 @@ public class SocksRelayExtraTest {
     }
 
     @Test
-    public void noIdleTimerWhenTimeoutDisabled() {
+    public void noIdleTimeoutWhenTimeoutDisabled() {
         SocksRelay r = new SocksRelay(client, server, null, 0L);
         r.upstreamConnected(upstream);
-        assertEquals(0, client.timers.size());
+        assertEquals(0L, client.idleMs);
     }
 }

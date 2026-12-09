@@ -382,6 +382,10 @@ public final class ImapProtocolHandler
     public void connected(Endpoint endpoint) {
         this.endpoint = endpoint;
 
+        // until the client has logged in it has the login timeout, not the
+        // (longer) one that a logged-in session gets
+        endpoint.setIdleTimeout(server.getLoginTimeoutMs(), null);
+
         initConnectionTrace();
         startSessionSpan();
 
@@ -1161,7 +1165,14 @@ public final class ImapProtocolHandler
         sessionSpan = trace.startSpan(spanName, SpanKind.SERVER);
     }
 
+    // RFC 9051 section 5.4: a logged-in session may be left alone for at
+    // least 30 minutes
+    private void loggedIn() {
+        endpoint.setIdleTimeout(server.getIdleTimeoutMs(), null);
+    }
+
     private void startAuthenticatedSpan(String username, String mechanism) {
+        loggedIn();
         Trace trace = endpoint.getTrace();
         if (trace == null) {
             return;

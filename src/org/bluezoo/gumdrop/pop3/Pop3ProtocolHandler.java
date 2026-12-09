@@ -261,6 +261,9 @@ public final class Pop3ProtocolHandler
     public void connected(Endpoint endpoint) {
         this.endpoint = endpoint;
 
+        // RFC 1939 section 3: the autologout timer, of at least 10 minutes
+        endpoint.setIdleTimeout(server.getTransactionTimeoutMs(), null);
+
         initConnectionTrace();
         startSessionSpan();
 

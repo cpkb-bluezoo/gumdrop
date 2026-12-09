@@ -72,6 +72,13 @@ final class MockFtpDataTransport implements FtpDataTransport {
         final List<Runnable> deferred = new ArrayList<Runnable>();
         boolean deferExecute;
         private final SelectorLoop loop;
+        /** What the transfer asked of the endpoint's idle timeout, or -1. */
+        long idleMs = -1L;
+
+        @Override
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler idle) {
+            idleMs = timeoutMs;
+        }
 
         MockDataEndpoint(ProtocolHandler handler, SelectorLoop loop) {
             this.handler = handler;

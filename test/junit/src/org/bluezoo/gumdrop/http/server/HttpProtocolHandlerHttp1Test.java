@@ -1195,8 +1195,8 @@ public class HttpProtocolHandlerHttp1Test {
         Fixture f = new Fixture();
         f.listener.idleTimeoutMs(1000L);
         f.open();
-        f.handler.advanceClockForTesting(2000L);
-        f.endpoint.fireTimers();
+        assertEquals(1000L, f.endpoint.getIdleTimeoutMs());
+        f.endpoint.expireIdle();
         assertTrue(f.endpoint.getCloseCount() > 0);
     }
 
@@ -1896,9 +1896,9 @@ public class HttpProtocolHandlerHttp1Test {
         Fixture f = new Fixture();
         f.open();
         f.feed("GET /a HTTP/1.1\r\nHost: h\r\n\r\n", 100);
-        age(f, 30000L);
+        assertEquals(f.listener.getIdleTimeoutMs(), f.endpoint.getIdleTimeoutMs());
         assertEquals(0, f.endpoint.getCloseCount());
-        age(f, 31000L);
+        f.endpoint.expireIdle();
         assertTrue(f.endpoint.getCloseCount() > 0);
     }
 
@@ -1910,7 +1910,7 @@ public class HttpProtocolHandlerHttp1Test {
         // the header timeout no longer applies
         age(f, 40000L);
         assertEquals(0, f.endpoint.getCloseCount());
-        age(f, 21000L);
+        f.endpoint.expireIdle();
         assertTrue(f.endpoint.getCloseCount() > 0);
     }
 
@@ -1925,8 +1925,8 @@ public class HttpProtocolHandlerHttp1Test {
         };
         f.open();
         f.feed("GET /w HTTP/1.1\r\nHost: h\r\n\r\n", 100);
-        age(f, 600000L);
-        assertEquals(0, f.endpoint.getCloseCount());
+        f.endpoint.expireIdle();
+        assertEquals("busy: a response is still to come", 0, f.endpoint.getCloseCount());
     }
 
     @Test

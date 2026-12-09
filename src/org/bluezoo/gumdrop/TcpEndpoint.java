@@ -155,6 +155,16 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
     // first inbound application data. Both defend every protocol against
     // slowloris / connect-and-stall file-descriptor exhaustion without the
     // protocol handler having to opt in.
+    // The idle timeout: one timer, moved on when it fires, not one per read.
+    // Starts from the listener's value when the connection is made; a
+    // protocol may set its own with setIdleTimeout.
+    private long idleTimeoutMs;
+    private Endpoint.IdleHandler idleHandler;
+    private TimerHandle idleTimerHandle;
+    private long lastReadMs;
+    private long lastWriteProgressMs;
+    // Added to the clock by tests, to age a connection without waiting
+    private long clockSkewMs;
     private TimerHandle handshakeTimeoutHandle;
     private TimerHandle firstByteTimeoutHandle;
     private final Runnable handshakeTimeoutRunnable = new Runnable() {
@@ -313,6 +323,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         cancelHandshakeTimeout();
         cancelFirstByteTimeout();
         cancelProxyHeaderTimeout();
+        cancelIdleTimeout();
         releaseBuffers();
         if (clientMode && selectorLoop != null) {
             Gumdrop gumdrop = selectorLoop.getGumdrop();
@@ -837,6 +848,9 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
 
     void socketBytesWritten(int count) {
         socketBytesWritten += count;
+        if (count > 0) {
+            lastWriteProgressMs = clockMs();
+        }
     }
 
     private int pendingNetOutBytes() {
@@ -872,6 +886,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
      */
     final void processInbound() {
         updateLastActivity();
+        lastReadMs = clockMs();
         if (proxyParser != null && !consumeProxyHeader()) {
             return;
         }
@@ -1248,7 +1263,94 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         } else {
             armFirstByteTimeout();
         }
+        if (listener != null) {
+            // the listener's idle timeout, until the protocol sets another
+            setIdleTimeout(listener.getIdleTimeoutMs(), null);
+        }
         handler.connected(this);
+    }
+
+    // -- Idle timeout --
+
+    private long clockMs() {
+        return System.nanoTime() / 1000000L + clockSkewMs;
+    }
+
+    /** Package-private, only ever called by tests. */
+    void advanceClockForTesting(long ms) {
+        clockSkewMs += ms;
+    }
+
+    @Override
+    public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+        cancelIdleTimeout();
+        idleTimeoutMs = timeoutMs;
+        idleHandler = handler;
+        if (timeoutMs <= 0 || closing) {
+            return;
+        }
+        long now = clockMs();
+        lastReadMs = now;
+        lastWriteProgressMs = now;
+        idleTimerHandle = scheduleTimer(timeoutMs, idleCheckRunnable);
+    }
+
+    @Override
+    public void touchIdle() {
+        long now = clockMs();
+        lastReadMs = now;
+        lastWriteProgressMs = now;
+    }
+
+    private final Runnable idleCheckRunnable = new Runnable() {
+        @Override
+        public void run() {
+            checkIdle();
+        }
+    };
+
+    private void cancelIdleTimeout() {
+        TimerHandle h = idleTimerHandle;
+        if (h != null) {
+            idleTimerHandle = null;
+            h.cancel();
+        }
+    }
+
+    /** Runs when the idle timer fires; package-private for tests. */
+    void checkIdle() {
+        idleTimerHandle = null;
+        if (closing || idleTimeoutMs <= 0) {
+            return;
+        }
+        Endpoint.IdleHandler h = idleHandler;
+        long now = clockMs();
+        if (h != null && h.isBusy()) {
+            lastReadMs = now;
+            lastWriteProgressMs = now;
+        }
+        long last = lastReadMs;
+        if ((h == null || h.countsWrites()) && lastWriteProgressMs > last) {
+            last = lastWriteProgressMs;
+        }
+        long remaining = last + idleTimeoutMs - now;
+        if (remaining > 0) {
+            idleTimerHandle = scheduleTimer(remaining, idleCheckRunnable);
+            return;
+        }
+        if (LOGGER.isLoggable(Level.FINE)) {
+            LOGGER.fine(MessageFormat.format(
+                    Gumdrop.L10N.getString("log.idle_timeout"),
+                    idleTimeoutMs, getRemoteAddress()));
+        }
+        if (h != null) {
+            h.idleExpired();
+        } else if (pendingNetOutBytes() > 0) {
+            // not reading what it was sent: close() would wait for it
+            abort();
+        } else {
+            close();
+        }
     }
 
     private void armHandshakeTimeout() {
@@ -1364,6 +1466,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         }
         cancelHandshakeTimeout();
         cancelFirstByteTimeout();
+        cancelIdleTimeout();
         releaseBuffers();
         releaseAdmission();
         if (clientMode && selectorLoop != null) {

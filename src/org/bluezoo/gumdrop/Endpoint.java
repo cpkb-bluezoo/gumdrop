@@ -328,6 +328,68 @@ public interface Endpoint {
      */
     TimerHandle scheduleTimer(long delayMs, Runnable callback);
 
+    // -- Idle timeout --
+
+    /**
+     * Decides what an idle connection is, and what happens to it. See
+     * {@link #setIdleTimeout(long, IdleHandler)}.
+     */
+    interface IdleHandler {
+
+        /**
+         * Whether the connection is quiet for a reason other than the peer:
+         * a transfer on another connection, a response that is still being
+         * produced. While it is, the connection is not idle, and the time
+         * it has been quiet is not counted.
+         *
+         * @return true if the connection is busy
+         */
+        boolean isBusy();
+
+        /**
+         * Whether data sent to the peer counts as activity. True for a
+         * connection that carries a download or a relay; a protocol that
+         * must hear from the peer, like MQTT, answers false.
+         *
+         * @return true if writes to the peer count
+         */
+        boolean countsWrites();
+
+        /**
+         * The connection has been idle for the whole timeout. The idle timer
+         * does not run again until {@link #setIdleTimeout(long, IdleHandler)}
+         * is called. Close the connection here, or say goodbye first.
+         */
+        void idleExpired();
+    }
+
+    /**
+     * Sets how long this connection may sit idle before it is closed, and
+     * replaces the idle timeout the listener gave it when it was accepted
+     * ({@link Listener#getIdleTimeoutMs()}). Idle means that the peer has
+     * sent nothing, and nothing has been sent to it, for the whole timeout
+     * (see {@link IdleHandler}). A protocol that needs another timeout at a
+     * stage of its own, such as before login or for an MQTT keep-alive, sets
+     * it here.
+     *
+     * <p>The default does nothing: an endpoint that does not carry a stream
+     * of its own is not timed out here.
+     *
+     * @param timeoutMs the timeout in milliseconds, or 0 for none
+     * @param handler decides what is idle and what happens when it is, or
+     *        null to close the connection when it has been quiet
+     */
+    default void setIdleTimeout(long timeoutMs, IdleHandler handler) {
+    }
+
+    /**
+     * Notes activity that the endpoint does not see, so that the connection
+     * is not idle: a datagram relayed for a SOCKS client whose TCP
+     * connection stays quiet. The default does nothing.
+     */
+    default void touchIdle() {
+    }
+
     // -- Telemetry --
 
     /**
