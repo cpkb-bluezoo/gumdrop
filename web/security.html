@@ -61,6 +61,7 @@ and everything else about TLS, DTLS and QUIC are on the
 <li><a href="#ratelimit">Rate limiting and network filtering</a>
   <ul>
   <li><a href="#connection-rate">Connection limits</a></li>
+  <li><a href="#slow-clients">Slow and abusive clients</a></li>
   <li><a href="#auth-lockout">Authentication lockout</a></li>
   <li><a href="#cidr">Network filtering (CIDR)</a></li>
   </ul>
@@ -677,6 +678,46 @@ new connections per 60 seconds from each address. Set both if you want
 different numbers. The rate uses a sliding window, and stale per-address
 entries are discarded as connections arrive so the tables stay bounded. A
 connection over a limit is refused at accept time.
+</p>
+
+<p>
+These limits apply to QUIC listeners too, against the peer's address. A
+<code>Http3Listener</code> or <code>DoQListener</code> checks them before it
+answers a new connection, including before it sends a Retry, and releases the
+count when the connection ends.
+</p>
+
+<h3 id="slow-clients">Slow and abusive clients</h3>
+
+<p>
+A connection that is open but doing nothing useful still holds memory. HTTP
+listeners bound this with timeouts, all in milliseconds with 0 to disable:
+</p>
+
+<table border="1" cellpadding="5">
+<tr><th>Setting</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>idleTimeoutMs</code></td><td>60000</td>
+    <td>Closes a connection waiting on the client between requests or while a
+        body has stopped arriving. A response being produced or sent, and a
+        tunnel, are not idle.</td></tr>
+<tr><td><code>requestHeaderTimeoutMs</code></td><td>30000</td>
+    <td>Longest time to receive a request's header section, however steadily
+        it arrives. Applies to HTTP/1.x, HTTP/2 and, per stream, HTTP/3.</td></tr>
+<tr><td><code>responseStallTimeoutMs</code></td><td>60000</td>
+    <td>Longest time unsent response data may make no progress. Closes an
+        HTTP/1.x connection, resets an HTTP/2 or HTTP/3 stream. A slow reader
+        that keeps reading is not affected.</td></tr>
+</table>
+
+<p>
+Other limits close the connection or stream when a peer breaks the protocol or
+sends far more than a message needs. A WebSocket protocol error or oversized
+message fails the connection at once with a Close frame, without waiting for the
+peer to answer (RFC 6455 section 7.1.7). Chunk extensions in an HTTP/1.1
+message are limited in proportion to the body; see
+<a href="http.html#connection-management">HTTP connection management</a>. The
+cleartext upgrade to HTTP/2 is off unless <code>h2cUpgrade(true)</code> is
+set.
 </p>
 
 <h3 id="auth-lockout">Authentication lockout</h3>
