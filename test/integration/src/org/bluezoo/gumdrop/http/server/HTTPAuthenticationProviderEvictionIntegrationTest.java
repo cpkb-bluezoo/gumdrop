@@ -27,7 +27,10 @@ import org.junit.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -39,9 +42,8 @@ import static org.junit.Assert.*;
 
 /**
  * Regression tests for issue #192: {@link HttpAuthenticationProvider}'s
- * Digest nonce/cnonce tracking previously grew without bound and
- * {@code seenCnonce} contended on a single global lock across every
- * request the provider instance served.
+ * Digest nonce tracking must stay consistent while many requests are
+ * challenged at once.
  *
  * <p>Integration test: races real threads through a thread pool and latches.
  *
@@ -71,55 +73,37 @@ public class HTTPAuthenticationProviderEvictionIntegrationTest {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Long> cnonces(HttpAuthenticationProvider provider) throws Exception {
-        Field field = HttpAuthenticationProvider.class.getDeclaredField("cnonces");
-        field.setAccessible(true);
-        return (Map<String, Long>) field.get(provider);
-    }
-
     @Test
-    public void testSeenCnonceDoesNotSerializeUnrelatedRequests() throws Exception {
-        // Regression coverage for the single-global-lock bug: many threads
-        // registering *distinct* cnonces concurrently must all succeed
-        // (each is genuinely new), which would not reliably happen if a
-        // bug reintroduced contention that silently dropped/blocked entries.
+    public void testNoncesIssuedAtOnceAreAllTracked() throws Exception {
         final TestProvider provider = new TestProvider();
         final int threadCount = 32;
-        final int perThread = 200;
+        final int perThread = 200; // 6,400 in all, within the table's limit
         final CountDownLatch ready = new CountDownLatch(threadCount);
         final CountDownLatch go = new CountDownLatch(1);
         final CountDownLatch done = new CountDownLatch(threadCount);
-        final boolean[] allNew = new boolean[threadCount];
+        final Set<String> issued = Collections.synchronizedSet(new HashSet<String>());
 
-        final Method seenCnonce =
-                HttpAuthenticationProvider.class.getDeclaredMethod("seenCnonce", String.class);
-        seenCnonce.setAccessible(true);
+        final Method generateNonce =
+                HttpAuthenticationProvider.class.getDeclaredMethod("generateNonce");
+        generateNonce.setAccessible(true);
 
         ExecutorService pool = Executors.newFixedThreadPool(threadCount);
         try {
             for (int t = 0; t < threadCount; t++) {
-                final int threadIndex = t;
                 pool.submit(new Runnable() {
                     @Override
                     public void run() {
                         ready.countDown();
                         try {
                             go.await();
+                            for (int i = 0; i < perThread; i++) {
+                                issued.add((String) generateNonce.invoke(provider));
+                            }
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
+                        } catch (ReflectiveOperationException e) {
+                            // leaves the count short
                         }
-                        boolean ok = true;
-                        for (int i = 0; i < perThread; i++) {
-                            try {
-                                Object result = seenCnonce.invoke(provider,
-                                        "thread-" + threadIndex + "-cnonce-" + i);
-                                ok &= (Boolean) result;
-                            } catch (Exception e) {
-                                ok = false;
-                            }
-                        }
-                        allNew[threadIndex] = ok;
                         done.countDown();
                     }
                 });
@@ -132,10 +116,10 @@ public class HTTPAuthenticationProviderEvictionIntegrationTest {
             pool.shutdownNow();
         }
 
-        for (int t = 0; t < threadCount; t++) {
-            assertTrue("every distinct cnonce from thread " + t + " must be reported as new", allNew[t]);
-        }
-        assertEquals("every distinct cnonce across all threads must be tracked exactly once",
-                threadCount * perThread, cnonces(provider).size());
+        assertEquals("every nonce is distinct", threadCount * perThread, issued.size());
+        Field field = HttpAuthenticationProvider.class.getDeclaredField("nonces");
+        field.setAccessible(true);
+        assertEquals("every nonce is tracked", threadCount * perThread,
+                ((Map<?, ?>) field.get(provider)).size());
     }
 }
