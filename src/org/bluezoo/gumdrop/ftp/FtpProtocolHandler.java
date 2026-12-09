@@ -377,6 +377,9 @@ public final class FtpProtocolHandler
                     if (pendingCommand == FtpCommand.UNKNOWN) {
                         try {
                             pendingUnknownText = decodeAscii(window).toUpperCase();
+                            if (hasControlCharacter(pendingUnknownText)) {
+                                lineErrorMessage = L10N.getString("ftp.err.illegal_characters");
+                            }
                         } catch (CharacterCodingException e) {
                             lineErrorMessage = L10N.getString("ftp.err.illegal_characters");
                         }
@@ -394,8 +397,13 @@ public final class FtpProtocolHandler
                         lineErrorMessage = L10N.getString("ftp.err.line_too_long");
                     } else {
                         try {
-                            argsBuilder.append(decodeAscii(window));
-                            lineByteCount += len;
+                            String text = decodeAscii(window);
+                            if (hasControlCharacter(text)) {
+                                lineErrorMessage = L10N.getString("ftp.err.illegal_characters");
+                            } else {
+                                argsBuilder.append(text);
+                                lineByteCount += len;
+                            }
                         } catch (CharacterCodingException e) {
                             lineErrorMessage = L10N.getString("ftp.err.illegal_characters");
                         }
@@ -431,6 +439,19 @@ public final class FtpProtocolHandler
         } catch (IOException e) {
             events().warn("warn.line_too_long_reply_failed").thrown(e).emit();
         }
+    }
+
+    // A command line is text: a control character (a bare CR or LF, NUL)
+    // in an argument is refused, as it could otherwise be echoed into a
+    // reply as a line of its own
+    private static boolean hasControlCharacter(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < 0x20 || c == 0x7F) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String decodeAscii(ByteBuffer window) throws CharacterCodingException {
@@ -1502,12 +1523,15 @@ public final class FtpProtocolHandler
             return;
         }
         try {
-            int requestedPort = 0;
             if (args != null && !args.trim().isEmpty()) {
-                requestedPort = Integer.parseInt(args.trim());
+                // the port is the server's to choose, from its configured
+                // range (RFC 959 section 4.1.2: PASV takes no argument)
+                reply(501, MessageFormat.format(
+                        L10N.getString("ftp.err.invalid_pasv_arguments"), args));
+                return;
             }
 
-            int actualPort = dataCoordinator.setupPassiveMode(requestedPort);
+            int actualPort = dataCoordinator.setupPassiveMode(0);
 
             if (endpoint == null) {
                 reply(425, "Cannot establish data connection - no network channel");
@@ -2196,6 +2220,10 @@ public final class FtpProtocolHandler
         }
 
         final String targetPath = args.trim();
+        if (!checkAuthorization(FtpOperation.RENAME, targetPath)) {
+            renameFrom = null;
+            return;
+        }
         final String fromPath = renameFrom;
         // Clear pending rename before offload so a second RNTO cannot race.
         renameFrom = null;
@@ -2352,7 +2380,7 @@ public final class FtpProtocolHandler
                 if (result == FtpFileOperationResult.SUCCESS) {
                     String successMsg = L10N.getString("ftp.directory_created");
                     replyQuietly(257,
-                            MessageFormat.format(successMsg, dirPath));
+                            MessageFormat.format(successMsg, quoted(dirPath)));
                 } else {
                     handleFileOperationResultQuietly(result, dirPath);
                 }
@@ -2366,9 +2394,14 @@ public final class FtpProtocolHandler
         });
     }
 
+    // RFC 959 section 4.1.3: a quote in a pathname in a 257 reply is doubled
+    private static String quoted(String path) {
+        return path.replace("\"", "\"\"");
+    }
+
     // RFC 959 section 4.1.3: PWD <CRLF>
     private void doPwd(String args) throws IOException {
-        reply(257, "\"" + currentDirectory + "\" " + L10N.getString("ftp.directory_created").substring(4));
+        reply(257, "\"" + quoted(currentDirectory) + "\" " + L10N.getString("ftp.directory_created").substring(4));
     }
 
     // RFC 959 section 4.1.3: LIST [<SP> <pathname>] <CRLF>

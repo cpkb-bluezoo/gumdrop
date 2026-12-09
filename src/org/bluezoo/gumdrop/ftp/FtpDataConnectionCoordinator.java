@@ -336,6 +336,23 @@ public class FtpDataConnectionCoordinator {
     }
 
     /**
+     * Whether a connection to the passive listener is from the host of the
+     * control connection. Fails closed: with no control address known,
+     * nothing is.
+     */
+    boolean isFromControlClient(SocketChannel sc) {
+        try {
+            if (controlClientAddress == null) {
+                return false;
+            }
+            return controlClientAddress.equals(
+                    ((InetSocketAddress) sc.getRemoteAddress()).getAddress());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * Called by FtpDataServer when a client connects in passive mode.
      * Per RFC 4217 section 10, the data connection source IP is verified
      * against the control connection client IP to prevent hijacking.
@@ -345,16 +362,13 @@ public class FtpDataConnectionCoordinator {
     public void acceptDataConnection(FtpDataConnection dataConnection) {
         try {
             // RFC 4217 section 10: verify data connection IP matches control
-            if (controlClientAddress != null) {
-                SocketChannel sc = dataConnection.getChannel();
-                InetAddress dataAddr = ((InetSocketAddress) sc.getRemoteAddress()).getAddress();
-                if (!controlClientAddress.equals(dataAddr)) {
-                    events().warn("warn.data_connection_address_mismatch")
-                            .attr("data_addr", String.valueOf(dataAddr))
-                            .attr("control_client_address", String.valueOf(controlClientAddress)).emit();
-                    dataConnection.close();
-                    return;
-                }
+            // (FtpDataServer has already refused a stranger, leaving the
+            // listener for the client; this is the second line)
+            if (!isFromControlClient(dataConnection.getChannel())) {
+                events().warn("warn.data_connection_address_mismatch")
+                        .attr("control_client_address", String.valueOf(controlClientAddress)).emit();
+                dataConnection.close();
+                return;
             }
         } catch (Exception e) {
             events().warn("warn.err_accepting_data_connection").thrown(e).emit();

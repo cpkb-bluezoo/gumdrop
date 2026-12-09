@@ -155,6 +155,13 @@ client, blocking FTP bounce and port-scanning abuse.
 </p>
 
 <p>
+A connection to a passive listener from another host is closed and the listener
+stays open, so a stranger who connects first cannot make the client's transfer
+fail. <code>PASV</code> takes no argument: the server chooses the port from its
+configured range.
+</p>
+
+<p>
 To restore legacy active-mode behaviour (server connects to any address given
 in PORT/EPRT), call <code>allowActiveModeBounce(true)</code> on the listener.
 This should be used only in explicitly trusted deployments.

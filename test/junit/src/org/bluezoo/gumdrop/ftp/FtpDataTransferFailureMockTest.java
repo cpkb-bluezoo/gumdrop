@@ -236,10 +236,9 @@ public class FtpDataTransferFailureMockTest {
     }
 
     @Test
-    public void pasvArgumentsAreValidatedAndForwarded() {
+    public void pasvArgumentsAreRefused() {
         expect("501", "PASV abc");
-        expect("227", "PASV 5000");
-        assertEquals(5000, transport.lastListener().requestedPort);
+        expect("501", "PASV 5000");
         expect("227", "PASV");
     }
 

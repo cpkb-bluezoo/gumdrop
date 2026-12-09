@@ -136,14 +136,13 @@ public class FtpDataCoordinatorEdgeTest {
     // queued connections, cleanup and abort
 
     @Test
-    public void connectionIsQueuedWhenTheControlClientIsUnknown() {
+    public void connectionIsRefusedWhenTheControlClientIsUnknown() {
+        // with no one to compare it with, it cannot be known to be the client's
         StubSocketChannel ch = channel("192.0.2.1");
         FtpDataConnection conn = new FtpDataConnection(ch, coordinator);
         coordinator.setControlClientAddress(null);
         coordinator.acceptDataConnection(conn);
-        assertFalse("queued, not closed", ch.getCloseCount() > 0);
-        coordinator.cleanup();
-        assertTrue("cleanup closes queued connections", ch.getCloseCount() > 0);
+        assertTrue("closed", ch.getCloseCount() > 0);
     }
 
     @Test

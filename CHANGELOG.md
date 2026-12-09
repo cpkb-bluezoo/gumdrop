@@ -121,6 +121,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A stranger could break a passive FTP transfer by connecting to the announced
+  port before the client: the listener closed on the first connection, whatever
+  its source. It now refuses a connection from another host and keeps listening
+  for the client. A data connection is also refused when the control
+  connection's address is unknown, where it was accepted.
+- `PASV` no longer takes a port from the client (`PASV 22`), which bound it
+  outside the configured passive range. It answers 501.
+- `RNTO` checked only the source of a rename with a handler's authorisation.
+  The target is checked too.
+- A control character in an FTP command's argument (a bare CR or LF, NUL) is
+  refused. It could otherwise appear in a reply as a line of its own. A quote
+  in a path in a `257` reply is doubled (RFC 959).
 - The FTP client followed the address in a `PASV` reply, so a malicious server
   could send it to another host: a request into the client's own network, or a
   bounce. It now connects to the server it is connected to, as for `EPSV`. In

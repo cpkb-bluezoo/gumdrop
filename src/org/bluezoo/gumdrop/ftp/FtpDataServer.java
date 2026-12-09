@@ -75,6 +75,17 @@ class FtpDataServer implements AcceptSelectorLoop.RawAcceptHandler {
         // than holding it open until the next PASV/EPSV or session close
         // (issue #145). coordinator.cleanup() calling stop() again later
         // is a harmless no-op once the listener is already released.
+        if (!coordinator.isFromControlClient(sc)) {
+            // someone else got to the announced port first: refuse it and
+            // keep listening for the client, whose transfer would
+            // otherwise find no listener and fail
+            try {
+                sc.close();
+            } catch (IOException e) {
+                // nothing more can be done with it
+            }
+            return;
+        }
         stop();
         FtpDataConnection dataConnection = new FtpDataConnection(sc, coordinator);
         coordinator.acceptDataConnection(dataConnection);
