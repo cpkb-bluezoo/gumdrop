@@ -87,6 +87,13 @@ public final class Http1Parser {
     /** Default limit on the number of fields in a header section or trailer section. */
     public static final int DEFAULT_MAX_FIELD_COUNT = 100;
 
+    // Chunk extensions in one message may total this much, and one octet for
+    // every CHUNK_EXTENSION_RATIO octets of body received: signed uploads
+    // carry a short extension on each chunk, an attack carries long ones on
+    // chunks with almost no body
+    private static final long CHUNK_EXTENSION_ALLOWANCE = 16384L;
+    private static final long CHUNK_EXTENSION_RATIO = 8L;
+
     private enum State {
         START_LINE,
         FIELDS,
@@ -124,6 +131,9 @@ public final class Http1Parser {
     private int status;
     private int fieldCount;
     private long remaining;
+    // octets of chunk extensions and of chunk data in the current message
+    private long chunkExtensionTotal;
+    private long chunkDataTotal;
 
     private Http1Parser(HttpMessageHandler handler, boolean request) {
         if (handler == null) {
@@ -798,6 +808,8 @@ public final class Http1Parser {
 
     private void finishMessage() {
         state = State.START_LINE;
+        chunkExtensionTotal = 0;
+        chunkDataTotal = 0;
         handler.endMessage();
     }
 
@@ -808,6 +820,9 @@ public final class Http1Parser {
         emitBody(p, p + n);
         d.position(p + n);
         remaining -= n;
+        if (chunk) {
+            chunkDataTotal += n;
+        }
         if (remaining == 0) {
             if (chunk) {
                 state = State.CHUNK_DATA_END;
@@ -882,6 +897,11 @@ public final class Http1Parser {
         }
         if (!isChunkExtension(d, start + digits, i)) {
             return fail(HttpError.MALFORMED, "malformed chunk extension");
+        }
+        chunkExtensionTotal += i - (start + digits);
+        if (chunkExtensionTotal > CHUNK_EXTENSION_ALLOWANCE
+                + chunkDataTotal / CHUNK_EXTENSION_RATIO) {
+            return fail(HttpError.MALFORMED, "chunk extensions too long");
         }
         d.position(i + 2);
         if (size == 0) {

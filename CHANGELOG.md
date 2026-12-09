@@ -120,6 +120,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - A WebSocket protocol error or oversized message now fails the connection at
   once (RFC 6455 section 7.1.7) instead of waiting for the peer to echo the
   Close frame, as a decompression error already did.
+- Chunk extensions in an HTTP/1.1 message are limited to 16 KiB plus one octet
+  for every eight octets of body, as the limit on each line alone let a client
+  send long ones on tiny chunks for ever. Signed uploads, which carry a short
+  extension on each chunk, are unaffected.
 - WebSocket frames spanning two HTTP/2 or HTTP/3 DATA frames were lost.
 - Split `Cookie` fields in HTTP/2 and HTTP/3 are joined, so the session cookie
   is no longer missed.

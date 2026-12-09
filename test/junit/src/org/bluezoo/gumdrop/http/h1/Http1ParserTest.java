@@ -326,6 +326,48 @@ public class Http1ParserTest {
         expect(true, wire, NONE, false, expected);
     }
 
+    private static String chunkedWithExtensions(int chunks, int dataLength, String extension) {
+        StringBuilder data = new StringBuilder();
+        for (int i = 0; i < dataLength; i++) {
+            data.append('x');
+        }
+        StringBuilder wire = new StringBuilder("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
+        for (int i = 0; i < chunks; i++) {
+            wire.append(Integer.toHexString(dataLength)).append(extension).append("\r\n")
+                    .append(data).append("\r\n");
+        }
+        return wire.append("0\r\n\r\n").toString();
+    }
+
+    private static String extension(int length) {
+        StringBuilder ext = new StringBuilder(";");
+        for (int i = 0; i < length - 1; i++) {
+            ext.append('a');
+        }
+        return ext.toString();
+    }
+
+    @Test
+    public void longExtensionsOnTinyChunksAreRejected() {
+        // each line is within the line limit; together they are far past the allowance
+        for (int i = 0; i < CHUNK_SIZES.length; i++) {
+            RecordingMessageHandler r = run(true, chunkedWithExtensions(40, 1, extension(4000)),
+                    CHUNK_SIZES[i], NONE, false, false);
+            assertTrue("chunk size " + CHUNK_SIZES[i], r.events.contains("error MALFORMED"));
+        }
+    }
+
+    @Test
+    public void signedUploadChunkExtensionsAreAccepted() {
+        // about 85 octets of extension on each 1000 octets of data, as signed uploads send
+        for (int i = 0; i < CHUNK_SIZES.length; i += 2) {
+            RecordingMessageHandler r = run(true, chunkedWithExtensions(1000, 1000, extension(85)),
+                    CHUNK_SIZES[i], NONE, false, false);
+            assertFalse("chunk size " + CHUNK_SIZES[i], r.events.contains("error MALFORMED"));
+            assertTrue(r.events.contains("endMessage"));
+        }
+    }
+
     @Test
     public void bareLfInTheStartLineIsMalformed() {
         expectRequestError("GET / HTTP/1.1\nHost: x\r\n\r\n", "error MALFORMED");
