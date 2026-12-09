@@ -1106,12 +1106,15 @@ public class FtpDataConnectionCoordinator {
         final AsyncFile channel;
         final long initialPosition;
         final String targetPath;
+        // size of the file the upload replaced, given back to the quota
+        final long replacedBytes;
 
         UploadOpenResult(AsyncFile channel,
-                long initialPosition, String targetPath) {
+                long initialPosition, String targetPath, long replacedBytes) {
             this.channel = channel;
             this.initialPosition = initialPosition;
             this.targetPath = targetPath;
+            this.replacedBytes = replacedBytes;
         }
     }
 
@@ -1181,6 +1184,14 @@ public class FtpDataConnectionCoordinator {
                                 StandardOpenOption.CREATE,
                                 StandardOpenOption.WRITE,
                                 StandardOpenOption.TRUNCATE_EXISTING};
+                long replaced = 0;
+                if (!transfer.isAppend()) {
+                    FtpFileInfo existing = fs.getFileInfo(
+                            targetPath, transfer.getMetadata());
+                    if (existing != null && existing.isFile()) {
+                        replaced = Math.max(0L, existing.getSize());
+                    }
+                }
                 AsyncFile asyncChannel =
                         transport.openFile(exec, asyncPath, options);
                 long initialPosition = 0;
@@ -1188,7 +1199,7 @@ public class FtpDataConnectionCoordinator {
                     initialPosition = asyncChannel.size();
                 }
                 return new UploadOpenResult(
-                        asyncChannel, initialPosition, targetPath);
+                        asyncChannel, initialPosition, targetPath, replaced);
             }
         }, new StorageExecutor.Callback<UploadOpenResult>() {
             @Override
@@ -1229,6 +1240,12 @@ public class FtpDataConnectionCoordinator {
             TransferCallback callback) throws IOException {
         if (uploadStagingHandler == null || pendingUploadDataEndpoint == null) {
             throw new IOException("Upload data endpoint not registered");
+        }
+        String quotaUser = transfer.getMetadata().getAuthenticatedUser();
+        if (quotaUser != null && openResult.replacedBytes > 0) {
+            // truncated by the open: what it held is no longer stored
+            transfer.getHandler().recordBytesRemoved(
+                    quotaUser, openResult.replacedBytes, transfer.getMetadata());
         }
         UploadTransferHandler uploadHandler =
                 new UploadTransferHandler(
@@ -1692,6 +1709,11 @@ public class FtpDataConnectionCoordinator {
         private final boolean asciiMode;
         private final Queue<ByteBuffer> pendingWrites = new ArrayDeque<>();
         private Endpoint dataEndpoint;
+        // octets accepted from the client and not yet written, and so not
+        // yet charged to the user's quota
+        private final java.util.concurrent.atomic.AtomicLong unwritten =
+                new java.util.concurrent.atomic.AtomicLong();
+        private final String quotaUser;
 
         UploadTransferHandler(AsyncFile asyncChannel,
                 PendingTransfer transfer,
@@ -1702,6 +1724,7 @@ public class FtpDataConnectionCoordinator {
             this.callback = callback;
             this.asciiMode = isAsciiType(transfer);
             this.filePosition = initialPosition;
+            this.quotaUser = transfer.getMetadata().getAuthenticatedUser();
         }
 
         void setEndpoint(Endpoint endpoint) {
@@ -1743,6 +1766,28 @@ public class FtpDataConnectionCoordinator {
                 buf.put(data);
                 buf.flip();
             }
+            int size = buf.remaining();
+            if (quotaUser != null && !transfer.getHandler().canStore(
+                    quotaUser, unwritten.get() + size, transfer.getMetadata())) {
+                // the upload would take the user past their quota: stop it
+                // here, keeping what was written and charged so far
+                ByteBufferPool.release(buf);
+                finished = true;
+                ByteBuffer queued;
+                while ((queued = pendingWrites.poll()) != null) {
+                    ByteBufferPool.release(queued);
+                }
+                dataEndpoint.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        closeChannels();
+                        dataEndpoint.close();
+                        callback.transferFailed(new FtpQuotaExceededException());
+                    }
+                });
+                return;
+            }
+            unwritten.addAndGet(size);
             pendingWrites.add(buf);
             drainPendingWritesLocked();
         }
@@ -1764,14 +1809,20 @@ public class FtpDataConnectionCoordinator {
             writeInFlight = true;
             dataEndpoint.pauseRead();
             final long pos = filePosition;
+            final int queuedSize = buf.remaining();
             asyncChannel.write(buf, pos, null,
                     new CompletionHandler<Integer, Void>() {
                         @Override
                         public void completed(Integer result, Void attachment) {
                             ByteBufferPool.release(buf);
+                            unwritten.addAndGet(-queuedSize);
                             if (result != null && result > 0) {
                                 filePosition += result;
                                 totalBytesTransferred += result;
+                                if (quotaUser != null) {
+                                    transfer.getHandler().recordBytesAdded(
+                                            quotaUser, result, transfer.getMetadata());
+                                }
                             }
                             writeInFlight = false;
                             dataEndpoint.execute(new Runnable() {
@@ -1790,6 +1841,7 @@ public class FtpDataConnectionCoordinator {
                         @Override
                         public void failed(Throwable exc, Void attachment) {
                             ByteBufferPool.release(buf);
+                            unwritten.addAndGet(-queuedSize);
                             writeInFlight = false;
                             events().warn("warn.async_file_write_failed").thrown(exc).emit();
                             dataEndpoint.execute(new Runnable() {

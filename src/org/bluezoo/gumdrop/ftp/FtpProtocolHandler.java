@@ -1930,11 +1930,25 @@ public final class FtpProtocolHandler
         @Override
         public void transferFailed(IOException cause) {
             try {
-                reply(450, L10N.getString("ftp.err.file_system_error"));
+                replyUploadFailed(cause);
             } catch (IOException e) {
                 events().warn("warn.failed_send_stor_error").thrown(e).emit();
             }
         }
+    }
+
+    // 552 if the upload was stopped by the user's quota, else 450
+    private void replyUploadFailed(IOException cause) throws IOException {
+        QuotaManager quotaManager = getQuotaManager();
+        if (cause instanceof FtpQuotaExceededException && quotaManager != null) {
+            Quota quota = quotaManager.getQuota(user);
+            addSessionEvent("QUOTA_EXCEEDED");
+            reply(552, MessageFormat.format(L10N.getString("ftp.err.quota_exceeded_detail"),
+                    QuotaPolicy.formatSize(quota.getStorageUsed()),
+                    QuotaPolicy.formatSize(quota.getStorageLimit())));
+            return;
+        }
+        reply(450, L10N.getString("ftp.err.file_system_error"));
     }
 
     // RFC 959 section 4.1.3: STOU <CRLF>
@@ -1991,7 +2005,7 @@ public final class FtpProtocolHandler
         @Override
         public void transferFailed(IOException cause) {
             try {
-                reply(450, L10N.getString("ftp.err.file_system_error"));
+                replyUploadFailed(cause);
             } catch (IOException e) {
                 events().warn("warn.stou_error_reply_failed").thrown(e).emit();
             }
@@ -2066,7 +2080,7 @@ public final class FtpProtocolHandler
         @Override
         public void transferFailed(IOException cause) {
             try {
-                reply(450, L10N.getString("ftp.err.file_system_error"));
+                replyUploadFailed(cause);
             } catch (IOException e) {
                 events().warn("warn.appe_error_reply_failed").thrown(e).emit();
             }
@@ -2238,9 +2252,15 @@ public final class FtpProtocolHandler
             return;
         }
 
+        // what the file held, given back to the quota when it is gone
+        final long[] removed = new long[1];
         submitStorage(new Callable<FtpFileOperationResult>() {
             @Override
             public FtpFileOperationResult call() {
+                FtpFileInfo existing = fs.getFileInfo(filePath, metadata);
+                if (existing != null && existing.isFile()) {
+                    removed[0] = Math.max(0L, existing.getSize());
+                }
                 return fs.deleteFile(filePath, metadata);
             }
         }, new StorageExecutor.Callback<FtpFileOperationResult>() {
@@ -2248,6 +2268,10 @@ public final class FtpProtocolHandler
             public void completed(FtpFileOperationResult result) {
                 if (result == FtpFileOperationResult.SUCCESS) {
                     recordFileOperation("DELE", filePath);
+                    FtpConnectionHandler active = activeConnectionHandler();
+                    if (active != null && user != null && removed[0] > 0) {
+                        active.recordBytesRemoved(user, removed[0], metadata);
+                    }
                 }
                 handleFileOperationResultQuietly(result, filePath);
             }

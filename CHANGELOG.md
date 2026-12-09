@@ -121,6 +121,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- FTP storage quotas were checked before an upload but never charged or
+  enforced during it, so a user could fill the disk with one large upload or
+  many small ones. Uploads are now counted as they arrive and stopped with 552
+  when they would pass the quota; replacing or deleting a file gives its size
+  back.
 - A connection that could not be set up after being accepted stayed counted
   towards the listener's connection limits.
 - A truncated compressed request body was accepted as complete over HTTP/1.1 and

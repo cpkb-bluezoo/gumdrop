@@ -799,8 +799,9 @@ address with <code>matches</code>.
 
 <p>
 Quotas bound how much storage a user may consume, and in a mail store how many
-messages. The FTP and IMAP servers enforce them: FTP checks uploads against the
-quota and offers <code>SITE QUOTA</code> and (to <code>ftp-admin</code>)
+messages. The FTP and IMAP servers enforce them: FTP counts each upload against
+the quota as the data arrives and ends one that would pass it with
+<code>552</code>, giving back what a replaced or deleted file held, and offers <code>SITE QUOTA</code> and (to <code>ftp-admin</code>)
 <code>SITE SETQUOTA</code>, and IMAP implements the QUOTA extension
 (RFC 9208: <code>GETQUOTA</code>, <code>GETQUOTAROOT</code>,
 <code>SETQUOTA</code>) and refuses an <code>APPEND</code> that would exceed it.
