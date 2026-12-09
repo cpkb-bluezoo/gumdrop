@@ -22,10 +22,12 @@
 package org.bluezoo.gumdrop.servlet.session;
 
 import java.util.Collection;
+import java.util.Collections;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpSessionActivationListener;
 import jakarta.servlet.http.HttpSessionAttributeListener;
+import jakarta.servlet.http.HttpSessionIdListener;
 import jakarta.servlet.http.HttpSessionListener;
 
 /**
@@ -87,6 +89,16 @@ public interface SessionContext extends ServletContext {
      * @return collection of session listeners
      */
     Collection<HttpSessionListener> getSessionListeners();
+
+    /**
+     * Returns the listeners to be told when a session's id changes
+     * (Servlet 6.1 section 11.3).
+     *
+     * @return collection of session id listeners, empty by default
+     */
+    default Collection<HttpSessionIdListener> getSessionIdListeners() {
+        return Collections.emptyList();
+    }
 
     /**
      * Returns the session activation listeners registered with this context.

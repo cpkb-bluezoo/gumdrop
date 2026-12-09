@@ -56,6 +56,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - `Context.maxPartCount` and `maxParameterCount`.
 - Servlet FORM login: `j_security_check` is implemented, the session id changes
   on login and the user is remembered until `logout()`.
+- `HttpSessionIdListener` is supported: listeners registered in `web.xml`, by
+  annotation or programmatically are told when a session's id changes, whether
+  by `changeSessionId()`, login or a dispatch to another application.
 
 ### Changed
 

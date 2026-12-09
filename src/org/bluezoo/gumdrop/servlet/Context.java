@@ -116,6 +116,7 @@ import jakarta.servlet.http.HttpSessionActivationListener;
 import jakarta.servlet.http.HttpSessionAttributeListener;
 import jakarta.servlet.http.HttpSessionBindingListener;
 import jakarta.servlet.http.HttpSessionEvent;
+import jakarta.servlet.http.HttpSessionIdListener;
 import jakarta.servlet.http.HttpSessionListener;
 import jakarta.servlet.http.MappingMatch;
 import javax.xml.ws.WebServiceRef;
@@ -358,6 +359,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
     Collection<ServletContextListener> servletContextListeners = new ConcurrentLinkedDeque<>();
     Collection<ServletContextAttributeListener> servletContextAttributeListeners = new ConcurrentLinkedDeque<>();
     Collection<HttpSessionListener> sessionListeners = new ConcurrentLinkedDeque<>();
+    Collection<HttpSessionIdListener> sessionIdListeners = new ConcurrentLinkedDeque<>();
     Collection<HttpSessionAttributeListener> sessionAttributeListeners = new ConcurrentLinkedDeque<>();
     Collection<HttpSessionActivationListener> sessionActivationListeners = new ConcurrentLinkedDeque<>();
     Collection<HttpSessionBindingListener> sessionBindingListeners = new ConcurrentLinkedDeque<>();
@@ -652,6 +654,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         servletContextListeners.clear();
         servletContextAttributeListeners.clear();
         sessionListeners.clear();
+        sessionIdListeners.clear();
         sessionAttributeListeners.clear();
         sessionActivationListeners.clear();
         sessionBindingListeners.clear();
@@ -3121,6 +3124,10 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
             match = true;
             sessionListeners.add((HttpSessionListener) listener);
         }
+        if (listener instanceof HttpSessionIdListener) {
+            match = true;
+            sessionIdListeners.add((HttpSessionIdListener) listener);
+        }
         if (listener instanceof HttpSessionAttributeListener) {
             match = true;
             sessionAttributeListeners.add((HttpSessionAttributeListener) listener);
@@ -3240,6 +3247,11 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
     @Override
     public Collection<HttpSessionAttributeListener> getSessionAttributeListeners() {
         return sessionAttributeListeners;
+    }
+
+    @Override
+    public Collection<HttpSessionIdListener> getSessionIdListeners() {
+        return sessionIdListeners;
     }
 
     @Override

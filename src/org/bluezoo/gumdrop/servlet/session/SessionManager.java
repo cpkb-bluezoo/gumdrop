@@ -36,6 +36,8 @@ import java.util.logging.Logger;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpSessionActivationListener;
 import jakarta.servlet.http.HttpSessionEvent;
+import jakarta.servlet.http.HttpSessionIdListener;
+import jakarta.servlet.http.HttpSessionEvent;
 
 /**
  * Manages HTTP sessions for a servlet context.
@@ -195,6 +197,17 @@ public class SessionManager {
         session.changeId(newId);
         synchronized (sessions) {
             sessions.put(newId, session);
+        }
+        Collection<HttpSessionIdListener> listeners = context.getSessionIdListeners();
+        if (listeners != null && !listeners.isEmpty()) {
+            HttpSessionEvent event = new HttpSessionEvent(session);
+            for (HttpSessionIdListener listener : listeners) {
+                try {
+                    listener.sessionIdChanged(event, id);
+                } catch (RuntimeException e) {
+                    LOGGER.log(Level.WARNING, e.getMessage(), e);
+                }
+            }
         }
         return newId;
     }

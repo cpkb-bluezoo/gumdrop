@@ -61,6 +61,7 @@ class MockSessionContext implements SessionContext {
     private ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
     private Collection<HttpSessionAttributeListener> sessionAttributeListeners = new ArrayList<>();
     private Collection<HttpSessionListener> sessionListeners = new ArrayList<>();
+    private Collection<jakarta.servlet.http.HttpSessionIdListener> sessionIdListeners = new ArrayList<>();
     private Collection<HttpSessionActivationListener> sessionActivationListeners = new ArrayList<>();
     private Map<String, Object> attributes = new HashMap<>();
 
@@ -88,6 +89,14 @@ class MockSessionContext implements SessionContext {
 
     public void addSessionAttributeListener(HttpSessionAttributeListener listener) {
         sessionAttributeListeners.add(listener);
+    }
+
+    public void addSessionIdListener(jakarta.servlet.http.HttpSessionIdListener listener) {
+        sessionIdListeners.add(listener);
+    }
+
+    public Collection<jakarta.servlet.http.HttpSessionIdListener> getSessionIdListeners() {
+        return sessionIdListeners;
     }
 
     public void addSessionListener(HttpSessionListener listener) {
