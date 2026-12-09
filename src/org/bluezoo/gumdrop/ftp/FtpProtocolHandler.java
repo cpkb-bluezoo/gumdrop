@@ -148,6 +148,14 @@ public final class FtpProtocolHandler
     private boolean epsvAllMode = false;
     private boolean pbszSet = false;
     private boolean dataProtection = false;
+    // A connection that fails this many logins is closed. This is on top of
+    // the listener's lockout, which is optional and counts by client address.
+    // Not reset by REIN, or a client could simply start again.
+    private static final int MAX_LOGIN_FAILURES_PER_CONNECTION = 5;
+    private int loginFailures;
+    // USER named someone the handler does not know: the reply to USER does
+    // not say so, and PASS fails without being tried
+    private boolean userRejected;
     private boolean utf8Enabled = false;
 
     // Streaming lexer (issue #85) and per-line parse state
@@ -842,20 +850,27 @@ public final class FtpProtocolHandler
                 reply(332, L10N.getString("ftp.user_ok_need_account"));
                 break;
             case INVALID_USER:
+                if (password == null && account == null) {
+                    // at USER: carry on as if it were a user like any other,
+                    // so that the reply cannot be used to find who exists
+                    userRejected = true;
+                    reply(331, L10N.getString("ftp.user_ok_need_password"));
+                    break;
+                }
                 recordAuthenticationFailure("USER/PASS", user);
-                reply(530, L10N.getString("ftp.err.invalid_username"));
+                replyLoginFailure(L10N.getString("ftp.err.invalid_password"));
                 break;
             case INVALID_PASSWORD:
                 recordAuthenticationFailure("USER/PASS", user);
-                reply(530, L10N.getString("ftp.err.invalid_password"));
+                replyLoginFailure(L10N.getString("ftp.err.invalid_password"));
                 break;
             case INVALID_ACCOUNT:
                 recordAuthenticationFailure("USER/PASS", user);
-                reply(530, L10N.getString("ftp.err.invalid_password"));
+                replyLoginFailure(L10N.getString("ftp.err.invalid_password"));
                 break;
             case ACCOUNT_DISABLED:
                 recordAuthenticationFailure("USER/PASS", user);
-                reply(530, L10N.getString("ftp.err.account_disabled"));
+                replyLoginFailure(L10N.getString("ftp.err.account_disabled"));
                 break;
             case TOO_MANY_ATTEMPTS:
                 recordAuthenticationFailure("USER/PASS", user);
@@ -863,13 +878,24 @@ public final class FtpProtocolHandler
                 break;
             case ANONYMOUS_NOT_ALLOWED:
                 recordAuthenticationFailure("ANONYMOUS", user);
-                reply(530, L10N.getString("ftp.err.anonymous_not_allowed"));
+                replyLoginFailure(L10N.getString("ftp.err.anonymous_not_allowed"));
                 break;
             case USER_LIMIT_EXCEEDED:
                 recordAuthenticationFailure("USER/PASS", user);
                 reply(421, L10N.getString("ftp.err.user_limit_exceeded"));
                 break;
         }
+    }
+
+    // A login failed: 530, or, when this connection has now failed too many
+    // times, 421 and the end of it
+    private void replyLoginFailure(String text530) throws IOException {
+        if (loginFailures >= MAX_LOGIN_FAILURES_PER_CONNECTION) {
+            reply(421, L10N.getString("ftp.err.too_many_attempts"));
+            closeEndpoint();
+            return;
+        }
+        reply(530, text530);
     }
 
     /**
@@ -1018,6 +1044,19 @@ public final class FtpProtocolHandler
             throws IOException {
         if (!authenticated && !allowedBeforeLogin(command)) {
             reply(530, L10N.getString("ftp.err.not_logged_in"));
+            return;
+        }
+        if (server != null && server.isRequireTLSForLogin() && !endpoint.isSecure()
+                && (command == FtpCommand.USER || command == FtpCommand.PASS
+                        || command == FtpCommand.ACCT)) {
+            reply(534, L10N.getString("ftp.err.login_requires_tls"));
+            return;
+        }
+        if (server != null && server.isRequireTLSForData()
+                && !(endpoint.isSecure() && dataProtection)
+                && (command == FtpCommand.PASV || command == FtpCommand.EPSV
+                        || command == FtpCommand.PORT || command == FtpCommand.EPRT)) {
+            reply(522, L10N.getString("ftp.err.data_protection_required"));
             return;
         }
         switch (command) {
@@ -1189,10 +1228,19 @@ public final class FtpProtocolHandler
             return;
         }
 
+        if (server.isAuthLockedOut(endpoint.getRemoteAddress())) {
+            reply(421, L10N.getString("ftp.err.too_many_attempts"));
+            return;
+        }
+
         user = args.trim();
         password = null;
         account = null;
         authenticated = false;
+        userRejected = false;
+        // a handler from an earlier USER must not answer for this one
+        passwordHandler = null;
+        accountHandler = null;
 
         if (notAuthenticatedHandler != null) {
             notAuthenticatedHandler.user(this, user);
@@ -1227,6 +1275,14 @@ public final class FtpProtocolHandler
 
         if (server.isAuthLockedOut(endpoint.getRemoteAddress())) {
             reply(421, L10N.getString("ftp.err.too_many_attempts"));
+            return;
+        }
+
+        if (userRejected) {
+            // the handler did not know this user at USER; say no as for a
+            // wrong password, without asking it again
+            recordAuthenticationFailure("USER/PASS", user);
+            replyLoginFailure(L10N.getString("ftp.err.invalid_password"));
             return;
         }
 
@@ -1270,6 +1326,11 @@ public final class FtpProtocolHandler
 
     // RFC 959 section 4.1.1: ACCT <SP> <account-information> <CRLF>
     private void doAcct(String args) throws IOException {
+        if (server.isAuthLockedOut(endpoint.getRemoteAddress())) {
+            reply(421, L10N.getString("ftp.err.too_many_attempts"));
+            return;
+        }
+
         if (user == null) {
             reply(503, L10N.getString("ftp.err.bad_sequence"));
             return;
@@ -1406,14 +1467,17 @@ public final class FtpProtocolHandler
 
     // RFC 959 section 4.1.1: REIN <CRLF>
     // MUST flush the session (user, transfer parameters, representations)
-    // and reply 120/220.  Current implementation is incomplete: it resets
-    // credentials but does not reset transfer parameters, does not close
-    // data connections, and does not send a reply.
+    // and reply 120/220. The login failures of the connection are kept.
     private void doRein(String args) throws IOException {
         user = null;
         password = null;
         account = null;
         authenticated = false;
+        userRejected = false;
+        // the handlers of the login that has ended must not answer for the next
+        passwordHandler = null;
+        accountHandler = null;
+        endAuthenticatedSpan();
         metadata.setAuthenticated(false);
         metadata.setAuthenticatedUser(null);
         metadata.setTransferType(FtpConnectionMetadata.FtpTransferType.ASCII);
@@ -2736,7 +2800,10 @@ public final class FtpProtocolHandler
     private void doStat(String args) throws IOException {
         if (args == null || args.trim().isEmpty()) {
             StringBuilder status = new StringBuilder();
-            status.append("Server: ").append(metadata.getConnectorDescription()).append("\r\n");
+            if (authenticated) {
+                // who is asking is not known until they have logged in
+                status.append("Server: ").append(metadata.getConnectorDescription()).append("\r\n");
+            }
             status.append("User: ").append(authenticated ? user : "Not logged in").append("\r\n");
             status.append("Directory: ").append(currentDirectory).append("\r\n");
             status.append("Secure: ").append(metadata.isSecureConnection() ? "Yes" : "No").append("\r\n");
@@ -2940,6 +3007,10 @@ public final class FtpProtocolHandler
 
         switch (level) {
             case "C":
+                if (server != null && server.isRequireTLSForData()) {
+                    reply(534, L10N.getString("ftp.err.prot_clear_refused"));
+                    break;
+                }
                 dataProtection = false;
                 dataCoordinator.setDataProtection(false);
                 reply(200, L10N.getString("ftp.prot_clear"));
@@ -3368,6 +3439,7 @@ public final class FtpProtocolHandler
     }
 
     private void recordAuthenticationFailure(String mechanism, String attemptedUser) {
+        loginFailures++;
         server.recordAuthFailure(endpoint.getRemoteAddress(), attemptedUser);
         addSessionAttribute("ftp.auth.mechanism", mechanism);
         if (attemptedUser != null) {

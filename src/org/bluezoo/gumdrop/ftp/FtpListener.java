@@ -95,6 +95,7 @@ public class FtpListener extends TcpListener {
     protected FtpConnectionHandlerFactory handlerFactory;
     private org.bluezoo.gumdrop.ftp.server.FtpServerSessionProvider sessionProvider;
     private boolean requireTLSForData = false;
+    private boolean requireTLSForLogin = false;
     private boolean allowActiveModeBounce = false;
     private int pasvMinPort = 0;
     private int pasvMaxPort = 0;
@@ -254,8 +255,33 @@ public class FtpListener extends TcpListener {
     }
 
     /**
+     * Sets whether a client must have secured the control connection
+     * (implicit TLS, or AUTH TLS) before it may log in. When true,
+     * <code>USER</code>, <code>PASS</code> and <code>ACCT</code> are refused
+     * with 534 on a connection that is not secure, so a password is never
+     * sent in the clear.
+     *
+     * @param require true to require TLS before login
+     * @return this
+     */
+    public FtpListener requireTLSForLogin(boolean require) {
+        this.requireTLSForLogin = require;
+        return this;
+    }
+
+    /**
+     * Returns whether TLS is required before login.
+     *
+     * @return true if TLS is required before login
+     */
+    public boolean isRequireTLSForLogin() {
+        return requireTLSForLogin;
+    }
+
+    /**
      * Sets whether TLS is required for data connections.
-     * When true, data transfers will fail unless PROT P has been issued.
+     * When true, no data connection is set up (PASV, EPSV, PORT, EPRT are
+     * refused with 522) until PROT P has been issued, and PROT C is refused.
      *
      * @param require true to require TLS for data connections
      * @return this

@@ -87,6 +87,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
 
     private Realm realm;
     private boolean requireTLSForData = false;
+    private boolean requireTLSForLogin = false;
 
     // ── Listener management ──
 
@@ -139,6 +140,27 @@ public class FtpServer implements Server, FtpServerSessionProvider {
     }
 
     // ── Configuration accessors ──
+
+    /**
+     * Returns whether TLS is required before login.
+     *
+     * @return true if TLS is required before login
+     */
+    public boolean isRequireTLSForLogin() {
+        return requireTLSForLogin;
+    }
+
+    /**
+     * Sets whether TLS is required before login; see
+     * {@link FtpListener#requireTLSForLogin(boolean)}.
+     *
+     * @param require true to require TLS before login
+     * @return this
+     */
+    public FtpServer requireTLSForLogin(boolean require) {
+        this.requireTLSForLogin = require;
+        return this;
+    }
 
     /**
      * Returns whether TLS is required for data connections.
@@ -274,6 +296,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
      */
     private void wireEndpoint(FtpListener ep) {
         ep.requireTLSForData(requireTLSForData);
+        ep.requireTLSForLogin(requireTLSForLogin);
         if (realm != null) {
             ep.realm(realm);
         }
@@ -342,6 +365,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
         private FtpServerSessionProvider sessionProvider;
         private Realm realm;
         private boolean requireTLSForData;
+        private boolean requireTLSForLogin;
 
         private Composer() {
         }
@@ -371,6 +395,11 @@ public class FtpServer implements Server, FtpServerSessionProvider {
             return this;
         }
 
+        public Composer requireTLSForLogin(boolean requireTLSForLogin) {
+            this.requireTLSForLogin = requireTLSForLogin;
+            return this;
+        }
+
         public Composer requireTLSForData(boolean requireTLSForData) {
             this.requireTLSForData = requireTLSForData;
             return this;
@@ -391,6 +420,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
                 server.realm(realm);
             }
             server.requireTLSForData(requireTLSForData);
+            server.requireTLSForLogin(requireTLSForLogin);
             for (int i = 0; i < listeners.size(); i++) {
                 server.addListener(listeners.get(i));
             }

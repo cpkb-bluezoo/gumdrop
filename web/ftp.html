@@ -142,6 +142,16 @@ expects TLS from connection establishment. The listening port automatically defa
 
 <p>
 Use <code>requireTLSForData(true)</code> to mandate encrypted data transfers. It can be set on the listener or on the composer.
+With it set, <code>PASV</code>, <code>EPSV</code>, <code>PORT</code> and <code>EPRT</code>
+are refused with <code>522</code> until the client has issued <code>PROT P</code>,
+and <code>PROT C</code> is refused with <code>534</code>.
+</p>
+
+<p>
+Use <code>requireTLSForLogin(true)</code> to refuse <code>USER</code>, <code>PASS</code>
+and <code>ACCT</code> with <code>534</code> on a control connection that is not secure,
+so that a password is never sent in the clear. A client must use implicit TLS or
+<code>AUTH TLS</code> first.
 </p>
 
 <h4>Data Connection Security (RFC 4217 section 10)</h4>
@@ -192,6 +202,17 @@ transfer failed.</li>
 </ul>
 
 <h3 id="authentication">Authentication</h3>
+
+<p>
+A login that fails does not say why. An unknown user is answered with
+<code>331</code> as a known one is, and then fails at <code>PASS</code> with the
+same reply as a wrong password. A connection that fails five logins is closed.
+This is in addition to the lockout by client address that
+<code>maxAuthFailures(int)</code> and <code>authLockoutTimeMs(long)</code>
+configure, which applies to <code>USER</code>, <code>PASS</code> and
+<code>ACCT</code> alike. <code>REIN</code> ends the login, and does not reset the
+count of failures. Before login, <code>STAT</code> does not describe the server.
+</p>
 
 <p>
 Authentication uses Gumdrop's centralised <code>Realm</code> interface. The
@@ -354,6 +375,7 @@ complementing the command-level checks in <code>RoleBasedFTPHandler</code>.
 <li><code>sessionProvider(FtpServerSessionProvider)</code> - the handler factory</li>
 <li><code>realm(Realm)</code> - realm for authentication</li>
 <li><code>requireTLSForData(boolean)</code> - mandate TLS for data connections</li>
+<li><code>requireTLSForLogin(boolean)</code> - mandate TLS on the control connection before login</li>
 </ul>
 
 <h4>FtpListener settings</h4>
@@ -364,6 +386,7 @@ complementing the command-level checks in <code>RoleBasedFTPHandler</code>.
 <li><code>secure(boolean)</code> - implicit TLS (FTPS)</li>
 <li><code>tls(TlsConfig)</code> - certificate and key; also enables AUTH TLS</li>
 <li><code>requireTLSForData(boolean)</code> - mandate TLS for data connections</li>
+<li><code>requireTLSForLogin(boolean)</code> - mandate TLS on the control connection before login</li>
 <li><code>allowActiveModeBounce(boolean)</code> - permit PORT/EPRT data addresses
 other than the control client IP (default: false; enables legacy FTP bounce
 when true)</li>

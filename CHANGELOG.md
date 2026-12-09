@@ -50,6 +50,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- `requireTLSForLogin(boolean)` on `FtpListener`, `FtpServer` and its composer:
+  `USER`, `PASS` and `ACCT` are refused with 534 on a control connection that
+  is not secure.
 - `Http2Listener.h2cUpgrade`, `requestHeaderTimeoutMs` and
   `responseStallTimeoutMs`.
 - `WebSocketRequestHandler.Builder.allowedOrigins`.
@@ -121,6 +124,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `requireTLSForData` on the FTP server was never enforced. With it set,
+  `PASV`, `EPSV`, `PORT` and `EPRT` are now refused with 522 until `PROT P`, and
+  `PROT C` with 534.
+- FTP lockout (`maxAuthFailures`) was checked only at `PASS`. `USER` and `ACCT`
+  are now refused during a lockout, and a single connection that fails five
+  logins is closed, whether or not lockout is configured.
+- An FTP login that failed said whether the user exists: `USER` of an unknown
+  user was refused, and `PASS` gave a different reply for an unknown user. The
+  reply to `USER` is now 331 either way and `PASS` fails as for a wrong password.
+  `STAT` before login no longer describes the server.
+- `REIN` left the password and account handlers of the login it ended in
+  place, as did a second `USER` after the first.
 - A stranger could break a passive FTP transfer by connecting to the announced
   port before the client: the listener closed on the first connection, whatever
   its source. It now refuses a connection from another host and keeps listening
