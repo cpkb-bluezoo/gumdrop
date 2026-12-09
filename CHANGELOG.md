@@ -42,6 +42,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   request has finished; use `Part.write()` to keep one.
 - **Encoded slashes are rejected.** A servlet request with `%2F` in its path is
   answered with 400. Pass such values in the query string or the body.
+- **Listeners hold at most 10,000 connections by default.** Further clients are
+  refused until one closes. Raise the limit with `maxConnections`, or set 0 for
+  none.
 
 ### Added
 
@@ -108,6 +111,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A connection that could not be set up after being accepted stayed counted
+  towards the listener's connection limits.
 - A truncated compressed request body was accepted as complete over HTTP/1.1 and
   HTTP/2.
 - WebSocket frames spanning two HTTP/2 or HTTP/3 DATA frames were lost.

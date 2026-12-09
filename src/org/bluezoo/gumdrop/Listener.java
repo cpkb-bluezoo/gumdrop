@@ -139,11 +139,11 @@ public abstract class Listener {
 
     /**
      * Global (per-listener) cap on the number of simultaneously accepted
-     * connections. 0 disables the limit. This is the hard admission-control
+     * connections, 10,000 unless set. 0 disables the limit. This is the hard admission-control
      * backstop that protects a single instance from file-descriptor and
      * memory exhaustion regardless of source IP.
      */
-    private int maxConnections = 0;
+    private int maxConnections = 10000;
 
     /**
      * Maximum concurrent DTLS peers on one secure UDP listener socket.
@@ -590,7 +590,7 @@ public abstract class Listener {
      * for this listener. When the cap is reached, new connections are
      * rejected at accept time. This is the hard backstop against
      * file-descriptor and memory exhaustion; per-IP limits still apply
-     * independently.
+     * independently. The default is 10,000.
      *
      * @param max the maximum concurrent connections (0 to disable)
      * @return this listener

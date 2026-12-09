@@ -153,7 +153,7 @@ public class ListenerConfigTest {
         assertEquals(DtlsVersion.NEGOTIATE, l.getDtlsVersion());
         l.setDtlsVersion(null);
         assertEquals(DtlsVersion.NEGOTIATE, l.getDtlsVersion());
-        assertEquals(0, l.getMaxConnections());
+        assertEquals(10000, l.getMaxConnections());
         l.maxConnections(5);
         assertEquals(5, l.getMaxConnections());
         l.maxDtlsPeers(7);

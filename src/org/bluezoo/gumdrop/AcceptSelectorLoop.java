@@ -894,12 +894,10 @@ public class AcceptSelectorLoop implements Runnable {
                 try {
                     endpoint = listener.newEndpoint(sc, workerLoop);
                 } catch (IOException e) {
-                    events.warn("log.error_setting_up_accepted_connection").thrown(e).emit();
-                    try {
-                        sc.close();
-                    } catch (IOException closeEx) {
-                        // Ignore close errors
-                    }
+                    abandon(listener, sc, remoteAddress, e);
+                    return;
+                } catch (RuntimeException e) {
+                    abandon(listener, sc, remoteAddress, e);
                     return;
                 }
                 endpoint.setSelectorLoop(workerLoop);
@@ -927,6 +925,19 @@ public class AcceptSelectorLoop implements Runnable {
                 // Ignore close errors
             }
             server.connectionClosed(remoteAddress);
+        }
+    }
+
+    // Closes an accepted connection that could not be set up, so that it
+    // no longer counts towards the listener's limits
+    private void abandon(TcpListener listener, SocketChannel sc,
+            SocketAddress remoteAddress, Exception cause) {
+        events.warn("log.error_setting_up_accepted_connection").thrown(cause).emit();
+        listener.connectionClosed(remoteAddress);
+        try {
+            sc.close();
+        } catch (IOException closeEx) {
+            // Ignore close errors
         }
     }
 
