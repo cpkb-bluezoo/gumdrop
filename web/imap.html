@@ -385,7 +385,7 @@ settings and may override the shared ones.
 <li><code>realm(Realm)</code> - realm for authentication</li>
 <li><code>quotaManager(QuotaManager)</code> - quotas (see <a href="#quota">Quota Management</a>)</li>
 <li><code>loginTimeoutMs(long)</code> - how long a connection may be idle before the client has logged in (default: 60000); after that <code>idleTimeoutMs</code> applies</li>
-<li><code>commandTimeoutMs(long)</code> - maximum time per command (default: 300000)</li>
+<li><code>commandTimeoutMs(long)</code> - has no effect; it was never enforced. A client that stops sending is closed by <code>idleTimeoutMs</code>, and by <code>loginTimeoutMs</code> before login</li>
 <li><code>maxLineLength(int)</code> - maximum command line length (default: 8192)</li>
 <li><code>maxLiteralSize(int)</code> - maximum literal size for APPEND (default: 25MB)</li>
 <li><code>allowPlaintextLogin(boolean)</code> - allow LOGIN over a non-TLS connection (default: false; <b>testing only</b>)</li>
@@ -475,8 +475,7 @@ expected message sizes.
 
 <p>
 Timeouts prevent resource exhaustion from idle or slow connections
-(<code>idleTimeoutMs</code>, <code>loginTimeoutMs</code> and
-<code>commandTimeoutMs</code>). RFC 9051 asks servers not to drop an
+(<code>idleTimeoutMs</code> and <code>loginTimeoutMs</code>). RFC 9051 asks servers not to drop an
 authenticated session sooner than 30 minutes, so raise <code>idleTimeoutMs</code>
 for listeners that serve long-lived IDLE sessions. The listener also enforces
 <code>maxConnections</code>, <code>maxConnectionsPerIP</code>,

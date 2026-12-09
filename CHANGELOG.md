@@ -143,7 +143,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   during a transfer, and each FTP data connection has the same limit.
 - IMAP `loginTimeoutMs` and POP3 `transactionTimeoutMs` were documented, and
   never used. They are now the idle timeout before an IMAP login and of a POP3
-  session. IMAP `commandTimeoutMs` is still not enforced.
+  session. IMAP `commandTimeoutMs` was never enforced and still is not: it is
+  documented as having no effect, and may be removed in a later release.
 - FTP `PORT` and `EPRT` refuse a port below 1024, which the server would
   otherwise connect out to on the client's host (an SSH or SMTP port, say),
   unless `allowActiveModeBounce(true)` is set.

@@ -389,7 +389,8 @@ public class ImapListener extends TcpListener {
     }
 
     /**
-     * Returns the command timeout in milliseconds.
+     * Returns the command timeout in milliseconds. It has no effect: see
+     * {@link #commandTimeoutMs(long)}.
      *
      * @return the command timeout in milliseconds
      */
@@ -398,8 +399,12 @@ public class ImapListener extends TcpListener {
     }
 
     /**
-     * Sets the command timeout in milliseconds.
-     * This is the maximum time for a single command to complete.
+     * Sets the command timeout in milliseconds. <b>This has no effect</b>:
+     * it was never enforced, and a command that is already running cannot be
+     * cancelled safely. A client that stops sending is closed by
+     * {@link #idleTimeoutMs(long)} (and {@link #loginTimeoutMs(long)} before
+     * login). The setting is kept so that existing configuration still
+     * compiles, and may be removed in a later release.
      *
      * @param commandTimeoutMs the timeout in milliseconds
      * @return this
