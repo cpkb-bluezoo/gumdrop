@@ -294,6 +294,100 @@ public class SmtpSessionHandlerFlowTest {
         expect("RCPT TO:<b@example.com>", "251");
     }
 
+    // -- DATA and BDAT state between messages --
+
+    private String captured() {
+        return new String(script.captured.toByteArray(), StandardCharsets.US_ASCII);
+    }
+
+    @Test
+    public void anEmptyMessageEndsAtItsFirstLine() {
+        toRcpt();
+        expect("DATA", "354");
+        expect(".", "250");
+        assertEquals("", captured());
+    }
+
+    @Test
+    public void aStuffedDotOnTheFirstLineIsRemoved() {
+        toRcpt();
+        expect("DATA", "354");
+        raw("..x\r\n.\r\n");
+        assertTrue(last(), last().startsWith("250"));
+        assertEquals(".x\r\n", captured());
+    }
+
+    @Test
+    public void aBdatSizeThatWouldOverflowTheTotalIsRefused() {
+        listener.maxMessageSize(100L);
+        toRcpt();
+        raw("BDAT 5\r\nabcde");
+        expect("BDAT 9223372036854775807", "552");
+    }
+
+    @Test
+    public void aSecondBdatMessageStartsAfresh() {
+        toRcpt();
+        raw("BDAT 3 LAST\r\nabc");
+        assertTrue(last(), last().startsWith("250"));
+        expect("MAIL FROM:<a@example.com>", "250");
+        expect("RCPT TO:<b@example.com>", "250");
+        raw("BDAT 3 LAST\r\ndef");
+        assertEquals("the handler is asked about each message", 2, script.started);
+        assertEquals("abcdef", captured());
+    }
+
+    @Test
+    public void dataCannotFollowABdatChunk() {
+        toRcpt();
+        raw("BDAT 3\r\nabc");
+        expect("DATA", "503");
+    }
+
+    @Test
+    public void ehloEndsTheTransaction() {
+        toRcpt();
+        expect("EHLO client.example.com", "250");
+        expect("RCPT TO:<c@example.com>", "503");
+    }
+
+    @Test
+    public void aMessageCutOffByDisconnectionIsAborted() {
+        toRcpt();
+        expect("DATA", "354");
+        raw("half a mess");
+        handler.disconnected();
+        assertEquals(1, script.aborted);
+    }
+
+    @Test
+    public void aDeliveredMessageIsNotAborted() {
+        toRcpt();
+        expect("DATA", "354");
+        raw("hello\r\n.\r\n");
+        handler.disconnected();
+        assertEquals(0, script.aborted);
+    }
+
+    @Test
+    public void rsetAbortsAHalfSentBdatMessage() {
+        toRcpt();
+        raw("BDAT 3\r\nabc");
+        expect("RSET", "250");
+        assertEquals(1, script.aborted);
+    }
+
+    @Test
+    public void anOversizeMessageIsAbortedAndTheTransactionEnds() {
+        listener.maxMessageSize(10L);
+        toRcpt();
+        expect("DATA", "354");
+        raw("0123456789012345\r\n.\r\n");
+        assertTrue(last(), last().startsWith("552"));
+        assertEquals(1, script.aborted);
+        expect("RCPT TO:<c@example.com>", "503");
+    }
+
     // -- DATA split across reads --
 
     private void checkDataChunked(String message, String trailer, String expectedContent) {
@@ -822,6 +916,8 @@ public class SmtpSessionHandlerFlowTest {
         boolean disconnected;
         boolean tlsEstablished;
         boolean completed;
+        int started;
+        int aborted;
         boolean helloExtended;
         boolean smtputf8;
         String helloName;
@@ -1010,6 +1106,7 @@ public class SmtpSessionHandlerFlowTest {
 
         @Override
         public void startMessage(MessageStartState state) {
+            started++;
             switch (startMode) {
                 case 1:
                     state.rejectMessageStorageFull(this);
@@ -1065,6 +1162,7 @@ public class SmtpSessionHandlerFlowTest {
 
         @Override
         public void messageAborted() {
+            aborted++;
         }
 
         @Override

@@ -374,6 +374,11 @@ public final class SmtpProtocolHandler
                 dsnRecipients.clear();
             }
             deliveryRequirements = null;
+            abortMessage();
+            if (currentPipeline != null && !deliveryPending) {
+                currentPipeline.reset();
+                currentPipeline = null;
+            }
             resetDataState();
         }
     }
@@ -996,6 +1001,7 @@ public final class SmtpProtocolHandler
             long maxSize = server.getMaxMessageSize();
             if (maxSize > 0 && dataBytesReceived > maxSize) {
                 sizeExceeded = true;
+                abortMessage();
                 source.limit(savedLimit);
                 source.position(Math.min(savedPosition, source.limit()));
                 return;
@@ -1040,9 +1046,32 @@ public final class SmtpProtocolHandler
         source.position(Math.max(0, Math.min(savedPosition, source.limit())));
     }
 
+    /**
+     * Tells the handler of a message that has been started and will never be
+     * completed (the client went away, reset, or sent too much) to discard
+     * it.
+     */
+    private void abortMessage() {
+        MessageDataHandler abandoned = messageHandler;
+        messageHandler = null;
+        if (abandoned != null) {
+            abandoned.messageAborted();
+        }
+    }
+
+    /** Hands the complete message to its handler, which now owns it. */
+    private void completeMessage() {
+        MessageDataHandler complete = messageHandler;
+        messageHandler = null;
+        beginDelivery();
+        complete.messageComplete(this);
+    }
+
     private void resetDataState() {
         controlBuffer.clear();
-        dataState = DataState.NORMAL;
+        // the message starts at the start of a line, so a "." on its first
+        // line is the end of it, or a stuffed dot
+        dataState = DataState.SAW_CRLF;
         dataBytesReceived = 0L;
         sizeExceeded = false;
         dataTransferRejected = false;
@@ -1179,6 +1208,10 @@ public final class SmtpProtocolHandler
                         long maxSize = server.getMaxMessageSize();
                         resetDataState();
                         state = SmtpState.READY;
+                        if (exceeded || rejected) {
+                            abortMessage();
+                            resetTransaction();
+                        }
                         if (exceeded) {
                             addSessionEvent("DATA rejected (size exceeded)");
                             reply(552, "5.3.4 Message size exceeds maximum (" + maxSize + " bytes)");
@@ -1198,8 +1231,7 @@ public final class SmtpProtocolHandler
                             currentPipeline.endData();
                         }
                         if (messageHandler != null) {
-                            beginDelivery();
-                            messageHandler.messageComplete(this);
+                            completeMessage();
                             return;
                         }
                         reply(250, "2.0.0 Message accepted for delivery");
@@ -1273,9 +1305,10 @@ public final class SmtpProtocolHandler
             int recipientCount = recipients != null ? recipients.size() : 0;
             addSessionEvent("BDAT LAST complete");
             if (dataTransferRejected) {
-                resetDataState();
-                state = SmtpState.READY;
-                reply(554, dataTransferRejectionMessage);
+                String rejection = dataTransferRejectionMessage;
+                abortMessage();
+                resetTransaction();
+                reply(554, rejection);
                 return;
             }
             SmtpServerMetrics metrics = getServerMetrics();
@@ -1286,12 +1319,10 @@ public final class SmtpProtocolHandler
                 currentPipeline.endData();
             }
             if (messageHandler != null) {
-                beginDelivery();
-                messageHandler.messageComplete(this);
+                completeMessage();
                 return;
             }
-            resetDataState();
-            state = SmtpState.READY;
+            resetTransaction();
             reply(250, "2.0.0 Message accepted for delivery (" + messageSize + " bytes)");
         } else {
             state = SmtpState.RCPT;
@@ -1342,11 +1373,20 @@ public final class SmtpProtocolHandler
     }
 
     /** RFC 5321 §4.1.1.1 — HELO command. */
+    // RFC 5321 section 4.1.4: EHLO or HELO part way through a transaction
+    // starts again
+    private void abandonTransaction() {
+        if (state == SmtpState.MAIL || state == SmtpState.RCPT) {
+            resetTransaction();
+        }
+    }
+
     private void helo(String hostname) {
         if (hostname == null || hostname.trim().isEmpty()) {
             reply(501, "5.0.0 Syntax: HELO hostname");
             return;
         }
+        abandonTransaction();
         this.heloName = hostname.trim();
         this.extendedSMTP = false;
         addSessionAttribute("smtp.helo", this.heloName);
@@ -1366,6 +1406,7 @@ public final class SmtpProtocolHandler
             reply(501, "5.0.0 Syntax: EHLO hostname");
             return;
         }
+        abandonTransaction();
         this.heloName = hostname.trim();
         this.extendedSMTP = true;
         addSessionAttribute("smtp.ehlo", this.heloName);
@@ -2539,12 +2580,15 @@ public final class SmtpProtocolHandler
             currentPipeline.reset();
             currentPipeline = null;
         }
+        abortMessage();
+        resetDataState();
         startSessionSpan();
     }
 
     /** RFC 5321 §4.1.1.5 — RSET command; reset transaction state, reply 250. */
     private void rset(String args) {
         endSessionSpan("RSET");
+        abortMessage();
         resetDataState();
         if (mailFromHandler != null) {
             mailFromHandler.reset(this);
@@ -3051,7 +3095,8 @@ public final class SmtpProtocolHandler
      * RFC 3030 — BODY=BINARYMIME requires BDAT, not DATA.
      */
     private void data(String args) {
-        if (state != SmtpState.RCPT) {
+        // RFC 3030 section 3: DATA and BDAT cannot be mixed
+        if (state != SmtpState.RCPT || bdatStarted) {
             reply(503, "5.0.0 Bad sequence of commands");
             return;
         }
@@ -3147,9 +3192,13 @@ public final class SmtpProtocolHandler
             return;
         }
         long maxSize = server.getMaxMessageSize();
-        if (maxSize > 0 && dataBytesReceived + chunkSize > maxSize) {
+        if (maxSize > 0 && chunkSize > maxSize - dataBytesReceived) {
+            // the chunk's octets are on their way and cannot be told from
+            // commands, so the connection cannot be kept
             reply(552, "5.3.4 Message size exceeds maximum permitted");
-            resetBdatState();
+            abortMessage();
+            resetTransaction();
+            closeEndpoint();
             return;
         }
         boolean last = false;

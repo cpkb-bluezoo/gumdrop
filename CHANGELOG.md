@@ -134,6 +134,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP message transfer state:
+  - A `.` on the first line of `DATA` was not recognised, so an empty message
+    never ended and a stuffed first line kept its extra dot.
+  - A very large `BDAT` size overflowed the message size check. An oversize
+    `BDAT` now closes the connection, as the chunk's octets cannot be told from
+    commands.
+  - A second `BDAT` message in a session was given to the first message's
+    handler and counted against its size. `DATA` after a `BDAT` chunk is now
+    refused.
+  - `messageAborted()` was never called. It now is when the client
+    disconnects, resets, says `EHLO` again or sends too much, and the
+    transaction ends.
 - An authenticated SMTP user could send as its own name at any domain:
   `alice` could use `MAIL FROM:<alice@somewhere-else.example>`. Only the part
   before the `@` was compared. Name the domains at which user names are
