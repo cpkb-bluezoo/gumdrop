@@ -197,10 +197,10 @@ public final class ImapProtocolHandler
 
     static final Charset US_ASCII = StandardCharsets.US_ASCII;
     static final Charset UTF_8 = StandardCharsets.UTF_8;
-    static final CharsetDecoder US_ASCII_DECODER = US_ASCII.newDecoder()
+    private final CharsetDecoder asciiDecoder = US_ASCII.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
-    static final CharsetDecoder UTF_8_DECODER = UTF_8.newDecoder()
+    private final CharsetDecoder utf8Decoder = UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT);
 
@@ -614,8 +614,8 @@ public final class ImapProtocolHandler
         }
     }
 
-    private static String decodeAscii(ByteBuffer window) throws CharacterCodingException {
-        return US_ASCII_DECODER.decode(window).toString();
+    private String decodeAscii(ByteBuffer window) throws CharacterCodingException {
+        return asciiDecoder.decode(window).toString();
     }
 
     private static boolean containsNonAscii(String text) {
@@ -632,15 +632,15 @@ public final class ImapProtocolHandler
         ByteBuffer dup = window.duplicate();
         if (utf8AcceptEnabled) {
             try {
-                return UTF_8_DECODER.decode(dup).toString();
+                return utf8Decoder.decode(dup).toString();
             } finally {
-                UTF_8_DECODER.reset();
+                utf8Decoder.reset();
             }
         }
         try {
-            return US_ASCII_DECODER.decode(dup).toString();
+            return asciiDecoder.decode(dup).toString();
         } finally {
-            US_ASCII_DECODER.reset();
+            asciiDecoder.reset();
         }
     }
 

@@ -149,7 +149,8 @@ public final class Pop3ProtocolHandler
             ResourceBundle.getBundle("org.bluezoo.gumdrop.pop3.L10N");
 
     static final Charset US_ASCII = Charset.forName("US-ASCII");
-    static final CharsetDecoder US_ASCII_DECODER = US_ASCII.newDecoder();
+    // a decoder is not thread-safe: each connection has its own
+    private final CharsetDecoder asciiDecoder = US_ASCII.newDecoder();
 
     private static final int MAX_LINE_LENGTH = 512;
     private static final String CRLF = "\r\n";
@@ -455,8 +456,8 @@ public final class Pop3ProtocolHandler
         sendERR(L10N.getString("pop3.err.line_too_long"));
     }
 
-    private static String decodeAscii(ByteBuffer window) throws CharacterCodingException {
-        return US_ASCII_DECODER.decode(window).toString();
+    private String decodeAscii(ByteBuffer window) throws CharacterCodingException {
+        return asciiDecoder.decode(window).toString();
     }
 
     private void resetLineState() {

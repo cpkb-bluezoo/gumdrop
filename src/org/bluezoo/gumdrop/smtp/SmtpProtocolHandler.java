@@ -166,9 +166,10 @@ public final class SmtpProtocolHandler
             ResourceBundle.getBundle("org.bluezoo.gumdrop.smtp.L10N");
 
     static final Charset US_ASCII = Charset.forName("US-ASCII");
-    static final CharsetDecoder US_ASCII_DECODER = US_ASCII.newDecoder();
+    // a decoder is not thread-safe: each connection has its own
+    private final CharsetDecoder asciiDecoder = US_ASCII.newDecoder();
     static final Charset UTF_8 = Charset.forName("UTF-8");
-    static final CharsetDecoder UTF_8_DECODER = UTF_8.newDecoder();
+    private final CharsetDecoder utf8Decoder = UTF_8.newDecoder();
 
     private static final int MAX_LINE_LENGTH = 998;
     private static final int MAX_CONTROL_BUFFER_SIZE = 8;
@@ -423,6 +424,14 @@ public final class SmtpProtocolHandler
             // tokenTooLong(); the error reply was already sent there.
             return false;
         }
+        // RFC 5321 section 2.3.8: CR and LF only as the pair that ends the
+        // line. A bare one, or any other control character, would reach
+        // replies, logs and headers, and another server might take it for the
+        // end of the command.
+        if ((type == SmtpServerLexer.Token.KEYWORD || type == SmtpServerLexer.Token.TEXT)
+                && containsControl(window)) {
+            lineErrorMessage = L10N.getString("smtp.err.control_character");
+        }
         switch (type) {
             case KEYWORD:
                 lineByteCount = window.remaining();
@@ -504,10 +513,20 @@ public final class SmtpProtocolHandler
         reply(500, L10N.getString("smtp.err.line_too_long"));
     }
 
-    private static String decodeText(ByteBuffer window, boolean utf8)
+    private String decodeText(ByteBuffer window, boolean utf8)
             throws CharacterCodingException {
-        CharsetDecoder decoder = utf8 ? UTF_8_DECODER : US_ASCII_DECODER;
+        CharsetDecoder decoder = utf8 ? utf8Decoder : asciiDecoder;
         return decoder.decode(window).toString();
+    }
+
+    private static boolean containsControl(ByteBuffer window) {
+        for (int i = window.position(); i < window.limit(); i++) {
+            int c = window.get(i) & 0xFF;
+            if ((c < 0x20 && c != '\t') || c == 0x7F) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsNonAscii(ByteBuffer window) {
@@ -1387,6 +1406,19 @@ public final class SmtpProtocolHandler
     }
 
     /** RFC 5321 §4.1.1.1 — HELO command. */
+    // The name a client gives goes into replies, logs and Received headers.
+    // It is not checked against DNS, and underscores and the like are let
+    // through, but nothing that has a meaning in a header.
+    private static boolean isHostName(String name) {
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c <= ' ' || "()<>\\\",;".indexOf(c) >= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // RFC 5321 section 4.1.4: EHLO or HELO part way through a transaction
     // starts again
     private void abandonTransaction() {
@@ -1398,6 +1430,10 @@ public final class SmtpProtocolHandler
     private void helo(String hostname) {
         if (hostname == null || hostname.trim().isEmpty()) {
             reply(501, "5.0.0 Syntax: HELO hostname");
+            return;
+        }
+        if (!isHostName(hostname.trim())) {
+            reply(501, "5.5.2 HELO argument must be a host name or address literal");
             return;
         }
         abandonTransaction();
@@ -1418,6 +1454,10 @@ public final class SmtpProtocolHandler
     private void ehlo(String hostname) {
         if (hostname == null || hostname.trim().isEmpty()) {
             reply(501, "5.0.0 Syntax: EHLO hostname");
+            return;
+        }
+        if (!isHostName(hostname.trim())) {
+            reply(501, "5.5.2 EHLO argument must be a host name or address literal");
             return;
         }
         abandonTransaction();
@@ -2408,24 +2448,38 @@ public final class SmtpProtocolHandler
         reply(458, "Unable to queue messages for node " + (args != null ? args.trim() : ""));
     }
 
-    private String decodeXtext(String value) {
-        if (value == null || !value.contains("+")) {
-            return value;
+    /**
+     * Decodes xtext (RFC 3461 section 4): printable ASCII, with "+XX" for
+     * the other characters.
+     *
+     * @return the decoded value, or null if it is not xtext or would decode
+     *         to anything but printable ASCII
+     */
+    private static String decodeXtext(String value) {
+        if (value == null) {
+            return null;
         }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == '+' && i + 2 < value.length()) {
-                try {
-                    int hex = Integer.parseInt(value.substring(i + 1, i + 3), 16);
-                    sb.append((char) hex);
-                    i += 2;
-                } catch (NumberFormatException e) {
-                    sb.append(c);
+            if (c == '+') {
+                if (i + 2 >= value.length()) {
+                    return null;
                 }
-            } else {
-                sb.append(c);
+                int high = Character.digit(value.charAt(i + 1), 16);
+                int low = Character.digit(value.charAt(i + 2), 16);
+                if (high < 0 || low < 0) {
+                    return null;
+                }
+                c = (char) (high * 16 + low);
+                i += 2;
+                if (c < ' ' || c > '~') {
+                    return null;
+                }
+            } else if (c < '!' || c > '~' || c == '=') {
+                return null;
             }
+            sb.append(c);
         }
         return sb.toString();
     }
@@ -2470,6 +2524,10 @@ public final class SmtpProtocolHandler
             }
             String attr = pair.substring(0, eqIdx).toUpperCase();
             String value = decodeXtext(pair.substring(eqIdx + 1));
+            if (value == null) {
+                reply(501, "5.5.4 Invalid XCLIENT attribute syntax: " + attr);
+                return;
+            }
             if ("[UNAVAILABLE]".equalsIgnoreCase(value)
                     || "[TEMPUNAVAIL]".equalsIgnoreCase(value)) {
                 value = null;
@@ -2719,7 +2777,7 @@ public final class SmtpProtocolHandler
                         return;
                     }
                     String dsnEnvid = decodeXtext(param.substring(6));
-                    if (dsnEnvid.isEmpty()) {
+                    if (dsnEnvid == null || dsnEnvid.isEmpty()) {
                         reply(501, "5.5.4 Invalid ENVID parameter");
                         return;
                     }
@@ -3073,7 +3131,7 @@ public final class SmtpProtocolHandler
                     }
                     orcptType = orcptValue.substring(0, semicolon);
                     orcptAddress = decodeXtext(orcptValue.substring(semicolon + 1));
-                    if (orcptAddress.isEmpty()) {
+                    if (orcptAddress == null || orcptAddress.isEmpty()) {
                         reply(501, "5.5.4 Invalid ORCPT address");
                         return;
                     }

@@ -27,7 +27,6 @@ import org.bluezoo.gumdrop.mime.ContentIDParser;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.charset.CharsetDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,9 +38,6 @@ import java.util.List;
  */
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
 public final class ThreadHeaders {
-
-    private static final CharsetDecoder MSGID_DECODER =
-            StandardCharsets.US_ASCII.newDecoder();
 
     private ThreadHeaders() {
     }
@@ -73,7 +69,7 @@ public final class ThreadHeaders {
         }
         ByteBuffer buf = ByteBuffer.wrap(
                 headerValue.getBytes(StandardCharsets.US_ASCII));
-        ContentID id = ContentIDParser.parse(buf, MSGID_DECODER);
+        ContentID id = ContentIDParser.parse(buf, StandardCharsets.US_ASCII.newDecoder());
         return id != null ? id.toString() : null;
     }
 
@@ -81,7 +77,7 @@ public final class ThreadHeaders {
         ByteBuffer buf = ByteBuffer.wrap(
                 headerValue.getBytes(StandardCharsets.US_ASCII));
         List<ContentID> parsed =
-                ContentIDParser.parseList(buf, MSGID_DECODER);
+                ContentIDParser.parseList(buf, StandardCharsets.US_ASCII.newDecoder());
         if (parsed == null || parsed.isEmpty()) {
             return Collections.emptyList();
         }

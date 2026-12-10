@@ -49,7 +49,6 @@ import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.channels.WritableByteChannel;
 import java.nio.charset.Charset;
-import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CoderResult;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
@@ -157,10 +156,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
     // RFC 9112 section 2.1: HTTP/1.1 messages are parsed as a sequence of
     // octets in a superset of US-ASCII.
     static final Charset US_ASCII = Charset.forName("US-ASCII");
-    static final CharsetDecoder US_ASCII_DECODER = US_ASCII.newDecoder();
     // RFC 9112 section 5.5: field values historically allowed ISO-8859-1.
     static final Charset ISO_8859_1 = Charset.forName("ISO-8859-1");
-    static final CharsetDecoder ISO_8859_1_DECODER = ISO_8859_1.newDecoder();
 
     // RFC 9110 section 9: standard HTTP methods
     // RFC 9110 section 9.3.1: GET   (safe, idempotent)

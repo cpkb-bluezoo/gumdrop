@@ -566,9 +566,10 @@ public class SmtpHandlerEdgeCasesTest {
     @Test
     public void testMailEnvidXtextEdges() {
         ehlo();
-        expect("MAIL FROM:<a@example.com> ENVID=a+zzb", "250");
+        // "+" must be followed by two hex digits (RFC 3461 section 4)
+        expect("MAIL FROM:<a@example.com> ENVID=a+zzb", "501");
         expect("RSET", "250");
-        expect("MAIL FROM:<a@example.com> ENVID=ab+", "250");
+        expect("MAIL FROM:<a@example.com> ENVID=ab+", "501");
         expect("RSET", "250");
         expect("MAIL FROM:<a@example.com> ENVID=a+2Bb", "250");
     }

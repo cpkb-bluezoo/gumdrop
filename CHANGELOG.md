@@ -138,6 +138,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The SMTP, IMAP, POP3, FTP and HTTP handlers, and IMAP threading, shared one
+  `CharsetDecoder` between all connections. Decoders are not thread-safe, so
+  connections on different threads could corrupt or fail each other's input.
+- SMTP command syntax: a bare CR or LF, or other control character, in a
+  command is refused with 500; `EHLO` and `HELO` arguments containing spaces,
+  brackets used by headers or quotes are refused with 501; and `ENVID`,
+  `ORCPT` and `XCLIENT` values must be well-formed xtext that decodes to
+  printable ASCII.
 - Local mail delivery:
   - A message cut off by disconnection left its mailbox writers and temporary
     files open.

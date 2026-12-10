@@ -406,6 +406,38 @@ public class SmtpSessionHandlerFlowTest {
         assertTrue(responses.get(1), responses.get(1).contains("c@example.com"));
     }
 
+    // -- command line syntax --
+
+    @Test
+    public void aBareLineFeedOrControlCharacterInACommandIsRefused() {
+        toHello();
+        expect("NOOP\nMAIL FROM:<x@example.com>", "500");
+        expect("NOOP a\rb", "500");
+        expect("NOOP a\u0000b", "500");
+        expect("NO\nOP", "500");
+        expect("NOOP a\tb", "250");
+    }
+
+    @Test
+    public void aHeloNameMustBeAHostOrAddress() {
+        connect();
+        expect("EHLO a b", "501");
+        expect("EHLO host(comment)", "501");
+        expect("HELO <host>", "501");
+        expect("EHLO [192.0.2.1]", "250");
+        expect("EHLO [IPv6:2001:db8::1]", "250");
+        expect("EHLO my_host.example.com", "250");
+    }
+
+    @Test
+    public void dsnParametersMayNotSmuggleControlCharacters() {
+        toHello();
+        expect("MAIL FROM:<a@example.com> ENVID=x+0D+0Ay", "501");
+        expect("MAIL FROM:<a@example.com> ENVID=x+ZZ", "501");
+        expect("MAIL FROM:<a@example.com> ENVID=a+2B", "250");
+        expect("RCPT TO:<b@example.com> ORCPT=rfc822;b+00@example.com", "501");
+    }
+
     // -- DATA split across reads --
 
     private void checkDataChunked(String message, String trailer, String expectedContent) {
