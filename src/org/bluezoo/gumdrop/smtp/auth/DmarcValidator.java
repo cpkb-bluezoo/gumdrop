@@ -272,6 +272,11 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
      * last evaluated DMARC record, or null if not available.
      *
      * @return the list of rua= URIs, or null
+     *
+     * <p>The addresses come from the sender's DNS record. Before sending a
+     * report to a domain other than the one the record belongs to, check that
+     * it has agreed to receive them (RFC 7489 section 7.1); this class does
+     * not.
      */
     public List<String> getLastRua() {
         return lastRecord != null ? lastRecord.rua : null;

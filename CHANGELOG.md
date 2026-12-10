@@ -138,6 +138,17 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- DKIM, ARC and DANE:
+  - A reused `DkimValidator`, as in `AuthPipeline`, verified every message
+    against the first one's signature.
+  - A signature with `l=` passed with content appended beyond that length. It
+    now gives `policy`.
+  - RSA keys shorter than 1024 bits were accepted, and a malformed body hash
+    threw an exception.
+  - ARC chains had no length limit (now 50), and
+    `ArcAuthenticationResults` copied domains into the header unchecked.
+  - `SmtpClient` connected without DANE when the TLSA answer failed DNSSEC
+    validation or the lookup failed. It now reports an error.
 - SPF (RFC 7208):
   - Lookups made by included records were lost from the count, so the limits
     on lookups and void lookups could be exceeded. An empty answer now counts

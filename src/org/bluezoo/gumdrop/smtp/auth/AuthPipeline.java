@@ -229,9 +229,7 @@ public class AuthPipeline implements SmtpPipeline {
 
         if (arcValidator != null) {
             arcValidator.setMessageParser(parser);
-            if (bodyHash != null) {
-                arcValidator.setBodyHash(bodyHash);
-            }
+            arcValidator.setBodyHash(bodyHash);
             arcValidator.verify(new ArcCallback() {
                 @Override
                 public void arcResult(ArcValidationResult result) {
@@ -266,9 +264,7 @@ public class AuthPipeline implements SmtpPipeline {
         };
 
         dkimValidator.setMessageParser(parser);
-        if (bodyHash != null) {
-            dkimValidator.setBodyHash(bodyHash);
-        }
+        dkimValidator.setBodyHash(bodyHash);
         dkimValidator.verify(effectiveDkimCallback);
     }
 

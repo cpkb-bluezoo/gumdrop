@@ -55,6 +55,10 @@ public class ArcAuthenticationResults {
      * @param authservId host name or similar identifier of the sealing server
      */
     public void setAuthservId(String authservId) {
+        if (authservId != null && (authservId.indexOf('\r') >= 0
+                || authservId.indexOf('\n') >= 0)) {
+            throw new IllegalArgumentException("authserv-id must not contain CR or LF");
+        }
         this.authservId = authservId;
     }
 
@@ -91,6 +95,21 @@ public class ArcAuthenticationResults {
         this.dmarcPolicy = policy;
     }
 
+    // The domains come from the message and the connection. One that could
+    // end the property, or the header, is left out.
+    private static boolean isPropertyValue(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (!Character.isLetterOrDigit(c) && ".-_@+[]:".indexOf(c) < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Returns a complete {@code ARC-Authentication-Results: ...} header line.
      *
@@ -105,7 +124,7 @@ public class ArcAuthenticationResults {
         if (spfResult != null) {
             sb.append("; spf=");
             sb.append(spfResult.name().toLowerCase());
-            if (spfSmtpMailfrom != null && spfSmtpMailfrom.length() > 0) {
+            if (isPropertyValue(spfSmtpMailfrom)) {
                 sb.append(" smtp.mailfrom=");
                 sb.append(spfSmtpMailfrom);
             }
@@ -113,7 +132,7 @@ public class ArcAuthenticationResults {
         if (dkimResult != null) {
             sb.append("; dkim=");
             sb.append(dkimResult.name().toLowerCase());
-            if (dkimHeaderD != null && dkimHeaderD.length() > 0) {
+            if (isPropertyValue(dkimHeaderD)) {
                 sb.append(" header.d=");
                 sb.append(dkimHeaderD);
             }

@@ -279,6 +279,9 @@ public class DkimMessageParser extends MessageParser {
     /** Body hash digest */
     private MessageDigest bodyHashDigest;
 
+    /** There was body content that the l= tag left out of the hash. */
+    private boolean bodyBeyondLength;
+
     /** Sink for potential trailing empty lines */
     private ByteArrayOutputStream trailingSink;
     /** The start of the body line being read, until its line ending arrives. */
@@ -623,6 +626,7 @@ public class DkimMessageParser extends MessageParser {
             trailingSink.reset();
         }
         bodyBytesProcessed = 0;
+        bodyBeyondLength = false;
         bodyLineCarry.reset();
     }
 
@@ -648,6 +652,14 @@ public class DkimMessageParser extends MessageParser {
         this.bodyLengthLimit = lengthLimit;
         this.bodyBytesProcessed = 0;
         this.trailingSink = new ByteArrayOutputStream();
+    }
+
+    /**
+     * Whether the body had content that the signature's l= tag left out of
+     * the hash. Known once {@link #getBodyHash} has been called.
+     */
+    boolean isBodyBeyondSignedLength() {
+        return bodyBeyondLength;
     }
 
     /**
@@ -892,6 +904,7 @@ public class DkimMessageParser extends MessageParser {
     private void hashBytes(ByteBuffer buffer, int start, int length) {
         for (int i = 0; i < length; i++) {
             if (bodyLengthLimit >= 0 && bodyBytesProcessed >= bodyLengthLimit) {
+                bodyBeyondLength = true;
                 return;
             }
             bodyHashDigest.update(buffer.get(start + i));
@@ -905,6 +918,7 @@ public class DkimMessageParser extends MessageParser {
     private void hashBytesArray(byte[] bytes) {
         for (int i = 0; i < bytes.length; i++) {
             if (bodyLengthLimit >= 0 && bodyBytesProcessed >= bodyLengthLimit) {
+                bodyBeyondLength = true;
                 return;
             }
             bodyHashDigest.update(bytes[i]);
@@ -917,6 +931,7 @@ public class DkimMessageParser extends MessageParser {
      */
     private void hashByte(byte b) {
         if (bodyLengthLimit >= 0 && bodyBytesProcessed >= bodyLengthLimit) {
+            bodyBeyondLength = true;
             return;
         }
         bodyHashDigest.update(b);

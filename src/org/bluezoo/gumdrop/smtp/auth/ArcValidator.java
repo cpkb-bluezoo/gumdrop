@@ -45,6 +45,8 @@ import org.bluezoo.gumdrop.dns.client.DnsResolver;
  */
 public class ArcValidator {
 
+    private static final int MAX_INSTANCES = 50;
+
     private final DnsResolver resolver;
     private final ArcHeaderParser arcHeaderParser;
     private final ChainBuilder chainBuilder = new ChainBuilder();
@@ -298,6 +300,13 @@ public class ArcValidator {
                 if (key.intValue() > max) {
                     max = key.intValue();
                 }
+            }
+            // RFC 8617 section 5.2: no chain is longer than this, and each
+            // link costs a DNS lookup
+            if (max > MAX_INSTANCES) {
+                malformed = true;
+                sets = Collections.emptyList();
+                return;
             }
             for (int inst = 1; inst <= max; inst++) {
                 MutableSet set = byInstance.get(Integer.valueOf(inst));

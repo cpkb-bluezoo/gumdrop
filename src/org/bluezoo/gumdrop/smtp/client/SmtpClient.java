@@ -25,6 +25,8 @@ import org.bluezoo.gumdrop.tls.KeystoreFormat;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Path;
+import java.text.MessageFormat;
+import java.util.ResourceBundle;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -101,6 +103,9 @@ import org.bluezoo.gumdrop.tls.ServerCredentials;
  * @see <a href="https://www.rfc-editor.org/rfc/rfc7672">RFC 7672</a> (SMTP DANE)
  */
 public class SmtpClient {
+
+    private static final ResourceBundle L10N =
+            ResourceBundle.getBundle("org.bluezoo.gumdrop.smtp.L10N");
 
     private final ClientDial dial = ClientDial.withDefaultPort(25);
     private final TlsConfig tls = new TlsConfig();
@@ -332,6 +337,15 @@ public class SmtpClient {
         daneResolver.queryTLSA(tlsaName, new DnssecAwareQueryCallback() {
             @Override
             public void onResponse(DnsMessage response, DnssecStatus status) {
+                // RFC 7672 section 2.1: an answer that fails validation, or
+                // no answer, is not the same as there being no records
+                int rcode = response.getRcode();
+                if (status == DnssecStatus.BOGUS
+                        || (rcode != DnsMessage.RCODE_NOERROR
+                                && rcode != DnsMessage.RCODE_NXDOMAIN)) {
+                    daneFailed(handler, tlsaName);
+                    return;
+                }
                 if (status == DnssecStatus.SECURE) {
                     List<DnsResourceRecord> tlsaRecords = new ArrayList<>();
                     for (DnsResourceRecord rr : response.getAnswers()) {
@@ -349,9 +363,14 @@ public class SmtpClient {
 
             @Override
             public void onError(String error) {
-                doConnect(handler);
+                daneFailed(handler, tlsaName);
             }
         });
+    }
+
+    private void daneFailed(RemoteGreeting handler, String name) {
+        handler.onError(new IOException(
+                MessageFormat.format(L10N.getString("err.dane_lookup_failed"), name)));
     }
 
     /**

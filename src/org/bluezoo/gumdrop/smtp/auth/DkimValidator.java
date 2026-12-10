@@ -23,6 +23,7 @@ package org.bluezoo.gumdrop.smtp.auth;
 
 import java.security.KeyFactory;
 import java.security.PublicKey;
+import java.security.interfaces.RSAPublicKey;
 import java.security.Signature;
 import java.security.spec.EdECPoint;
 import java.security.spec.EdECPublicKeySpec;
@@ -87,6 +88,8 @@ import org.bluezoo.gumdrop.dns.DnsType;
  */
 public class DkimValidator {
 
+    private static final int MIN_RSA_BITS = 1024;
+
     private static final Logger LOGGER = Logger.getLogger(DkimValidator.class.getName());
     private static final ResourceBundle L10N =
             ResourceBundle.getBundle("org.bluezoo.gumdrop.smtp.auth.L10N");
@@ -122,6 +125,10 @@ public class DkimValidator {
      * @param parser the DKIM message parser with captured headers
      */
     public void setMessageParser(DkimMessageParser parser) {
+        // nothing read from an earlier message applies to this one
+        this.signature = null;
+        this.explicitSignatureHeaderLine = null;
+        this.explicitSignedData = null;
         this.messageParser = parser;
         // Get the signature from the parser
         if (this.signature == null) {
@@ -252,10 +259,28 @@ public class DkimValidator {
         // Verify body hash first (an ARC-Seal has no bh=)
         if (explicitSignedData == null) {
             String expectedHash = signature.getBodyHash();
-            if (bodyHash == null || expectedHash == null
-                    || !ByteArrays.equalsConstantTime(
-                            Base64.getDecoder().decode(expectedHash), bodyHash)) {
+            byte[] expected = null;
+            try {
+                if (expectedHash != null) {
+                    expected = Base64.getDecoder().decode(expectedHash);
+                }
+            } catch (IllegalArgumentException e) {
+                LOGGER.log(Level.FINE, L10N.getString("debug.dkim_verify_error"), e);
+            }
+            if (expected == null) {
+                callback.dkimResult(DkimResult.PERMERROR, signature.getDomain(),
+                        signature.getSelector());
+                return;
+            }
+            if (bodyHash == null || !ByteArrays.equalsConstantTime(expected, bodyHash)) {
                 callback.dkimResult(DkimResult.FAIL, signature.getDomain(),
+                        signature.getSelector());
+                return;
+            }
+            // RFC 6376 section 8.2: anyone can append to what l= leaves out,
+            // so such a message is not one the signer can answer for
+            if (messageParser.isBodyBeyondSignedLength()) {
+                callback.dkimResult(DkimResult.POLICY, signature.getDomain(),
                         signature.getSelector());
                 return;
             }
@@ -318,7 +343,9 @@ public class DkimValidator {
 
         // Parse the key record
         PublicKey publicKey = parsePublicKey(keyRecord);
-        if (publicKey == null) {
+        // RFC 8301 section 3.2: shorter RSA keys can be broken
+        if (publicKey == null || (publicKey instanceof RSAPublicKey
+                && ((RSAPublicKey) publicKey).getModulus().bitLength() < MIN_RSA_BITS)) {
             callback.dkimResult(DkimResult.PERMERROR, signature.getDomain(),
                     signature.getSelector());
             return;
