@@ -115,8 +115,17 @@ public class DotStufferAndResponseTest {
 
     @Test(timeout = 10000)
     public void testNoByteDuplicatedAfterBareCr() throws IOException {
-        assertEquals("a\rb\r\n.\r\n", stuff("a\rb"));
-        assertEquals("a\r\rb\r\n.\r\n", stuff("a\r\rb"));
+        assertEquals("a\r\nb\r\n.\r\n", stuff("a\rb"));
+        assertEquals("a\r\n\r\nb\r\n.\r\n", stuff("a\r\rb"));
+    }
+
+    // a server that takes a bare LF as a line ending must not see the end of
+    // the message, and then commands, inside it
+    @Test(timeout = 10000)
+    public void testBareLineFeedCannotEndTheMessage() throws IOException {
+        assertEquals("a\r\n..\r\nMAIL FROM:<x>\r\n.\r\n",
+                stuff("a\n.\nMAIL FROM:<x>\n"));
+        assertEquals("a\r\n..\r\nb\r\n.\r\n", stuff("a\r", ".\r", "b"));
     }
 
     @Test(timeout = 10000)
@@ -126,12 +135,12 @@ public class DotStufferAndResponseTest {
 
     @Test(timeout = 10000)
     public void testTrailingCrThenTerminator() throws IOException {
-        assertEquals("hello\r\r\n.\r\n", stuff("hello\r"));
+        assertEquals("hello\r\n.\r\n", stuff("hello\r"));
     }
 
     @Test(timeout = 10000)
     public void testCrlfThenBareCrTerminates() throws IOException {
-        assertEquals("a\r\n\rb\r\n.\r\n", stuff("a\r\n\rb"));
+        assertEquals("a\r\n\r\nb\r\n.\r\n", stuff("a\r\n\rb"));
     }
 
     @Test(timeout = 10000)
@@ -160,7 +169,7 @@ public class DotStufferAndResponseTest {
 
     @Test(timeout = 10000)
     public void testUnstuffedRoundTrip() throws IOException {
-        String message = "l1\r\n.l2\r\n..l3\r\nl4\rl5\r\n";
+        String message = "l1\r\n.l2\r\n..l3\r\nl4 l5\r\n";
         String wire = stuff(message);
         assertTrue(wire.endsWith("\r\n.\r\n"));
         String body = wire.substring(0, wire.length() - 3);

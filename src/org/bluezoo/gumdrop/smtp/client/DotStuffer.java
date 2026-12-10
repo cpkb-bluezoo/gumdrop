@@ -29,7 +29,11 @@ import java.io.IOException;
  * Handles SMTP dot stuffing across message content chunks.
  * 
  * <p>Per RFC 5321, lines beginning with a dot must have an additional dot prepended.
- * Content is streamed straight through to the output as each chunk arrives;
+ * A bare CR or LF is sent as CRLF (RFC 5321 section 2.3.8 forbids sending
+ * either alone), since a server that took one as a line ending could be
+ * made to see the message end, and commands after it, inside the content.
+ *
+ * <p>Content is streamed straight through to the output as each chunk arrives;
  * the only thing remembered between chunks is where the previous chunk left
  * off relative to the line structure, so input may be split at arbitrary
  * byte boundaries without changing the output.
@@ -65,7 +69,7 @@ class DotStuffer {
     
     // Terminator pieces: ".\r\n" is used when the content already ended a line
     private final ByteBuffer terminator = ByteBuffer.allocate(5);
-    private final ByteBuffer dot = ByteBuffer.allocate(1);
+    private final ByteBuffer single = ByteBuffer.allocate(1);
     
     /**
      * Creates dot stuffer.
@@ -76,7 +80,6 @@ class DotStuffer {
         terminator.put((byte) '.');   // 2
         terminator.put((byte) '\r');  // 3
         terminator.put((byte) '\n');  // 4
-        dot.put((byte) '.');
     }
     
     /**
@@ -92,39 +95,26 @@ class DotStuffer {
         int end = input.limit();
         for (int pos = segmentStart; pos < end; pos++) {
             byte b = input.get(pos);
-            switch (state) {
-                case NORMAL:
-                    if (b == '\r') {
-                        state = State.SAW_CR;
-                    }
-                    break;
-                    
-                case SAW_CR:
-                    if (b == '\n') {
-                        state = State.SAW_CRLF;
-                    } else if (b != '\r') {
-                        state = State.NORMAL;
-                    }
-                    break;
-                    
-                case SAW_CRLF:
-                    if (b == '.') {
-                        // Line starts with a dot: emit everything before it,
-                        // then an extra dot; the dot itself starts the next segment
-                        input.position(segmentStart);
-                        input.limit(pos);
-                        output.write(input);
-                        input.limit(end);
-                        dot.clear();
-                        output.write(dot);
-                        segmentStart = pos;
-                        state = State.NORMAL;
-                    } else if (b == '\r') {
-                        state = State.SAW_CR;
-                    } else {
-                        state = State.NORMAL;
-                    }
-                    break;
+            if (state == State.SAW_CR) {
+                if (b == '\n') {
+                    state = State.SAW_CRLF;
+                    continue;
+                }
+                // a bare CR: end the line it stands for
+                segmentStart = insert(input, segmentStart, pos, (byte) '\n', output);
+                state = State.SAW_CRLF;
+            }
+            if (b == '\r') {
+                state = State.SAW_CR;
+            } else if (b == '\n') {
+                // a bare LF: a CR goes in front of it
+                segmentStart = insert(input, segmentStart, pos, (byte) '\r', output);
+                state = State.SAW_CRLF;
+            } else {
+                if (b == '.' && state == State.SAW_CRLF) {
+                    segmentStart = insert(input, segmentStart, pos, (byte) '.', output);
+                }
+                state = State.NORMAL;
             }
         }
         input.position(segmentStart);
@@ -133,6 +123,23 @@ class DotStuffer {
             output.write(input);
         }
         input.position(end);
+    }
+
+    // Writes what comes before pos and then the extra byte; the byte at pos
+    // starts what is still to be written
+    private int insert(ByteBuffer input, int segmentStart, int pos, byte extra,
+            WritableByteChannel output) throws IOException {
+        int end = input.limit();
+        if (pos > segmentStart) {
+            input.position(segmentStart);
+            input.limit(pos);
+            output.write(input);
+            input.limit(end);
+        }
+        single.clear();
+        single.put(0, extra);
+        output.write(single);
+        return pos;
     }
     
     /**
@@ -144,6 +151,12 @@ class DotStuffer {
      * @throws IOException if writing to channel fails
      */
     public void endMessage(WritableByteChannel output) throws IOException {
+        if (state == State.SAW_CR) {
+            single.clear();
+            single.put(0, (byte) '\n');
+            output.write(single);
+            state = State.SAW_CRLF;
+        }
         boolean atLineStart = (state == State.SAW_CRLF);
         terminator.limit(5);
         terminator.position(atLineStart ? 2 : 0);

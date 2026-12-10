@@ -141,6 +141,15 @@ public final class SmtpClientProtocolHandler
     private boolean chunkingEnabled = true;
     private boolean useBdat;
     private int bdatPendingResponses;
+    private boolean bdatEnded;
+    private int bdatFailureCode;
+    private String bdatFailureMessage;
+
+    // The most reply text accepted from a server for one command
+    private static final int MAX_REPLY_LENGTH = 65536;
+    private int replyLength;
+    private boolean startTlsPending;
+    private boolean inputRefused;
 
     // Streaming lexer (issue #85) and per-line parse state. No cap on
     // structured tokens (CODE is always exactly 3 bytes; DASH/SP are
@@ -210,7 +219,43 @@ public final class SmtpClientProtocolHandler
     /** RFC 5321 §4.2 — replies are line-oriented: code SP text CRLF. */
     @Override
     public void receive(ByteBuffer data) {
-        lexer.feed(data);
+        if (!inputRefused) {
+            lexer.feed(data);
+        }
+        if (startTlsPending) {
+            startTlsPending = false;
+            // Anything after the go-ahead arrived in the clear, so could have
+            // been put there by anyone: it must not be read as if it had come
+            // through TLS
+            if (data.hasRemaining()) {
+                refuseInput(L10N.getString("err.data_before_tls"));
+            } else {
+                startTls();
+            }
+        }
+        if (inputRefused) {
+            data.position(data.limit());
+        }
+    }
+
+    private void startTls() {
+        try {
+            endpoint.startTLS();
+        } catch (IOException e) {
+            StarttlsReplyHandler callback = (StarttlsReplyHandler) currentCallback;
+            currentCallback = null;
+            state = SmtpState.CONNECTED;
+            callback.handleTlsUnavailable(this);
+        }
+    }
+
+    private void refuseInput(String reason) {
+        inputRefused = true;
+        lexer.stop();
+        handleError(new SmtpException(reason));
+        if (endpoint != null) {
+            endpoint.close();
+        }
     }
 
     @Override
@@ -277,6 +322,11 @@ public final class SmtpClientProtocolHandler
                 pendingContinuation = false;
                 return true; // latch text mode for the rest of the line
             case TEXT:
+                replyLength += window.remaining();
+                if (replyLength > MAX_REPLY_LENGTH) {
+                    refuseInput(L10N.getString("err.reply_too_long"));
+                    return false;
+                }
                 replyTextBuilder.append(decodeAscii(window));
                 return false;
             case CRLF:
@@ -341,6 +391,15 @@ public final class SmtpClientProtocolHandler
         boolean continuation = pendingContinuation;
         String message = replyTextBuilder.toString();
         resetLineState();
+        // each line costs something even when it carries no text
+        replyLength += 8;
+        if (replyLength > MAX_REPLY_LENGTH) {
+            refuseInput(L10N.getString("err.reply_too_long"));
+            return;
+        }
+        if (!continuation) {
+            replyLength = 0;
+        }
 
         if (!hasCode) {
             // A bare CRLF with no reply code at all — silently ignored,
@@ -474,6 +533,16 @@ public final class SmtpClientProtocolHandler
     public void mailFrom(EmailAddress sender, long size,
                          MailFromParams params,
                          MailFromReplyHandler callback) {
+        if (sender != null) {
+            checkAddress(sender.getEnvelopeAddress());
+        }
+        if (params != null) {
+            checkParameter(params.body);
+            checkParameter(params.ret);
+            checkParameter(params.envid);
+            checkParameter(params.by);
+            checkParameter(params.holdUntil);
+        }
         this.currentCallback = callback;
         this.acceptedRecipients = 0;
 
@@ -633,6 +702,9 @@ public final class SmtpClientProtocolHandler
     @Override
     public void rcptTo(EmailAddress recipient, String notify, String orcpt,
                        RcptToReplyHandler callback) {
+        checkAddress(recipient.getEnvelopeAddress());
+        checkParameter(notify);
+        checkParameter(orcpt);
         this.currentCallback = callback;
         StringBuilder cmd = new StringBuilder("RCPT TO:<");
         cmd.append(recipient.getEnvelopeAddress());
@@ -673,6 +745,9 @@ public final class SmtpClientProtocolHandler
         if (ehloChunking && chunkingEnabled) {
             useBdat = true;
             bdatPendingResponses = 0;
+            bdatEnded = false;
+            bdatFailureCode = 0;
+            bdatFailureMessage = null;
             state = SmtpState.DATA_MODE;
             callback.handleReadyForData(this);
         } else {
@@ -694,7 +769,7 @@ public final class SmtpClientProtocolHandler
 
         if (useBdat) {
             int size = content.remaining();
-            if (size > 0) {
+            if (size > 0 && bdatFailureCode == 0) {
                 sendBdatChunk(size, content);
                 bdatPendingResponses++;
             }
@@ -716,7 +791,7 @@ public final class SmtpClientProtocolHandler
     /** RFC 5321 §4.1.1.4 — end DATA (CRLF.CRLF); RFC 3030 — BDAT 0 LAST. */
     @Override
     public void endMessage(MessageReplyHandler callback) {
-        if (state != SmtpState.DATA_MODE) {
+        if (state != SmtpState.DATA_MODE || (useBdat && bdatEnded)) {
             throw new IllegalStateException(
                     L10N.getString("err.not_in_data_mode"));
         }
@@ -724,8 +799,15 @@ public final class SmtpClientProtocolHandler
         this.currentCallback = callback;
 
         if (useBdat) {
-            sendCommand("BDAT 0 LAST", SmtpState.DATA_END_SENT);
-            bdatPendingResponses++;
+            bdatEnded = true;
+            if (bdatFailureCode == 0) {
+                sendCommand("BDAT 0 LAST", SmtpState.DATA_END_SENT);
+                bdatPendingResponses++;
+            } else if (bdatPendingResponses == 0) {
+                abandonChunkedMessage();
+            } else {
+                state = SmtpState.DATA_END_SENT;
+            }
         } else {
             try {
                 dotStuffer.endMessage(this);
@@ -738,6 +820,49 @@ public final class SmtpClientProtocolHandler
     }
 
     // ── Command sending ──
+
+    // An address goes between angle brackets with parameters after it: it must
+    // not be able to close the brackets or start a parameter of its own
+    private void checkAddress(String address) {
+        boolean quoted = false;
+        for (int i = 0; i < address.length(); i++) {
+            char c = address.charAt(i);
+            if (c < ' ' || c == 0x7f) {
+                throw new IllegalArgumentException(L10N.getString("err.unsafe_address"));
+            }
+            if (c > 0x7f && !ehloSmtpUtf8) {
+                // it would be sent as '?', which is another address
+                throw new IllegalArgumentException(L10N.getString("err.address_needs_smtputf8"));
+            }
+            if (quoted) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    quoted = false;
+                }
+            } else if (c == '"') {
+                quoted = true;
+            } else if (c == ' ' || c == '<' || c == '>') {
+                throw new IllegalArgumentException(L10N.getString("err.unsafe_address"));
+            }
+        }
+        if (quoted) {
+            throw new IllegalArgumentException(L10N.getString("err.unsafe_address"));
+        }
+    }
+
+    private static void checkParameter(Object value) {
+        if (value == null) {
+            return;
+        }
+        String text = value.toString();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c <= ' ' || c >= 0x7f) {
+                throw new IllegalArgumentException(L10N.getString("err.unsafe_parameter"));
+            }
+        }
+    }
 
     private static void rejectCrlf(String text) {
         if (text != null && (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0)) {
@@ -754,9 +879,10 @@ public final class SmtpClientProtocolHandler
 
         this.state = newState;
 
+        // only an SMTPUTF8 address can be other than ASCII (RFC 6531)
         String full = command + CRLF;
         ByteBuffer buf = ByteBuffer.wrap(
-                full.getBytes(StandardCharsets.US_ASCII));
+                full.getBytes(StandardCharsets.UTF_8));
         endpoint.send(buf);
 
         if (LOGGER.isLoggable(Level.FINE)) {
@@ -868,7 +994,11 @@ public final class SmtpClientProtocolHandler
                 }
                 break;
             case DATA_END_SENT:
-                dispatchMessageReply(code, message);
+                if (useBdat) {
+                    dispatchBdatChunkReply(code, message);
+                } else {
+                    dispatchMessageReply(code, message);
+                }
                 break;
             case RSET_SENT:
                 dispatchRsetReply(code, message);
@@ -960,13 +1090,9 @@ public final class SmtpClientProtocolHandler
                 (StarttlsReplyHandler) currentCallback;
 
         if (code == 220) {
-            try {
-                endpoint.startTLS();
-            } catch (IOException e) {
-                currentCallback = null;
-                state = SmtpState.CONNECTED;
-                callback.handleTlsUnavailable(this);
-            }
+            // started once the rest of what has arrived has been looked at
+            startTlsPending = true;
+            lexer.stop();
         } else if (code == 454 || code == 502) {
             currentCallback = null;
             state = SmtpState.CONNECTED;
@@ -1076,33 +1202,48 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    private void dispatchBdatChunkReply(int code,
-                                        String message) {
+    // Every BDAT is answered, in order: only the answer to the last one says
+    // whether the message was accepted
+    private void dispatchBdatChunkReply(int code, String message) {
         bdatPendingResponses--;
-
-        if (code == 250) {
-            // Chunk accepted
-        } else if (code >= 400 && code < 500) {
-            state = SmtpState.CONNECTED;
-            useBdat = false;
-            if (currentCallback
-                    instanceof MessageReplyHandler) {
-                MessageReplyHandler callback =
-                        (MessageReplyHandler) currentCallback;
-                currentCallback = null;
-                callback.handleTemporaryFailure(this);
-            }
-        } else if (code >= 500) {
-            state = SmtpState.CONNECTED;
-            useBdat = false;
-            if (currentCallback
-                    instanceof MessageReplyHandler) {
-                MessageReplyHandler callback =
-                        (MessageReplyHandler) currentCallback;
-                currentCallback = null;
-                callback.handlePermanentFailure(message, this);
-            }
+        if (code != 250 && bdatFailureCode == 0) {
+            bdatFailureCode = code;
+            bdatFailureMessage = message;
         }
+        if (!bdatEnded || bdatPendingResponses > 0) {
+            return;
+        }
+        if (bdatFailureCode == 0) {
+            dispatchMessageReply(code, message);
+        } else {
+            abandonChunkedMessage();
+        }
+    }
+
+    // RFC 3030 section 2: after a refused chunk the transaction must be reset
+    // before anything else is done
+    private void abandonChunkedMessage() {
+        final MessageReplyHandler callback = (MessageReplyHandler) currentCallback;
+        final int code = bdatFailureCode;
+        final String message = bdatFailureMessage;
+        useBdat = false;
+        currentCallback = new RsetReplyHandler() {
+            @Override
+            public void handleResetOk(ClientSession session) {
+                if (code >= 400 && code < 500) {
+                    callback.handleTemporaryFailure(SmtpClientProtocolHandler.this);
+                } else {
+                    callback.handlePermanentFailure(message,
+                            SmtpClientProtocolHandler.this);
+                }
+            }
+
+            @Override
+            public void handleServiceClosing(String closing) {
+                callback.handleServiceClosing(closing);
+            }
+        };
+        sendCommand("RSET", SmtpState.RSET_SENT);
     }
 
     /** RFC 5321 §3.3 — 250 message accepted for delivery. */

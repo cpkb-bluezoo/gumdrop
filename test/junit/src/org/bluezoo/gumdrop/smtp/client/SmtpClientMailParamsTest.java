@@ -190,12 +190,10 @@ public class SmtpClientMailParamsTest {
     public void testBdatChunkTemporaryFailureMidTransferAbandonsTransfer() {
         startBdat();
         reply("451 try later\r\n");
-        try {
-            rec.data.writeContent(ByteBuffer.wrap("d".getBytes(StandardCharsets.US_ASCII)));
-            fail("transfer should have been abandoned");
-        } catch (IllegalStateException expected) {
-            assertNotNull(expected);
-        }
+        rec.data.writeContent(ByteBuffer.wrap("d".getBytes(StandardCharsets.US_ASCII)));
+        rec.data.endMessage(rec);
+        assertEquals("RSET", sent.get(sent.size() - 1));
+        reply("250 reset\r\n");
         assertTrue(handler.isConnected());
     }
 
@@ -203,12 +201,9 @@ public class SmtpClientMailParamsTest {
     public void testBdatChunkPermanentFailureMidTransferAbandonsTransfer() {
         startBdat();
         reply("554 never\r\n");
-        try {
-            rec.data.endMessage(rec);
-            fail("transfer should have been abandoned");
-        } catch (IllegalStateException expected) {
-            assertNotNull(expected);
-        }
+        rec.data.endMessage(rec);
+        assertEquals("RSET", sent.get(sent.size() - 1));
+        reply("250 reset\r\n");
         assertTrue(handler.isConnected());
     }
 

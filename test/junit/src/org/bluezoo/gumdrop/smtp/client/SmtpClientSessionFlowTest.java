@@ -486,6 +486,9 @@ public class SmtpClientSessionFlowTest {
         rec.data.writeContent(ByteBuffer.wrap("x".getBytes(StandardCharsets.US_ASCII)));
         rec.data.endMessage(rec);
         reply("451 temp\r\n");
+        reply("503 no transaction\r\n");
+        assertEquals("RSET", last());
+        reply("250 reset\r\n");
         assertEquals(1, rec.sessionTemp);
         setUp();
         toEnvelope("CHUNKING");
@@ -493,7 +496,96 @@ public class SmtpClientSessionFlowTest {
         rec.data.writeContent(ByteBuffer.wrap("x".getBytes(StandardCharsets.US_ASCII)));
         rec.data.endMessage(rec);
         reply("554 perm\r\n");
+        reply("503 no transaction\r\n");
+        reply("250 reset\r\n");
         assertEquals("perm", rec.messagePermanent);
+    }
+
+    private void sendOneChunkAndEnd() {
+        toEnvelope("CHUNKING");
+        rec.ready.data(rec);
+        rec.data.writeContent(ByteBuffer.wrap("x".getBytes(StandardCharsets.US_ASCII)));
+        rec.data.endMessage(rec);
+    }
+
+    @Test
+    public void aChunkReplyIsNotTakenForTheMessageReply() {
+        sendOneChunkAndEnd();
+        reply("250 chunk ok\r\n");
+        assertFalse("only the chunk has been answered", rec.accepted);
+        reply("554 content refused\r\n");
+        assertFalse(rec.accepted);
+        assertEquals("RSET", last());
+        reply("250 reset\r\n");
+        assertEquals("content refused", rec.messagePermanent);
+    }
+
+    @Test
+    public void aRefusedChunkStopsTheTransfer() {
+        toEnvelope("CHUNKING");
+        rec.ready.data(rec);
+        rec.data.writeContent(ByteBuffer.wrap("x".getBytes(StandardCharsets.US_ASCII)));
+        reply("452 full\r\n");
+        int count = sent.size();
+        rec.data.writeContent(ByteBuffer.wrap("y".getBytes(StandardCharsets.US_ASCII)));
+        assertEquals("nothing more is sent", count, sent.size());
+        rec.data.endMessage(rec);
+        assertEquals("RSET", last());
+        assertEquals(0, rec.sessionTemp);
+        reply("250 reset\r\n");
+        assertEquals(1, rec.sessionTemp);
+    }
+
+    @Test
+    public void anEndlessReplyIsCutOff() {
+        reply("220 mx ESMTP\r\n");
+        handler.ehlo("c.example.com", rec);
+        StringBuilder line = new StringBuilder("250-");
+        for (int i = 0; i < 1000; i++) {
+            line.append('a');
+        }
+        line.append("\r\n");
+        for (int i = 0; i < 100 && rec.error == null; i++) {
+            reply(line.toString());
+        }
+        assertNotNull(rec.error);
+        assertFalse(handler.isConnected());
+    }
+
+    @Test
+    public void aReplySentAheadOfTlsIsNotBelieved() {
+        ready("STARTTLS");
+        handler.starttls(rec);
+        reply("220 go ahead\r\n250 injected\r\n");
+        assertNotNull(rec.error);
+        assertFalse(handler.isConnected());
+    }
+
+    @Test
+    public void anAddressCannotAddParameters() {
+        ready("DSN");
+        String[] bad = { "a> NOTIFY=NEVER <b", "a b", "a\u0000b" };
+        for (int i = 0; i < bad.length; i++) {
+            try {
+                handler.mailFrom(new EmailAddress(null, bad[i], "example.org", true), rec);
+                fail(bad[i]);
+            } catch (IllegalArgumentException expected) {
+                assertNotNull(expected);
+            }
+        }
+        handler.mailFrom(new EmailAddress(null, "\"a b\"", "example.org", true), rec);
+        assertEquals("MAIL FROM:<\"a b\"@example.org>", last());
+    }
+
+    @Test
+    public void aNonAsciiAddressNeedsSmtpUtf8() {
+        ready();
+        try {
+            handler.mailFrom(new EmailAddress(null, "j\u00fcrgen", "example.org", true), rec);
+            fail("would be sent as another address");
+        } catch (IllegalArgumentException expected) {
+            assertNotNull(expected);
+        }
     }
 
     @Test

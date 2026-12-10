@@ -77,6 +77,11 @@ final class SmtpClientLexer extends ByteStreamLexer<SmtpClientLexer.Token> {
         sawCode = false;
     }
 
+    /** Stops after the current reply, leaving the rest of the input. */
+    void stop() {
+        requestStop();
+    }
+
     @Override
     protected boolean consume(byte b) {
         int pos = currentPosition();

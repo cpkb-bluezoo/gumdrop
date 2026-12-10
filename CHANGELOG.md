@@ -138,6 +138,20 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP client:
+  - Content sent with `DATA` kept bare CR and LF, so a server that treats one
+    as a line ending could read commands out of a message (SMTP smuggling).
+    Both are now sent as CRLF. `BDAT` content is unchanged.
+  - With `CHUNKING`, the reply to a chunk was taken for the reply to the
+    message, so a refused message was reported as accepted. After a refused
+    chunk the client now sends `RSET` before reporting the failure.
+  - Server replies had no size limit.
+  - Text arriving in the clear behind the `STARTTLS` go-ahead was read as if
+    it had come through TLS. It now closes the connection.
+  - An address or parameter containing spaces or angle brackets could add
+    parameters to `MAIL` or `RCPT`, and a non-ASCII address was sent with `?`
+    in place of its characters. These now throw `IllegalArgumentException`,
+    and non-ASCII addresses are sent as UTF-8 to `SMTPUTF8` servers.
 - DMARC and DKIM no longer let failures through as "nothing to check":
   - A second `From` field, or `From` addresses in different domains, gave
     DMARC `NONE`. It is now `PERMERROR` with a `REJECT` verdict.
