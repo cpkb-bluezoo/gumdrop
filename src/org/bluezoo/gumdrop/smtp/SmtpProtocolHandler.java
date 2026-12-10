@@ -862,7 +862,15 @@ public final class SmtpProtocolHandler
 
     private void sendGreeting() {
         if (connectedHandler != null) {
+            replied = false;
             connectedHandler.connected(this, endpoint);
+            if (!replied && !closing) {
+                // a client that talks first is not heard until the handler
+                // has said whether and how it is to be greeted
+                awaitingReply = true;
+                beginDelivery();
+                endpoint.pauseRead();
+            }
         } else {
             startSessionSpan();
             reply(220, localName() + " ESMTP Service ready");

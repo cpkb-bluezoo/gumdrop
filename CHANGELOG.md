@@ -142,6 +142,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Commands an SMTP client sent before a delayed greeting were carried out with
+  the server's defaults, without the session handler. They are now held until
+  the handler accepts or rejects the connection.
 - An SMTP client that went on sending `DATA` past the maximum message size was
   read for as long as it cared to send. Once it is over by the limit again, or
   by 1 MiB if that is more, it is now answered `552` and disconnected.

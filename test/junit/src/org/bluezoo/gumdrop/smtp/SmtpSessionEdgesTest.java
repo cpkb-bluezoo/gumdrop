@@ -263,6 +263,22 @@ public class SmtpSessionEdgesTest {
         assertEquals("nothing more is answered", "552", codes());
     }
 
+    @Test
+    public void commandsSentBeforeTheGreetingWaitForIt() {
+        Session session = new Session();
+        session.delayGreeting = true;
+        connect(session);
+        raw("EHLO c.example.com\r\n");
+        raw("MAIL FROM:<a@example.com>\r\n");
+        assertEquals("", codes());
+        session.connection.acceptConnection("mx ESMTP", session);
+        // the handler is asked, rather than the server's defaults applied
+        assertEquals(1, session.senders.size());
+        assertEquals("220 250", codes());
+        session.pending.acceptSender(session);
+        assertEquals("220 250 250", codes());
+    }
+
     private static final class TokenRealm implements SynchronousRealm {
         int calls;
 
@@ -308,6 +324,8 @@ public class SmtpSessionEdgesTest {
     private static final class Session implements ClientConnected, HelloHandler, MailFromHandler,
             RecipientHandler {
         boolean refuseMessage;
+        boolean delayGreeting;
+        ConnectedState connection;
         int quits;
         int disconnections;
         final List<EmailAddress> senders = new ArrayList<EmailAddress>();
@@ -315,7 +333,10 @@ public class SmtpSessionEdgesTest {
 
         @Override
         public void connected(ConnectedState state, Endpoint endpoint) {
-            state.acceptConnection("mx ESMTP", this);
+            connection = state;
+            if (!delayGreeting) {
+                state.acceptConnection("mx ESMTP", this);
+            }
         }
 
         @Override
