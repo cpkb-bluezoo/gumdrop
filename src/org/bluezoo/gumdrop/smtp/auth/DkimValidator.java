@@ -99,6 +99,9 @@ public class DkimValidator {
     private DkimMessageParser messageParser;
     private DkimSignature signature;
     private byte[] bodyHash;
+    private boolean bodyBeyondLength;
+    // the signature field being verified, when not the message's first
+    private DkimMessageParser.RawHeader signatureHeader;
 
     /** When set, used instead of {@code getRawHeader("dkim-signature")}. */
     private String explicitSignatureHeaderLine;
@@ -129,6 +132,7 @@ public class DkimValidator {
         this.signature = null;
         this.explicitSignatureHeaderLine = null;
         this.explicitSignedData = null;
+        this.signatureHeader = null;
         this.messageParser = parser;
         // Get the signature from the parser
         if (this.signature == null) {
@@ -207,6 +211,18 @@ public class DkimValidator {
      *
      * @param callback the callback to receive the result
      */
+    /**
+     * Verifies one of the message's signatures, computing nothing from what
+     * was set for another.
+     */
+    void verify(DkimMessageParser.RawHeader header, DkimCallback callback) {
+        signatureHeader = header;
+        signature = DkimMessageParser.parseSignature(header);
+        bodyHash = messageParser.bodyHashFor(signature);
+        bodyBeyondLength = messageParser.isBodyBeyondSignedLength(signature);
+        verify(callback);
+    }
+
     public void verify(final DkimCallback callback) {
         // Get signature from parser if not already set
         if (signature == null && messageParser != null) {
@@ -279,7 +295,8 @@ public class DkimValidator {
             }
             // RFC 6376 section 8.2: anyone can append to what l= leaves out,
             // so such a message is not one the signer can answer for
-            if (messageParser.isBodyBeyondSignedLength()) {
+            if (signatureHeader != null
+                    ? bodyBeyondLength : messageParser.isBodyBeyondSignedLength()) {
                 callback.dkimResult(DkimResult.POLICY, signature.getDomain(),
                         signature.getSelector());
                 return;
@@ -569,8 +586,8 @@ public class DkimValidator {
             }
             return canonicalizeSignedHeaderField(header, relaxed);
         } else {
-            DkimMessageParser.RawHeader rawHeader =
-                    messageParser.getRawHeader("dkim-signature");
+            DkimMessageParser.RawHeader rawHeader = signatureHeader != null
+                    ? signatureHeader : messageParser.getRawHeader("dkim-signature");
             if (rawHeader == null) {
                 return "";
             }

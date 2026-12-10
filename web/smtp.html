@@ -361,8 +361,9 @@ each line is captured (push-parser, no batch materialisation)</li>
 DKIM and ARC-Message-Signature verification</li>
 <li><b>ARC verification</b> (optional) - at end-of-data, before DKIM,
 <code>ArcValidator</code> verifies each AMS/AS instance asynchronously</li>
-<li><b>DKIM verification</b> - after ARC completes, the DKIM-Signature is
-verified against the DNS public key</li>
+<li><b>DKIM verification</b> - after ARC completes, each DKIM-Signature (up to
+ten) is verified against its DNS public key; DMARC accepts any that passes and
+is aligned</li>
 <li><b>DMARC evaluation</b> - after DKIM, DMARC policy is checked with
 SPF/DKIM alignment; a validated ARC chain may supply alternate identifiers
 via <code>ArcDmarcPolicy</code></li>

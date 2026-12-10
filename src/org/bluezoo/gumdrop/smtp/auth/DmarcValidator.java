@@ -109,6 +109,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     // Accumulated state from SPF and message parsing
     private SpfResult spfResult;
     private String spfDomain;
+    private final List<String> passingDkimDomains = new ArrayList<String>();
     private String fromDomain;
     private boolean fromRejected;
 
@@ -233,6 +234,11 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
      * @param signingDomain the DKIM signing domain (d= tag)
      * @param selector the DKIM selector (s= tag)
      */
+    // Other domains whose signature on this message verified
+    void addPassingDkimDomain(String domain) {
+        passingDkimDomains.add(domain);
+    }
+
     @Override
     public void dkimResult(DkimResult result, String signingDomain, String selector) {
         if (callback == null) {
@@ -256,6 +262,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
      * <p>Call this between messages when reusing the validator.
      */
     public void reset() {
+        this.passingDkimDomains.clear();
         this.spfResult = null;
         this.spfDomain = null;
         this.fromDomain = null;
@@ -757,6 +764,11 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
         // Check DKIM alignment
         if (effectiveDkim == DkimResult.PASS && effectiveDkimDomain != null) {
             dkimAligned = checkAlignment(fromDomain, effectiveDkimDomain, record.adkim);
+        }
+
+        // any one aligned signature will do (RFC 7489 section 4.2)
+        for (int i = 0; i < passingDkimDomains.size() && !dkimAligned; i++) {
+            dkimAligned = checkAlignment(fromDomain, passingDkimDomains.get(i), record.adkim);
         }
 
         // FEAT-002: retained for RFC 9991 Identity-Alignment reporting

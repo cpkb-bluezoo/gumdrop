@@ -276,25 +276,37 @@ public class DkimMessageParser extends MessageParser {
 
     // -- Body hash computation --
 
-    /** Body hash digest */
-    private MessageDigest bodyHashDigest;
+    /** No more signatures than this are looked at: each costs a DNS lookup. */
+    static final int MAX_SIGNATURES = 10;
 
-    /** There was body content that the l= tag left out of the hash. */
-    private boolean bodyBeyondLength;
+    /**
+     * The body hash as one signature wants it computed. Signatures with the
+     * same canonicalisation and length limit share one.
+     */
+    private static final class BodyHash {
+        final MessageDigest digest;
+        final boolean relaxed;
+        /** Body length limit from the l= tag, or -1 for no limit */
+        final long limit;
+        /** Sink for potential trailing empty lines */
+        final ByteArrayOutputStream trailingSink = new ByteArrayOutputStream();
+        long processed;
+        /** There was body content that the limit left out. */
+        boolean beyond;
+        byte[] value;
 
-    /** Sink for potential trailing empty lines */
-    private ByteArrayOutputStream trailingSink;
+        BodyHash(MessageDigest digest, boolean relaxed, long limit) {
+            this.digest = digest;
+            this.relaxed = relaxed;
+            this.limit = limit;
+        }
+    }
+
+    // the first is the one getBodyHash() reports
+    private final List<BodyHash> bodyHashes = new ArrayList<BodyHash>();
+
     /** The start of the body line being read, until its line ending arrives. */
     private final ByteArrayOutputStream bodyLineCarry = new ByteArrayOutputStream();
-
-    /** Whether to use relaxed body canonicalization */
-    private boolean bodyRelaxed;
-
-    /** Body length limit from DKIM signature (l= tag) */
-    private long bodyLengthLimit;
-
-    /** Bytes processed so far (for body length limit) */
-    private long bodyBytesProcessed;
 
     /** Optional push-parser for ARC headers (RFC 8617). */
     private ArcHeaderParser arcHeaderParser;
@@ -621,12 +633,7 @@ public class DkimMessageParser extends MessageParser {
         if (arcHeaderParser != null) {
             arcHeaderParser.reset();
         }
-        bodyHashDigest = null;
-        if (trailingSink != null) {
-            trailingSink.reset();
-        }
-        bodyBytesProcessed = 0;
-        bodyBeyondLength = false;
+        bodyHashes.clear();
         bodyLineCarry.reset();
     }
 
@@ -647,11 +654,9 @@ public class DkimMessageParser extends MessageParser {
      */
     public void initBodyHash(String algorithm, boolean relaxed, long lengthLimit) 
             throws NoSuchAlgorithmException {
-        this.bodyHashDigest = MessageDigest.getInstance(algorithm);
-        this.bodyRelaxed = relaxed;
-        this.bodyLengthLimit = lengthLimit;
-        this.bodyBytesProcessed = 0;
-        this.trailingSink = new ByteArrayOutputStream();
+        MessageDigest digest = MessageDigest.getInstance(algorithm);
+        bodyHashes.clear();
+        bodyHashes.add(new BodyHash(digest, relaxed, lengthLimit));
     }
 
     /**
@@ -659,7 +664,7 @@ public class DkimMessageParser extends MessageParser {
      * the hash. Known once {@link #getBodyHash} has been called.
      */
     boolean isBodyBeyondSignedLength() {
-        return bodyBeyondLength;
+        return !bodyHashes.isEmpty() && bodyHashes.get(0).beyond;
     }
 
     /**
@@ -671,12 +676,43 @@ public class DkimMessageParser extends MessageParser {
      * @return the body hash bytes, or null if not initialized
      */
     public byte[] getBodyHash() {
-        // A message with no body gave nothing to start the hash with
-        if (bodyHashDigest == null && headersComplete) {
+        finishBodyHashes();
+        return bodyHashes.isEmpty() ? null : bodyHashes.get(0).value;
+    }
+
+    /**
+     * The body hash canonicalised and limited as {@code sig} asks, or null.
+     */
+    byte[] bodyHashFor(DkimSignature sig) {
+        BodyHash hash = findBodyHash(sig);
+        return hash == null ? null : hash.value;
+    }
+
+    /** As {@link #isBodyBeyondSignedLength}, for {@code sig}. */
+    boolean isBodyBeyondSignedLength(DkimSignature sig) {
+        BodyHash hash = findBodyHash(sig);
+        return hash != null && hash.beyond;
+    }
+
+    private BodyHash findBodyHash(DkimSignature sig) {
+        finishBodyHashes();
+        boolean relaxed = "relaxed".equals(sig.getBodyCanonicalization());
+        for (int i = 0; i < bodyHashes.size(); i++) {
+            BodyHash hash = bodyHashes.get(i);
+            if (hash.relaxed == relaxed && hash.limit == sig.getBodyLength()) {
+                return hash;
+            }
+        }
+        return null;
+    }
+
+    private void finishBodyHashes() {
+        // A message with no body gave nothing to start the hashes with
+        if (bodyHashes.isEmpty() && headersComplete) {
             autoInitBodyHash();
         }
-        if (bodyHashDigest == null) {
-            return null;
+        if (bodyHashes.isEmpty() || bodyHashes.get(0).value != null) {
+            return;
         }
         // RFC 6376 section 3.4.3: a last line with no line ending is given one
         if (bodyLineCarry.size() > 0) {
@@ -686,13 +722,37 @@ public class DkimMessageParser extends MessageParser {
             bodyLineCarry.reset();
             hashBodyLine(ByteBuffer.wrap(line));
         }
-        // and the simple form of an empty body is one line ending
-        if (!bodyRelaxed && bodyBytesProcessed == 0) {
-            hashByte((byte) '\r');
-            hashByte((byte) '\n');
+        for (int i = 0; i < bodyHashes.size(); i++) {
+            BodyHash hash = bodyHashes.get(i);
+            // the simple form of an empty body is one line ending
+            if (!hash.relaxed && hash.processed == 0) {
+                hashByte(hash, (byte) '\r');
+                hashByte(hash, (byte) '\n');
+            }
+            // Trailing content in sink is discarded (trailing empty lines)
+            hash.value = hash.digest.digest();
         }
-        // Trailing content in sink is discarded (trailing empty lines)
-        return bodyHashDigest.digest();
+    }
+
+    /**
+     * Returns the DKIM-Signature header fields, in message order, up to
+     * {@link #MAX_SIGNATURES} that can be parsed.
+     */
+    List<RawHeader> getSignatureHeaders() {
+        List<RawHeader> signatures = new ArrayList<RawHeader>();
+        List<RawHeader> headers = getAllRawHeaders("dkim-signature");
+        for (int i = 0; i < headers.size() && signatures.size() < MAX_SIGNATURES; i++) {
+            if (parseSignature(headers.get(i)) != null) {
+                signatures.add(headers.get(i));
+            }
+        }
+        return signatures;
+    }
+
+    static DkimSignature parseSignature(RawHeader header) {
+        String full = header.asString();
+        int colonPos = full.indexOf(':');
+        return colonPos < 0 ? null : DkimSignature.parse(full.substring(colonPos + 1));
     }
 
     /**
@@ -713,10 +773,10 @@ public class DkimMessageParser extends MessageParser {
     @Override
     protected void rawBodyContent(ByteBuffer data) throws MimeParseException {
         // Auto-initialize body hash if not yet done
-        if (bodyHashDigest == null && headersComplete) {
+        if (bodyHashes.isEmpty() && headersComplete) {
             autoInitBodyHash();
         }
-        if (bodyHashDigest == null) {
+        if (bodyHashes.isEmpty()) {
             return;
         }
         int start = data.position();
@@ -749,33 +809,36 @@ public class DkimMessageParser extends MessageParser {
     }
 
     /**
-     * Auto-initializes body hash from the DKIM-Signature header.
+     * Auto-initializes a body hash for each way the signatures want the body
+     * canonicalised, DKIM first.
      */
     private void autoInitBodyHash() {
-        DkimSignature sig = getDKIMSignature();
-        if (sig == null) {
-            sig = getArcMessageSignature();
+        List<RawHeader> headers = getSignatureHeaders();
+        for (int i = 0; i < headers.size(); i++) {
+            addBodyHash(parseSignature(headers.get(i)));
         }
-        if (sig == null) {
-            return;
+        DkimSignature ams = getArcMessageSignature();
+        if (ams != null) {
+            addBodyHash(ams);
         }
+    }
 
-        // Algorithm is like "rsa-sha256" - extract hash part
+    private void addBodyHash(DkimSignature sig) {
+        // rsa-sha1 is not acceptable (RFC 8301), so no body hash is made
         String algorithm = sig.getAlgorithm();
-        String digestName;
-        if (algorithm != null && algorithm.contains("sha256")) {
-            digestName = "SHA-256";
-        } else {
-            // rsa-sha1 is not acceptable (RFC 8301), so no body hash is made
+        if (algorithm == null || !algorithm.contains("sha256")) {
             return;
         }
-
-        // Body canonicalization
-        String bodyCanon = sig.getBodyCanonicalization();
-        boolean relaxed = "relaxed".equals(bodyCanon);
-
+        boolean relaxed = "relaxed".equals(sig.getBodyCanonicalization());
+        for (int i = 0; i < bodyHashes.size(); i++) {
+            BodyHash hash = bodyHashes.get(i);
+            if (hash.relaxed == relaxed && hash.limit == sig.getBodyLength()) {
+                return;
+            }
+        }
         try {
-            initBodyHash(digestName, relaxed, sig.getBodyLength());
+            bodyHashes.add(new BodyHash(MessageDigest.getInstance("SHA-256"),
+                    relaxed, sig.getBodyLength()));
         } catch (NoSuchAlgorithmException e) {
             // Can't compute body hash - signature verification will fail
         }
@@ -789,10 +852,13 @@ public class DkimMessageParser extends MessageParser {
         int end = buffer.limit();
         int length = end - start;
 
-        if (bodyRelaxed) {
-            hashBodyLineRelaxed(buffer, start, end);
-        } else {
-            hashBodyLineSimple(buffer, start, length);
+        for (int i = 0; i < bodyHashes.size(); i++) {
+            BodyHash hash = bodyHashes.get(i);
+            if (hash.relaxed) {
+                hashBodyLineRelaxed(hash, buffer, start, end);
+            } else {
+                hashBodyLineSimple(hash, buffer, start, length);
+            }
         }
     }
 
@@ -802,18 +868,18 @@ public class DkimMessageParser extends MessageParser {
      * <p>Hash lines as-is, but defer empty lines (CRLF only) to the sink.
      * When a non-empty line is seen, flush sink first.
      */
-    private void hashBodyLineSimple(ByteBuffer buffer, int start, int length) {
+    private void hashBodyLineSimple(BodyHash hash, ByteBuffer buffer, int start, int length) {
         // Check if this is an empty line (just CRLF or LF)
         boolean isEmpty = isEmptyLine(buffer, start, length);
 
         if (isEmpty) {
             // Add CRLF to sink - might be trailing
-            trailingSink.write('\r');
-            trailingSink.write('\n');
+            hash.trailingSink.write('\r');
+            hash.trailingSink.write('\n');
         } else {
             // Non-empty line - flush sink then hash this line
-            flushSinkToDigest();
-            hashBytes(buffer, start, length);
+            flushSinkToDigest(hash);
+            hashBytes(hash, buffer, start, length);
         }
     }
 
@@ -823,7 +889,7 @@ public class DkimMessageParser extends MessageParser {
      * <p>Reduces WSP sequences to single SP, removes trailing WSP on each line.
      * Lines that become empty after WSP removal are deferred to sink.
      */
-    private void hashBodyLineRelaxed(ByteBuffer buffer, int start, int end) {
+    private void hashBodyLineRelaxed(BodyHash hash, ByteBuffer buffer, int start, int end) {
         // Process line: compress WSP, strip trailing WSP
         ByteArrayOutputStream lineOut = new ByteArrayOutputStream();
         boolean prevWasWSP = false;
@@ -859,14 +925,14 @@ public class DkimMessageParser extends MessageParser {
 
         if (lineBytes.length == 0) {
             // Line is empty after canonicalization - add to sink
-            trailingSink.write('\r');
-            trailingSink.write('\n');
+            hash.trailingSink.write('\r');
+            hash.trailingSink.write('\n');
         } else {
             // Line has content - flush sink then hash this line + CRLF
-            flushSinkToDigest();
-            hashBytesArray(lineBytes);
-            hashByte((byte) '\r');
-            hashByte((byte) '\n');
+            flushSinkToDigest(hash);
+            hashBytesArray(hash, lineBytes);
+            hashByte(hash, (byte) '\r');
+            hashByte(hash, (byte) '\n');
         }
     }
 
@@ -890,52 +956,52 @@ public class DkimMessageParser extends MessageParser {
     /**
      * Flushes the trailing sink to the digest.
      */
-    private void flushSinkToDigest() {
-        byte[] sinkBytes = trailingSink.toByteArray();
+    private void flushSinkToDigest(BodyHash hash) {
+        byte[] sinkBytes = hash.trailingSink.toByteArray();
         if (sinkBytes.length > 0) {
-            hashBytesArray(sinkBytes);
-            trailingSink.reset();
+            hashBytesArray(hash, sinkBytes);
+            hash.trailingSink.reset();
         }
     }
 
     /**
      * Hashes bytes from the buffer, respecting body length limit.
      */
-    private void hashBytes(ByteBuffer buffer, int start, int length) {
+    private void hashBytes(BodyHash hash, ByteBuffer buffer, int start, int length) {
         for (int i = 0; i < length; i++) {
-            if (bodyLengthLimit >= 0 && bodyBytesProcessed >= bodyLengthLimit) {
-                bodyBeyondLength = true;
+            if (hash.limit >= 0 && hash.processed >= hash.limit) {
+                hash.beyond = true;
                 return;
             }
-            bodyHashDigest.update(buffer.get(start + i));
-            bodyBytesProcessed++;
+            hash.digest.update(buffer.get(start + i));
+            hash.processed++;
         }
     }
 
     /**
      * Hashes a byte array, respecting body length limit.
      */
-    private void hashBytesArray(byte[] bytes) {
+    private void hashBytesArray(BodyHash hash, byte[] bytes) {
         for (int i = 0; i < bytes.length; i++) {
-            if (bodyLengthLimit >= 0 && bodyBytesProcessed >= bodyLengthLimit) {
-                bodyBeyondLength = true;
+            if (hash.limit >= 0 && hash.processed >= hash.limit) {
+                hash.beyond = true;
                 return;
             }
-            bodyHashDigest.update(bytes[i]);
-            bodyBytesProcessed++;
+            hash.digest.update(bytes[i]);
+            hash.processed++;
         }
     }
 
     /**
      * Hashes a single byte, respecting body length limit.
      */
-    private void hashByte(byte b) {
-        if (bodyLengthLimit >= 0 && bodyBytesProcessed >= bodyLengthLimit) {
-            bodyBeyondLength = true;
+    private void hashByte(BodyHash hash, byte b) {
+        if (hash.limit >= 0 && hash.processed >= hash.limit) {
+            hash.beyond = true;
             return;
         }
-        bodyHashDigest.update(b);
-        bodyBytesProcessed++;
+        hash.digest.update(b);
+        hash.processed++;
     }
 
 }

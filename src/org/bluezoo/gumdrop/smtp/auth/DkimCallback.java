@@ -38,6 +38,10 @@ public interface DkimCallback {
     /**
      * Called when a DKIM verification completes.
      *
+     * <p>{@link AuthPipeline} verifies each signature on a message and calls
+     * this once: with the first that passed, otherwise the first temporary
+     * error, otherwise the result of the first signature.
+     *
      * @param result the DKIM verification result
      * @param signingDomain the domain that signed the message (d= tag), or null
      * @param selector the selector used (s= tag), or null

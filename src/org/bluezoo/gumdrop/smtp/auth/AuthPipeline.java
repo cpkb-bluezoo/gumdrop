@@ -27,6 +27,8 @@ import java.nio.ByteBuffer;
 import java.nio.channels.WritableByteChannel;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Logger;
 
 import org.bluezoo.gumdrop.dns.client.DnsResolver;
@@ -240,32 +242,74 @@ public class AuthPipeline implements SmtpPipeline {
                     if (arcCallback != null) {
                         arcCallback.arcResult(result);
                     }
-                    verifyDkim(bodyHash, dmarc);
+                    verifyDkim(dmarc);
                 }
             });
         } else {
-            verifyDkim(bodyHash, dmarc);
+            verifyDkim(dmarc);
         }
     }
 
-    private void verifyDkim(byte[] bodyHash, final DmarcValidator dmarc) {
-        DkimCallback effectiveDkimCallback = new DkimCallback() {
+    // Every signature is verified, as which of them is aligned with the
+    // author is not known until the DMARC record has been read
+    private void verifyDkim(DmarcValidator dmarc) {
+        dkimValidator.setMessageParser(parser);
+        verifySignature(dmarc, parser.getSignatureHeaders(), 0, new ArrayList<DkimOutcome>());
+    }
+
+    private void verifySignature(final DmarcValidator dmarc,
+                                 final List<DkimMessageParser.RawHeader> signatures,
+                                 final int index, final List<DkimOutcome> outcomes) {
+        if (index >= signatures.size()) {
+            reportDkim(dmarc, outcomes);
+            return;
+        }
+        dkimValidator.verify(signatures.get(index), new DkimCallback() {
             @Override
             public void dkimResult(DkimResult result, String signingDomain,
                                    String selector) {
                 if (dmarcValidator != dmarc) {
                     return;
                 }
-                if (dkimCallback != null) {
-                    dkimCallback.dkimResult(result, signingDomain, selector);
-                }
-                dmarc.dkimResult(result, signingDomain, selector);
+                outcomes.add(new DkimOutcome(result, signingDomain, selector));
+                verifySignature(dmarc, signatures, index + 1, outcomes);
             }
-        };
+        });
+    }
 
-        dkimValidator.setMessageParser(parser);
-        dkimValidator.setBodyHash(bodyHash);
-        dkimValidator.verify(effectiveDkimCallback);
+    // One result stands for the message: a pass if there is one, otherwise a
+    // temporary error, which a later try might turn into a pass
+    private void reportDkim(DmarcValidator dmarc, List<DkimOutcome> outcomes) {
+        DkimOutcome chosen = outcomes.isEmpty()
+                ? new DkimOutcome(DkimResult.NONE, null, null) : outcomes.get(0);
+        for (int i = outcomes.size() - 1; i >= 0; i--) {
+            if (outcomes.get(i).result == DkimResult.TEMPERROR) {
+                chosen = outcomes.get(i);
+            }
+        }
+        for (int i = outcomes.size() - 1; i >= 0; i--) {
+            DkimOutcome outcome = outcomes.get(i);
+            if (outcome.result == DkimResult.PASS) {
+                chosen = outcome;
+                dmarc.addPassingDkimDomain(outcome.domain);
+            }
+        }
+        if (dkimCallback != null) {
+            dkimCallback.dkimResult(chosen.result, chosen.domain, chosen.selector);
+        }
+        dmarc.dkimResult(chosen.result, chosen.domain, chosen.selector);
+    }
+
+    private static final class DkimOutcome {
+        final DkimResult result;
+        final String domain;
+        final String selector;
+
+        DkimOutcome(DkimResult result, String domain, String selector) {
+            this.result = result;
+            this.domain = domain;
+            this.selector = selector;
+        }
     }
 
     @Override

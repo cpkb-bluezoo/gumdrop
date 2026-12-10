@@ -142,6 +142,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Only the first `DKIM-Signature` of a message was verified, so mail with a
+  second signature that verifies, or that is the one aligned with the author,
+  could fail DKIM and DMARC. `AuthPipeline` now verifies up to ten.
 - SCRAM-SHA-256 (SMTP, IMAP and POP3) refused an unknown user before
   challenging, which told a client which names exist.
 - `LocalDeliveryHandler` and `SimpleRelayHandler` now remove
