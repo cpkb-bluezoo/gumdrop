@@ -108,6 +108,8 @@ public class SimpleRelayIntegrationTest extends AbstractServerIntegrationTest {
         relayProvider = SmtpServerSessionProviders.relay()
                 .hostname("relay.integration.test")
                 .deliveryPort(DOWNSTREAM_SMTP_PORT)
+                // the downstream server is on this machine
+                .allowPrivateAddresses(true)
                 .dnsResolver(resolver);
 
         SmtpServer relayServer = SmtpServer.compose()

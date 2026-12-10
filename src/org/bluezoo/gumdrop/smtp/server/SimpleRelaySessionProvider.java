@@ -67,6 +67,7 @@ public final class SimpleRelaySessionProvider implements SmtpServerSessionProvid
     private long timeoutMs = 5000;
     private int deliveryPort = SimpleRelayHandler.DEFAULT_DELIVERY_PORT;
     private DnsResolver configuredResolver;
+    private boolean allowPrivateAddresses;
     private DnsResolver dnsResolver;
     private org.bluezoo.gumdrop.Gumdrop gumdrop;
 
@@ -131,6 +132,19 @@ public final class SimpleRelaySessionProvider implements SmtpServerSessionProvid
      */
     public SimpleRelaySessionProvider deliveryPort(int deliveryPort) {
         this.deliveryPort = deliveryPort;
+        return this;
+    }
+
+    /**
+     * Allows delivery to mail exchangers at loopback, link-local and private
+     * addresses, which a relay within a closed network needs. Off by default,
+     * since the sender of a message chooses where it goes.
+     *
+     * @param allow whether to connect to such addresses
+     * @return this provider
+     */
+    public SimpleRelaySessionProvider allowPrivateAddresses(boolean allow) {
+        this.allowPrivateAddresses = allow;
         return this;
     }
 
@@ -277,7 +291,10 @@ public final class SimpleRelaySessionProvider implements SmtpServerSessionProvid
                     "SimpleRelaySessionProvider not started; add to SmtpServer.compose()"
                             + " or call start()");
         }
-        return new SimpleRelayHandler(dnsResolver, hostname, deliveryPort);
+        SimpleRelayHandler handler =
+                new SimpleRelayHandler(dnsResolver, hostname, deliveryPort);
+        handler.allowPrivateAddresses(allowPrivateAddresses);
+        return handler;
     }
 
 }

@@ -40,6 +40,7 @@ import org.bluezoo.gumdrop.dns.client.DnsResolver;
 import org.bluezoo.gumdrop.smtp.SmtpListener;
 import org.bluezoo.gumdrop.smtp.SmtpProtocolHandler;
 import org.bluezoo.gumdrop.smtp.client.SmtpClientProtocolHandler;
+import org.bluezoo.gumdrop.dns.client.ResolveCallback;
 import org.bluezoo.gumdrop.testsupport.RecordingStubEndpoint;
 
 import static org.junit.Assert.assertEquals;
@@ -80,6 +81,17 @@ public class SimpleRelayDeliveryTest {
         final List<String> queried = new ArrayList<String>();
         boolean failAll;
         boolean noMx;
+        String address = "192.0.2.25";
+
+        @Override
+        public void resolve(String hostname, ResolveCallback callback) {
+            try {
+                callback.onResolved(java.util.Collections.singletonList(
+                        java.net.InetAddress.getByName(address)));
+            } catch (java.net.UnknownHostException e) {
+                callback.onError(e.getMessage());
+            }
+        }
 
         @Override
         public void queryMX(String name, DnsQueryCallback callback) {
@@ -111,7 +123,8 @@ public class SimpleRelayDeliveryTest {
         }
 
         @Override
-        void connectDelivery(String host, SmtpClientProtocolHandler ph)
+        void connectDelivery(String host, java.net.InetAddress address,
+                SmtpClientProtocolHandler ph)
                 throws IOException {
             if (connectFailure != null) {
                 throw connectFailure;
@@ -261,7 +274,7 @@ public class SimpleRelayDeliveryTest {
         greetAndEhlo(o, "SIZE 1000");
         o.reply("250 sender ok");
         o.reply("550 no such user");
-        assertTrue(last(), last().startsWith("4"));
+        assertTrue(last(), last().startsWith("5"));
     }
 
     @Test
@@ -320,7 +333,7 @@ public class SimpleRelayDeliveryTest {
         Outbound o = relay.outbound.get(0);
         greetAndEhlo(o, "SIZE 1000");
         o.reply("550 sender refused");
-        assertTrue(last(), last().startsWith("4"));
+        assertTrue(last(), last().startsWith("5"));
     }
 
     @Test
@@ -342,7 +355,7 @@ public class SimpleRelayDeliveryTest {
         o.reply("250 ok");
         o.reply("250 ok");
         o.reply("554 no data");
-        assertTrue(last(), last().startsWith("4"));
+        assertTrue(last(), last().startsWith("5"));
     }
 
     @Test
@@ -366,7 +379,7 @@ public class SimpleRelayDeliveryTest {
         o.reply("250 ok");
         o.reply("354 go");
         o.reply("554 spam");
-        assertTrue(last(), last().startsWith("4"));
+        assertTrue(last(), last().startsWith("5"));
     }
 
     @Test
@@ -382,6 +395,129 @@ public class SimpleRelayDeliveryTest {
         second.reply("354 go");
         second.reply("250 queued");
         assertTrue(last(), last().startsWith("250"));
+    }
+
+    // ---- failures are reported ----
+
+    /** Plays a downstream server that takes the whole message. */
+    private void deliver(Outbound o, int recipients) {
+        greetAndEhlo(o, "SIZE 100000");
+        for (int i = 0; i <= recipients; i++) {
+            o.reply("250 ok");
+        }
+        o.reply("354 go");
+        o.reply("250 queued");
+    }
+
+    private static String content(Outbound o) {
+        StringBuilder sb = new StringBuilder();
+        for (String line : o.wire.getResponses()) {
+            sb.append(line).append('\n');
+        }
+        return sb.toString();
+    }
+
+    @Test
+    public void aPartialFailureIsBouncedToTheSender() {
+        submit("a@one.example", "b@one.example");
+        Outbound o = relay.outbound.get(0);
+        greetAndEhlo(o, "SIZE 100000");
+        o.reply("250 sender ok");
+        o.reply("550 no such user");
+        o.reply("250 ok");
+        o.reply("354 go");
+        o.reply("250 queued");
+        assertTrue(last(), last().startsWith("250"));
+        assertEquals(2, relay.outbound.size());
+        Outbound bounce = relay.outbound.get(1);
+        assertEquals("mx.example.org", bounce.host);
+        deliver(bounce, 1);
+        assertTrue(bounce.sent("MAIL FROM:<>"));
+        assertTrue(bounce.sent("RCPT TO:<s@example.org>"));
+        String text = content(bounce);
+        assertTrue(text, text.contains("report-type=delivery-status"));
+        assertTrue(text, text.contains("Final-Recipient: rfc822; a@one.example"));
+        assertTrue(text, text.contains("Status: 5."));
+        assertTrue(text, text.contains("Subject: x"));
+        assertFalse(text, text.contains("b@one.example"));
+        assertEquals("a bounce is never bounced", 2, relay.outbound.size());
+    }
+
+    @Test
+    public void aPermanentFailureOfEveryRecipientIsPermanent() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        greetAndEhlo(o, "SIZE 100000");
+        o.reply("250 sender ok");
+        o.reply("550 no such user");
+        assertTrue(last(), last().startsWith("5"));
+        assertEquals(1, relay.outbound.size());
+    }
+
+    @Test
+    public void aServerThatHangsUpDoesNotLeaveTheClientWaiting() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        greetAndEhlo(o, "SIZE 100000");
+        o.client.disconnected();
+        assertTrue(last(), last().startsWith("4"));
+    }
+
+    @Test
+    public void aPrivateAddressIsNotConnectedTo() {
+        String[] addresses = { "127.0.0.1", "10.1.2.3", "169.254.169.254",
+            "100.64.0.1", "::1", "fd00::1", "0.0.0.0" };
+        for (int i = 0; i < addresses.length; i++) {
+            setUp();
+            resolver.address = addresses[i];
+            submit("a@one.example");
+            assertTrue(addresses[i], relay.outbound.isEmpty());
+            assertTrue(addresses[i] + " " + last(), last().startsWith("5"));
+        }
+        setUp();
+        resolver.address = "127.0.0.1";
+        relay.allowPrivateAddresses(true);
+        submit("a@one.example");
+        assertEquals(1, relay.outbound.size());
+    }
+
+    @Test
+    public void aTraceHeaderIsAddedAndALoopRefused() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        deliver(o, 1);
+        assertTrue(content(o), content(o).contains("Received: from c.example.com"));
+
+        setUp();
+        expect("EHLO c.example.com", "250");
+        expect("MAIL FROM:<s@example.org>", "250");
+        expect("RCPT TO:<a@one.example>", "250");
+        expect("DATA", "354");
+        endpoint.clearResponses();
+        StringBuilder looping = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            looping.append("Received: from a by b\r\n");
+        }
+        raw(looping + "\r\nbody\r\n.\r\n");
+        assertTrue(last(), last().startsWith("5"));
+        assertTrue(relay.outbound.isEmpty());
+    }
+
+    @Test
+    public void aDownstreamConnectionHasATimeout() {
+        submit("a@one.example");
+        relay.outbound.get(0).client.setIdleTimeoutMs(1000L);
+        relay.outbound.get(0).client.connected(relay.outbound.get(0).wire);
+        assertEquals(1000L, relay.outbound.get(0).wire.getIdleTimeoutMs());
+    }
+
+    @Test
+    public void theSenderSurvivesTheClientGoingAway() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        handler.disconnected();
+        greetAndEhlo(o, "SIZE 100000");
+        assertTrue(o.sent("MAIL FROM:<s@example.org>"));
     }
 
     // ---- REQUIRETLS (RFC 8689) ----
@@ -408,7 +544,7 @@ public class SimpleRelayDeliveryTest {
         Outbound o = relay.outbound.get(0);
         greetAndEhlo(o, "SIZE 1000");
         assertTrue(o.sent("QUIT"));
-        assertTrue(last(), last().startsWith("4"));
+        assertTrue(last(), last().startsWith("5"));
     }
 
     @Test
@@ -419,7 +555,7 @@ public class SimpleRelayDeliveryTest {
         o.reply("502 no ehlo");
         assertTrue(o.sent("QUIT"));
         assertFalse(o.sent("HELO"));
-        assertTrue(last(), last().startsWith("4"));
+        assertTrue(last(), last().startsWith("5"));
     }
 
     @Test

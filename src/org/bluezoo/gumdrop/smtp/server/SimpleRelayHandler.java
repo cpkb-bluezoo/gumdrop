@@ -23,6 +23,17 @@ package org.bluezoo.gumdrop.smtp.server;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import org.bluezoo.gumdrop.smtp.DsnReturn;
+import org.bluezoo.gumdrop.smtp.DsnRecipientParameters;
+import org.bluezoo.gumdrop.dns.client.ResolveCallback;
+import java.util.Set;
+import java.util.Locale;
+import java.util.HashSet;
+import java.time.format.DateTimeFormatter;
+import java.time.ZonedDateTime;
+import java.nio.charset.StandardCharsets;
+import java.net.SocketAddress;
+import java.net.InetSocketAddress;
 import java.net.InetAddress;
 
 import java.nio.ByteBuffer;
@@ -53,7 +64,6 @@ import org.bluezoo.gumdrop.dns.client.DnsResolver;
 import org.bluezoo.gumdrop.dns.DnsResourceRecord;
 import org.bluezoo.gumdrop.dns.DnsType;
 import org.bluezoo.gumdrop.mime.rfc5322.EmailAddress;
-import org.bluezoo.gumdrop.ClientEndpoint;
 import org.bluezoo.gumdrop.TcpTransportFactory;
 import org.bluezoo.gumdrop.smtp.client.SmtpClientProtocolHandler;
 import org.bluezoo.gumdrop.smtp.client.*;
@@ -70,6 +80,17 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *   <li>Looks up MX records for recipient domains</li>
  *   <li>Delivers messages via SMTP client</li>
  * </ul>
+ *
+ * <p>There is no queue: each delivery is tried once, while the client waits.
+ * If no recipient could be delivered to, the client is told so, temporarily or
+ * permanently. If some could and others could not, the message is accepted and
+ * a delivery status notification (RFC 3464) is sent to the sender for the rest.
+ * Anyone can name any sender, so on an open relay such notifications can be
+ * made to go to a third party.
+ *
+ * <p>Mail exchangers at loopback, link-local and private addresses are not
+ * connected to, since the sender of a message chooses them. A relay that is
+ * meant to reach them must say so with {@link #allowPrivateAddresses}.
  *
  * <p><strong>Security warning:</strong> This handler is an <em>open
  * relay</em>: it accepts mail from any sender to any recipient and
@@ -119,11 +140,22 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     private final String localHostname;
     private final int deliveryPort;
 
+    /** How long a downstream server may be silent (RFC 5321 section 4.5.3.2). */
+    private static final long REPLY_TIMEOUT_MS = 300000L;
+
+    /** A message that has been through more hops than this is going round. */
+    private static final int MAX_HOPS = 50;
+
+    private boolean allowPrivateAddresses;
+    private TcpTransportFactory transportFactory;
+    private String heloName;
+
     // Transaction state
     private EmailAddress sender;
     private DeliveryRequirements deliveryRequirements;
     private List<EmailAddress> recipients;
     private MessageBufferPipeline pipeline;
+    private final Set<EmailAddress> neverNotify = new HashSet<EmailAddress>();
 
     /**
      * Creates a new relay handler.
@@ -151,6 +183,16 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         this.localHostname = localHostname;
         this.deliveryPort = deliveryPort;
         this.recipients = new ArrayList<EmailAddress>();
+    }
+
+    /**
+     * Allows delivery to loopback, link-local and private addresses, which a
+     * relay within a closed network needs. Off by default.
+     *
+     * @param allow whether to connect to such addresses
+     */
+    public void allowPrivateAddresses(boolean allow) {
+        this.allowPrivateAddresses = allow;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -183,6 +225,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.client_helo"), hostname));
         }
+        this.heloName = hostname;
         state.acceptHello(this);
     }
 
@@ -217,6 +260,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         this.sender = sender;
         this.deliveryRequirements = deliveryRequirements;
         this.recipients.clear();
+        this.neverNotify.clear();
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mail_from"), sender != null ? sender : "<>"));
@@ -301,6 +345,10 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     @Override
     public void rcptTo(RecipientState state, EmailAddress recipient, MailboxFactory factory) {
         recipients.add(recipient);
+        DsnRecipientParameters dsn = state.getRecipientDsnParameters();
+        if (dsn != null && dsn.isNotifyNever()) {
+            neverNotify.add(recipient);
+        }
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.rcpt_to"), recipient));
         }
@@ -331,12 +379,82 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.message_complete"), messageData.length));
         }
 
-        // Group recipients by domain for delivery
-        Map<String, List<EmailAddress>> byDomain = groupByDomain(recipients);
+        if (countHops(messageData) > MAX_HOPS) {
+            events().warn("warn.mail_loop").emit();
+            state.rejectMessagePermanent("5.4.6 Too many hops", this);
+            resetTransaction();
+            return;
+        }
+        byte[] traced = concatenate(receivedHeader(), messageData);
 
-        // Deliver to each domain
-        DeliveryContext ctx = new DeliveryContext(state, byDomain, messageData, deliveryRequirements);
+        DeliveryContext ctx = new DeliveryContext(state, sender,
+                new ArrayList<EmailAddress>(recipients),
+                new HashSet<EmailAddress>(neverNotify), traced, deliveryRequirements);
         ctx.deliverNext();
+    }
+
+    // The Received fields in the header section
+    private static int countHops(byte[] message) {
+        int hops = 0;
+        int start = 0;
+        while (start < message.length) {
+            int end = start;
+            while (end < message.length && message[end] != '\n') {
+                end++;
+            }
+            if (end == start || message[start] == '\r') {
+                break;
+            }
+            if (end - start > 9 && new String(message, start, 9, StandardCharsets.ISO_8859_1)
+                    .equalsIgnoreCase("Received:")) {
+                hops++;
+            }
+            start = end + 1;
+        }
+        return hops;
+    }
+
+    // RFC 5321 section 4.4: each relay records the hop
+    private byte[] receivedHeader() {
+        StringBuilder sb = new StringBuilder("Received: from ");
+        sb.append(heloName != null ? heloName : "unknown");
+        SocketAddress remote = endpoint != null ? endpoint.getRemoteAddress() : null;
+        if (remote instanceof InetSocketAddress
+                && ((InetSocketAddress) remote).getAddress() != null) {
+            sb.append(" ([").append(((InetSocketAddress) remote).getAddress()
+                    .getHostAddress()).append("])");
+        }
+        sb.append("\r\n\tby ").append(localHostname).append(" with ESMTP;\r\n\t");
+        sb.append(now()).append("\r\n");
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String now() {
+        return DateTimeFormatter.ofPattern("EEE, d MMM yyyy HH:mm:ss Z", Locale.US)
+                .format(ZonedDateTime.now());
+    }
+
+    private static byte[] concatenate(byte[] first, byte[] second) {
+        byte[] both = new byte[first.length + second.length];
+        System.arraycopy(first, 0, both, 0, first.length);
+        System.arraycopy(second, 0, both, first.length, second.length);
+        return both;
+    }
+
+    private static boolean isPrivate(InetAddress address) {
+        if (address.isLoopbackAddress() || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress() || address.isAnyLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] raw = address.getAddress();
+        if (raw.length == 16) {
+            // unique local addresses (RFC 4193)
+            return (raw[0] & 0xfe) == 0xfc;
+        }
+        // "this network", shared address space (RFC 6598) and broadcast
+        int first = raw[0] & 0xff;
+        return first == 0 || first >= 240 || (first == 100 && (raw[1] & 0xc0) == 64);
     }
 
     @Override
@@ -363,6 +481,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         sender = null;
         deliveryRequirements = null;
         recipients.clear();
+        neverNotify.clear();
         pipeline = null;
     }
 
@@ -385,19 +504,22 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
      * delivery protocol handler to it. Package-private so unit tests can
      * substitute an in-memory endpoint for the real socket.
      *
-     * @param host the MX host to deliver to
+     * @param host the MX host to deliver to, whose name TLS is to verify
+     * @param address the address of that host to connect to
      * @param endpointHandler the SMTP client protocol handler for the connection
      * @throws IOException if the transport cannot be started or opened
      */
-    void connectDelivery(String host, SmtpClientProtocolHandler endpointHandler)
+    void connectDelivery(String host, InetAddress address,
+                         SmtpClientProtocolHandler endpointHandler)
             throws IOException {
-        TcpTransportFactory factory = new TcpTransportFactory();
-        factory.start();
-        ClientEndpoint endpoint = new ClientEndpoint(factory, host, deliveryPort);
-        endpoint.setDnsResolver(dnsResolver);
+        if (transportFactory == null) {
+            transportFactory = new TcpTransportFactory();
+            transportFactory.start();
+        }
         SelectorLoop loop = dnsResolver.getSelectorLoop();
-        Gumdrop gumdrop = loop.getGumdrop();
-        endpoint.connect(gumdrop, endpointHandler);
+        endpointHandler.setIdleTimeoutMs(REPLY_TIMEOUT_MS);
+        transportFactory.connect(loop.getGumdrop(), address, deliveryPort, host,
+                endpointHandler, loop);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -488,73 +610,136 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     // Delivery context
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** A recipient that could not be delivered to. */
+    private static final class Failure {
+        final EmailAddress recipient;
+        final boolean permanent;
+        final String status;
+        final String diagnostic;
+
+        Failure(EmailAddress recipient, boolean permanent, String status, String diagnostic) {
+            this.recipient = recipient;
+            this.permanent = permanent;
+            this.status = status;
+            this.diagnostic = diagnostic;
+        }
+    }
+
     /**
      * Manages asynchronous delivery to multiple domains.
      */
     private class DeliveryContext {
 
+        // null when what is being delivered is a bounce
         private final MessageEndState endState;
+        private final EmailAddress from;
         private final List<String> domains;
         private final Map<String, List<EmailAddress>> recipientsByDomain;
+        private final Set<EmailAddress> never;
         private final byte[] messageData;
         private final DeliveryRequirements requirements;
+        private final List<Failure> failures = new ArrayList<Failure>();
         private int currentDomainIndex;
         private int successCount;
-        private int failCount;
 
-        DeliveryContext(MessageEndState endState,
-                        Map<String, List<EmailAddress>> recipientsByDomain,
-                        byte[] messageData,
-                        DeliveryRequirements requirements) {
+        DeliveryContext(MessageEndState endState, EmailAddress from,
+                        List<EmailAddress> to, Set<EmailAddress> never,
+                        byte[] messageData, DeliveryRequirements requirements) {
             this.endState = endState;
-            this.recipientsByDomain = recipientsByDomain;
+            this.from = from;
+            this.recipientsByDomain = groupByDomain(to);
             this.domains = new ArrayList<String>(recipientsByDomain.keySet());
+            this.never = never;
             this.messageData = messageData;
             this.requirements = requirements;
-            this.currentDomainIndex = 0;
-            this.successCount = 0;
-            this.failCount = 0;
         }
-        
+
         boolean requiresTls() {
             return requirements != null && requirements.isRequireTls();
         }
 
         void deliverNext() {
             if (currentDomainIndex >= domains.size()) {
-                // All deliveries complete
                 deliveryComplete();
                 return;
             }
-
             String domain = domains.get(currentDomainIndex);
-            List<EmailAddress> domainRecipients = recipientsByDomain.get(domain);
-
             if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mx_lookup"), domain));
             }
-
-            // Look up MX records
-            dnsResolver.queryMX(domain, new MXQueryCallback(domain, domainRecipients));
+            dnsResolver.queryMX(domain, new MXQueryCallback(domain,
+                    recipientsByDomain.get(domain)));
         }
 
-        void deliveryComplete() {
+        // Every recipient of the current domain has failed alike
+        private void failDomain(boolean permanent, String status, String diagnostic) {
+            List<EmailAddress> list = recipientsByDomain.get(domains.get(currentDomainIndex));
+            for (int i = 0; i < list.size(); i++) {
+                failures.add(new Failure(list.get(i), permanent, status, diagnostic));
+            }
+            nextDomain();
+        }
+
+        private void nextDomain() {
+            currentDomainIndex++;
+            deliverNext();
+        }
+
+        private void deliveryComplete() {
             events().info("info.delivery_complete")
                     .attr("success_count", successCount)
-                    .attr("fail_count", failCount).emit();
+                    .attr("fail_count", failures.size()).emit();
 
-            if (failCount > 0 && successCount == 0) {
-                endState.rejectMessageTemporary("Delivery failed to all recipients",
-                        SimpleRelayHandler.this);
-            } else {
-                endState.acceptMessageDelivery(null, SimpleRelayHandler.this);
+            if (endState == null) {
+                // a bounce that cannot be delivered is dropped
+                if (!failures.isEmpty()) {
+                    events().warn("warn.bounce_failed")
+                            .attr("reason", failures.get(0).diagnostic).emit();
+                }
+                return;
             }
+            if (successCount == 0 && !failures.isEmpty()) {
+                // nothing has been delivered, so the client can be told
+                boolean permanent = true;
+                for (int i = 0; i < failures.size(); i++) {
+                    permanent &= failures.get(i).permanent;
+                }
+                if (permanent) {
+                    endState.rejectMessagePermanent("Delivery failed to all recipients",
+                            SimpleRelayHandler.this);
+                } else {
+                    endState.rejectMessageTemporary("Delivery failed to all recipients",
+                            SimpleRelayHandler.this);
+                }
+                resetTransaction();
+                return;
+            }
+            endState.acceptMessageDelivery(null, SimpleRelayHandler.this);
             resetTransaction();
+            bounce();
         }
 
-        /**
-         * Callback for MX lookup.
-         */
+        // RFC 5321 section 6.1: having accepted the message, say what became
+        // of the recipients it did not reach
+        private void bounce() {
+            List<Failure> report = new ArrayList<Failure>();
+            for (int i = 0; i < failures.size(); i++) {
+                if (!never.contains(failures.get(i).recipient)) {
+                    report.add(failures.get(i));
+                }
+            }
+            if (report.isEmpty() || from == null) {
+                return;
+            }
+            boolean full = requirements != null
+                    && requirements.getDsnReturn() == DsnReturn.FULL;
+            byte[] notification = DeliveryStatusNotification.build(localHostname,
+                    from.getEnvelopeAddress(), recipientAddresses(report),
+                    statuses(report), diagnostics(report), full, messageData);
+            new DeliveryContext(null, null, Collections.singletonList(from),
+                    Collections.<EmailAddress>emptySet(), notification, null).deliverNext();
+        }
+
         private class MXQueryCallback implements DnsQueryCallback {
 
             private final String domain;
@@ -567,30 +752,39 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
             @Override
             public void onResponse(DnsMessage response) {
-                List<DnsResourceRecord> answers = response.getAnswers();
+                int rcode = response.getRcode();
+                if (rcode == DnsMessage.RCODE_NXDOMAIN) {
+                    failDomain(true, "5.1.2", "No such domain");
+                    return;
+                }
+                if (rcode != DnsMessage.RCODE_NOERROR) {
+                    failDomain(false, "4.4.3", "MX lookup failed");
+                    return;
+                }
                 List<MXRecord> mxRecords = new ArrayList<MXRecord>();
-
-                for (DnsResourceRecord rr : answers) {
+                List<DnsResourceRecord> answers = response.getAnswers();
+                for (int i = 0; i < answers.size(); i++) {
+                    DnsResourceRecord rr = answers.get(i);
                     if (rr.getType() == DnsType.MX) {
                         mxRecords.add(new MXRecord(rr.getMXPreference(), rr.getMXExchange()));
                     }
                 }
-
-                if (mxRecords.isEmpty()) {
-                    // No MX records - try A record fallback
-                    if (LOGGER.isLoggable(Level.FINE)) {
-                        LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.no_mx_records"), domain));
-                    }
-                    deliverToDomain(domain, domainRecipients);
-                } else {
-                    // Sort by preference (lower = higher priority)
+                String host = domain;
+                if (!mxRecords.isEmpty()) {
                     Collections.sort(mxRecords);
-                    String mxHost = mxRecords.get(0).exchange;
-                    if (LOGGER.isLoggable(Level.FINE)) {
-                        LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mx_host"), domain, mxHost));
+                    host = mxRecords.get(0).exchange;
+                    // RFC 7505: the domain takes no mail
+                    if (host == null || host.isEmpty() || ".".equals(host)) {
+                        failDomain(true, "5.1.10", "Domain does not accept mail");
+                        return;
                     }
-                    deliverToDomain(mxHost, domainRecipients);
+                    if (LOGGER.isLoggable(Level.FINE)) {
+                        LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mx_host"), domain, host));
+                    }
+                } else if (LOGGER.isLoggable(Level.FINE)) {
+                    LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.no_mx_records"), domain));
                 }
+                resolveHost(host, domainRecipients);
             }
 
             @Override
@@ -598,25 +792,53 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 events().warn("warn.mx_lookup_failed")
                         .attr("domain", domain)
                         .attr("error", error).emit();
-                failCount += domainRecipients.size();
-                currentDomainIndex++;
-                deliverNext();
+                failDomain(false, "4.4.3", "MX lookup failed");
             }
         }
 
-        void deliverToDomain(String host, List<EmailAddress> domainRecipients) {
+        // The addresses are looked up here so that they can be checked: the
+        // name alone says nothing about where it leads
+        private void resolveHost(final String host, final List<EmailAddress> domainRecipients) {
+            dnsResolver.resolve(host, new ResolveCallback() {
+                @Override
+                public void onResolved(List<InetAddress> addresses) {
+                    List<InetAddress> allowed = new ArrayList<InetAddress>();
+                    for (int i = 0; i < addresses.size(); i++) {
+                        if (allowPrivateAddresses || !isPrivate(addresses.get(i))) {
+                            allowed.add(addresses.get(i));
+                        }
+                    }
+                    if (allowed.isEmpty()) {
+                        events().warn("warn.blocked_address").attr("host", host).emit();
+                        failDomain(true, "5.4.4", "Mail exchanger address is not permitted");
+                        return;
+                    }
+                    connect(host, allowed, 0, domainRecipients);
+                }
+
+                @Override
+                public void onError(String error) {
+                    events().warn("warn.cannot_connect")
+                            .attr("host", host)
+                            .attr("reason", error).emit();
+                    failDomain(false, "4.4.4", "Mail exchanger cannot be found");
+                }
+            });
+        }
+
+        private void connect(String host, List<InetAddress> addresses, int index,
+                             List<EmailAddress> domainRecipients) {
+            DeliveryHandler handler =
+                    new DeliveryHandler(host, addresses, index, domainRecipients);
+            SmtpClientProtocolHandler client = new SmtpClientProtocolHandler(handler);
+            handler.client = client;
             try {
-                DeliveryHandler handler = new DeliveryHandler(domainRecipients);
-                SmtpClientProtocolHandler endpointHandler =
-                        new SmtpClientProtocolHandler(handler);
-                connectDelivery(host, endpointHandler);
+                connectDelivery(host, addresses.get(index), client);
             } catch (IOException e) {
                 events().warn("warn.cannot_connect")
                         .attr("host", host)
                         .attr("reason", e.getMessage()).emit();
-                failCount += domainRecipients.size();
-                currentDomainIndex++;
-                deliverNext();
+                handler.lost(e.getMessage());
             }
         }
 
@@ -628,22 +850,72 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 MailFromReplyHandler, RcptToReplyHandler,
                 DataReplyHandler, MessageReplyHandler {
 
+            private final String host;
+            private final List<InetAddress> addresses;
+            private final int addressIndex;
             private final List<EmailAddress> domainRecipients;
+            // those refused one by one
+            private final Set<EmailAddress> refused = new HashSet<EmailAddress>();
+            private SmtpClientProtocolHandler client;
             private int recipientIndex;
-            // recipients of this domain already counted as failed; the
-            // context-wide failCount also holds other domains' failures
-            private int domainFailed;
+            private boolean greeted;
             private boolean completed;
             private boolean tlsEstablished;
 
-            DeliveryHandler(List<EmailAddress> recipients) {
+            DeliveryHandler(String host, List<InetAddress> addresses, int addressIndex,
+                            List<EmailAddress> recipients) {
+                this.host = host;
+                this.addresses = addresses;
+                this.addressIndex = addressIndex;
                 this.domainRecipients = recipients;
-                this.recipientIndex = 0;
-                this.completed = false;
-                this.tlsEstablished = false;
             }
 
-            // ClientHandler methods
+            // The connection came to nothing: before the greeting, the next
+            // address may do better
+            void lost(String reason) {
+                if (completed) {
+                    return;
+                }
+                if (!greeted && addressIndex + 1 < addresses.size()) {
+                    completed = true;
+                    connect(host, addresses, addressIndex + 1, domainRecipients);
+                    return;
+                }
+                fail(false, "4.4.2", reason);
+            }
+
+            // Ends this domain, failing all not already refused
+            private void fail(boolean permanent, String status, String diagnostic) {
+                if (completed) {
+                    return;
+                }
+                completed = true;
+                for (int i = 0; i < domainRecipients.size(); i++) {
+                    EmailAddress recipient = domainRecipients.get(i);
+                    if (!refused.contains(recipient)) {
+                        failures.add(new Failure(recipient, permanent, status, diagnostic));
+                    }
+                }
+                nextDomain();
+            }
+
+            private void refuse(boolean permanent, ClientEnvelopeState state) {
+                EmailAddress recipient = domainRecipients.get(recipientIndex - 1);
+                events().warn(permanent ? "warn.rcpt_rejected" : "warn.rcpt_temp_failure")
+                        .attr("recipient", String.valueOf(recipient)).emit();
+                refused.add(recipient);
+                failures.add(new Failure(recipient, permanent,
+                        permanent ? "5.1.1" : "4.2.0", "Recipient refused by " + host));
+                if (recipientIndex < domainRecipients.size()) {
+                    state.rcptTo(domainRecipients.get(recipientIndex++), this);
+                } else if (state.hasAcceptedRecipients()) {
+                    ((ClientEnvelopeReady) state).data(this);
+                } else {
+                    completed = true;
+                    state.quit();
+                    nextDomain();
+                }
+            }
 
             @Override
             public void onConnected(Endpoint endpoint) {
@@ -652,18 +924,22 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
             @Override
             public void onError(Exception cause) {
-                if (!completed) {
-                    completed = true;
-                    events().warn("warn.delivery_error").attr("reason", cause.getMessage()).emit();
-                    failCount += domainRecipients.size();
-                    currentDomainIndex++;
-                    deliverNext();
+                if (completed) {
+                    return;
+                }
+                events().warn("warn.delivery_error").attr("reason", cause.getMessage()).emit();
+                client.close();
+                if (cause.getCause() instanceof IllegalArgumentException) {
+                    // the next server would be no different for this address
+                    fail(true, "5.6.7", cause.getCause().getMessage());
+                } else {
+                    lost(cause.getMessage());
                 }
             }
 
             @Override
             public void onDisconnected() {
-                // Normal disconnect after quit
+                lost("Connection closed by " + host);
             }
 
             @Override
@@ -671,72 +947,50 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 // Security upgrade completed
             }
 
-            // ReplyHandler
-
             @Override
             public void handleServiceClosing(String message) {
                 if (!completed) {
-                    completed = true;
                     events().warn("warn.service_closing").attr("message", message).emit();
-                    failCount += domainRecipients.size();
-                    currentDomainIndex++;
-                    deliverNext();
+                    fail(false, "4.3.2", message);
                 }
             }
 
-            // RemoteGreeting
-
             @Override
             public void handleGreeting(ClientHelloState hello, String message, boolean esmtp) {
+                greeted = true;
                 hello.ehlo(localHostname, this);
             }
 
             @Override
             public void handleServiceUnavailable(String message) {
                 if (!completed) {
-                    completed = true;
                     events().warn("warn.service_unavailable").attr("message", message).emit();
-                    failCount += domainRecipients.size();
-                    currentDomainIndex++;
-                    deliverNext();
+                    fail(false, "4.3.2", message);
                 }
             }
-
-            // EhloReplyHandler
 
             @Override
             public void handleEhlo(ClientSession session, boolean starttls, long maxSize,
                                    List<String> authMethods, boolean pipelining) {
-                // Check REQUIRETLS constraint
                 if (requiresTls() && !tlsEstablished) {
                     if (starttls) {
-                        // Upgrade to TLS before proceeding
                         if (LOGGER.isLoggable(Level.FINE)) {
                             LOGGER.fine(L10N.getString("relay.fine.requiretls_upgrading"));
                         }
                         session.starttls(this);
                         return;
-                    } else {
-                        // Server doesn't support STARTTLS but message requires it
-                        // Must bounce the message rather than deliver insecurely
-                        events().warn("warn.requiretls_no_starttls")
-                                .attr("recipient_count", domainRecipients.size()).emit();
-                        session.quit();
-                        if (!completed) {
-                            completed = true;
-                            failCount += domainRecipients.size();
-                            currentDomainIndex++;
-                            deliverNext();
-                        }
-                        return;
                     }
+                    // Must not be sent in the clear
+                    events().warn("warn.requiretls_no_starttls")
+                            .attr("recipient_count", domainRecipients.size()).emit();
+                    session.quit();
+                    fail(true, "5.7.10", host + " does not offer STARTTLS");
+                    return;
                 }
-                
                 // DSN parameters (RET, ENVID) are accepted but not propagated
                 // to the next hop. A full MTA would extend ClientSession.mailFrom()
                 // to forward delivery options.
-                
-                session.mailFrom(sender, this);
+                session.mailFrom(from, this);
             }
 
             @Override
@@ -745,19 +999,11 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 if (requiresTls()) {
                     events().warn("warn.requiretls_no_esmtp").emit();
                     hello.quit();
-                    if (!completed) {
-                        completed = true;
-                        failCount += domainRecipients.size();
-                        currentDomainIndex++;
-                        deliverNext();
-                    }
+                    fail(true, "5.7.10", host + " does not offer STARTTLS");
                     return;
                 }
-                // Fall back to HELO
                 hello.helo(localHostname, this);
             }
-
-            // StarttlsReplyHandler
 
             @Override
             public void handleTlsEstablished(ClientPostTls postTls) {
@@ -771,98 +1017,47 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
             @Override
             public void handleTlsUnavailable(ClientSession session) {
-                // TLS failed but was required
                 if (requiresTls()) {
                     events().warn("warn.requiretls_handshake_failed").emit();
                     session.quit();
-                    if (!completed) {
-                        completed = true;
-                        failCount += domainRecipients.size();
-                        currentDomainIndex++;
-                        deliverNext();
-                    }
+                    fail(false, "4.7.0", "TLS could not be negotiated with " + host);
                     return;
                 }
-                // TLS not required, continue without it
-                session.mailFrom(sender, DeliveryHandler.this);
+                session.mailFrom(from, DeliveryHandler.this);
             }
-
-            // HeloReplyHandler
 
             @Override
             public void handleHelo(ClientSession session) {
-                session.mailFrom(sender, this);
+                session.mailFrom(from, this);
             }
-
-            // handleTemporaryFailure for EHLO/HELO is in EhloReplyHandler section
-            // handlePermanentFailure is shared with other interfaces
-
-            // MailFromReplyHandler
 
             @Override
             public void handleMailFromOk(ClientEnvelope envelope) {
-                // Add first recipient
                 envelope.rcptTo(domainRecipients.get(recipientIndex++), this);
             }
-
-            // Note: handleTemporaryFailure(ClientSession) and handlePermanentFailure(String)
-            // are shared between MailFromReplyHandler and MessageReplyHandler
-            // and are defined in the MessageReplyHandler section below
-
-            // RcptToReplyHandler
 
             @Override
             public void handleRcptToOk(ClientEnvelopeReady envelope) {
                 if (recipientIndex < domainRecipients.size()) {
-                    // More recipients to add
                     envelope.rcptTo(domainRecipients.get(recipientIndex++), this);
                 } else {
-                    // All recipients added, send DATA
                     envelope.data(this);
                 }
             }
 
             @Override
             public void handleTemporaryFailure(ClientEnvelopeState state) {
-                events().warn("warn.rcpt_temp_failure")
-                        .attr("recipient", String.valueOf(domainRecipients.get(recipientIndex - 1))).emit();
-                failCount++;
-                domainFailed++;
-                if (recipientIndex < domainRecipients.size()) {
-                    state.rcptTo(domainRecipients.get(recipientIndex++), this);
-                } else if (state.hasAcceptedRecipients()) {
-                    ((ClientEnvelopeReady) state).data(this);
-                } else {
-                    state.quit();
-                    currentDomainIndex++;
-                    deliverNext();
-                }
+                refuse(false, state);
             }
 
             @Override
             public void handleRecipientRejected(ClientEnvelopeState state) {
-                events().warn("warn.rcpt_rejected")
-                        .attr("recipient", String.valueOf(domainRecipients.get(recipientIndex - 1))).emit();
-                failCount++;
-                domainFailed++;
-                if (recipientIndex < domainRecipients.size()) {
-                    state.rcptTo(domainRecipients.get(recipientIndex++), this);
-                } else if (state.hasAcceptedRecipients()) {
-                    ((ClientEnvelopeReady) state).data(this);
-                } else {
-                    state.quit();
-                    currentDomainIndex++;
-                    deliverNext();
-                }
+                refuse(true, state);
             }
-
-            // DataReplyHandler
 
             @Override
             public void handleReadyForData(ClientMessageData data) {
-                // Write message content
-                ByteBuffer content = ByteBuffer.wrap(messageData);
-                data.writeContent(content);
+                data.writeContent(ByteBuffer.wrap(messageData));
                 data.endMessage(this);
             }
 
@@ -870,52 +1065,65 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
             public void handleTemporaryFailure(ClientEnvelopeReady envelope) {
                 events().warn("warn.data_temp_failure").emit();
                 envelope.quit();
-                failCount += domainRecipients.size() - domainFailed;
-                domainFailed = domainRecipients.size();
-                currentDomainIndex++;
-                deliverNext();
+                fail(false, "4.0.0", "Refused for now by " + host);
             }
 
             @Override
             public void handlePermanentFailure(String message) {
                 events().warn("warn.data_permanent_failure").attr("message", message).emit();
-                failCount += domainRecipients.size() - domainFailed;
-                domainFailed = domainRecipients.size();
-                currentDomainIndex++;
-                deliverNext();
+                fail(true, "5.0.0", message);
             }
-
-            // MessageReplyHandler
 
             @Override
             public void handleMessageAccepted(String queueId, ClientSession session) {
+                if (completed) {
+                    return;
+                }
+                completed = true;
                 events().info("info.message_accepted").attr("queue_id", queueId).emit();
-                successCount += domainRecipients.size() - domainFailed;
+                successCount += domainRecipients.size() - refused.size();
                 session.quit();
-                currentDomainIndex++;
-                deliverNext();
+                nextDomain();
             }
 
             @Override
             public void handleTemporaryFailure(ClientSession session) {
                 events().warn("warn.message_temp_failure").emit();
                 session.quit();
-                failCount += domainRecipients.size() - domainFailed;
-                domainFailed = domainRecipients.size();
-                currentDomainIndex++;
-                deliverNext();
+                fail(false, "4.0.0", "Refused for now by " + host);
             }
 
             @Override
             public void handlePermanentFailure(String message, ClientSession session) {
                 events().warn("warn.message_permanent_failure").attr("message", message).emit();
                 session.quit();
-                failCount += domainRecipients.size() - domainFailed;
-                domainFailed = domainRecipients.size();
-                currentDomainIndex++;
-                deliverNext();
+                fail(true, "5.0.0", message);
             }
         }
+    }
+
+    private static List<String> statuses(List<Failure> failures) {
+        List<String> statuses = new ArrayList<String>();
+        for (int i = 0; i < failures.size(); i++) {
+            statuses.add(failures.get(i).status);
+        }
+        return statuses;
+    }
+
+    private static List<String> diagnostics(List<Failure> failures) {
+        List<String> diagnostics = new ArrayList<String>();
+        for (int i = 0; i < failures.size(); i++) {
+            diagnostics.add(failures.get(i).diagnostic);
+        }
+        return diagnostics;
+    }
+
+    private static List<String> recipientAddresses(List<Failure> failures) {
+        List<String> addresses = new ArrayList<String>();
+        for (int i = 0; i < failures.size(); i++) {
+            addresses.add(failures.get(i).recipient.getEnvelopeAddress());
+        }
+        return addresses;
     }
 
     /**

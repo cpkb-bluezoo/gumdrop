@@ -148,7 +148,8 @@ public class SmtpServerEdgeBranchesTest {
         AnswerResolver resolver = new AnswerResolver();
         SimpleRelayHandler relay = new SimpleRelayHandler(resolver, "relay.example.com") {
             @Override
-            void connectDelivery(String host, SmtpClientProtocolHandler ph) {
+            void connectDelivery(String host, java.net.InetAddress address,
+                    SmtpClientProtocolHandler ph) {
                 ph.connected(wire);
                 clients.add(ph);
             }
@@ -287,6 +288,17 @@ public class SmtpServerEdgeBranchesTest {
 
     /** Resolver answering every MX query with an empty answer list. */
     private static final class AnswerResolver extends DnsResolver {
+        @Override
+        public void resolve(String hostname,
+                org.bluezoo.gumdrop.dns.client.ResolveCallback callback) {
+            try {
+                callback.onResolved(java.util.Collections.singletonList(
+                        java.net.InetAddress.getByName("192.0.2.25")));
+            } catch (java.net.UnknownHostException e) {
+                callback.onError(e.getMessage());
+            }
+        }
+
         @Override
         public void queryMX(String name, DnsQueryCallback callback) {
             DnsMessage msg = new DnsMessage(1, 0x8180,

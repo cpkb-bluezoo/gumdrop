@@ -244,7 +244,9 @@ any recipient with no authentication, so use it only for development, testing
 and closed internal networks. Configure it with <code>hostname</code>,
 <code>server(address)</code> or <code>servers(...)</code> (to bypass MX
 lookup), <code>deliveryPort</code>, <code>dnsResolver</code> and
-<code>timeoutMs</code></li>
+<code>timeoutMs</code>. It does not connect to loopback, link-local or private
+addresses unless <code>allowPrivateAddresses(true)</code> is set, and sends the sender a delivery
+status notification for recipients it could not reach when others were delivered to</li>
 <li><code>localDelivery()</code> - a <code>LocalDeliverySessionProvider</code>
 that accepts mail for one <code>localDomain</code> and delivers it into
 mailboxes through a <code>MailboxFactory</code>. It needs a <code>Realm</code> (its

@@ -148,6 +148,7 @@ public final class SmtpClientProtocolHandler
     // The most reply text accepted from a server for one command
     private static final int MAX_REPLY_LENGTH = 65536;
     private int replyLength;
+    private long idleTimeoutMs;
     private boolean startTlsPending;
     private boolean inputRefused;
 
@@ -195,6 +196,17 @@ public final class SmtpClientProtocolHandler
     }
 
     /**
+     * Sets how long the server may be silent before the connection is closed,
+     * which is then reported to the handler as a disconnection. Takes effect
+     * when the connection is made; none by default.
+     *
+     * @param timeoutMs the timeout in milliseconds, or 0 for none
+     */
+    public void setIdleTimeoutMs(long timeoutMs) {
+        this.idleTimeoutMs = timeoutMs;
+    }
+
+    /**
      * Sets whether this connection started in secure mode.
      *
      * @param secure true for implicit TLS (e.g., SMTPS port 465)
@@ -210,6 +222,9 @@ public final class SmtpClientProtocolHandler
     public void connected(Endpoint ep) {
         this.endpoint = ep;
         state = SmtpState.CONNECTING;
+        if (idleTimeoutMs > 0) {
+            ep.setIdleTimeout(idleTimeoutMs, null);
+        }
 
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("client.fine.connected_endpoint"), ep.getRemoteAddress()));

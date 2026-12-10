@@ -30,6 +30,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **SMTP users who log in with a bare name need `senderDomains`.** Without it
   `alice` can no longer send as `alice@anything`, only as an address the realm's
   `authorizeAs` allows.
+- **The relay does not connect to private addresses.** Mail exchangers at
+  loopback, link-local and private addresses are refused, since the sender of a
+  message chooses them. A relay within a closed network needs
+  `SimpleRelaySessionProvider.allowPrivateAddresses(true)`.
 - **`LocalDeliveryHandler` requires a `Realm`.** Its constructors take one,
   `LocalDeliverySessionProvider` uses its own or the listener's, and mail for a
   name that `Realm.userExists` rejects is refused with 550. A custom realm that
@@ -138,6 +142,17 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP relay (`SimpleRelayHandler`):
+  - Mail that reached some recipients was answered with 250 and the failures
+    were only logged. A delivery status notification is now sent to the
+    sender for them. A refusal that is permanent for every recipient is now
+    554 rather than 451.
+  - The client was left waiting for ever if a downstream server disconnected
+    or fell silent, and a client disconnecting during delivery changed the
+    envelope sender to `<>`.
+  - No `Received` header was added, so a mail loop went on indefinitely.
+  - Null MX and nonexistent domains are now permanent failures, a failed MX
+    lookup a temporary one, and other addresses of a mail exchanger are tried.
 - DKIM, ARC and DANE:
   - A reused `DkimValidator`, as in `AuthPipeline`, verified every message
     against the first one's signature.
