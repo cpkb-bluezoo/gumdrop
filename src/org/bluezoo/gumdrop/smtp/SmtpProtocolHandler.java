@@ -1465,6 +1465,11 @@ public final class SmtpProtocolHandler
             state = SmtpState.INITIAL;
             heloName = null;
             extendedSMTP = false;
+            // RFC 3207 section 4.2: what the client said before the
+            // handshake, including who it authenticated as, is forgotten
+            authenticated = false;
+            authenticatedUser = null;
+            authMechanism = null;
             starttlsUsed = true;
             addSessionAttribute("smtp.starttls", true);
             addSessionEvent("STARTTLS");
@@ -1495,6 +1500,13 @@ public final class SmtpProtocolHandler
         }
         if (authenticated) {
             reply(503, "5.0.0 Already authenticated");
+            return;
+        }
+        if (state == SmtpState.MAIL || state == SmtpState.RCPT
+                || state == SmtpState.DATA || state == SmtpState.BDAT) {
+            // RFC 4954 section 4: not during a mail transaction, as who the
+            // mail is from would change part way through it
+            reply(503, "5.5.1 AUTH not permitted during a mail transaction");
             return;
         }
         if (server.isAuthLockedOut(endpoint.getRemoteAddress())) {
@@ -1528,6 +1540,13 @@ public final class SmtpProtocolHandler
             }
         } else {
             mechanism = trimmedArgs.toUpperCase(Locale.ENGLISH);
+        }
+        SaslMechanism requested = SaslMechanism.fromName(mechanism);
+        if (requested != null && requested.requiresTLS() && !endpoint.isSecure()) {
+            // a mechanism that sends the secret itself waits for TLS, as
+            // EHLO says (RFC 4954 section 4: 538)
+            reply(538, "5.7.11 Encryption required for requested authentication mechanism");
+            return;
         }
         if ("PLAIN".equals(mechanism)) {
             handleAuthPlain(initialResponse);

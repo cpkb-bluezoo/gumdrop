@@ -131,6 +131,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP accepted `AUTH PLAIN`, `AUTH LOGIN` and `AUTH OAUTHBEARER` in clear text
+  on a listener that offers STARTTLS: the check refused them only where
+  STARTTLS was not configured at all, and EHLO's hiding of these mechanisms
+  until TLS was not enforced. They are now refused with 538 until the
+  connection is encrypted. `AUTH` is also refused with 503 during a mail
+  transaction, and authentication does not survive STARTTLS.
 - A client that sent a command a byte at a time was never timed out, as every
   byte moved the idle timeout on. On every TCP protocol, input that the server
   has not been able to use yet (a command line, a frame) must now be completed

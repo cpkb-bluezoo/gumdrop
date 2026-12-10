@@ -770,6 +770,8 @@ public class SmtpHandlerEdgeCasesTest {
         handler = new SmtpProtocolHandler(tls, null);
         handler.connected(endpoint);
         expect("EHLO c.example.com", "250");
+        // the connection is encrypted by the time the client authenticates
+        endpoint.secure = true;
         expect("AUTH PLAIN " + b64("\0u\0p"), "235");
         List<String> events = new ArrayList<String>();
         List<String> attrs = new ArrayList<String>();
