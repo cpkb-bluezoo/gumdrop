@@ -1198,8 +1198,9 @@ Give the client a host name and it resolves it through Gumdrop's asynchronous
 to supply your own resolver, for example one using DNS over TLS. See
 <a href="dns.html#resolver-default">DNS: hostname resolution in every Gumdrop client</a>.
 Setting <code>blockPrivateAddresses(true)</code> refuses names that resolve to
-private addresses, which protects a server that fetches URLs on behalf of users
-from being pointed at internal services.
+private, loopback, link-local or otherwise reserved addresses, which protects a
+server that fetches URLs on behalf of users from being pointed at internal
+services.
 </p>
 
 <h4>Connection pooling</h4>

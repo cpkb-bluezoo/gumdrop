@@ -26,6 +26,8 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.text.MessageFormat;
+import java.util.ArrayList;
+import org.bluezoo.gumdrop.util.PrivateAddresses;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -91,6 +93,7 @@ public class ClientEndpoint {
     private SelectorLoop selectorLoop;
     private Gumdrop gumdrop;
     private DnsResolver dnsResolver;
+    private boolean blockPrivateAddresses;
     /** Remaining addresses to try if the current attempt fails to connect (RFC 8305). */
     private ConnectCandidates candidates;
     /**
@@ -337,6 +340,18 @@ public class ClientEndpoint {
     }
 
     /**
+     * Refuses to connect to an address that is not on the public internet
+     * (see {@link PrivateAddresses}), whether it was given or a host name
+     * resolved to it. Use this when someone else chooses the destination.
+     * Off by default.
+     *
+     * @param block whether to refuse such addresses
+     */
+    public void setBlockPrivateAddresses(boolean block) {
+        this.blockPrivateAddresses = block;
+    }
+
+    /**
      * Returns the configured DNS resolver, or {@code null} if the default
      * will be chosen at connect time.
      */
@@ -424,7 +439,17 @@ public class ClientEndpoint {
                         events.info("info.client_endpoint_resolved")
                                 .attr("address", String.valueOf(addresses.get(0))).emit();
                     }
-                    candidates = new ConnectCandidates(addresses);
+                    List<InetAddress> allowed = new ArrayList<InetAddress>();
+                    for (int i = 0; i < addresses.size(); i++) {
+                        if (!isBlocked(addresses.get(i))) {
+                            allowed.add(addresses.get(i));
+                        }
+                    }
+                    if (allowed.isEmpty()) {
+                        wrapped.error(blocked(addresses.get(0)));
+                        return;
+                    }
+                    candidates = new ConnectCandidates(allowed);
                     connectNextCandidate(wrapped);
                 }
 
@@ -462,7 +487,19 @@ public class ClientEndpoint {
         deregister();
     }
 
+    private boolean isBlocked(InetAddress address) {
+        return blockPrivateAddresses && PrivateAddresses.isPrivate(address);
+    }
+
+    private static IOException blocked(InetAddress address) {
+        return new IOException("SSRF protection: connection to "
+                + address.getHostAddress() + " is not permitted");
+    }
+
     private void doConnect(ProtocolHandler handler) throws IOException {
+        if (path == null && isBlocked(host)) {
+            throw blocked(host);
+        }
         if (path != null) {
             // UNIX domain socket -- QUIC has no filesystem-socket
             // equivalent, so only TcpTransportFactory applies here.

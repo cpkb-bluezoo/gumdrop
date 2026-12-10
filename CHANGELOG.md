@@ -142,6 +142,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `HttpClient.blockPrivateAddresses(true)` did not check a host name connected
+  to over TCP, only an `InetAddress` or an HTTP/3 target, so a name or address
+  string leading to an internal service was connected to. The check now also
+  covers the shared, "this network", protocol assignment and benchmarking
+  ranges, and private IPv4 addresses carried by NAT64 and 6to4.
 - The `quit()` method of the SMTP `HelloHandler`, `MailFromHandler` and
   `RecipientHandler` was never called. The one for the stage the session has
   reached is now told of `QUIT`.

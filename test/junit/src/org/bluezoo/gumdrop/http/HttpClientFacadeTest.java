@@ -280,7 +280,11 @@ public class HttpClientFacadeTest {
     @Test
     public void privateAddressesAreBlocked() throws Exception {
         String[] blocked = {"127.0.0.1", "169.254.169.254", "10.1.2.3", "192.168.1.1", "0.0.0.0",
-            "224.0.0.1", "::1", "fe80::1", "fd00:ec2::254", "fc00::1"};
+            "224.0.0.1", "::1", "fe80::1", "fd00:ec2::254", "fc00::1",
+            // shared, "this network", protocol and benchmarking ranges, and
+            // private IPv4 addresses carried in IPv6
+            "100.100.100.200", "0.1.2.3", "192.0.0.192", "198.18.0.1", "255.255.255.255",
+            "64:ff9b::a9fe:a9fe", "2002:0a00:0001::1"};
         for (int i = 0; i < blocked.length; i++) {
             Events tcp = connectBlocked(blocked[i], false);
             assertTrue(blocked[i], tcp.error != null && tcp.error.getMessage().contains("SSRF"));

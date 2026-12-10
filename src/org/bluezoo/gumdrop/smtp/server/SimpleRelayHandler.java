@@ -23,6 +23,7 @@ package org.bluezoo.gumdrop.smtp.server;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import org.bluezoo.gumdrop.util.PrivateAddresses;
 import org.bluezoo.gumdrop.smtp.DsnReturn;
 import org.bluezoo.gumdrop.smtp.DsnRecipientParameters;
 import org.bluezoo.gumdrop.dns.client.ResolveCallback;
@@ -445,22 +446,6 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         return both;
     }
 
-    private static boolean isPrivate(InetAddress address) {
-        if (address.isLoopbackAddress() || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress() || address.isAnyLocalAddress()
-                || address.isMulticastAddress()) {
-            return true;
-        }
-        byte[] raw = address.getAddress();
-        if (raw.length == 16) {
-            // unique local addresses (RFC 4193)
-            return (raw[0] & 0xfe) == 0xfc;
-        }
-        // "this network", shared address space (RFC 6598) and broadcast
-        int first = raw[0] & 0xff;
-        return first == 0 || first >= 240 || (first == 100 && (raw[1] & 0xc0) == 64);
-    }
-
     @Override
     public void messageAborted() {
         events().warn("warn.message_aborted").emit();
@@ -808,7 +793,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 public void onResolved(List<InetAddress> addresses) {
                     List<InetAddress> allowed = new ArrayList<InetAddress>();
                     for (int i = 0; i < addresses.size(); i++) {
-                        if (allowPrivateAddresses || !isPrivate(addresses.get(i))) {
+                        if (allowPrivateAddresses || !PrivateAddresses.isPrivate(addresses.get(i))) {
                             allowed.add(addresses.get(i));
                         }
                     }

@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http;
 
+import org.bluezoo.gumdrop.util.PrivateAddresses;
 import org.bluezoo.gumdrop.tls.KeystoreFormat;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -332,22 +333,7 @@ public class HttpClient implements AltSvcListener {
     }
 
     private void checkNotPrivate(InetAddress addr) throws IOException {
-        if (!blockPrivateAddresses) {
-            return;
-        }
-        if (addr.isLoopbackAddress() || addr.isLinkLocalAddress()
-                || addr.isSiteLocalAddress() || addr.isAnyLocalAddress()
-                || addr.isMulticastAddress()) {
-            throw new IOException("SSRF protection: connection to "
-                    + addr.getHostAddress() + " is not permitted");
-        }
-        // The IPv4 cloud metadata address (169.254.169.254) is link-local and
-        // so already rejected above. IPv6 unique local addresses (fc00::/7,
-        // RFC 4193) are not covered by isSiteLocalAddress() but are the
-        // private IPv6 range, and include the AWS IPv6 metadata endpoint
-        // (fd00:ec2::254), so block them explicitly.
-        byte[] raw = addr.getAddress();
-        if (raw.length == 16 && (raw[0] & 0xfe) == 0xfc) {
+        if (blockPrivateAddresses && PrivateAddresses.isPrivate(addr)) {
             throw new IOException("SSRF protection: connection to "
                     + addr.getHostAddress() + " is not permitted");
         }
@@ -855,6 +841,10 @@ public class HttpClient implements AltSvcListener {
             }
         }
         applyDnsResolver(clientEndpoint);
+        if (socketPath == null) {
+            // a name is only checked once the endpoint has resolved it
+            clientEndpoint.setBlockPrivateAddresses(blockPrivateAddresses);
+        }
         clientEndpoint.connect(gumdrop, ph);
     }
 
