@@ -29,6 +29,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -514,6 +515,7 @@ public class SmtpHandlerEdgeCasesTest {
     @Test
     public void testAuthenticatedLocalPartMaySendFromItsDomain() {
         listener.realm(new EdgeRealm());
+        listener.senderDomains(Collections.singletonList("example.org"));
         endpoint.secure = true;
         handler.connected(endpoint);
         expect("EHLO c.example.com", "250");
@@ -536,6 +538,7 @@ public class SmtpHandlerEdgeCasesTest {
     @Test
     public void testAuthRequiredAcceptsAuthenticatedSender() {
         listener.realm(new EdgeRealm());
+        listener.senderDomains(Collections.singletonList("example.org"));
         listener.authRequired(true);
         endpoint.secure = true;
         handler.connected(endpoint);

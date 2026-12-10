@@ -108,6 +108,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
     private int maxRecipients = 100;
     private int maxTransactionsPerSession = 0;
     private boolean authRequired = false;
+    private List<String> senderDomains;
 
     // ── Listener management ──
 
@@ -174,6 +175,18 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
 
     public boolean isAuthRequired() {
         return authRequired;
+    }
+
+    /**
+     * Sets the sender domains of this server's listeners.
+     *
+     * @param domains the domains
+     * @return this
+     * @see SmtpListener#senderDomains
+     */
+    public SmtpServer senderDomains(List<String> domains) {
+        this.senderDomains = domains;
+        return this;
     }
 
     public SmtpServer authRequired(boolean authRequired) {
@@ -292,6 +305,9 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         ep.maxRecipients(maxRecipients);
         ep.maxTransactionsPerSession(maxTransactionsPerSession);
         ep.authRequired(authRequired);
+        if (senderDomains != null) {
+            ep.senderDomains(senderDomains);
+        }
     }
 
     private void startListener(Gumdrop gumdrop, Listener listener) {
@@ -340,6 +356,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         private int maxRecipients = 100;
         private int maxTransactionsPerSession = 0;
         private boolean authRequired = false;
+        private List<String> senderDomains;
 
         private Composer() {
         }
@@ -398,6 +415,16 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         }
 
         /**
+         * @param domains the domains at which a user's name is its address
+         * @return this
+         * @see SmtpListener#senderDomains
+         */
+        public Composer senderDomains(List<String> domains) {
+            this.senderDomains = domains;
+            return this;
+        }
+
+        /**
          * Creates the composed server. At least one listener and a session
          * provider are required.
          */
@@ -426,6 +453,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
             server.maxRecipients(maxRecipients);
             server.maxTransactionsPerSession(maxTransactionsPerSession);
             server.authRequired(authRequired);
+            server.senderDomains(senderDomains);
             for (int i = 0; i < listeners.size(); i++) {
                 server.addListener(listeners.get(i));
             }

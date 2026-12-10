@@ -27,6 +27,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   (`loginTimeoutMs`) and 30 minutes after; 1.5 times the keep-alive for MQTT.
   Raise the timeout of a listener whose clients are quiet for longer, or set
   `idleTimeoutMs` to 0 to turn it off.
+- **SMTP users who log in with a bare name need `senderDomains`.** Without it
+  `alice` can no longer send as `alice@anything`, only as an address the realm's
+  `authorizeAs` allows.
 - **The cleartext upgrade to HTTP/2 is off by default.** Set `h2cUpgrade(true)`
   on a listener to accept `Upgrade: h2c`. HTTP/2 with prior knowledge and over
   TLS is unaffected. Gumdrop's client still offers the upgrade, so against a
@@ -131,6 +134,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An authenticated SMTP user could send as its own name at any domain:
+  `alice` could use `MAIL FROM:<alice@somewhere-else.example>`. Only the part
+  before the `@` was compared. Name the domains at which user names are
+  addresses with the new `senderDomains` option, or override
+  `Realm.authorizeAs` for aliases and delegation. See Breaking changes.
 - SMTP accepted `AUTH PLAIN`, `AUTH LOGIN` and `AUTH OAUTHBEARER` in clear text
   on a listener that offers STARTTLS: the check refused them only where
   STARTTLS was not configured at all, and EHLO's hiding of these mechanisms

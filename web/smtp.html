@@ -1320,6 +1320,11 @@ factory; required here or on a sole listener</li>
 <li><code>maxRecipients(int)</code> - maximum recipients per transaction (default: 100)</li>
 <li><code>maxTransactionsPerSession(int)</code> - maximum MAIL FROM commands per session (default: 0, unlimited)</li>
 <li><code>authRequired(boolean)</code> - require authentication (for a submission port)</li>
+<li><code>senderDomains(List)</code> - the domains at which a user name is the user's own address:
+with <code>example.org</code>, the user <code>alice</code> may send as <code>alice@example.org</code>.
+Otherwise an authenticated user may send only as its own name, as an address the realm's
+<code>authorizeAs</code> allows (aliases, delegation), or as anyone if it has the
+<code>admin</code> or <code>postmaster</code> role</li>
 </ul>
 
 <h4>SmtpListener settings</h4>

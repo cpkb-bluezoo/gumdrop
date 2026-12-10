@@ -2858,19 +2858,40 @@ public final class SmtpProtocolHandler
             callback.completed(Boolean.TRUE);
             return;
         }
-        int atIndex = fromAddress.indexOf('@');
-        if (atIndex > 0) {
-            String localPart = fromAddress.substring(0, atIndex);
-            if (authenticatedUser.equalsIgnoreCase(localPart)) {
-                callback.completed(Boolean.TRUE);
-                return;
-            }
+        // the user's name at one of the listener's own domains; at any other
+        // domain it is someone else's address
+        int atIndex = fromAddress.lastIndexOf('@');
+        if (atIndex > 0
+                && authenticatedUser.equalsIgnoreCase(fromAddress.substring(0, atIndex))
+                && server.isSenderDomain(fromAddress.substring(atIndex + 1))) {
+            callback.completed(Boolean.TRUE);
+            return;
         }
         final Realm r = getRealm();
         if (r == null) {
             callback.completed(Boolean.FALSE);
             return;
         }
+        // aliases and delegation are the realm's to say
+        r.authorizeAs(authenticatedUser, fromAddress, new RealmCallback<Boolean>() {
+            @Override
+            public void completed(Boolean allowed) {
+                if (allowed != null && allowed.booleanValue()) {
+                    callback.completed(Boolean.TRUE);
+                    return;
+                }
+                maySendAsAnyone(r, authenticatedUser, callback);
+            }
+
+            @Override
+            public void failed(Throwable cause) {
+                callback.failed(cause);
+            }
+        });
+    }
+
+    private void maySendAsAnyone(final Realm r, final String authenticatedUser,
+            final RealmCallback<Boolean> callback) {
         r.isUserInRole(authenticatedUser, "admin", new RealmCallback<Boolean>() {
             @Override
             public void completed(Boolean admin) {

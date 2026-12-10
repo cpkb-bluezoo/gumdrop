@@ -22,10 +22,11 @@
 package org.bluezoo.gumdrop.smtp;
 
 import org.bluezoo.gumdrop.util.CidrNetwork;
-import java.util.List;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import org.bluezoo.gumdrop.ProtocolHandler;
@@ -91,6 +92,7 @@ public class SmtpListener extends TcpListener {
 
     // Connection filtering and policy settings
     protected boolean authRequired = false; // Force authentication (MSA mode)
+    private List<String> senderDomains;
 
     // RFC 4752 — GSSAPI/Kerberos authentication
     protected GssapiServer gssapiServer;
@@ -394,6 +396,37 @@ public class SmtpListener extends TcpListener {
      */
     public boolean isAuthRequired() {
         return authRequired;
+    }
+
+    /**
+     * Sets the domains at which an authenticated user's name is its own mail
+     * address. With {@code example.org} here, the user {@code alice} may send
+     * {@code MAIL FROM:<alice@example.org>}. Without it, only a user name that
+     * is itself the whole address matches. Other addresses (aliases, shared
+     * mailboxes, delegation) are for the realm's
+     * {@link org.bluezoo.gumdrop.auth.Realm#authorizeAs authorizeAs} to allow;
+     * users in the {@code admin} or {@code postmaster} role may send as anyone.
+     *
+     * @param domains the domains, compared without regard to case; null or
+     *        empty for none
+     * @return this
+     */
+    public SmtpListener senderDomains(List<String> domains) {
+        this.senderDomains = domains == null || domains.isEmpty()
+                ? null : new ArrayList<String>(domains);
+        return this;
+    }
+
+    /** Whether a user's name at this domain is the user's own address. */
+    boolean isSenderDomain(String domain) {
+        if (senderDomains != null) {
+            for (int i = 0; i < senderDomains.size(); i++) {
+                if (senderDomains.get(i).equalsIgnoreCase(domain)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
