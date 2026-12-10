@@ -573,10 +573,16 @@ public class ClientEndpoint {
         }
     }
 
+    // Called from the connection's loop and, through close(), from any
+    // thread: only one of them gets the runtime to deregister from
     private void deregister() {
-        if (gumdrop != null) {
-            gumdrop.removeClient(this);
+        Gumdrop registered;
+        synchronized (this) {
+            registered = gumdrop;
             gumdrop = null;
+        }
+        if (registered != null) {
+            registered.removeClient(this);
         }
     }
 

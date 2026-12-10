@@ -142,6 +142,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `ClientEndpoint.close()` could throw `NullPointerException` when the
+  connection ended on its loop at the same moment.
 - A valid ARC chain failed when its `ARC-Message-Signature` canonicalised the
   body differently from the message's `DKIM-Signature`.
 - Only the first `DKIM-Signature` of a message was verified, so mail with a
