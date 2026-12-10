@@ -220,6 +220,25 @@ public class SmtpSessionEdgesTest {
         assertEquals("452 250", codes());
     }
 
+    @Test
+    public void theHandlerForTheCurrentStageHearsOfQuit() {
+        String[] steps = { "EHLO c.example.com", "MAIL FROM:<a@example.com>" };
+        for (int stage = 0; stage <= steps.length; stage++) {
+            setUp();
+            Session session = new Session();
+            connect(session);
+            for (int i = 0; i < stage; i++) {
+                raw(steps[i] + "\r\n");
+            }
+            if (stage == 2) {
+                session.pending.acceptSender(session);
+            }
+            raw("QUIT\r\n");
+            // before the greeting there is only the hello handler
+            assertEquals("stage " + stage, 1, session.quits);
+        }
+    }
+
     private static final class TokenRealm implements SynchronousRealm {
         int calls;
 
@@ -265,6 +284,7 @@ public class SmtpSessionEdgesTest {
     private static final class Session implements ClientConnected, HelloHandler, MailFromHandler,
             RecipientHandler {
         boolean refuseMessage;
+        int quits;
         int disconnections;
         final List<EmailAddress> senders = new ArrayList<EmailAddress>();
         MailFromState pending;
@@ -286,6 +306,7 @@ public class SmtpSessionEdgesTest {
 
         @Override
         public void quit() {
+            quits++;
         }
 
         @Override

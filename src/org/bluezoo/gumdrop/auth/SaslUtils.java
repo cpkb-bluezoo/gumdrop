@@ -256,6 +256,12 @@ public final class SaslUtils {
      * is asked for, and the iteration count is that of {@link BasicRealm}.
      * No proof can match them.
      *
+     * <p>This does not hide everything. A realm that derives credentials the
+     * first time a name is asked for, as {@link BasicRealm} does, answers a
+     * real name more slowly then, and one using another iteration count shows
+     * which names are its own. Configure an authentication lockout
+     * ({@code maxAuthFailures} on the listener) to limit probing.
+     *
      * @param username the name the client gave
      * @return credentials to challenge with
      */

@@ -2405,10 +2405,25 @@ public final class SmtpProtocolHandler
     /** RFC 5321 §4.1.1.10 — QUIT command; reply 221 and close. */
     private void quit(String args) {
         endSessionSpan("QUIT");
+        notifyQuit();
         this.state = SmtpState.QUIT;
         closing = true;
         reply(221, "2.0.0 Goodbye");
         closeEndpoint();
+    }
+
+    // Tells the handler for the stage the session has reached, and only that
+    // one, as the stages may well be the same object
+    private void notifyQuit() {
+        if (recipientHandler != null
+                && (state == SmtpState.MAIL || state == SmtpState.RCPT)) {
+            recipientHandler.quit();
+        } else if (mailFromHandler != null && state != SmtpState.INITIAL
+                && state != SmtpState.REJECTED) {
+            mailFromHandler.quit();
+        } else if (helloHandler != null) {
+            helloHandler.quit();
+        }
     }
 
     /** RFC 5321 §4.1.1.9 — NOOP command; reply 250. */

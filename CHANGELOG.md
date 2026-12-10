@@ -142,6 +142,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The `quit()` method of the SMTP `HelloHandler`, `MailFromHandler` and
+  `RecipientHandler` was never called. The one for the stage the session has
+  reached is now told of `QUIT`.
 - `ClientEndpoint.close()` could throw `NullPointerException` when the
   connection ended on its loop at the same moment.
 - A valid ARC chain failed when its `ARC-Message-Signature` canonicalised the
