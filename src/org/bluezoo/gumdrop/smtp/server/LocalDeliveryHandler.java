@@ -45,6 +45,8 @@ import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.StorageExecutor;
 import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.auth.Realm;
+import org.bluezoo.gumdrop.auth.Realm;
+import org.bluezoo.gumdrop.auth.RealmCallback;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxFactory;
@@ -75,7 +77,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  *
  * <pre><code>
  * MailboxFactory factory = new MaildirMailboxFactory("/var/mail");
- * LocalDeliveryHandler handler = new LocalDeliveryHandler(factory, "example.com");
+ * LocalDeliveryHandler handler = new LocalDeliveryHandler(factory, realm, "example.com");
  * </code></pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -96,6 +98,7 @@ public class LocalDeliveryHandler
             ResourceBundle.getBundle("org.bluezoo.gumdrop.smtp.L10N");
 
     private final MailboxFactory mailboxFactory;
+    private final Realm realm;
     private final String localDomain;
     private final String hostname;
 
@@ -114,6 +117,11 @@ public class LocalDeliveryHandler
     private List<AsyncAppendTarget> asyncTargets;
     // True while the async writers are being opened off-loop.
     private boolean targetsOpening;
+    // Moves on when a message is finished with or abandoned, so that writers
+    // that open late are known to belong to nobody.
+    private int generation;
+    // the realm as used on this connection's loop
+    private Realm loopRealm;
     // Non-null if end-of-message arrived before the writers finished opening;
     // the completion is run once onTargetsOpened() fires.
     private MessageEndState deferredEndState;
@@ -128,28 +136,38 @@ public class LocalDeliveryHandler
      * Creates a new local delivery handler.
      *
      * @param mailboxFactory the factory for creating mailbox stores
+     * @param realm the realm that says which users exist
      * @param localDomain the domain this server accepts mail for
      */
-    public LocalDeliveryHandler(MailboxFactory mailboxFactory, String localDomain) {
-        this(mailboxFactory, localDomain, "localhost");
+    public LocalDeliveryHandler(MailboxFactory mailboxFactory, Realm realm,
+                                String localDomain) {
+        this(mailboxFactory, realm, localDomain, "localhost");
     }
 
     /**
      * Creates a new local delivery handler.
      *
      * @param mailboxFactory the factory for creating mailbox stores
+     * @param realm the realm that says which users exist: mail is accepted
+     *        for a local part only if {@link Realm#userExists} says it is a
+     *        user (the default implementation of which says nobody is)
      * @param localDomain the domain this server accepts mail for
      * @param hostname the server hostname for the greeting
      */
-    public LocalDeliveryHandler(MailboxFactory mailboxFactory, String localDomain,
-                                String hostname) {
+    public LocalDeliveryHandler(MailboxFactory mailboxFactory, Realm realm,
+                                String localDomain, String hostname) {
         if (mailboxFactory == null) {
             throw new NullPointerException(L10N.getString("err.null_mailbox_factory"));
+        }
+        if (realm == null) {
+            throw new NullPointerException(L10N.getString("err.null_realm"));
         }
         if (localDomain == null || localDomain.isEmpty()) {
             throw new IllegalArgumentException(L10N.getString("err.empty_local_domain"));
         }
         this.mailboxFactory = mailboxFactory;
+        this.realm = realm;
+        this.loopRealm = realm;
         this.localDomain = localDomain.toLowerCase();
         this.hostname = hostname != null ? hostname : "localhost";
         this.recipients = new ArrayList<String>();
@@ -162,13 +180,15 @@ public class LocalDeliveryHandler
     @Override
     public void connected(ConnectedState state, Endpoint endpoint) {
         this.endpoint = endpoint;
+        SelectorLoop loop = endpoint.getSelectorLoop();
+        loopRealm = loop != null ? realm.forSelectorLoop(loop) : realm;
         state.acceptConnection(hostname + " ESMTP Service ready", this);
     }
 
     @Override
     public void disconnected() {
-        // Clean up any resources
-        resetMessageState();
+        // abort whatever was being written
+        messageAborted();
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -216,7 +236,7 @@ public class LocalDeliveryHandler
 
     @Override
     public void reset(ResetState state) {
-        resetMessageState();
+        messageAborted();
         state.acceptReset(this);
     }
 
@@ -225,7 +245,8 @@ public class LocalDeliveryHandler
     // ═══════════════════════════════════════════════════════════════════════
 
     @Override
-    public void rcptTo(RecipientState state, EmailAddress recipient, MailboxFactory factory) {
+    public void rcptTo(final RecipientState state, EmailAddress recipient,
+                       MailboxFactory factory) {
         // Check if recipient is in local domain
         String domain = recipient.getDomain();
         if (domain == null || !domain.toLowerCase().equals(localDomain)) {
@@ -234,10 +255,30 @@ public class LocalDeliveryHandler
             return;
         }
 
-        // Accept and record the local-part
-        String localPart = recipient.getLocalPart();
-        recipients.add(localPart);
-        state.acceptRecipient(this);
+        // only a user of the realm has a mailbox: the store would make one
+        // for any name it was given
+        final String localPart = recipient.getLocalPart();
+        loopRealm.userExists(localPart, new RealmCallback<Boolean>() {
+            @Override
+            public void completed(Boolean exists) {
+                if (exists == null || !exists.booleanValue()) {
+                    state.rejectRecipientNotFound(LocalDeliveryHandler.this);
+                    return;
+                }
+                if (!recipients.contains(localPart)) {
+                    recipients.add(localPart);
+                }
+                state.acceptRecipient(LocalDeliveryHandler.this);
+            }
+
+            @Override
+            public void failed(Throwable cause) {
+                events().warn("warn.user_lookup_failed")
+                        .attr("username", localPart)
+                        .thrown(cause).emit();
+                state.rejectRecipientUnavailable(LocalDeliveryHandler.this);
+            }
+        });
     }
 
     @Override
@@ -268,6 +309,7 @@ public class LocalDeliveryHandler
         state.acceptMessage(this);
 
         final List<String> recips = new ArrayList<String>(recipients);
+        final int message = ++generation;
         offload(new Callable<List<AsyncAppendTarget>>() {
             @Override
             public List<AsyncAppendTarget> call() {
@@ -276,6 +318,13 @@ public class LocalDeliveryHandler
         }, new StorageExecutor.Callback<List<AsyncAppendTarget>>() {
             @Override
             public void completed(List<AsyncAppendTarget> targets) {
+                if (message != generation) {
+                    // the message was abandoned while these were opening
+                    if (targets != null) {
+                        abortAll(targets);
+                    }
+                    return;
+                }
                 onTargetsOpened(targets);
             }
 
@@ -283,7 +332,9 @@ public class LocalDeliveryHandler
             public void failed(Throwable error) {
                 LOGGER.log(Level.FINE,
                         L10N.getString("debug.async_append_unavailable"), error);
-                onTargetsOpened(null);
+                if (message == generation) {
+                    onTargetsOpened(null);
+                }
             }
         });
     }
@@ -603,6 +654,7 @@ public class LocalDeliveryHandler
 
     @Override
     public void messageAborted() {
+        generation++;
         deferredEndState = null;
         targetsOpening = false;
         if (asyncTargets != null) {

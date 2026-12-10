@@ -1324,6 +1324,9 @@ public final class MaildirMailbox implements Mailbox {
         private final OffsetDateTime internalDate;
         private long writePosition;
         private boolean finished;
+        private int pendingWrites;
+        private Throwable writeFailure;
+        private CompletionHandler<Long, Void> finishWaiting;
 
         MaildirAsyncMessageWriter(AsynchronousFileChannel channel,
                 Path tempFile, Set<Flag> flags,
@@ -1337,20 +1340,57 @@ public final class MaildirMailbox implements Mailbox {
         @Override
         public void write(ByteBuffer src,
                 CompletionHandler<Integer, ByteBuffer> handler) {
-            long pos = writePosition;
+            // The chunk's place is taken now, not when it has been written:
+            // the caller need not wait for one write before the next.
+            long pos;
+            synchronized (this) {
+                pos = writePosition;
+                writePosition += src.remaining();
+                pendingWrites++;
+            }
+            writeFully(src, pos, 0, handler);
+        }
+
+        private void writeFully(ByteBuffer src, final long pos,
+                final int written,
+                final CompletionHandler<Integer, ByteBuffer> handler) {
             channel.write(src, pos, src,
                     new CompletionHandler<Integer, ByteBuffer>() {
                 @Override
                 public void completed(Integer result, ByteBuffer attachment) {
-                    writePosition += result;
-                    handler.completed(result, attachment);
+                    int total = written + result.intValue();
+                    if (attachment.hasRemaining()) {
+                        writeFully(attachment, pos + result.intValue(), total, handler);
+                        return;
+                    }
+                    handler.completed(Integer.valueOf(total), attachment);
+                    writeDone(null);
                 }
 
                 @Override
                 public void failed(Throwable exc, ByteBuffer attachment) {
                     handler.failed(exc, attachment);
+                    writeDone(exc);
                 }
             });
+        }
+
+        // the last write to end runs a finish that was waiting for it
+        private void writeDone(Throwable failure) {
+            CompletionHandler<Long, Void> waiting = null;
+            synchronized (this) {
+                if (failure != null && writeFailure == null) {
+                    writeFailure = failure;
+                }
+                pendingWrites--;
+                if (pendingWrites == 0) {
+                    waiting = finishWaiting;
+                    finishWaiting = null;
+                }
+            }
+            if (waiting != null) {
+                complete(waiting);
+            }
         }
 
         @Override
@@ -1366,8 +1406,24 @@ public final class MaildirMailbox implements Mailbox {
                 return;
             }
             finished = true;
+            synchronized (this) {
+                if (pendingWrites > 0) {
+                    finishWaiting = handler;
+                    return;
+                }
+            }
+            complete(handler);
+        }
+
+        private void complete(CompletionHandler<Long, Void> handler) {
             try {
                 channel.close();
+                if (writeFailure != null) {
+                    // part of the message is missing: it is not delivered
+                    Files.deleteIfExists(tempFile);
+                    handler.failed(writeFailure, null);
+                    return;
+                }
 
                 long size = Files.size(tempFile);
                 Set<Integer> keywordIndices = Collections.emptySet();
@@ -1394,6 +1450,12 @@ public final class MaildirMailbox implements Mailbox {
 
                 handler.completed(uid, null);
             } catch (IOException e) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException cleanup) {
+                    LOGGER.log(Level.WARNING,
+                            L10N.getString("warn.error_cleaning_up_temp_file"), cleanup);
+                }
                 handler.failed(e, null);
             }
         }

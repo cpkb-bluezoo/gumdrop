@@ -247,7 +247,10 @@ lookup), <code>deliveryPort</code>, <code>dnsResolver</code> and
 <code>timeoutMs</code></li>
 <li><code>localDelivery()</code> - a <code>LocalDeliverySessionProvider</code>
 that accepts mail for one <code>localDomain</code> and delivers it into
-mailboxes through a <code>MailboxFactory</code></li>
+mailboxes through a <code>MailboxFactory</code>. It needs a <code>Realm</code> (its
+own, or the listener's): mail for a name <code>userExists</code> rejects is refused with 550,
+so a custom realm must implement it, and must accept <code>postmaster</code> (RFC 5321 section
+4.5.1)</li>
 </ul>
 
 <pre>

@@ -70,7 +70,7 @@ public class SmtpServerEdgeBranchesTest {
     @Before
     public void setUp() {
         factory = new MockFactory();
-        handler = new LocalDeliveryHandler(factory, "example.com", "mx.example.com");
+        handler = new LocalDeliveryHandler(factory, new AnyUserRealm(), "example.com", "mx.example.com");
         states = new RecordingSmtpStates();
         handler.connected(states, new RecordingStubEndpoint(25));
     }
@@ -180,19 +180,19 @@ public class SmtpServerEdgeBranchesTest {
     @Test
     public void testConstructorValidation() {
         try {
-            new LocalDeliveryHandler(null, "example.com");
+            new LocalDeliveryHandler(null, new AnyUserRealm(), "example.com");
             fail("null factory");
         } catch (NullPointerException expected) {
             assertNotNull(expected.getMessage());
         }
         try {
-            new LocalDeliveryHandler(factory, null);
+            new LocalDeliveryHandler(factory, new AnyUserRealm(), null);
             fail("null domain");
         } catch (IllegalArgumentException expected) {
             assertNotNull(expected.getMessage());
         }
         try {
-            new LocalDeliveryHandler(factory, "");
+            new LocalDeliveryHandler(factory, new AnyUserRealm(), "");
             fail("empty domain");
         } catch (IllegalArgumentException expected) {
             assertNotNull(expected.getMessage());

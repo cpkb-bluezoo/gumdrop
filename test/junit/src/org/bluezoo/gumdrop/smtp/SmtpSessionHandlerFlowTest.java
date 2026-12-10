@@ -388,6 +388,24 @@ public class SmtpSessionHandlerFlowTest {
         expect("RCPT TO:<c@example.com>", "503");
     }
 
+    // -- a recipient the application takes time over --
+
+    @Test
+    public void aPipelinedRecipientWaitsForTheOneBeforeIt() {
+        toMail();
+        script.holdRecipient = true;
+        endpoint.sentData.clear();
+        raw("RCPT TO:<b@example.com>\r\nRCPT TO:<c@example.com>\r\n");
+        assertEquals("the second waits", 1, script.rcptCalls);
+        script.heldRecipient.acceptRecipient(script);
+        assertEquals(2, script.rcptCalls);
+        script.heldRecipient.acceptRecipient(script);
+        List<String> responses = endpoint.getResponses();
+        assertEquals(responses.toString(), 2, responses.size());
+        assertTrue(responses.get(0), responses.get(0).contains("b@example.com"));
+        assertTrue(responses.get(1), responses.get(1).contains("c@example.com"));
+    }
+
     // -- DATA split across reads --
 
     private void checkDataChunked(String message, String trailer, String expectedContent) {
@@ -907,6 +925,9 @@ public class SmtpSessionHandlerFlowTest {
         int authMode;
         boolean pause;
         boolean holdCompletion;
+        boolean holdRecipient;
+        RecipientState heldRecipient;
+        int rcptCalls;
         SmtpPipeline pipeline;
         MessageEndState heldEnd;
         String greeting = "test ESMTP ready";
@@ -1063,6 +1084,11 @@ public class SmtpSessionHandlerFlowTest {
                 MailboxFactory factory) {
             lastRecipient = recipient.getEnvelopeAddress();
             lastRcptDsn = state.getRecipientDsnParameters();
+            rcptCalls++;
+            if (holdRecipient) {
+                heldRecipient = state;
+                return;
+            }
             switch (rcptMode) {
                 case 1:
                     lastForward = "fwd@example.net";

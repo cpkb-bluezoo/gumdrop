@@ -99,6 +99,7 @@ public class LocalDeliveryIntegrationTest extends AbstractServerIntegrationTest 
                         .port(TEST_PORT)
                         .addresses(InetAddress.getByName("::1")))
                 .mailboxFactory(serverMailboxFactory)
+                .realm(new org.bluezoo.gumdrop.smtp.server.AnyUserRealm())
                 .sessionProvider(SmtpServerSessionProviders.localDelivery()
                         .localDomain(LOCAL_DOMAIN)
                         .hostname("localhost"))

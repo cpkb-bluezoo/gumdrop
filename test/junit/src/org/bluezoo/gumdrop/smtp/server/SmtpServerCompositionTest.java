@@ -255,6 +255,13 @@ public class SmtpServerCompositionTest {
         provider.localDomain("example.com").hostname("mx.example.com");
         assertEquals("example.com", provider.getLocalDomain());
         assertEquals("mx.example.com", provider.getHostname());
+        try {
+            provider.openSession(listener);
+            fail("no realm");
+        } catch (IllegalStateException expected) {
+            assertNotNull(expected);
+        }
+        provider.realm(new AnyUserRealm());
         assertTrue(provider.openSession(listener) instanceof LocalDeliveryHandler);
         try {
             provider.openSession(new NotSmtpListener());

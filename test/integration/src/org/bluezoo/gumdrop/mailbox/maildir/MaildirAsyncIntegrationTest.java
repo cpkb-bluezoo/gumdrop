@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.mailbox.maildir;
 
+import java.util.List;
+import java.util.ArrayList;
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.CompletionHandler;
@@ -135,6 +138,43 @@ public class MaildirAsyncIntegrationTest {
         outcome.await();
         assertNull(outcome.failure);
         return outcome.result.intValue();
+    }
+
+    /**
+     * The SMTP server writes each chunk of a message as it arrives, without
+     * waiting for the one before, and finishes as soon as the last has come.
+     */
+    @Test
+    public void chunksWrittenWithoutWaitingAreAllStoredInOrder() throws Exception {
+        AsyncMessageWriter writer = mailbox.openAsyncAppend(null, null);
+        StringBuilder expected = new StringBuilder("Subject: chunks\r\n\r\n");
+        List<Outcome<Integer, ByteBuffer>> outcomes = new ArrayList<Outcome<Integer, ByteBuffer>>();
+        for (int i = 0; i <= 200; i++) {
+            String chunk = expected.toString();
+            if (i > 0) {
+                StringBuilder line = new StringBuilder();
+                for (int j = 0; j < 1000; j++) {
+                    line.append((char) ('a' + (i % 26)));
+                }
+                chunk = line.append("\r\n").toString();
+                expected.append(chunk);
+            }
+            Outcome<Integer, ByteBuffer> outcome = new Outcome<Integer, ByteBuffer>();
+            outcomes.add(outcome);
+            writer.write(ByteBuffer.wrap(chunk.getBytes(StandardCharsets.US_ASCII)), outcome);
+        }
+        Outcome<Long, Void> finished = new Outcome<Long, Void>();
+        writer.finish(finished);
+        finished.await();
+        assertNull(finished.failure);
+        for (Outcome<Integer, ByteBuffer> outcome : outcomes) {
+            outcome.await();
+            assertNull(outcome.failure);
+        }
+        File[] stored = maildir.resolve("cur").toFile().listFiles();
+        assertEquals(1, stored.length);
+        assertEquals(expected.toString(),
+                new String(Files.readAllBytes(stored[0].toPath()), StandardCharsets.US_ASCII));
     }
 
     private int tempFileCount() throws IOException {

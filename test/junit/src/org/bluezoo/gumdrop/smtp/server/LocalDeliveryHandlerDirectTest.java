@@ -55,7 +55,7 @@ public class LocalDeliveryHandlerDirectTest {
     @Before
     public void setUp() {
         factory = new MockFactory();
-        handler = new LocalDeliveryHandler(factory, "Example.com", "mx.example.com");
+        handler = new LocalDeliveryHandler(factory, new AnyUserRealm(), "Example.com", "mx.example.com");
         states = new RecordingSmtpStates();
         handler.connected(states, new RecordingStubEndpoint(25));
     }
@@ -133,6 +133,33 @@ public class LocalDeliveryHandlerDirectTest {
         handler.disconnected();
         handler.startMessage(states);
         assertEquals("rejectMessage", lastCall());
+    }
+
+    @Test
+    public void disconnectingAbortsEveryOpenWriter() {
+        factory.async = true;
+        begin("alice", "bob");
+        handler.startMessage(states);
+        handler.disconnected();
+        assertTrue(factory.writers.get(0).aborted);
+        assertTrue(factory.writers.get(1).aborted);
+    }
+
+    @Test
+    public void anUnknownRecipientIsRefused() {
+        begin("nobody");
+        assertEquals("rejectRecipientNotFound", lastCall());
+        handler.startMessage(states);
+        assertEquals("rejectMessage", lastCall());
+    }
+
+    @Test
+    public void aRecipientNamedTwiceIsDeliveredToOnce() {
+        begin("alice", "alice");
+        handler.startMessage(states);
+        handler.messageContent(bytes("x"));
+        handler.messageComplete(states);
+        assertEquals(1, factory.deliveries.size());
     }
 
     @Test
@@ -265,7 +292,7 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void contentWithoutMailFromIsBuffered() {
-        LocalDeliveryHandler fresh = new LocalDeliveryHandler(factory, "example.com");
+        LocalDeliveryHandler fresh = new LocalDeliveryHandler(factory, new AnyUserRealm(), "example.com");
         fresh.messageContent(bytes("orphan"));
         fresh.rcptTo(states, addr("a", "example.com"), null);
         fresh.startMessage(states);

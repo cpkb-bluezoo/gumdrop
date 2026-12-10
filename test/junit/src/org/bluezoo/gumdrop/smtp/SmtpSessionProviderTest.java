@@ -57,6 +57,7 @@ public class SmtpSessionProviderTest {
         MailboxFactory factory = new StubMailboxFactory();
         SmtpListener listener = new SmtpListener();
         listener.mailboxFactory(factory);
+        listener.realm(new org.bluezoo.gumdrop.smtp.server.AnyUserRealm());
 
         LocalDeliverySessionProvider provider = SmtpServerSessionProviders
                 .localDelivery()

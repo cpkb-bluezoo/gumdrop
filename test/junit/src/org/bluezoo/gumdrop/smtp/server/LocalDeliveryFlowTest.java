@@ -64,7 +64,7 @@ public class LocalDeliveryFlowTest {
 
     private void start(MockFactory f) {
         SmtpListener listener = new SmtpListener();
-        LocalDeliveryHandler local = new LocalDeliveryHandler(f, "Example.COM", "mx.example.com");
+        LocalDeliveryHandler local = new LocalDeliveryHandler(f, new AnyUserRealm(), "Example.COM", "mx.example.com");
         handler = new SmtpProtocolHandler(listener, local);
         endpoint = new RecordingStubEndpoint(25);
         handler.connected(endpoint);
@@ -101,24 +101,24 @@ public class LocalDeliveryFlowTest {
     @Test
     public void testConstructorValidation() {
         try {
-            new LocalDeliveryHandler(null, "example.com");
+            new LocalDeliveryHandler(null, new AnyUserRealm(), "example.com");
             fail("null factory");
         } catch (NullPointerException expected) {
             assertNotNull(expected);
         }
         try {
-            new LocalDeliveryHandler(factory, "");
+            new LocalDeliveryHandler(factory, new AnyUserRealm(), "");
             fail("empty domain");
         } catch (IllegalArgumentException expected) {
             assertNotNull(expected);
         }
-        assertNotNull(new LocalDeliveryHandler(factory, "example.com", null));
+        assertNotNull(new LocalDeliveryHandler(factory, new AnyUserRealm(), "example.com", null));
     }
 
     @Test
     public void testGreetingUsesHostname() {
         handler = new SmtpProtocolHandler(new SmtpListener(),
-                new LocalDeliveryHandler(factory, "example.com", "mx.example.com"));
+                new LocalDeliveryHandler(factory, new AnyUserRealm(), "example.com", "mx.example.com"));
         endpoint = new RecordingStubEndpoint(25);
         handler.connected(endpoint);
         assertTrue(last(), last().contains("mx.example.com ESMTP"));

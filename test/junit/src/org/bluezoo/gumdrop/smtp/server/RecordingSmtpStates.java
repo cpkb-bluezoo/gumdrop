@@ -68,7 +68,7 @@ final class RecordingSmtpStates implements ConnectedState, HelloState,
     public void rejectRecipientUnavailable(RecipientHandler h) { calls.add("x"); }
     public void rejectRecipientSystemError(RecipientHandler h) { calls.add("x"); }
     public void rejectRecipientStorageFull(RecipientHandler h) { calls.add("x"); }
-    public void rejectRecipientNotFound(RecipientHandler h) { calls.add("x"); }
+    public void rejectRecipientNotFound(RecipientHandler h) { calls.add("rejectRecipientNotFound"); }
     public void rejectRecipientNotLocal(RecipientHandler h) { calls.add("x"); }
     public void rejectRecipientQuota(RecipientHandler h) { calls.add("x"); }
     public void rejectRecipientInvalid(RecipientHandler h) { calls.add("x"); }

@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.smtp.server;
 import java.util.ResourceBundle;
 
 import org.bluezoo.gumdrop.TcpListener;
+import org.bluezoo.gumdrop.auth.Realm;
 import org.bluezoo.gumdrop.mailbox.MailboxFactory;
 import org.bluezoo.gumdrop.smtp.SmtpListener;
 
@@ -38,6 +39,7 @@ import org.bluezoo.gumdrop.smtp.SmtpListener;
  * SmtpServer server = SmtpServer.compose()
  *         .listener(new SmtpListener().port(25).bindWildcard())
  *         .mailboxFactory(maildirFactory)
+ *         .realm(realm)
  *         .sessionProvider(new LocalDeliverySessionProvider()
  *                 .localDomain("example.com")
  *                 .hostname("mail.example.com"))
@@ -55,6 +57,7 @@ public final class LocalDeliverySessionProvider implements SmtpServerSessionProv
     private String localDomain;
     private String hostname = "localhost";
     private MailboxFactory mailboxFactory;
+    private Realm realm;
 
     /**
      * Sets the local domain this server accepts mail for.
@@ -91,6 +94,19 @@ public final class LocalDeliverySessionProvider implements SmtpServerSessionProv
     }
 
     /**
+     * Sets the realm that says which users have mailboxes. When omitted,
+     * {@link #openSession} reads the realm from the accepting
+     * {@link SmtpListener}.
+     *
+     * @param realm the realm
+     * @return this provider
+     */
+    public LocalDeliverySessionProvider realm(Realm realm) {
+        this.realm = realm;
+        return this;
+    }
+
+    /**
      * Returns the configured local domain, or {@code null}.
      */
     public String getLocalDomain() {
@@ -121,7 +137,12 @@ public final class LocalDeliverySessionProvider implements SmtpServerSessionProv
             throw new IllegalStateException(
                     L10N.getString("err.local_domain_not_configured"));
         }
-        return new LocalDeliveryHandler(factory, localDomain, hostname);
+        Realm users = realm != null ? realm : endpoint.getRealm();
+        if (users == null) {
+            throw new IllegalStateException(
+                    L10N.getString("err.null_realm"));
+        }
+        return new LocalDeliveryHandler(factory, users, localDomain, hostname);
     }
 
 }

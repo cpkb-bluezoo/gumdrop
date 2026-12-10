@@ -277,6 +277,9 @@ public final class SmtpProtocolHandler
     // command is not handled in a stale DATA/BDAT state. The retained bytes
     // are re-driven once the async delivery reply is sent.
     private boolean deliveryPending;
+    // a RCPT the application has not yet answered
+    private boolean recipientUndecided;
+    private boolean recipientHeld;
     private ByteBuffer retainedInput;
 
     private long bdatBytesRemaining;
@@ -333,7 +336,9 @@ public final class SmtpProtocolHandler
             handleDataContent(buf);
         } else {
             lexer.feed(buf);
-            if (buf.hasRemaining()) {
+            if (deliveryPending) {
+                retainInput(buf);
+            } else if (buf.hasRemaining()) {
                 if (state == SmtpState.BDAT) {
                     handleBdatContent(buf);
                 } else if (state == SmtpState.DATA) {
@@ -1092,6 +1097,15 @@ public final class SmtpProtocolHandler
      * before returning) the flag is cleared inside that call; otherwise
      * subsequent input is retained until the async reply arrives.
      */
+    private void recipientDecided() {
+        recipientUndecided = false;
+        if (recipientHeld) {
+            recipientHeld = false;
+            endpoint.resumeRead();
+            endDelivery();
+        }
+    }
+
     private void beginDelivery() {
         deliveryPending = true;
     }
@@ -3082,7 +3096,16 @@ public final class SmtpProtocolHandler
         this.pendingRecipientDSN = pendingDsnParams;
         this.pendingRecipient = recipient;
         if (recipientHandler != null) {
+            recipientUndecided = true;
             recipientHandler.rcptTo(this, recipient, server.getMailboxFactory());
+            if (recipientUndecided) {
+                // the application will answer later: hold what follows, so
+                // that a pipelined RCPT cannot take this one's place
+                beginDelivery();
+                endpoint.pauseRead();
+                recipientHeld = true;
+                lexer.enterContentMode();
+            }
         } else {
             this.recipients.add(recipient);
             this.state = SmtpState.RCPT;
@@ -3462,6 +3485,7 @@ public final class SmtpProtocolHandler
         addSessionAttribute("smtp.rcpt_count", recipients.size());
         addSessionEvent("RCPT TO: " + addr);
         reply(250, "2.1.5 " + addr + "... Recipient ok");
+        recipientDecided();
     }
 
     /** RFC 5321 §4.1.1.3 — 251 user not local; will forward. */
@@ -3478,60 +3502,70 @@ public final class SmtpProtocolHandler
         addSessionAttribute("smtp.rcpt_count", recipients.size());
         addSessionEvent("RCPT TO (forward): " + recipient.getEnvelopeAddress());
         reply(251, "2.1.5 User not local; will forward to " + forwardPath);
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientUnavailable(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(450, "4.2.1 Mailbox temporarily unavailable");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientSystemError(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(451, "4.3.0 Local error in processing");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientStorageFull(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(452, "4.3.1 Insufficient system storage");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientNotFound(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(550, "5.1.1 Mailbox unavailable");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientNotLocal(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(551, "5.1.1 User not local");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientQuota(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(552, "5.2.2 Mailbox full, quota exceeded");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientInvalid(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(553, "5.1.3 Mailbox name not allowed");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientRelayDenied(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(551, "5.7.1 Relaying denied");
+        recipientDecided();
     }
 
     @Override
     public void rejectRecipientPolicy(String message, RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(553, "5.7.1 " + message);
+        recipientDecided();
     }
 
     // ── MessageStartState implementation (RFC 5321 §4.1.1.4) ──

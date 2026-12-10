@@ -30,6 +30,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **SMTP users who log in with a bare name need `senderDomains`.** Without it
   `alice` can no longer send as `alice@anything`, only as an address the realm's
   `authorizeAs` allows.
+- **`LocalDeliveryHandler` requires a `Realm`.** Its constructors take one,
+  `LocalDeliverySessionProvider` uses its own or the listener's, and mail for a
+  name that `Realm.userExists` rejects is refused with 550. A custom realm that
+  does not implement `userExists` refuses every recipient.
 - **The cleartext upgrade to HTTP/2 is off by default.** Set `h2cUpgrade(true)`
   on a listener to accept `Upgrade: h2c`. HTTP/2 with prior knowledge and over
   TLS is unaffected. Gumdrop's client still offers the upgrade, so against a
@@ -134,6 +138,16 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Local mail delivery:
+  - A message cut off by disconnection left its mailbox writers and temporary
+    files open.
+  - The Maildir writer gave chunks written without waiting the same place in
+    the file, so a delivered message could be garbled or truncated and still be
+    answered with 250. A message with a failed write is now not delivered.
+  - Any local part was accepted, and a mailbox directory made for it.
+    Recipients must now be users of the realm.
+  - A pipelined `RCPT` could overtake one the application had not yet
+    answered.
 - SMTP message transfer state:
   - A `.` on the first line of `DATA` was not recognised, so an empty message
     never ended and a stuffed first line kept its extra dot.
