@@ -72,7 +72,8 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 /**
- * A simple SMTP relay handler that accepts messages and forwards them.
+ * A simple SMTP relay handler that accepts messages and forwards them. It is
+ * an example of how to use the API, not a mail transfer agent.
  *
  * <p>This handler provides a basic MTA relay implementation:
  * <ul>
@@ -82,11 +83,24 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *   <li>Delivers messages via SMTP client</li>
  * </ul>
  *
- * <p>There is no queue: each delivery is tried once, while the client waits.
- * If no recipient could be delivered to, the client is told so, temporarily or
- * permanently. If some could and others could not, the message is accepted and
- * a delivery status notification (RFC 3464) is sent to the sender for the rest.
- * Anyone can name any sender, so on an open relay such notifications can be
+ * <h4>No retry</h4>
+ *
+ * <p>There is no spool, queue or other storage, so <strong>nothing is ever
+ * retried</strong>. A message is held in memory and each delivery is tried
+ * once, while the client waits:
+ * <ul>
+ *   <li>If no recipient could be delivered to, the client is told so,
+ *       temporarily or permanently. After a temporary refusal, trying again
+ *       is up to the client.</li>
+ *   <li>If some could and others could not, the message is accepted and a
+ *       delivery status notification (RFC 3464) is sent to the sender for the
+ *       rest. They are given up on, even where the failure was temporary.</li>
+ *   <li>The notification is also tried only once. If it cannot be delivered,
+ *       or the process stops first, it is lost.</li>
+ * </ul>
+ *
+ * <p>A relay that has to keep trying (RFC 5321 section 4.5.4.1) needs a
+ * persistent queue, which Gumdrop does not provide. Anyone can name any sender, so on an open relay such notifications can be
  * made to go to a third party.
  *
  * <p>Mail exchangers at loopback, link-local and private addresses are not

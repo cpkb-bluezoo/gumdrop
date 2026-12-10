@@ -41,6 +41,9 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * {@link DnsResolver}. Compose explicitly — this is an open relay and must not
  * be the default for an unconfigured {@link SmtpServer}.
  *
+ * <p>There is no spool or queue and nothing is retried; see
+ * {@link SimpleRelayHandler}.
+ *
  * <pre>{@code
  * SmtpServer server = SmtpServer.compose()
  *         .listener(new SmtpListener().port(25).bindWildcard())

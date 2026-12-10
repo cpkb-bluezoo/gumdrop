@@ -241,9 +241,13 @@ simple cases:
 accepts mail and forwards it to the recipient domain's MX hosts using
 Gumdrop's SMTP client. <b>It is an open relay</b>: it accepts any sender to
 any recipient with no authentication, so use it only for development, testing
-and closed internal networks. Configure it with <code>hostname</code>,
-<code>server(address)</code> or <code>servers(...)</code> (to bypass MX
-lookup), <code>deliveryPort</code>, <code>dnsResolver</code> and
+and closed internal networks. It shows how to use the API and is not a mail
+transfer agent: <b>it has no spool or queue and never retries</b>. Each
+delivery is tried once while the client waits, and a recipient that fails when
+others succeed is reported to the sender and given up on, even if the failure
+was temporary. Configure it with <code>hostname</code>,
+<code>server(address)</code> or <code>servers(...)</code> (the DNS servers to
+ask for MX records), <code>deliveryPort</code>, <code>dnsResolver</code> and
 <code>timeoutMs</code>. It does not connect to loopback, link-local or private
 addresses unless <code>allowPrivateAddresses(true)</code> is set, and sends the sender a delivery
 status notification for recipients it could not reach when others were delivered to</li>
