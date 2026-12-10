@@ -161,9 +161,8 @@ public class ArcValidator {
         ArcSet newest = sets.get(sets.size() - 1);
         DkimValidator dkimValidator = new DkimValidator(resolver);
         dkimValidator.setMessageParser(messageParser);
-        dkimValidator.setBodyHash(bodyHash);
-        dkimValidator.verifyHeaderSignature(newest.getParsedMessageSignature(),
-                newest.getMessageSignature(), new DkimCallback() {
+        dkimValidator.verifyArcMessageSignature(newest.getParsedMessageSignature(),
+                newest.getMessageSignature(), bodyHash, new DkimCallback() {
                     @Override
                     public void dkimResult(DkimResult result, String signingDomain,
                                            String selector) {

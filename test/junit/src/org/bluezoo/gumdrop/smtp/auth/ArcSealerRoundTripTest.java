@@ -250,6 +250,82 @@ public class ArcSealerRoundTripTest {
         assertEquals("chain cv", ArcCvResult.PASS, captured[0].getChainCv());
     }
 
+    @Test
+    public void aChainIsValidWhateverTheDkimSignatureCanonicalises() throws Exception {
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
+        gen.initialize(2048);
+        KeyPair kp = gen.generateKeyPair();
+
+        String p = java.util.Base64.getEncoder().encodeToString(kp.getPublic().getEncoded());
+        MockKeyResolver resolver = new MockKeyResolver("v=DKIM1; k=rsa; p=" + p);
+
+        List<String> messageHeaders = new ArrayList<>();
+        messageHeaders.add("From: sender@example.com\r\n");
+        messageHeaders.add("To: recipient@example.com\r\n");
+        messageHeaders.add("Subject: ARC test\r\n");
+
+        byte[] body = "Hello   ARC \r\n".getBytes(StandardCharsets.US_ASCII);
+
+        ArcSealer sealer = new ArcSealer(kp.getPrivate(), "example.com", "arcsel");
+        sealer.authservId("mx.example.com");
+        sealer.bodyCanonicalization("relaxed");
+        sealer.bodyLine(body, 0, body.length);
+        sealer.endBody();
+
+        ArcAuthenticationResults authResults = new ArcAuthenticationResults();
+        authResults.setInstance(1);
+        authResults.setAuthservId("mx.example.com");
+        authResults.setSpf(SpfResult.PASS, "example.com");
+        authResults.setDkim(DkimResult.PASS, "example.com");
+        authResults.setDmarc(DmarcResult.PASS, DmarcPolicy.NONE);
+
+        List<String> arcHeaders = sealer.seal(
+                Collections.<ArcSet>emptyList(),
+                messageHeaders,
+                ArcCvResult.NONE,
+                authResults);
+
+        StringBuilder raw = new StringBuilder();
+        // asks for the body the other way, and is met first
+        raw.append("DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=example.com;"
+                + " s=arcsel; h=from; bh=AAAA; b=AAAA\r\n");
+        for (int i = 0; i < arcHeaders.size(); i++) {
+            raw.append(arcHeaders.get(i));
+        }
+        for (int i = 0; i < messageHeaders.size(); i++) {
+            raw.append(messageHeaders.get(i));
+        }
+        raw.append("\r\n");
+        raw.append(new String(body, StandardCharsets.US_ASCII));
+
+        ArcValidator validator = new ArcValidator(resolver);
+        DkimMessageParser parser = new DkimMessageParser();
+        parser.setMessageHandler(new NoopHandler());
+        parser.setArcHeaderParser(validator.getArcHeaderParser());
+        parser.receive(ByteBuffer.wrap(raw.toString().getBytes(StandardCharsets.US_ASCII)));
+        parser.close();
+
+        byte[] parserBodyHash = parser.getBodyHash();
+
+        final ArcValidationResult[] captured = new ArcValidationResult[1];
+        final CountDownLatch done = new CountDownLatch(1);
+
+        validator.setMessageParser(parser);
+        validator.setBodyHash(parserBodyHash);
+        validator.verify(new ArcCallback() {
+            @Override
+            public void arcResult(ArcValidationResult result) {
+                captured[0] = result;
+                done.countDown();
+            }
+        });
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertNotNull(captured[0]);
+        assertFalse(captured[0].isMalformed());
+        assertEquals("chain cv", ArcCvResult.PASS, captured[0].getChainCv());
+    }
+
     private static class MockKeyResolver extends DnsResolver {
         private final String txtRecord;
 

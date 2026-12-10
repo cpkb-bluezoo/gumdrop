@@ -102,6 +102,8 @@ public class DkimValidator {
     private boolean bodyBeyondLength;
     // the signature field being verified, when not the message's first
     private DkimMessageParser.RawHeader signatureHeader;
+    // bodyBeyondLength goes with the hash in use
+    private boolean ownBodyHash;
 
     /** When set, used instead of {@code getRawHeader("dkim-signature")}. */
     private String explicitSignatureHeaderLine;
@@ -133,6 +135,7 @@ public class DkimValidator {
         this.explicitSignatureHeaderLine = null;
         this.explicitSignedData = null;
         this.signatureHeader = null;
+        this.ownBodyHash = false;
         this.messageParser = parser;
         // Get the signature from the parser
         if (this.signature == null) {
@@ -220,7 +223,23 @@ public class DkimValidator {
         signature = DkimMessageParser.parseSignature(header);
         bodyHash = messageParser.bodyHashFor(signature);
         bodyBeyondLength = messageParser.isBodyBeyondSignedLength(signature);
+        ownBodyHash = true;
         verify(callback);
+    }
+
+    // The newest ARC-Message-Signature, whose body canonicalisation need not
+    // be that of the hash the caller has
+    void verifyArcMessageSignature(DkimSignature parsed, String rawHeaderLine,
+                                   byte[] callersHash, DkimCallback callback) {
+        byte[] hash = messageParser.bodyHashFor(parsed);
+        if (hash != null) {
+            bodyHash = hash;
+            bodyBeyondLength = messageParser.isBodyBeyondSignedLength(parsed);
+            ownBodyHash = true;
+        } else {
+            bodyHash = callersHash;
+        }
+        verifyHeaderSignature(parsed, rawHeaderLine, callback);
     }
 
     public void verify(final DkimCallback callback) {
@@ -295,7 +314,7 @@ public class DkimValidator {
             }
             // RFC 6376 section 8.2: anyone can append to what l= leaves out,
             // so such a message is not one the signer can answer for
-            if (signatureHeader != null
+            if (ownBodyHash
                     ? bodyBeyondLength : messageParser.isBodyBeyondSignedLength()) {
                 callback.dkimResult(DkimResult.POLICY, signature.getDomain(),
                         signature.getSelector());

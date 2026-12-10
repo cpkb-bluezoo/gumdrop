@@ -817,9 +817,15 @@ public class DkimMessageParser extends MessageParser {
         for (int i = 0; i < headers.size(); i++) {
             addBodyHash(parseSignature(headers.get(i)));
         }
-        DkimSignature ams = getArcMessageSignature();
-        if (ams != null) {
-            addBodyHash(ams);
+        // the newest ARC instance need not be the first of these
+        List<RawHeader> seals = getAllRawHeaders("arc-message-signature");
+        for (int i = 0; i < seals.size() && i < MAX_SIGNATURES; i++) {
+            String full = seals.get(i).asString();
+            DkimSignature ams = DkimSignature.parseArc(
+                    full.substring(full.indexOf(':') + 1), false);
+            if (ams != null) {
+                addBodyHash(ams);
+            }
         }
     }
 

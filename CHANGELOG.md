@@ -142,6 +142,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A valid ARC chain failed when its `ARC-Message-Signature` canonicalised the
+  body differently from the message's `DKIM-Signature`.
 - Only the first `DKIM-Signature` of a message was verified, so mail with a
   second signature that verifies, or that is the one aligned with the author,
   could fail DKIM and DMARC. `AuthPipeline` now verifies up to ten.
