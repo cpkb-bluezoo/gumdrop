@@ -25,6 +25,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -83,6 +84,9 @@ public class SpfValidator {
 
     private static final Logger LOGGER = Logger.getLogger(SpfValidator.class.getName());
 
+    /** Most MX or PTR names looked at for one mechanism (RFC 7208 section 4.6.4) */
+    private static final int MAX_NAMES = 10;
+
     /** Maximum number of DNS lookups allowed (RFC 7208 section 4.6.4) */
     private static final int MAX_DNS_LOOKUPS = 10;
 
@@ -134,12 +138,12 @@ public class SpfValidator {
      * Looks up the SPF record for a domain.
      */
     private void lookupSPF(final CheckContext ctx, final String domain) {
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
+        if (ctx.limits.dnsLookups >= MAX_DNS_LOOKUPS) {
             ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
             return;
         }
 
-        ctx.dnsLookups++;
+        ctx.limits.dnsLookups++;
 
         resolver.queryTXT(domain, new DnsQueryCallback() {
             @Override
@@ -177,7 +181,7 @@ public class SpfValidator {
             DnsResourceRecord rr = answers.get(i);
             if (rr.getType() == DnsType.TXT) {
                 String txt = rr.getText();
-                if (txt != null && txt.startsWith("v=spf1 ")) {
+                if (txt != null && isSpfRecord(txt)) {
                     if (spfRecord != null) {
                         // Multiple SPF records is a permanent error
                         ctx.callback.spfResult(SpfResult.PERMERROR, "Multiple SPF records");
@@ -197,13 +201,19 @@ public class SpfValidator {
         evaluateSPF(ctx, domain, spfRecord);
     }
 
+    // RFC 7208 section 4.5: the version alone, or followed by a space, in any case
+    private static boolean isSpfRecord(String text) {
+        return text.regionMatches(true, 0, "v=spf1", 0, 6)
+                && (text.length() == 6 || text.charAt(6) == ' ');
+    }
+
     /**
      * Evaluates an SPF record against the client IP.
      */
     private void evaluateSPF(CheckContext ctx, String domain, String spfRecord) {
         // Parse mechanisms from the SPF record
         // Format: "v=spf1 mechanism mechanism ... [redirect=domain]"
-        String record = spfRecord.substring(7); // Skip "v=spf1 "
+        String record = spfRecord.substring(6); // Skip "v=spf1"
         String[] parts = splitOnSpaces(record);
 
         if (!parseModifiers(ctx, domain, parts)) {
@@ -222,6 +232,16 @@ public class SpfValidator {
     private boolean parseModifiers(CheckContext ctx, String domain, String[] parts) {
         String redirect = null;
         String explanation = null;
+
+        // names are case-insensitive; what follows them is left as written,
+        // an upper case macro letter having a meaning of its own
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = lowerCaseName(parts[i].trim());
+            if (!parts[i].isEmpty() && !isValidTerm(parts[i])) {
+                ctx.callback.spfResult(SpfResult.PERMERROR, "Invalid term: " + parts[i]);
+                return false;
+            }
+        }
 
         for (int i = 0; i < parts.length; i++) {
             String part = parts[i].trim();
@@ -250,6 +270,147 @@ public class SpfValidator {
         ctx.redirect = redirect;
         ctx.explanation = explanation;
         return true;
+    }
+
+    private static String lowerCaseName(String term) {
+        int end = 0;
+        if (!term.isEmpty() && "+-~?".indexOf(term.charAt(0)) >= 0) {
+            end = 1;
+        }
+        while (end < term.length() && ":/=".indexOf(term.charAt(end)) < 0) {
+            end++;
+        }
+        return term.substring(0, end).toLowerCase(Locale.ROOT) + term.substring(end);
+    }
+
+    // RFC 7208 section 4.6: an unknown mechanism or a malformed one is an
+    // error wherever it stands; an unknown modifier is ignored
+    private static boolean isValidTerm(String term) {
+        if ("+-~?".indexOf(term.charAt(0)) >= 0) {
+            term = term.substring(1);
+        } else {
+            int equals = term.indexOf('=');
+            int colon = term.indexOf(':');
+            int slash = term.indexOf('/');
+            if (equals > 0 && (colon < 0 || equals < colon) && (slash < 0 || equals < slash)) {
+                return true;
+            }
+        }
+        if (term.equals("all") || term.equals("a") || term.equals("mx") || term.equals("ptr")) {
+            return true;
+        }
+        if (term.startsWith("a/") || term.startsWith("mx/")) {
+            return true;
+        }
+        if (term.startsWith("ip4:")) {
+            return isNetwork(term.substring(4), false);
+        }
+        if (term.startsWith("ip6:")) {
+            return isNetwork(term.substring(4), true);
+        }
+        int colon = term.indexOf(':');
+        if (colon < 0 || colon == term.length() - 1) {
+            return false;
+        }
+        String name = term.substring(0, colon);
+        return name.equals("a") || name.equals("mx") || name.equals("ptr")
+                || name.equals("include") || name.equals("exists");
+    }
+
+    // An address written out, never a name: a name would be looked up there
+    // and then, outside the limits and holding up the event loop
+    private static boolean isNetwork(String network, boolean ipv6) {
+        int slash = network.indexOf('/');
+        String address = slash < 0 ? network : network.substring(0, slash);
+        if (slash >= 0) {
+            int length = parseNumber(network.substring(slash + 1));
+            if (length < 0 || length > (ipv6 ? 128 : 32)) {
+                return false;
+            }
+        }
+        if (ipv6) {
+            // with a colon in it this can only be read as an address
+            if (address.indexOf(':') < 0 || address.indexOf('%') >= 0) {
+                return false;
+            }
+            for (int i = 0; i < address.length(); i++) {
+                char c = address.charAt(i);
+                if (c != ':' && c != '.' && Character.digit(c, 16) < 0) {
+                    return false;
+                }
+            }
+            try {
+                InetAddress.getByName(address);
+                return true;
+            } catch (UnknownHostException e) {
+                return false;
+            }
+        }
+        int octets = 0;
+        int start = 0;
+        for (int i = 0; i <= address.length(); i++) {
+            if (i == address.length() || address.charAt(i) == '.') {
+                int value = parseNumber(address.substring(start, i));
+                if (value < 0 || value > 255) {
+                    return false;
+                }
+                octets++;
+                start = i + 1;
+            }
+        }
+        return octets == 4;
+    }
+
+    // Up to three digits, or -1
+    private static int parseNumber(String text) {
+        if (text.isEmpty() || text.length() > 3) {
+            return -1;
+        }
+        int value = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+            value = value * 10 + (c - '0');
+        }
+        return value;
+    }
+
+    // RFC 7208 section 4.6.4: a lookup that finds nothing, of which a few are
+    // all that are allowed; and section 5: one that fails ends the check
+    private boolean lookupAllowed(CheckContext ctx, DnsMessage response) {
+        int rcode = response.getRcode();
+        if (rcode != DnsMessage.RCODE_NOERROR && rcode != DnsMessage.RCODE_NXDOMAIN) {
+            ctx.callback.spfResult(SpfResult.TEMPERROR, "DNS error: " + rcode);
+            return false;
+        }
+        if (rcode == DnsMessage.RCODE_NXDOMAIN || response.getAnswers().isEmpty()) {
+            ctx.limits.voidLookups++;
+            if (ctx.limits.voidLookups > MAX_VOID_LOOKUPS) {
+                ctx.callback.spfResult(SpfResult.PERMERROR, "Too many void lookups");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Where a redirect leads, having no record is an error (section 6.1)
+    private void redirect(final CheckContext ctx) {
+        CheckContext target = new CheckContext(ctx.redirect, ctx.clientIP, ctx.sender,
+                ctx.heloHost, new SpfCallback() {
+                    @Override
+                    public void spfResult(SpfResult result, String explanation) {
+                        if (result == SpfResult.NONE) {
+                            ctx.callback.spfResult(SpfResult.PERMERROR,
+                                    "No SPF record at redirect target");
+                        } else {
+                            ctx.callback.spfResult(result, explanation);
+                        }
+                    }
+                });
+        target.limits = ctx.limits;
+        lookupSPF(target, ctx.redirect);
     }
 
     /**
@@ -319,7 +480,7 @@ public class SpfValidator {
 
         // No mechanisms matched, check for redirect
         if (ctx.redirect != null) {
-            lookupSPF(ctx, ctx.redirect);
+            redirect(ctx);
             return;
         }
 
@@ -441,12 +602,12 @@ public class SpfValidator {
     private void lookupInclude(final CheckContext ctx, final String originalDomain,
                                 final String[] parts, final int currentIndex,
                                 final String includeDomain, final char qualifier) {
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
+        if (ctx.limits.dnsLookups >= MAX_DNS_LOOKUPS) {
             ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
             return;
         }
 
-        ctx.dnsLookups++;
+        ctx.limits.dnsLookups++;
 
         resolver.queryTXT(includeDomain, new DnsQueryCallback() {
             @Override
@@ -472,12 +633,11 @@ public class SpfValidator {
         // Check for NXDOMAIN - include with no domain is PermError
         int rcode = response.getRcode();
         if (rcode == DnsMessage.RCODE_NXDOMAIN) {
-            ctx.voidLookups++;
-            if (ctx.voidLookups > MAX_VOID_LOOKUPS) {
-                ctx.callback.spfResult(SpfResult.PERMERROR, "Too many void lookups");
-                return;
-            }
             ctx.callback.spfResult(SpfResult.PERMERROR, "Included domain does not exist");
+            return;
+        }
+        if (rcode != DnsMessage.RCODE_NOERROR) {
+            ctx.callback.spfResult(SpfResult.TEMPERROR, "DNS error: " + rcode);
             return;
         }
 
@@ -488,7 +648,7 @@ public class SpfValidator {
             DnsResourceRecord rr = answers.get(i);
             if (rr.getType() == DnsType.TXT) {
                 String txt = rr.getText();
-                if (txt != null && txt.startsWith("v=spf1 ")) {
+                if (txt != null && isSpfRecord(txt)) {
                     if (spfRecord != null) {
                         ctx.callback.spfResult(SpfResult.PERMERROR, "Multiple SPF records");
                         return;
@@ -531,9 +691,12 @@ public class SpfValidator {
                     case FAIL:
                     case SOFTFAIL:
                     case NEUTRAL:
-                    case NONE:
                         // Include didn't match - continue with next mechanism
                         evaluateMechanisms(ctx, originalDomain, originalParts, currentIndex + 1);
+                        break;
+                    case NONE:
+                        ctx.callback.spfResult(SpfResult.PERMERROR,
+                                "No SPF record for included domain");
                         break;
                     case TEMPERROR:
                     case PERMERROR:
@@ -545,24 +708,20 @@ public class SpfValidator {
         };
 
         // Parse and evaluate the included record
-        String record = spfRecord.substring(7); // Skip "v=spf1 "
+        String record = spfRecord.substring(6); // Skip "v=spf1"
         String[] includeParts = splitOnSpaces(record);
 
         // Create a temporary context with the include callback
         CheckContext includeCtx = new CheckContext(includeDomain, ctx.clientIP, 
                                                    ctx.sender, ctx.heloHost, includeCallback);
-        includeCtx.dnsLookups = ctx.dnsLookups;
-        includeCtx.voidLookups = ctx.voidLookups;
+        // one allowance for the whole check
+        includeCtx.limits = ctx.limits;
 
         if (!parseModifiers(includeCtx, includeDomain, includeParts)) {
             return;
         }
 
         evaluateMechanisms(includeCtx, includeDomain, includeParts, 0);
-
-        // Update lookup counts back to original context
-        ctx.dnsLookups = includeCtx.dnsLookups;
-        ctx.voidLookups = includeCtx.voidLookups;
     }
 
     /**
@@ -592,12 +751,12 @@ public class SpfValidator {
         // Expand macros in domain
         targetDomain = expandMacros(targetDomain, ctx, originalDomain);
 
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
+        if (ctx.limits.dnsLookups >= MAX_DNS_LOOKUPS) {
             ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
             return;
         }
 
-        ctx.dnsLookups++;
+        ctx.limits.dnsLookups++;
         final int ip4Prefix = prefixes[0];
         final int ip6Prefix = prefixes[1];
 
@@ -625,14 +784,8 @@ public class SpfValidator {
     private void handleAResponse(CheckContext ctx, String originalDomain,
                                   String[] parts, int currentIndex,
                                   DnsMessage response, int prefixLen, char qualifier) {
-        // Check for void lookup
-        int rcode = response.getRcode();
-        if (rcode == DnsMessage.RCODE_NXDOMAIN) {
-            ctx.voidLookups++;
-            if (ctx.voidLookups > MAX_VOID_LOOKUPS) {
-                ctx.callback.spfResult(SpfResult.PERMERROR, "Too many void lookups");
-                return;
-            }
+        if (!lookupAllowed(ctx, response)) {
+            return;
         }
 
         List<DnsResourceRecord> answers = response.getAnswers();
@@ -642,7 +795,7 @@ public class SpfValidator {
                 InetAddress addr = rr.getAddress();
                 if (addr != null) {
                     boolean match;
-                    if (prefixLen > 0) {
+                    if (prefixLen >= 0) {
                         // CIDR match
                         String cidr = addr.getHostAddress() + "/" + prefixLen;
                         match = matchesIP4(ctx.clientIP, cidr) ||
@@ -680,12 +833,12 @@ public class SpfValidator {
             targetDomain = expandMacros(mechanism.substring(4), ctx, originalDomain);
         }
 
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
+        if (ctx.limits.dnsLookups >= MAX_DNS_LOOKUPS) {
             ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
             return;
         }
 
-        ctx.dnsLookups++;
+        ctx.limits.dnsLookups++;
         final String ptrDomain = targetDomain;
 
         // First, do reverse DNS lookup on client IP
@@ -744,18 +897,12 @@ public class SpfValidator {
                                    final String[] parts, final int currentIndex,
                                    final String targetDomain, final List<String> ptrNames,
                                    final int ptrIndex, final char qualifier) {
-        if (ptrIndex >= ptrNames.size()) {
+        if (ptrIndex >= ptrNames.size() || ptrIndex >= MAX_NAMES) {
             // Checked all PTR names, no valid match
             evaluateMechanisms(ctx, originalDomain, parts, currentIndex + 1);
             return;
         }
 
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
-            ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
-            return;
-        }
-
-        ctx.dnsLookups++;
         final String ptrName = ptrNames.get(ptrIndex);
 
         // Check if PTR name ends with target domain (or equals it)
@@ -863,12 +1010,12 @@ public class SpfValidator {
         // Expand macros in domain
         targetDomain = expandMacros(targetDomain, ctx, originalDomain);
 
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
+        if (ctx.limits.dnsLookups >= MAX_DNS_LOOKUPS) {
             ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
             return;
         }
 
-        ctx.dnsLookups++;
+        ctx.limits.dnsLookups++;
         final int ip4Prefix = prefixes[0];
         final int ip6Prefix = prefixes[1];
 
@@ -894,14 +1041,8 @@ public class SpfValidator {
                                    final String[] parts, final int currentIndex,
                                    DnsMessage response, final int prefixLen, 
                                    final char qualifier) {
-        // Check for void lookup
-        int rcode = response.getRcode();
-        if (rcode == DnsMessage.RCODE_NXDOMAIN) {
-            ctx.voidLookups++;
-            if (ctx.voidLookups > MAX_VOID_LOOKUPS) {
-                ctx.callback.spfResult(SpfResult.PERMERROR, "Too many void lookups");
-                return;
-            }
+        if (!lookupAllowed(ctx, response)) {
+            return;
         }
 
         // Get MX hostnames, then look up their A/AAAA records
@@ -915,6 +1056,11 @@ public class SpfValidator {
                     mxHosts.add(mxHost);
                 }
             }
+        }
+
+        if (mxHosts.size() > MAX_NAMES) {
+            ctx.callback.spfResult(SpfResult.PERMERROR, "Too many MX records");
+            return;
         }
 
         if (mxHosts.isEmpty()) {
@@ -941,12 +1087,6 @@ public class SpfValidator {
             return;
         }
 
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
-            ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
-            return;
-        }
-
-        ctx.dnsLookups++;
         String mxHost = mxHosts.get(mxIndex);
         DnsType type = isIPv6(ctx.clientIP) ? DnsType.AAAA : DnsType.A;
 
@@ -959,9 +1099,7 @@ public class SpfValidator {
 
             @Override
             public void onError(String error) {
-                // Try next MX host on error
-                lookupMXHosts(ctx, originalDomain, parts, currentIndex,
-                              mxHosts, mxIndex + 1, prefixLen, qualifier);
+                ctx.callback.spfResult(SpfResult.TEMPERROR, error);
             }
         });
     }
@@ -974,6 +1112,10 @@ public class SpfValidator {
                                        List<String> mxHosts, int mxIndex,
                                        DnsMessage response, int prefixLen, 
                                        char qualifier) {
+        if (!lookupAllowed(ctx, response)) {
+            return;
+        }
+
         List<DnsResourceRecord> answers = response.getAnswers();
         for (int i = 0; i < answers.size(); i++) {
             DnsResourceRecord rr = answers.get(i);
@@ -981,7 +1123,7 @@ public class SpfValidator {
                 InetAddress addr = rr.getAddress();
                 if (addr != null) {
                     boolean match;
-                    if (prefixLen > 0) {
+                    if (prefixLen >= 0) {
                         String cidr = addr.getHostAddress() + "/" + prefixLen;
                         match = matchesIP4(ctx.clientIP, cidr) ||
                                 matchesIP6(ctx.clientIP, cidr);
@@ -1010,16 +1152,19 @@ public class SpfValidator {
     private void lookupExists(final CheckContext ctx, final String originalDomain,
                                final String[] parts, final int currentIndex,
                                final String existsDomain, final char qualifier) {
-        if (ctx.dnsLookups >= MAX_DNS_LOOKUPS) {
+        if (ctx.limits.dnsLookups >= MAX_DNS_LOOKUPS) {
             ctx.callback.spfResult(SpfResult.PERMERROR, "Too many DNS lookups");
             return;
         }
 
-        ctx.dnsLookups++;
+        ctx.limits.dnsLookups++;
 
         resolver.queryA(existsDomain, new DnsQueryCallback() {
             @Override
             public void onResponse(DnsMessage response) {
+                if (!lookupAllowed(ctx, response)) {
+                    return;
+                }
                 // exists matches if ANY A record exists
                 List<DnsResourceRecord> answers = response.getAnswers();
                 for (int i = 0; i < answers.size(); i++) {
@@ -1087,10 +1232,9 @@ public class SpfValidator {
             result[0] = parsePrefix(s.substring(0, doubleSlash));
             result[1] = parsePrefix(s.substring(doubleSlash + 2));
         } else {
-            // Single CIDR applies to both
+            // A single length is the IPv4 one (RFC 7208 section 5.6)
             int prefix = parsePrefix(s);
             result[0] = prefix;
-            result[1] = prefix;
         }
         return result;
     }
@@ -1414,8 +1558,8 @@ public class SpfValidator {
         final String heloHost;
         final SpfCallback callback;
 
-        int dnsLookups;
-        int voidLookups;
+        // shared with the records included or redirected to
+        Limits limits = new Limits();
         String redirect;    // redirect= modifier value
         String explanation; // exp= modifier value
 
@@ -1426,9 +1570,13 @@ public class SpfValidator {
             this.sender = sender;
             this.heloHost = heloHost;
             this.callback = callback;
-            this.dnsLookups = 0;
-            this.voidLookups = 0;
         }
+    }
+
+    /** What one check has used of its allowances. */
+    private static class Limits {
+        int dnsLookups;
+        int voidLookups;
     }
 
 }

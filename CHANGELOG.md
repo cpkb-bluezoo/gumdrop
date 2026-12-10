@@ -138,6 +138,20 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SPF (RFC 7208):
+  - Lookups made by included records were lost from the count, so the limits
+    on lookups and void lookups could be exceeded. An empty answer now counts
+    as void.
+  - `ip4:` and `ip6:` accepted a host name, looked up on the event loop
+    outside the limits. A name there, and an unknown or malformed mechanism,
+    is now `permerror`.
+  - A single prefix length such as `a/24` was also applied to IPv6, matching
+    far more addresses than published.
+  - Failed lookups, and a missing record at an include or redirect target,
+    now give `temperror` or `permerror` instead of carrying on.
+  - Mechanism names and the version tag are case-insensitive.
+  - `mx` and `ptr` addresses no longer count towards the ten-term limit; each
+    mechanism looks at no more than ten names.
 - SMTP client:
   - Content sent with `DATA` kept bare CR and LF, so a server that treats one
     as a line ending could read commands out of a message (SMTP smuggling).

@@ -183,10 +183,12 @@ public class SpfValidatorExtendedTest {
     // ---- limits ----
 
     @Test
-    public void tooManyExistsLookupsIsPermerror() {
+    public void tooManyIncludeLookupsIsPermerror() throws Exception {
+        // each include is a lookup that finds something
         StringBuilder sb = new StringBuilder("v=spf1");
         for (int i = 0; i < 12; i++) {
-            sb.append(" exists:n").append(i).append(".example.org");
+            dns.txt("n" + i + ".example.org", "v=spf1 ?all");
+            sb.append(" include:n").append(i).append(".example.org");
         }
         Outcome o = check(sb.toString());
         assertEquals(SpfResult.PERMERROR, o.result);
@@ -194,11 +196,11 @@ public class SpfValidatorExtendedTest {
     }
 
     @Test
-    public void tooManyALookupsIsPermerror() {
+    public void tooManyALookupsIsPermerror() throws Exception {
         StringBuilder sb = new StringBuilder("v=spf1");
         for (int i = 0; i < 12; i++) {
             String name = "h" + i + ".example.org";
-            dns.rcode(DnsType.A, name, DnsMessage.RCODE_NOERROR);
+            dns.a(name, "192.0.2.200");
             sb.append(" a:").append(name);
         }
         Outcome o = check(sb.toString());
@@ -206,11 +208,12 @@ public class SpfValidatorExtendedTest {
     }
 
     @Test
-    public void tooManyMxLookupsIsPermerror() {
+    public void tooManyMxLookupsIsPermerror() throws Exception {
+        dns.a("host.example.org", "192.0.2.200");
         StringBuilder sb = new StringBuilder("v=spf1");
         for (int i = 0; i < 12; i++) {
             String name = "h" + i + ".example.org";
-            dns.rcode(DnsType.MX, name, DnsMessage.RCODE_NOERROR);
+            dns.mx(name, 10, "host.example.org");
             sb.append(" mx:").append(name);
         }
         Outcome o = check(sb.toString());
@@ -247,26 +250,21 @@ public class SpfValidatorExtendedTest {
     }
 
     @Test
-    public void tooManyMxHostLookupsIsPermerror() {
-        dns.mx("example.com", 10, "m1.example.com");
-        dns.mx("example.com", 20, "m2.example.com");
-        dns.mx("example.com", 30, "m3.example.com");
-        StringBuilder sb = new StringBuilder("v=spf1");
-        for (int i = 0; i < 4; i++) {
-            sb.append(" mx");
+    public void mxHostAddressesAreNotCountedAsTerms() throws Exception {
+        for (int i = 1; i <= 3; i++) {
+            dns.mx("example.com", i * 10, "m" + i + ".example.com");
+            dns.a("m" + i + ".example.com", "192.0.2." + (100 + i));
         }
-        Outcome o = check(sb.toString());
-        assertEquals("Too many DNS lookups", o.explanation);
+        assertEquals(SpfResult.FAIL, check("v=spf1 mx mx mx mx -all").result);
     }
 
     @Test
-    public void tooManyPtrNameValidationsIsPermerror() {
+    public void onlyTheFirstTenPtrNamesAreExamined() {
         dns.ptr("1.2.0.192.in-addr.arpa", "a.example.com");
         for (int i = 0; i < 12; i++) {
             dns.ptr("1.2.0.192.in-addr.arpa", "h" + i + ".example.com");
         }
-        Outcome o = check("v=spf1 ptr -all");
-        assertEquals("Too many DNS lookups", o.explanation);
+        assertEquals(SpfResult.FAIL, check("v=spf1 ptr -all").result);
     }
 
     @Test
@@ -283,9 +281,9 @@ public class SpfValidatorExtendedTest {
     }
 
     @Test
-    public void includeOfMissingDomainAfterVoidsIsTooManyVoids() {
+    public void includeOfMissingDomainAfterVoidsIsPermerror() {
         Outcome o = check("v=spf1 a:v1.example.org a:v2.example.org include:gone.example.org");
-        assertEquals("Too many void lookups", o.explanation);
+        assertEquals(SpfResult.PERMERROR, o.result);
     }
 
     @Test
@@ -447,12 +445,12 @@ public class SpfValidatorExtendedTest {
     }
 
     @Test
-    public void mxSecondHostMatchesAfterFirstErrors() throws Exception {
+    public void mxHostLookupFailureIsTemperror() throws Exception {
         dns.mx("example.com", 10, "m1.example.com");
         dns.mx("example.com", 20, "m2.example.com");
         dns.fail(DnsType.A, "m1.example.com");
         dns.a("m2.example.com", "192.0.2.1");
-        assertEquals(SpfResult.PASS, check("v=spf1 mx -all").result);
+        assertEquals(SpfResult.TEMPERROR, check("v=spf1 mx -all").result);
     }
 
     @Test
@@ -558,8 +556,8 @@ public class SpfValidatorExtendedTest {
     @Test
     public void ipLiteralsWithoutPrefixAndInvalidOnes() {
         assertEquals(SpfResult.PASS, check("v=spf1 ip4:192.0.2.1 -all").result);
-        assertEquals(SpfResult.NEUTRAL, check("v=spf1 ip4:not-an-ip").result);
-        assertEquals(SpfResult.NEUTRAL, check("v=spf1 ip6:zzzz").result);
+        assertEquals(SpfResult.PERMERROR, check("v=spf1 ip4:not-an-ip").result);
+        assertEquals(SpfResult.PERMERROR, check("v=spf1 ip6:zzzz").result);
     }
 
     @Test
@@ -568,8 +566,8 @@ public class SpfValidatorExtendedTest {
     }
 
     @Test
-    public void rcodeRefusedFromMxIsHandledAsNoMx() {
+    public void rcodeRefusedFromMxIsTemperror() {
         dns.rcode(DnsType.MX, "example.com", DnsMessage.RCODE_REFUSED);
-        assertEquals(SpfResult.FAIL, check("v=spf1 mx -all").result);
+        assertEquals(SpfResult.TEMPERROR, check("v=spf1 mx -all").result);
     }
 }
