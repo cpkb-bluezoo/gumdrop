@@ -263,18 +263,18 @@ public class SmtpCommandVariantsTest {
 
     @Test
     public void testBdatErrors() {
+        // each refusal is answered once the chunk it announced has arrived
         expect("HELO c.example.com", "250");
-        expect("BDAT 10", "503");
+        expect("BDAT 10\r\n12345678", "503");
         ehlo();
-        expect("BDAT 10", "503");
+        expect("BDAT 10\r\n12345678", "503");
         mail();
-        expect("BDAT 10", "503");
+        expect("BDAT 10\r\n12345678", "503");
         expect("RCPT TO:<b@example.com>", "250");
-        expect("BDAT", "501");
+        expect("BDAT 10 FIRST\r\n12345678", "501");
+        expect("BDAT 10 LAST extra\r\n12345678", "501");
+        // with no usable size there is nothing to count: the end of it
         expect("BDAT x", "501");
-        expect("BDAT -1", "501");
-        expect("BDAT 10 FIRST", "501");
-        expect("BDAT 10 LAST extra", "501");
     }
 
     @Test

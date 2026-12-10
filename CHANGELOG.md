@@ -142,6 +142,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - SMTP relay (`SimpleRelayHandler`):
   - Mail that reached some recipients was answered with 250 and the failures
     were only logged. A delivery status notification is now sent to the
@@ -467,6 +479,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **A large Redis reply no longer closes the connection** (#601). The decoder
   rejected an array over 1024 elements or a bulk string over 512 KiB, which
   failed every pipelined command, so an ordinary `LRANGE`, `HGETALL` or `GET`
@@ -785,6 +809,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **QUIC and HTTP/3 interoperability fixes found by the interoperability
   runner against other implementations** (quic-go, quiche, msquic, ngtcp2,
   picoquic, nginx, lsquic, xquic, kwik, mvfst, aioquic and others):
@@ -953,6 +989,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **A closed QUIC stream leaves no records behind.** Its advertised limit,
   bytes received and updates owed go when the stream is retired, and its
   send offset, the peer's limit and the highest offset sent go once nothing
@@ -1481,6 +1529,18 @@ themes since 2.2.x.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **QUIC handshakes that needed a HelloRetryRequest stalled**: both engines sent
   only their first handshake message at the Initial level and everything after it
   at the Handshake level, so after a HelloRetryRequest the server's real
@@ -1990,6 +2050,18 @@ themes since 2.2.x.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **QUIC path validation only tracked one migration candidate at a
   time**: a second candidate address sending valid traffic while the
   first was still being validated silently evicted it, dropping its
@@ -2047,6 +2119,18 @@ themes since 2.2.x.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **Gumdrop lifecycle race causing double-disconnect on client shutdown**
   (issue #203): `Gumdrop.checkAutoShutdown()` could be re-entered from a
   worker `SelectorLoop`'s own thread while it was mid-shutdown, corrupting
@@ -2188,6 +2272,18 @@ themes since 2.2.x.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - **`Http3Listener` NullPointerException** on certain startup configurations
   (#108).
 - **HTTP/2 `Content-Length` validation ordering** corrected so a mismatched
@@ -2505,6 +2601,18 @@ themes since 2.2.x.
 
 ### Fixed
 
+- SMTP server sessions:
+  - Commands pipelined after `QUIT`, or after a reply that closes the
+    connection, were still carried out.
+  - The content of a refused `BDAT` chunk was read as commands. It is now
+    discarded before the refusal is sent, and a `BDAT` with no usable size
+    closes the connection.
+  - Commands pipelined behind an `EHLO`, `MAIL` or `AUTH` that a handler
+    answered later could overtake it; only `RCPT` was held.
+  - A refused `OAUTHBEARER` token was not counted towards the lockout until
+    the client acknowledged it, and further tokens could be tried in the same
+    exchange without being counted.
+  - `ClientConnected.disconnected()` was called twice after `QUIT`.
 - `HttpClientProtocolHandler` now fires `onConnected` and
   `onSecurityEstablished` callbacks on the `HttpClientHandler`
 - TLS client handshake is now initiated after TCP connect completes

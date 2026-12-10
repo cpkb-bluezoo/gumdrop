@@ -613,6 +613,8 @@ public class SmtpSessionHandlerFlowTest {
     public void testQuitNotifiesHandler() {
         toHello();
         expect("QUIT", "221");
+        // the endpoint reports its closure
+        handler.disconnected();
         assertTrue(script.disconnected);
     }
 

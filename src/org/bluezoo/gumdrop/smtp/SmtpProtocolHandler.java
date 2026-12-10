@@ -182,7 +182,7 @@ public final class SmtpProtocolHandler
     enum AuthState {
         NONE, PLAIN_RESPONSE, LOGIN_USERNAME, LOGIN_PASSWORD,
         SCRAM_INITIAL, SCRAM_FINAL,
-        OAUTH_RESPONSE, GSSAPI_EXCHANGE, EXTERNAL_CERT
+        OAUTH_RESPONSE, OAUTH_FAILED, GSSAPI_EXCHANGE, EXTERNAL_CERT
     }
 
     enum DataState {
@@ -278,9 +278,15 @@ public final class SmtpProtocolHandler
     // command is not handled in a stale DATA/BDAT state. The retained bytes
     // are re-driven once the async delivery reply is sent.
     private boolean deliveryPending;
-    // a RCPT the application has not yet answered
-    private boolean recipientUndecided;
-    private boolean recipientHeld;
+    // a command the application has not yet answered
+    private boolean awaitingReply;
+    private boolean replied;
+    // set once the connection is to be closed: nothing more is read
+    private boolean closing;
+    // the content of a refused BDAT chunk still to be discarded
+    private long bdatDiscard;
+    private int bdatRefusalCode;
+    private String bdatRefusal;
     private ByteBuffer retainedInput;
 
     private long bdatBytesRemaining;
@@ -324,6 +330,10 @@ public final class SmtpProtocolHandler
     /** RFC 5321 §2.3.8 — line-oriented command processing; DATA/BDAT binary. */
     @Override
     public void receive(ByteBuffer buf) {
+        if (closing) {
+            buf.position(buf.limit());
+            return;
+        }
         if (deliveryPending) {
             // An async message delivery is in flight; do not process further
             // input (which may be a pipelined next command) until the reply
@@ -331,7 +341,9 @@ public final class SmtpProtocolHandler
             retainInput(buf);
             return;
         }
-        if (state == SmtpState.BDAT) {
+        if (bdatDiscard > 0L) {
+            discardChunk(buf);
+        } else if (state == SmtpState.BDAT) {
             handleBdatContent(buf);
         } else if (state == SmtpState.DATA) {
             handleDataContent(buf);
@@ -340,7 +352,9 @@ public final class SmtpProtocolHandler
             if (deliveryPending) {
                 retainInput(buf);
             } else if (buf.hasRemaining()) {
-                if (state == SmtpState.BDAT) {
+                if (bdatDiscard > 0L) {
+                    discardChunk(buf);
+                } else if (state == SmtpState.BDAT) {
                     handleBdatContent(buf);
                 } else if (state == SmtpState.DATA) {
                     handleDataContent(buf);
@@ -641,6 +655,10 @@ public final class SmtpProtocolHandler
     // exactly replicating continueLineProcessing()'s per-line-fresh-check
     // semantics from the pre-conversion LineParser-based code.
     private void dispatchLine() {
+        if (closing) {
+            resetLineState();
+            return;
+        }
         SmtpCommand command = pendingCommand;
         String unknownText = pendingUnknownText;
         String continuationText = pendingContinuationText;
@@ -659,7 +677,9 @@ public final class SmtpProtocolHandler
         if (authState != AuthState.NONE) {
             String rawLine = hadArgs
                     ? (continuationText + " " + args) : continuationText;
+            replied = false;
             handleAuthData(rawLine);
+            holdUntilReply();
             return;
         }
 
@@ -669,6 +689,7 @@ public final class SmtpProtocolHandler
             LOGGER.finest(msg);
         }
 
+        replied = false;
         dispatchCommand(command, unknownText, args);
 
         if (useUtf8 && command == SmtpCommand.MAIL && !smtputf8 && sawNonAscii) {
@@ -678,6 +699,21 @@ public final class SmtpProtocolHandler
         }
 
         if (state == SmtpState.DATA || state == SmtpState.BDAT) {
+            lexer.enterContentMode();
+        } else if (bdatDiscard > 0L) {
+            lexer.enterContentMode();
+        } else {
+            holdUntilReply();
+        }
+    }
+
+    // If the application answers later, hold what follows until it does, so
+    // that a pipelined command cannot overtake the one being decided
+    private void holdUntilReply() {
+        if (!replied && !closing) {
+            awaitingReply = true;
+            beginDelivery();
+            endpoint.pauseRead();
             lexer.enterContentMode();
         }
     }
@@ -698,9 +734,18 @@ public final class SmtpProtocolHandler
         String response = String.format("%d %s\r\n", code, message);
         ByteBuffer buffer = ByteBuffer.wrap(response.getBytes(US_ASCII));
         endpoint.send(buffer);
+        replied = true;
+        if (awaitingReply) {
+            awaitingReply = false;
+            endpoint.resumeRead();
+            endDelivery();
+        }
     }
 
     private void closeEndpoint() {
+        // a rejected session answers 554 to whatever else it is sent, which
+        // does nothing
+        closing = state != SmtpState.REJECTED;
         if (endpoint != null) {
             endpoint.close();
         }
@@ -917,8 +962,12 @@ public final class SmtpProtocolHandler
 
     private void handlePipelinedCommands(ByteBuffer buf) {
         lexer.feed(buf);
-        if (buf.hasRemaining()) {
-            if (state == SmtpState.BDAT) {
+        if (deliveryPending) {
+            retainInput(buf);
+        } else if (buf.hasRemaining()) {
+            if (bdatDiscard > 0L) {
+                discardChunk(buf);
+            } else if (state == SmtpState.BDAT) {
                 handleBdatContent(buf);
             } else if (state == SmtpState.DATA) {
                 handleDataContent(buf);
@@ -1116,15 +1165,6 @@ public final class SmtpProtocolHandler
      * before returning) the flag is cleared inside that call; otherwise
      * subsequent input is retained until the async reply arrives.
      */
-    private void recipientDecided() {
-        recipientUndecided = false;
-        if (recipientHeld) {
-            recipientHeld = false;
-            endpoint.resumeRead();
-            endDelivery();
-        }
-    }
-
     private void beginDelivery() {
         deliveryPending = true;
     }
@@ -1981,8 +2021,10 @@ public final class SmtpProtocolHandler
                     String errorEncoded = Base64.getEncoder()
                             .encodeToString(errorJson.getBytes(UTF_8));
                     reply(334, errorEncoded);
-                    // Client must send empty response (^A) to acknowledge, then 535
-                    authState = AuthState.OAUTH_RESPONSE;
+                    // Client must send empty response (^A) to acknowledge, then 535.
+                    // Counted now, as the client need not stay for that.
+                    server.recordAuthFailure(endpoint.getRemoteAddress(), null);
+                    authState = AuthState.OAUTH_FAILED;
                     authMechanism = "OAUTHBEARER";
                     return;
                 }
@@ -2195,6 +2237,11 @@ public final class SmtpProtocolHandler
                 case SCRAM_FINAL:
                     processScramClientFinal(data);
                     break;
+                case OAUTH_FAILED:
+                    // RFC 7628 section 3.2.3: whatever comes, the exchange has failed
+                    reply(535, "5.7.8 Authentication credentials invalid");
+                    resetAuthState();
+                    break;
                 case OAUTH_RESPONSE:
                     handleOAuthDataResponse(data);
                     break;
@@ -2219,7 +2266,7 @@ public final class SmtpProtocolHandler
 
     /** RFC 7628 §3.2.2 — handle OAUTHBEARER continuation (either initial or error ack). */
     private void handleOAuthDataResponse(String data) {
-        // After an error challenge (334), client sends empty response to acknowledge
+        // the first response to the empty challenge; an empty one gives up
         String decoded = new String(Base64.getDecoder().decode(data), UTF_8);
         if (decoded.isEmpty() || decoded.equals("\u0001")) {
             rejectCredentials();
@@ -2360,11 +2407,9 @@ public final class SmtpProtocolHandler
     private void quit(String args) {
         endSessionSpan("QUIT");
         this.state = SmtpState.QUIT;
+        closing = true;
         reply(221, "2.0.0 Goodbye");
         closeEndpoint();
-        if (connectedHandler != null) {
-            connectedHandler.disconnected();
-        }
     }
 
     /** RFC 5321 §4.1.1.9 — NOOP command; reply 250. */
@@ -2685,6 +2730,7 @@ public final class SmtpProtocolHandler
         }
         int maxTransactions = server.getMaxTransactionsPerSession();
         if (maxTransactions > 0 && transactionCount >= maxTransactions) {
+            closing = true;
             reply(421, "4.7.0 Too many transactions, closing connection");
             closeEndpoint();
             return;
@@ -3154,16 +3200,7 @@ public final class SmtpProtocolHandler
         this.pendingRecipientDSN = pendingDsnParams;
         this.pendingRecipient = recipient;
         if (recipientHandler != null) {
-            recipientUndecided = true;
             recipientHandler.rcptTo(this, recipient, server.getMailboxFactory());
-            if (recipientUndecided) {
-                // the application will answer later: hold what follows, so
-                // that a pipelined RCPT cannot take this one's place
-                beginDelivery();
-                endpoint.pauseRead();
-                recipientHeld = true;
-                lexer.enterContentMode();
-            }
         } else {
             this.recipients.add(recipient);
             this.state = SmtpState.RCPT;
@@ -3208,89 +3245,77 @@ public final class SmtpProtocolHandler
 
     /** RFC 3030 §3 — BDAT command for chunked content transfer. */
     private void bdat(String args) {
-        if (!extendedSMTP) {
-            reply(503, "5.0.0 BDAT requires EHLO");
-            return;
-        }
-        if (state != SmtpState.RCPT) {
-            reply(503, "5.0.0 Bad sequence of commands");
-            return;
-        }
-        if (server.isAuthRequired() && !authenticated) {
-            reply(530, "5.7.0 Authentication required");
-            return;
-        }
-        if (recipients.isEmpty()) {
-            reply(503, "5.0.0 Need RCPT (recipient)");
-            return;
-        }
-        if (args == null || args.trim().isEmpty()) {
-            reply(501, "5.5.4 Syntax: BDAT size [LAST]");
-            return;
-        }
-        String trimmedArgs = args.trim();
-        String sizePart;
-        String lastPart = null;
+        // The chunk's octets follow whatever the answer is, so they must be
+        // counted off before anything can be refused (RFC 3030 section 2)
+        String trimmedArgs = args == null ? "" : args.trim();
         int pos = 0;
-        while (pos < trimmedArgs.length() && Character.isWhitespace(trimmedArgs.charAt(pos))) {
-            pos++;
-        }
-        int sizeStart = pos;
         while (pos < trimmedArgs.length() && !Character.isWhitespace(trimmedArgs.charAt(pos))) {
             pos++;
         }
-        if (sizeStart >= trimmedArgs.length()) {
-            reply(501, "5.5.4 Syntax: BDAT size [LAST]");
-            return;
-        }
-        sizePart = trimmedArgs.substring(sizeStart, pos);
-        while (pos < trimmedArgs.length() && Character.isWhitespace(trimmedArgs.charAt(pos))) {
-            pos++;
-        }
-        if (pos < trimmedArgs.length()) {
-            int lastStart = pos;
-            while (pos < trimmedArgs.length() && !Character.isWhitespace(trimmedArgs.charAt(pos))) {
-                pos++;
-            }
-            lastPart = trimmedArgs.substring(lastStart, pos);
-            while (pos < trimmedArgs.length() && Character.isWhitespace(trimmedArgs.charAt(pos))) {
-                pos++;
-            }
-            if (pos < trimmedArgs.length()) {
-                reply(501, "5.5.4 Syntax: BDAT size [LAST]");
-                return;
-            }
-        }
-        long chunkSize;
+        String sizePart = trimmedArgs.substring(0, pos);
+        String lastPart = trimmedArgs.substring(pos).trim();
+        long chunkSize = -1L;
         try {
             chunkSize = Long.parseLong(sizePart);
         } catch (NumberFormatException e) {
-            reply(501, "5.5.4 Invalid BDAT size: " + sizePart);
-            return;
+            // reported below
         }
         if (chunkSize < 0) {
-            reply(501, "5.5.4 Invalid BDAT size: negative value");
+            // where the chunk ends is not known: the connection cannot be kept
+            closing = true;
+            reply(501, "5.5.4 Syntax: BDAT size [LAST]");
+            closeEndpoint();
             return;
         }
         long maxSize = server.getMaxMessageSize();
         if (maxSize > 0 && chunkSize > maxSize - dataBytesReceived) {
-            // the chunk's octets are on their way and cannot be told from
-            // commands, so the connection cannot be kept
+            // too much to read only to throw away
+            closing = true;
             reply(552, "5.3.4 Message size exceeds maximum permitted");
             abortMessage();
             resetTransaction();
             closeEndpoint();
             return;
         }
-        boolean last = false;
-        if (lastPart != null) {
-            if ("LAST".equalsIgnoreCase(lastPart)) {
-                last = true;
-            } else {
-                reply(501, "5.5.4 Invalid BDAT parameter: " + lastPart);
-                return;
+        boolean last = "LAST".equalsIgnoreCase(lastPart);
+        if (!extendedSMTP) {
+            refuseChunk(chunkSize, 503, "5.0.0 BDAT requires EHLO");
+        } else if (state != SmtpState.RCPT) {
+            refuseChunk(chunkSize, 503, "5.0.0 Bad sequence of commands");
+        } else if (server.isAuthRequired() && !authenticated) {
+            refuseChunk(chunkSize, 530, "5.7.0 Authentication required");
+        } else if (recipients.isEmpty()) {
+            refuseChunk(chunkSize, 503, "5.0.0 Need RCPT (recipient)");
+        } else if (!last && !lastPart.isEmpty()) {
+            refuseChunk(chunkSize, 501, "5.5.4 Syntax: BDAT size [LAST]");
+        } else {
+            startChunk(chunkSize, last);
+        }
+    }
+
+    private void refuseChunk(long chunkSize, int code, String message) {
+        if (chunkSize == 0L) {
+            reply(code, message);
+            return;
+        }
+        bdatDiscard = chunkSize;
+        bdatRefusalCode = code;
+        bdatRefusal = message;
+    }
+
+    private void discardChunk(ByteBuffer buf) {
+        int n = (int) Math.min(bdatDiscard, buf.remaining());
+        buf.position(buf.position() + n);
+        bdatDiscard -= n;
+        if (bdatDiscard == 0L) {
+            reply(bdatRefusalCode, bdatRefusal);
+            if (buf.hasRemaining()) {
+                handlePipelinedCommands(buf);
             }
         }
+    }
+
+    private void startChunk(long chunkSize, boolean last) {
         if (!bdatStarted) {
             bdatStarted = true;
             if (recipientHandler != null) {
@@ -3373,9 +3398,6 @@ public final class SmtpProtocolHandler
         this.state = SmtpState.REJECTED;
         reply(554, "5.0.0 " + message);
         closeEndpoint();
-        if (connectedHandler != null) {
-            connectedHandler.disconnected();
-        }
     }
 
     // ── HelloState implementation (RFC 5321 §4.1.1.1) ──
@@ -3409,6 +3431,7 @@ public final class SmtpProtocolHandler
 
     @Override
     public void serverShuttingDown() {
+        closing = true;
         reply(421, "4.3.0 Server shutting down");
         closeEndpoint();
     }
@@ -3446,6 +3469,7 @@ public final class SmtpProtocolHandler
             metrics.authFailure(authMechanism);
         }
         server.recordAuthFailure(endpoint.getRemoteAddress(), null);
+        closing = true;
         reply(535, "5.7.8 Authentication rejected");
         closeEndpoint();
     }
@@ -3543,7 +3567,6 @@ public final class SmtpProtocolHandler
         addSessionAttribute("smtp.rcpt_count", recipients.size());
         addSessionEvent("RCPT TO: " + addr);
         reply(250, "2.1.5 " + addr + "... Recipient ok");
-        recipientDecided();
     }
 
     /** RFC 5321 §4.1.1.3 — 251 user not local; will forward. */
@@ -3560,70 +3583,60 @@ public final class SmtpProtocolHandler
         addSessionAttribute("smtp.rcpt_count", recipients.size());
         addSessionEvent("RCPT TO (forward): " + recipient.getEnvelopeAddress());
         reply(251, "2.1.5 User not local; will forward to " + forwardPath);
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientUnavailable(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(450, "4.2.1 Mailbox temporarily unavailable");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientSystemError(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(451, "4.3.0 Local error in processing");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientStorageFull(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(452, "4.3.1 Insufficient system storage");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientNotFound(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(550, "5.1.1 Mailbox unavailable");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientNotLocal(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(551, "5.1.1 User not local");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientQuota(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(552, "5.2.2 Mailbox full, quota exceeded");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientInvalid(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(553, "5.1.3 Mailbox name not allowed");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientRelayDenied(RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(551, "5.7.1 Relaying denied");
-        recipientDecided();
     }
 
     @Override
     public void rejectRecipientPolicy(String message, RecipientHandler handler) {
         this.recipientHandler = handler;
         reply(553, "5.7.1 " + message);
-        recipientDecided();
     }
 
     // ── MessageStartState implementation (RFC 5321 §4.1.1.4) ──
