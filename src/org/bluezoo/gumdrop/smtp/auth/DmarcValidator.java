@@ -110,6 +110,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     private SpfResult spfResult;
     private String spfDomain;
     private String fromDomain;
+    private boolean fromRejected;
 
     /** The last parsed DMARC record, retained for aggregate reporting (RFC 7489 §7.1). */
     private DmarcRecord lastRecord;
@@ -188,10 +189,12 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
      * <p>This is typically called by {@link DmarcMessageHandler} when the
      * From header is parsed.
      *
-     * @param domain the From header domain
+     * @param domain the From header domain, or null if the message's From
+     *        addresses are ambiguous, which fails the message
      */
     public void setFromDomain(String domain) {
         this.fromDomain = domain;
+        this.fromRejected = domain == null;
     }
 
     /**
@@ -236,6 +239,13 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
             return;
         }
 
+        if (fromRejected) {
+            // mail clients differ in which author they show, so none can be
+            // vouched for
+            callback.dmarcResult(DmarcResult.PERMERROR, null, null, AuthVerdict.REJECT);
+            return;
+        }
+
         // DKIM result triggers DMARC evaluation
         evaluate(fromDomain, spfResult, spfDomain, result, signingDomain, callback);
     }
@@ -249,6 +259,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
         this.spfResult = null;
         this.spfDomain = null;
         this.fromDomain = null;
+        this.fromRejected = false;
         this.lastRecord = null;
         this.lastSpfAligned = false;
         this.lastDkimAligned = false;
@@ -428,14 +439,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
         int rcode = response.getRcode();
         if (rcode == DnsMessage.RCODE_NXDOMAIN) {
-            // Try organizational domain (parent domain)
-            String orgDomain = getOrganizationalDomain(fromDomain);
-            if (orgDomain != null && !orgDomain.equals(fromDomain)) {
-                lookupOrgDomain(orgDomain, fromDomain, spfResult, spfDomain,
-                        dkimResult, dkimDomain, callback);
-                return;
-            }
-            callback.dmarcResult(DmarcResult.NONE, null, fromDomain, AuthVerdict.NONE);
+            lookupAbove(fromDomain, spfResult, spfDomain, dkimResult, dkimDomain, callback);
             return;
         }
 
@@ -463,7 +467,9 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
         }
 
         if (dmarcRecord == null) {
-            callback.dmarcResult(DmarcResult.NONE, null, fromDomain, AuthVerdict.NONE);
+            // RFC 7489 section 6.6.3: the name existing without a record
+            // is no different from its not existing
+            lookupAbove(fromDomain, spfResult, spfDomain, dkimResult, dkimDomain, callback);
             return;
         }
 
@@ -484,6 +490,19 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
         callback.dmarcResult(result, record.policy, fromDomain, verdict);
     }
 
+    // Where the author domain has no record, its organisational domain's applies
+    private void lookupAbove(String fromDomain, SpfResult spfResult, String spfDomain,
+                             DkimResult dkimResult, String dkimDomain,
+                             DmarcCallback callback) {
+        String orgDomain = getOrganizationalDomain(fromDomain);
+        if (orgDomain != null && !orgDomain.equals(fromDomain)) {
+            lookupOrgDomain(orgDomain, fromDomain, spfResult, spfDomain,
+                    dkimResult, dkimDomain, callback);
+            return;
+        }
+        callback.dmarcResult(DmarcResult.NONE, null, fromDomain, AuthVerdict.NONE);
+    }
+
     /**
      * Looks up DMARC at the organizational domain.
      */
@@ -502,7 +521,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
             @Override
             public void onError(String error) {
-                callback.dmarcResult(DmarcResult.NONE, null, fromDomain, AuthVerdict.NONE);
+                callback.dmarcResult(DmarcResult.TEMPERROR, null, fromDomain, AuthVerdict.NONE);
             }
         });
     }
@@ -517,7 +536,11 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
                                          DmarcCallback callback) {
 
         int rcode = response.getRcode();
-        if (rcode != DnsMessage.RCODE_NOERROR) {
+        if (rcode != DnsMessage.RCODE_NOERROR && rcode != DnsMessage.RCODE_NXDOMAIN) {
+            callback.dmarcResult(DmarcResult.TEMPERROR, null, fromDomain, AuthVerdict.NONE);
+            return;
+        }
+        if (rcode == DnsMessage.RCODE_NXDOMAIN) {
             lookupPsd(orgDomain, fromDomain, spfResult, spfDomain, dkimResult, dkimDomain, callback);
             return;
         }

@@ -138,6 +138,16 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- DMARC and DKIM no longer let failures through as "nothing to check":
+  - A second `From` field, or `From` addresses in different domains, gave
+    DMARC `NONE`. It is now `PERMERROR` with a `REJECT` verdict.
+  - A `From` header inside a MIME part counted as a second one, so mail with an
+    attached message escaped the policy.
+  - The organisational domain's policy was skipped when the author domain
+    existed but had no DMARC record, and a failed lookup of it gave `NONE`
+    rather than `TEMPERROR`.
+  - A DKIM signature's body hash was not checked when the message had no
+    body, and a last body line without a line ending was left out of it.
 - The SMTP, IMAP, POP3, FTP and HTTP handlers, and IMAP threading, shared one
   `CharsetDecoder` between all connections. Decoders are not thread-safe, so
   connections on different threads could corrupt or fail each other's input.

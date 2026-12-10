@@ -168,9 +168,9 @@ public class DmarcValidatorExtendedTest {
     }
 
     @Test
-    public void organizationalLookupErrorIsNone() {
+    public void organizationalLookupErrorIsTemperror() {
         dns.fail(DnsType.TXT, "_dmarc.example.com");
-        assertEquals(DmarcResult.NONE, failing("mail.example.com").result);
+        assertEquals(DmarcResult.TEMPERROR, failing("mail.example.com").result);
     }
 
     @Test
@@ -180,12 +180,10 @@ public class DmarcValidatorExtendedTest {
     }
 
     @Test
-    public void organizationalServfailTriesPsd() {
+    public void organizationalServfailIsTemperror() {
         dns.rcode(DnsType.TXT, "_dmarc.example.com", DnsMessage.RCODE_SERVFAIL);
         dns.txt("_dmarc.com", "v=DMARC1; p=reject; psd=y; np=quarantine");
-        Outcome o = failing("mail.example.com");
-        assertEquals(DmarcPolicy.QUARANTINE, o.policy);
-        assertEquals("treewalk", validator.getLastDiscoveryMethod());
+        assertEquals(DmarcResult.TEMPERROR, failing("mail.example.com").result);
     }
 
     // ---- PSD lookup ----

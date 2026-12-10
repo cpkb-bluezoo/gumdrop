@@ -108,7 +108,8 @@ public class DMARCMessageHandlerTest {
         handler.endAddressHeader();
         handler.addressHeader("From", address("alice", "example.com"));
 
-        assertEquals(Collections.singletonList("example.com"), callback.domains);
+        // the second author's domain differs, so neither can be trusted
+        assertEquals(java.util.Arrays.asList("example.com", null), callback.domains);
     }
 
     @Test

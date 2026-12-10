@@ -250,10 +250,11 @@ public class DkimValidator {
         }
 
         // Verify body hash first (an ARC-Seal has no bh=)
-        if (bodyHash != null && explicitSignedData == null) {
+        if (explicitSignedData == null) {
             String expectedHash = signature.getBodyHash();
-            if (!ByteArrays.equalsConstantTime(
-                    Base64.getDecoder().decode(expectedHash), bodyHash)) {
+            if (bodyHash == null || expectedHash == null
+                    || !ByteArrays.equalsConstantTime(
+                            Base64.getDecoder().decode(expectedHash), bodyHash)) {
                 callback.dkimResult(DkimResult.FAIL, signature.getDomain(),
                         signature.getSelector());
                 return;

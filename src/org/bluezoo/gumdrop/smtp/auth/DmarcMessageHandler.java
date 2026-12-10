@@ -73,10 +73,10 @@ public class DmarcMessageHandler implements MessageHandler {
         /**
          * Called when the From domain is extracted from the message, or to
          * invalidate a previously-reported domain.
-         * @param domain the domain part of the sole From address, or
-         *      {@code null} if the message contains more than one From
-         *      field (RFC 5322 §3.6.2 permits exactly one) and the domain
-         *      can therefore no longer be trusted for DMARC alignment
+         * @param domain the domain of the From address, or {@code null} if
+         *      the message has more than one From field (RFC 5322 §3.6.2
+         *      permits exactly one) or From addresses in different domains,
+         *      so that no domain can be trusted for DMARC alignment
          */
         void onFromDomain(String domain);
     }
@@ -87,8 +87,14 @@ public class DmarcMessageHandler implements MessageHandler {
     /** RFC 5322 §3.6.2 permits exactly one From field; tracks whether one has already been seen. */
     private boolean fromSeen;
 
-    /** The first mailbox of the From header being read has not been seen yet. */
-    private boolean awaitingFromMailbox;
+    /** The mailboxes now being given are those of the From header. */
+    private boolean inFrom;
+
+    /** The domain reported for the From header. */
+    private String reportedDomain;
+
+    /** The message's own headers have ended; any after belong to a part. */
+    private boolean messageHeadersEnded;
 
     /** An address header has been given by its events; its older event is to follow. */
     private boolean streamed;
@@ -118,7 +124,7 @@ public class DmarcMessageHandler implements MessageHandler {
     public void startAddressHeader(String name) throws MimeParseException {
         // The older addressHeader that follows is for the same header
         streamed = true;
-        awaitingFromMailbox = "From".equalsIgnoreCase(name) && fromHeader();
+        inFrom = "From".equalsIgnoreCase(name) && fromHeader();
         if (delegate != null) {
             delegate.startAddressHeader(name);
         }
@@ -126,8 +132,7 @@ public class DmarcMessageHandler implements MessageHandler {
 
     @Override
     public void mailbox(String displayName, String localPart, String domain) throws MimeParseException {
-        if (awaitingFromMailbox) {
-            awaitingFromMailbox = false;
+        if (inFrom) {
             reportDomain(domain);
         }
         if (delegate != null) {
@@ -142,7 +147,9 @@ public class DmarcMessageHandler implements MessageHandler {
             streamed = false;
         } else if ("From".equalsIgnoreCase(name) && fromHeader()
                 && addresses != null && !addresses.isEmpty()) {
-            reportDomain(addresses.get(0).getDomain());
+            for (int i = 0; i < addresses.size(); i++) {
+                reportDomain(addresses.get(i).getDomain());
+            }
         }
         if (delegate != null) {
             delegate.addressHeader(name, addresses);
@@ -154,6 +161,10 @@ public class DmarcMessageHandler implements MessageHandler {
      * @return true if it is the first, whose domain is to be reported
      */
     private boolean fromHeader() {
+        if (messageHeadersEnded) {
+            // an attached or enclosed message's author, not this one's
+            return false;
+        }
         if (fromSeen) {
             // RFC 7489 §7.6 — a second From field is suspect: real MUAs
             // disagree on which occurrence they display, so the domain
@@ -169,9 +180,18 @@ public class DmarcMessageHandler implements MessageHandler {
         return true;
     }
 
+    // Authors in more than one domain leave nothing to align with, as does
+    // a second From field (RFC 7489 section 6.6.1)
     private void reportDomain(String domain) {
-        if (domain != null && !domain.isEmpty() && fromDomainCallback != null) {
+        if (domain == null || domain.isEmpty() || fromDomainCallback == null) {
+            return;
+        }
+        if (reportedDomain == null) {
+            reportedDomain = domain;
             fromDomainCallback.onFromDomain(domain);
+        } else if (!reportedDomain.equalsIgnoreCase(domain)) {
+            inFrom = false;
+            fromDomainCallback.onFromDomain(null);
         }
     }
 
@@ -333,6 +353,7 @@ public class DmarcMessageHandler implements MessageHandler {
 
     @Override
     public void endHeaders() throws MimeParseException {
+        messageHeadersEnded = true;
         if (delegate != null) {
             delegate.endHeaders();
         }

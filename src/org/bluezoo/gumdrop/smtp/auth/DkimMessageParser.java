@@ -659,8 +659,25 @@ public class DkimMessageParser extends MessageParser {
      * @return the body hash bytes, or null if not initialized
      */
     public byte[] getBodyHash() {
+        // A message with no body gave nothing to start the hash with
+        if (bodyHashDigest == null && headersComplete) {
+            autoInitBodyHash();
+        }
         if (bodyHashDigest == null) {
             return null;
+        }
+        // RFC 6376 section 3.4.3: a last line with no line ending is given one
+        if (bodyLineCarry.size() > 0) {
+            bodyLineCarry.write('\r');
+            bodyLineCarry.write('\n');
+            byte[] line = bodyLineCarry.toByteArray();
+            bodyLineCarry.reset();
+            hashBodyLine(ByteBuffer.wrap(line));
+        }
+        // and the simple form of an empty body is one line ending
+        if (!bodyRelaxed && bodyBytesProcessed == 0) {
+            hashByte((byte) '\r');
+            hashByte((byte) '\n');
         }
         // Trailing content in sink is discarded (trailing empty lines)
         return bodyHashDigest.digest();
@@ -671,7 +688,7 @@ public class DkimMessageParser extends MessageParser {
      *
      * <p>The body arrives in runs of any size. The canonicalisation works a
      * line at a time, so a line is completed in {@code bodyLineCarry} before
-     * it is hashed; a final line with no line ending is not hashed. (A line
+     * it is hashed; a final line with no line ending is hashed by {@link #getBodyHash}. (A line
      * is therefore held whole while it is read. A streaming canonicaliser
      * would remove that.)
      *
