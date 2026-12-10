@@ -239,6 +239,30 @@ public class SmtpSessionEdgesTest {
         }
     }
 
+    @Test
+    public void aMessageFarOverTheLimitIsCutOff() {
+        listener.maxMessageSize(1000);
+        connect(null);
+        raw("EHLO c.example.com\r\nMAIL FROM:<a@example.com>\r\n"
+                + "RCPT TO:<b@example.com>\r\nDATA\r\n");
+        endpoint.clearResponses();
+        StringBuilder block = new StringBuilder();
+        while (block.length() < 65536) {
+            block.append("0123456789012345678901234567890123456789\r\n");
+        }
+        // a little over: the client is left to finish, and answered then
+        raw(block.toString());
+        assertEquals("", codes());
+        assertTrue(endpoint.isOpen());
+        for (int i = 0; i < 20; i++) {
+            raw(block.toString());
+        }
+        assertEquals("552", codes());
+        assertTrue(!endpoint.isOpen());
+        raw(".\r\nMAIL FROM:<c@example.com>\r\n");
+        assertEquals("nothing more is answered", "552", codes());
+    }
+
     private static final class TokenRealm implements SynchronousRealm {
         int calls;
 

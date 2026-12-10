@@ -268,6 +268,8 @@ public final class SmtpProtocolHandler
     private DataState dataState = DataState.NORMAL;
     private long dataBytesReceived;
     private boolean sizeExceeded;
+    // how far past the size limit a client may run before it is cut off
+    private static final long OVERSIZE_ALLOWANCE = 1024L * 1024L;
     private boolean dataTransferRejected;
     private String dataTransferRejectionMessage;
 
@@ -1077,6 +1079,14 @@ public final class SmtpProtocolHandler
                 abortMessage();
                 source.limit(savedLimit);
                 source.position(Math.min(savedPosition, source.limit()));
+                // Normally refused at the end of the data, but a client that
+                // goes on and on is not read for ever
+                if (dataBytesReceived - maxSize > Math.max(maxSize, OVERSIZE_ALLOWANCE)) {
+                    closing = true;
+                    reply(552, "5.3.4 Message size exceeds maximum (" + maxSize + " bytes)");
+                    resetTransaction();
+                    closeEndpoint();
+                }
                 return;
             }
             source.position(actualStart);
@@ -1224,6 +1234,10 @@ public final class SmtpProtocolHandler
 
     private void handleDataBytes(ByteBuffer buf) {
         processDataBuffer(buf);
+        if (closing) {
+            buf.position(buf.limit());
+            return;
+        }
         if (deliveryPending) {
             retainInput(buf);
             return;
@@ -1254,6 +1268,9 @@ public final class SmtpProtocolHandler
                     if (b == '.') {
                         if (currentPos > chunkStart) {
                             sendChunk(buf, chunkStart, currentPos);
+                            if (closing) {
+                                return;
+                            }
                         }
                         dataState = DataState.SAW_DOT;
                         chunkStart = buf.position();

@@ -142,6 +142,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An SMTP client that went on sending `DATA` past the maximum message size was
+  read for as long as it cared to send. Once it is over by the limit again, or
+  by 1 MiB if that is more, it is now answered `552` and disconnected.
 - `HttpClient.blockPrivateAddresses(true)` did not check a host name connected
   to over TCP, only an `InetAddress` or an HTTP/3 target, so a name or address
   string leading to an internal service was connected to. The check now also
