@@ -2133,12 +2133,12 @@ public final class ImapProtocolHandler
 
         getScramCredentialsAsync(username, new StorageExecutor.Callback<Realm.ScramCredentials>() {
             @Override
-            public void completed(Realm.ScramCredentials creds) {
+            public void completed(Realm.ScramCredentials found) {
                 try {
-                    if (creds == null) {
-                        authFailed();
-                        return;
-                    }
+                    // an unknown user is challenged like any other, and
+                    // fails at the proof
+                    Realm.ScramCredentials creds = found != null
+                            ? found : SaslUtils.placeholderScramCredentials(username);
                     pendingAuthUsername = username;
                     String serverNonce = clientNonce + SaslUtils.generateNonce(16);
                     authNonce = serverNonce;

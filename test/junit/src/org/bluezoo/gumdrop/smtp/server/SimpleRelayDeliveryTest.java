@@ -520,6 +520,23 @@ public class SimpleRelayDeliveryTest {
         assertTrue(o.sent("MAIL FROM:<s@example.org>"));
     }
 
+    @Test
+    public void authenticationResultsClaimingToBeOursAreNotPassedOn() {
+        expect("EHLO c.example.com", "250");
+        expect("MAIL FROM:<s@example.org>", "250");
+        expect("RCPT TO:<a@one.example>", "250");
+        expect("DATA", "354");
+        endpoint.clearResponses();
+        // in pieces, as it might arrive
+        raw("Authentication-Res");
+        raw("ults: relay.example.com; spf=pass\r");
+        raw("\nSubject: x\r\n\r\nbody\r\n.\r\n");
+        Outbound o = relay.outbound.get(0);
+        deliver(o, 1);
+        assertFalse(content(o), content(o).contains("spf=pass"));
+        assertTrue(content(o), content(o).contains("Subject: x"));
+    }
+
     // ---- REQUIRETLS (RFC 8689) ----
 
     private void submitRequireTls() {

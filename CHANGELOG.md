@@ -142,6 +142,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SCRAM-SHA-256 (SMTP, IMAP and POP3) refused an unknown user before
+  challenging, which told a client which names exist.
+- `LocalDeliveryHandler` and `SimpleRelayHandler` now remove
+  `Authentication-Results` header fields that name this host, so a sender can
+  no longer supply them (RFC 8601 section 5).
+- A message refused as its first `BDAT` chunk started was answered before the
+  chunk had arrived, and again afterwards.
 - SMTP server sessions:
   - Commands pipelined after `QUIT`, or after a reply that closes the
     connection, were still carried out.

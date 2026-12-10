@@ -153,6 +153,24 @@ public class LocalDeliveryFlowTest {
     }
 
     @Test
+    public void forgedAuthenticationResultsForThisHostAreRemoved() {
+        String message = "Authentication-Results: MX.EXAMPLE.COM; dkim=pass\r\n"
+                + "Authentication-Results:\r\n (c) \"mx.example.com\" 1;\r\n spf=pass\r\n"
+                + "Authentication-Results: other.example; spf=pass\r\n"
+                + "Subject: hi\r\n\r\n"
+                + "Authentication-Results: mx.example.com; in the body\r\n";
+        toRcpt();
+        expect("DATA", "354");
+        raw(message + ".\r\n");
+        assertTrue(last(), last().startsWith("250"));
+        String delivered = factory.deliveries.get(0);
+        assertFalse(delivered, delivered.contains("dkim=pass"));
+        assertFalse(delivered, delivered.contains("(c)"));
+        assertTrue(delivered, delivered.contains("other.example; spf=pass\r\nSubject: hi\r\n\r\n"));
+        assertTrue(delivered, delivered.contains("in the body"));
+    }
+
+    @Test
     public void testBufferedDeliveryFailureIsTemporary() {
         factory.failAppend = true;
         toRcpt();

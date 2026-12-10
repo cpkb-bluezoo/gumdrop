@@ -210,7 +210,10 @@ public class POP3AuthFlowsTest {
     @Test
     public void testScramUnknownUserAndUnsupportedRealm() {
         connect();
+        // an unknown user is challenged, and fails at the proof
         send("AUTH SCRAM-SHA-256 " + b64("n,,n=ghost,r=abc"));
+        assertTrue(last().startsWith("+ "));
+        send(b64("c=biws,r=abc,p=AAAA"));
         assertTrue(last().startsWith("-ERR"));
         realm.scram = false;
         send("AUTH SCRAM-SHA-256 " + b64("n,,n=testuser,r=abc"));

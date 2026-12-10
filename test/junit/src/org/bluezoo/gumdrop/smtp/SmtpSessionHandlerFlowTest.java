@@ -589,18 +589,19 @@ public class SmtpSessionHandlerFlowTest {
 
     @Test
     public void testBdatStartRejected() {
+        // the refusal follows the chunk it was announced for
         toRcpt();
         script.startMode = 1;
-        expect("BDAT 5", "452");
+        expect("BDAT 5\r\n123", "452");
         script.startMode = 2;
         setUp();
         toRcpt();
         script.startMode = 2;
-        expect("BDAT 5", "451");
+        expect("BDAT 5\r\n123", "451");
         setUp();
         toRcpt();
         script.startMode = 3;
-        expect("BDAT 5", "5");
+        expect("BDAT 5\r\n123", "5");
         setUp();
         toRcpt();
         script.startMode = 4;

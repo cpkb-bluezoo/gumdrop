@@ -1459,12 +1459,11 @@ public final class Pop3ProtocolHandler
 
         getScramCredentialsAsync(username, new StorageExecutor.Callback<Realm.ScramCredentials>() {
             @Override
-            public void completed(Realm.ScramCredentials creds) {
-                if (creds == null) {
-                    sendERR(L10N.getString("pop3.err.auth_failed"));
-                    resetAuthState();
-                    return;
-                }
+            public void completed(Realm.ScramCredentials found) {
+                // an unknown user is challenged like any other, and fails at
+                // the proof
+                Realm.ScramCredentials creds = found != null
+                        ? found : SaslUtils.placeholderScramCredentials(username);
                 String serverNonce = clientNonce + SaslUtils.generateNonce(16);
                 authNonce = serverNonce;
                 String serverFirst = SaslUtils.generateScramServerFirst(serverNonce,

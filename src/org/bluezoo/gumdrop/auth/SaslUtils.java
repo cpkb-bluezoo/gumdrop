@@ -33,6 +33,7 @@ import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.text.MessageFormat;
@@ -240,6 +241,33 @@ public final class SaslUtils {
             String msg = MessageFormat.format(L10N.getString("err.sasl_algorithm_failed"), "HMAC-SHA256");
             throw new RuntimeException(msg, e);
         }
+    }
+
+    // For the challenge given to a user who does not exist
+    private static final byte[] PLACEHOLDER_KEY = new byte[32];
+    static {
+        RANDOM.nextBytes(PLACEHOLDER_KEY);
+    }
+
+    /**
+     * Stand-in SCRAM credentials for a user the realm does not know, so that
+     * the exchange goes on as for any other and does not tell a client which
+     * names exist (RFC 5802 section 9). The salt is the same each time a name
+     * is asked for, and the iteration count is that of {@link BasicRealm}.
+     * No proof can match them.
+     *
+     * @param username the name the client gave
+     * @return credentials to challenge with
+     */
+    public static Realm.ScramCredentials placeholderScramCredentials(String username) {
+        byte[] salt = Arrays.copyOf(
+                hmacSHA256(PLACEHOLDER_KEY, username.getBytes(StandardCharsets.UTF_8)), 16);
+        byte[] storedKey = new byte[32];
+        byte[] serverKey = new byte[32];
+        RANDOM.nextBytes(storedKey);
+        RANDOM.nextBytes(serverKey);
+        return new Realm.ScramCredentials(Base64.getEncoder().encodeToString(salt),
+                210000, storedKey, serverKey);
     }
 
     // ========================================================================

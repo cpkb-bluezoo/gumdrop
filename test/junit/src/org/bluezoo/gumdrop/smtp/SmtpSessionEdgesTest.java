@@ -36,6 +36,10 @@ import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.auth.SynchronousRealm;
 import org.bluezoo.gumdrop.smtp.server.ResetState;
 import org.bluezoo.gumdrop.smtp.SmtpPipeline;
+import org.bluezoo.gumdrop.mailbox.MailboxFactory;
+import org.bluezoo.gumdrop.smtp.server.RecipientHandler;
+import org.bluezoo.gumdrop.smtp.server.RecipientState;
+import org.bluezoo.gumdrop.smtp.server.MessageStartState;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -172,6 +176,50 @@ public class SmtpSessionEdgesTest {
         assertEquals(1, counting.failures);
     }
 
+    @Test
+    public void anUnknownScramUserIsChallengedLikeAnyOther() {
+        listener.realm(new TokenRealm());
+        endpoint.setSecure(true);
+        handler = new SmtpProtocolHandler(listener, null);
+        handler.connected(endpoint);
+        handler.securityEstablished(null);
+        raw("EHLO c.example.com\r\n");
+        String first = Base64.getEncoder().encodeToString(
+                "n,,n=ghost,r=abcdef".getBytes(StandardCharsets.US_ASCII));
+        String salt = null;
+        for (int i = 0; i < 2; i++) {
+            endpoint.clearResponses();
+            raw("AUTH SCRAM-SHA-256 " + first + "\r\n");
+            assertEquals("334", codes());
+            String challenge = new String(Base64.getDecoder().decode(
+                    endpoint.getResponses().get(0).substring(4).trim()),
+                    StandardCharsets.US_ASCII);
+            String seen = challenge.substring(challenge.indexOf(",s="));
+            assertTrue(salt == null || salt.equals(seen));
+            salt = seen;
+            endpoint.clearResponses();
+            raw(Base64.getEncoder().encodeToString("c=biws,r=x,p=AAAA"
+                    .getBytes(StandardCharsets.US_ASCII)) + "\r\n");
+            assertEquals("535", codes());
+        }
+    }
+
+    @Test
+    public void aMessageRefusedAtItsFirstChunkIsAnsweredOnce() {
+        Session session = new Session();
+        session.refuseMessage = true;
+        connect(session);
+        raw("EHLO c.example.com\r\n");
+        raw("MAIL FROM:<a@example.com>\r\n");
+        session.pending.acceptSender(session);
+        raw("RCPT TO:<b@example.com>\r\n");
+        endpoint.clearResponses();
+        raw("BDAT 6 LAST\r\n");
+        assertEquals("not before the chunk has arrived", "", codes());
+        raw("QUIT\r\nNOOP\r\n");
+        assertEquals("452 250", codes());
+    }
+
     private static final class TokenRealm implements SynchronousRealm {
         int calls;
 
@@ -200,6 +248,12 @@ public class SmtpSessionEdgesTest {
             return false;
         }
 
+        // supports SCRAM, and knows no users
+        @Override
+        public Realm.ScramCredentials getScramCredentials(String username) {
+            return null;
+        }
+
         @Override
         public TokenValidationResult validateBearerToken(String token) {
             calls++;
@@ -208,7 +262,9 @@ public class SmtpSessionEdgesTest {
     }
 
     /** A session that leaves the sender undecided. */
-    private static final class Session implements ClientConnected, HelloHandler, MailFromHandler {
+    private static final class Session implements ClientConnected, HelloHandler, MailFromHandler,
+            RecipientHandler {
+        boolean refuseMessage;
         int disconnections;
         final List<EmailAddress> senders = new ArrayList<EmailAddress>();
         MailFromState pending;
@@ -255,6 +311,18 @@ public class SmtpSessionEdgesTest {
 
         @Override
         public void reset(ResetState state) {
+        }
+
+        @Override
+        public void rcptTo(RecipientState state, EmailAddress recipient, MailboxFactory factory) {
+            state.acceptRecipient(this);
+        }
+
+        @Override
+        public void startMessage(MessageStartState state) {
+            if (refuseMessage) {
+                state.rejectMessageStorageFull(this);
+            }
         }
     }
 

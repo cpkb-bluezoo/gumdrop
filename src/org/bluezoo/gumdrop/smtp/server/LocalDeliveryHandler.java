@@ -106,6 +106,7 @@ public class LocalDeliveryHandler
     private EmailAddress sender;
     private List<String> recipients;  // Local-parts of recipients
     private ByteArrayOutputStream messageBuffer;
+    private AuthenticationResultsFilter resultsFilter;
 
     // Async append state. Opening the per-recipient async writers is blocking
     // disk I/O (store scan + file lock / temp-file create), so it is offloaded
@@ -300,6 +301,7 @@ public class LocalDeliveryHandler
         // and flushed to the writers once they open (streaming thereafter); if
         // async append is unavailable, the whole message stays buffered and is
         // delivered at messageComplete.
+        resultsFilter = new AuthenticationResultsFilter(hostname);
         asyncTargets = null;
         targetsOpening = true;
         deferredEndState = null;
@@ -420,6 +422,14 @@ public class LocalDeliveryHandler
     public void messageContent(ByteBuffer content) {
         byte[] bytes = new byte[content.remaining()];
         content.get(bytes);
+        if (resultsFilter != null) {
+            // RFC 8601 section 5: results claiming to be ours are not ours
+            bytes = resultsFilter.filter(bytes);
+        }
+        store(bytes);
+    }
+
+    private void store(byte[] bytes) {
         if (asyncTargets != null && !asyncTargets.isEmpty()) {
             // Streaming mode: writers are open.
             writeToTargets(bytes);
@@ -463,6 +473,11 @@ public class LocalDeliveryHandler
 
     @Override
     public void messageComplete(MessageEndState state) {
+        if (resultsFilter != null) {
+            // a message with no body ends inside its header section
+            store(resultsFilter.end());
+            resultsFilter = null;
+        }
         if (targetsOpening) {
             // Writers are still being opened off-loop; run the completion
             // once they are ready (or the buffered fallback is chosen). No

@@ -201,15 +201,20 @@ public class IMAPSessionSaslTest extends IMAPSessionCoverageTest {
         assertTrue(finish(tag).contains(" NO"));
         tag = startAuth("SCRAM-SHA-256 " + b64("n,,n=editor"));
         assertTrue(finish(tag).contains(" NO"));
+        // an unknown user is challenged, and fails at the proof
         tag = startAuth("SCRAM-SHA-256 " + b64("n,,n=ghost,r=abc"));
-        assertTrue(finish(tag).contains(" NO"));
+        challenge();
+        assertTrue(respond(tag, b64("c=biws,r=abc,p=AAAA")).contains(" NO"));
         tag = startAuth("SCRAM-SHA-256 " + b64("n,,n=boom,r=abc"));
         assertTrue(finish(tag).contains(" NO"));
         tag = startAuth("SCRAM-SHA-256 !!!");
         assertTrue(finish(tag).contains(" NO"));
         tag = startAuth("SCRAM-SHA-256");
         endpoint.awaitLineStartingWith("+");
-        assertTrue(respond(tag, b64("n,,n=ghost,r=abc")).contains(" NO"));
+        endpoint.clearResponses();
+        send(b64("n,,n=ghost,r=abc") + "\r\n");
+        challenge();
+        assertTrue(respond(tag, b64("c=biws,r=abc,p=AAAA")).contains(" NO"));
 
         tag = startAuth("SCRAM-SHA-256 " + b64("n,,n=editor,r=abc"));
         String serverFirst = challenge();

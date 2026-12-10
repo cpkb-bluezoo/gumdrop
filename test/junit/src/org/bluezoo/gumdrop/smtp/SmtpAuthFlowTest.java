@@ -333,10 +333,13 @@ public class SmtpAuthFlowTest {
     @Test
     public void testScramUnknownUserAndMalformed() {
         ehlo();
-        expect("AUTH SCRAM-SHA-256 " + b64("n,,n=nobody,r=abc"), "535");
+        // an unknown user is challenged, and fails at the proof
+        expect("AUTH SCRAM-SHA-256 " + b64("n,,n=nobody,r=abc"), "334");
+        expect(b64("c=biws,r=abc,p=AAAA"), "535");
         expect("AUTH SCRAM-SHA-256 " + b64("n,,garbage"), "535");
         expect("AUTH SCRAM-SHA-256", "334");
-        expect(b64("n,,n=nobody,r=abc"), "535");
+        expect(b64("n,,n=nobody,r=abc"), "334");
+        expect(b64("c=biws,r=abc,p=AAAA"), "535");
     }
 
     @Test

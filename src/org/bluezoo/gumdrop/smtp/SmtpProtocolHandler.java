@@ -1894,12 +1894,11 @@ public final class SmtpProtocolHandler
 
         getScramCredentialsAsync(username, new StorageExecutor.Callback<Realm.ScramCredentials>() {
             @Override
-            public void completed(Realm.ScramCredentials creds) {
-                if (creds == null) {
-                    rejectCredentials();
-                    resetAuthState();
-                    return;
-                }
+            public void completed(Realm.ScramCredentials found) {
+                // an unknown user is challenged like any other, and fails at
+                // the proof
+                Realm.ScramCredentials creds = found != null
+                        ? found : SaslUtils.placeholderScramCredentials(username);
                 pendingAuthUsername = username;
                 authClientNonce = clientNonce;
                 String serverNonce = clientNonce + SaslUtils.generateNonce(16);
@@ -3319,7 +3318,18 @@ public final class SmtpProtocolHandler
         if (!bdatStarted) {
             bdatStarted = true;
             if (recipientHandler != null) {
-                recipientHandler.startMessage(new BdatStartStateImpl());
+                BdatStartStateImpl start = new BdatStartStateImpl();
+                recipientHandler.startMessage(start);
+                start.answered = true;
+                if (closing) {
+                    return;
+                }
+                if (start.code != 0) {
+                    // answered when the chunk has been counted off
+                    bdatStarted = false;
+                    refuseChunk(chunkSize, start.code, start.refusal);
+                    return;
+                }
             }
         }
         bdatBytesRemaining = chunkSize;
@@ -3331,6 +3341,11 @@ public final class SmtpProtocolHandler
     }
 
     private class BdatStartStateImpl implements MessageStartState {
+        // set once startMessage has returned
+        private boolean answered;
+        private int code;
+        private String refusal;
+
         @Override
         public void acceptMessage(MessageDataHandler handler) {
             messageHandler = handler;
@@ -3338,22 +3353,35 @@ public final class SmtpProtocolHandler
 
         @Override
         public void rejectMessageStorageFull(RecipientHandler handler) {
-            SmtpProtocolHandler.this.rejectMessageStorageFull(handler);
+            recipientHandler = handler;
+            refuse(452, "4.3.1 Insufficient system storage");
         }
 
         @Override
         public void rejectMessageProcessingError(RecipientHandler handler) {
-            SmtpProtocolHandler.this.rejectMessageProcessingError(handler);
+            recipientHandler = handler;
+            refuse(451, "4.3.0 Local processing error");
         }
 
         @Override
         public void rejectMessage(String message, MailFromHandler handler) {
-            SmtpProtocolHandler.this.rejectMessage(message, handler);
+            mailFromHandler = handler;
+            resetTransaction();
+            refuse(550, "5.7.0 " + message);
         }
 
         @Override
         public void serverShuttingDown() {
             SmtpProtocolHandler.this.serverShuttingDown();
+        }
+
+        private void refuse(int replyCode, String message) {
+            if (answered) {
+                reply(replyCode, message);
+            } else {
+                code = replyCode;
+                refusal = message;
+            }
         }
     }
 

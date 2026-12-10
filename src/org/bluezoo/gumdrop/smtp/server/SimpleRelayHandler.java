@@ -379,6 +379,10 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.message_complete"), messageData.length));
         }
 
+        // RFC 8601 section 5: results claiming to be ours are not ours
+        AuthenticationResultsFilter filter = new AuthenticationResultsFilter(localHostname);
+        messageData = concatenate(filter.filter(messageData), filter.end());
+
         if (countHops(messageData) > MAX_HOPS) {
             events().warn("warn.mail_loop").emit();
             state.rejectMessagePermanent("5.4.6 Too many hops", this);
