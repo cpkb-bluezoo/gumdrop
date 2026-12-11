@@ -585,6 +585,30 @@ combined <code>AuthVerdict</code>:
 <li><b>NONE</b> - no authentication info or DMARC policy is none</li>
 </ul>
 
+<h4>Recording the results in the message</h4>
+
+<p>
+The server does not add an <code>Authentication-Results</code> header itself:
+the verdicts reach your handler's callbacks only after the body has been read,
+so only the handler that stores or forwards the message can put the header at
+its top. Collect the results in an <code>ArcAuthenticationResults</code>, then
+write <code>formatAuthenticationResultsLine()</code> before the message:
+</p>
+
+<pre><code>ArcAuthenticationResults results = new ArcAuthenticationResults();
+results.setAuthservId("mx.example.com");
+// in the SPF, DKIM and DMARC callbacks:
+results.setSpf(spfResult, mailFromDomain);
+results.setDkim(dkimResult, signingDomain);
+results.setDmarc(dmarcResult, policy);
+// when storing or forwarding:
+out.write(results.formatAuthenticationResultsLine().getBytes(StandardCharsets.US_ASCII));</code></pre>
+
+<p>
+Pass the incoming message through <code>AuthenticationResultsFilter</code>
+first, which removes any such header the sender put there claiming to be yours.
+</p>
+
 <h4>Authenticated Received Chain (RFC 8617)</h4>
 
 <p>

@@ -68,6 +68,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- `ArcAuthenticationResults.formatAuthenticationResultsLine()` builds the plain
+  `Authentication-Results` header (RFC 8601) for a message handler to prepend.
 - `SimpleRelayHandler` passes the sender's DSN parameters (`RET`, `ENVID`,
   `NOTIFY`, `ORCPT`) on to a server that offers `DSN`.
 - `requireTLSForLogin(boolean)` on `FtpListener`, `FtpServer` and its composer:

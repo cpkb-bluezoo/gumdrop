@@ -120,7 +120,32 @@ public class ArcAuthenticationResults {
         sb.append("ARC-Authentication-Results: i=");
         sb.append(instance);
         sb.append("; ");
+        appendResults(sb);
+        return sb.toString();
+    }
+
+    /**
+     * Returns a complete {@code Authentication-Results: ...} header line
+     * (RFC 8601), for a message handler to put at the top of a message it
+     * stores or forwards. The verdicts arrive after the body has been read, so
+     * only the handler can place it; remove any such header the message
+     * arrived with first (see {@code AuthenticationResultsFilter}). The ARC
+     * instance number is not used.
+     *
+     * @return header line including name, value, and CRLF
+     */
+    public String formatAuthenticationResultsLine() {
+        StringBuilder sb = new StringBuilder("Authentication-Results: ");
+        appendResults(sb);
+        return sb.toString();
+    }
+
+    // authserv-id and the results, with the CRLF that ends the line
+    private void appendResults(StringBuilder sb) {
         sb.append(authservId);
+        if (spfResult == null && dkimResult == null && dmarcResult == null) {
+            sb.append("; none");     // RFC 8601 section 2.2
+        }
         if (spfResult != null) {
             sb.append("; spf=");
             sb.append(spfResult.name().toLowerCase());
@@ -147,6 +172,5 @@ public class ArcAuthenticationResults {
             }
         }
         sb.append("\r\n");
-        return sb.toString();
     }
 }
