@@ -161,6 +161,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- POP3 read the next command while a `RETR` or `TOP` was still being sent, so
+  with pipelining the reply to the next command could be written into the middle
+  of the message. Reading now waits until the message has been sent. A read that
+  fails part-way through a message now closes the connection, as the reply can
+  no longer be completed.
 - `BasicRealm` answered an unknown user at once while a known user with a hashed
   password took a PBKDF2 computation, so the time taken showed which user names
   exist, over every protocol that uses it. An unknown user now costs the same

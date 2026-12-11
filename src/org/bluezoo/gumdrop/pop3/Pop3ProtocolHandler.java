@@ -3028,6 +3028,9 @@ public final class Pop3ProtocolHandler
             long endOffset, Runnable completion) {
         MessageContentWriter writer =
                 new MessageContentWriter(content, endOffset, completion);
+        // RFC 2449 pipelining: the reply to the next command follows the end
+        // of this one, so nothing more is read until the message is sent
+        endpoint.pauseRead();
         writer.writeNextChunk();
     }
 
@@ -3138,6 +3141,8 @@ public final class Pop3ProtocolHandler
                         public void run() {
                             closeChannels();
                             endpoint.onWriteReady(null);
+                            // the reply cannot be completed, so the connection ends
+                            closeEndpoint();
                         }
                     });
                 }
@@ -3210,6 +3215,7 @@ public final class Pop3ProtocolHandler
         
             closeChannels();
             endpoint.onWriteReady(null);
+            endpoint.resumeRead();
             if (completion != null) {
                 completion.run();
             }
