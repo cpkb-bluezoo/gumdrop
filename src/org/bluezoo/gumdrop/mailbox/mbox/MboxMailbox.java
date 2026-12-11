@@ -24,7 +24,6 @@ package org.bluezoo.gumdrop.mailbox.mbox;
 import org.bluezoo.gumdrop.mailbox.BackgroundWarmSkippedException;
 import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
-import org.bluezoo.gumdrop.mailbox.BufferedAsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxIdFile;
@@ -398,94 +397,69 @@ public final class MboxMailbox implements Mailbox {
 
     @Override
     public ReadableByteChannel getMessageContent(int messageNumber) throws IOException {
-        byte[] content = unescapedContentForMessage(messageNumber);
-        ByteBuffer buffer = ByteBuffer.wrap(content);
-        return new ByteBufferChannel(buffer);
+        MboxMessageDescriptor msg = readableMessage(messageNumber);
+        return new MboxContentChannel(channel, msg.getStartOffset(), msg.getEndOffset(),
+                Long.MAX_VALUE, MboxContentChannel.CHUNK);
     }
 
     /**
-     * Opens a buffered async content reader for the message (POP3 RETR/TOP
-     * fast path). mbox has no per-message file to hand an
-     * AsynchronousFileChannel over (unlike Maildir), so this still loads
-     * the whole message on the calling StorageExecutor worker - but as a
-     * single unescaped copy handed straight to {@link
-     * BufferedAsyncMessageContent}, instead of the caller falling back to
-     * {@code getMessageContent} plus draining the resulting channel through
-     * an intermediate {@code ByteArrayOutputStream} (a third copy, on top
-     * of the {@code readMessageContent}/{@code unescapeFromLines} pair
-     * here).
+     * Opens an asynchronous reader for the message (POP3 RETR/TOP, IMAP
+     * FETCH). The file is read a chunk at a time with asynchronous positional
+     * reads and unescaped as it goes (see {@link MboxAsyncContent}), so the
+     * message is not held whole. The size is found first by reading the
+     * message through once, here on the storage thread.
+     *
+     * @return the reader; where the file system has no asynchronous channels
+     *         it reads with plain reads
      */
     @Override
     public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
-        byte[] content = unescapedContentForMessage(messageNumber);
-        return new BufferedAsyncMessageContent(content);
+        MboxMessageDescriptor msg = readableMessage(messageNumber);
+        java.nio.channels.AsynchronousFileChannel async = null;
+        try {
+            async = java.nio.channels.AsynchronousFileChannel.open(mboxFile, StandardOpenOption.READ);
+        } catch (UnsupportedOperationException e) {
+            // no asynchronous channels in this file system: plain reads then
+        }
+        try {
+            long[] measured = MboxContentChannel.measure(channel, msg.getStartOffset(),
+                    msg.getEndOffset(), 0);
+            return new MboxAsyncContent(async, channel, msg.getStartOffset(), msg.getEndOffset(),
+                    measured[0], measured[1], MboxContentChannel.CHUNK);
+        } catch (IOException | RuntimeException e) {
+            if (async != null) {
+                async.close();
+            }
+            throw e;
+        }
     }
 
     @Override
     public long getMessageTopEndOffset(int messageNumber, int bodyLines)
             throws IOException {
-        byte[] content = unescapedContentForMessage(messageNumber);
-        return computeTopEndOffset(content, bodyLines);
+        MboxMessageDescriptor msg = readableMessage(messageNumber);
+        return MboxContentChannel.measure(channel, msg.getStartOffset(), msg.getEndOffset(),
+                bodyLines)[2];
     }
 
-    /**
-     * Reads and unescapes a message's full content. Shared by
-     * {@link #getMessageContent}, {@link #openAsyncContent}, and
-     * {@link #getMessageTopEndOffset}.
-     */
-    private byte[] unescapedContentForMessage(int messageNumber) throws IOException {
+    /** The message, which must exist and not be deleted. */
+    private MboxMessageDescriptor readableMessage(int messageNumber) throws IOException {
         if (messageNumber < 1 || messageNumber > messages.size()) {
             throw new IOException("Invalid message number: " + messageNumber);
         }
         if (deletedMessages.contains(messageNumber)) {
             throw new IOException("Message is deleted: " + messageNumber);
         }
-
-        MboxMessageDescriptor msg = messages.get(messageNumber - 1);
-        byte[] content = readMessageContent(msg.getStartOffset(), msg.getEndOffset());
-        return unescapeFromLines(content);
-    }
-
-    /**
-     * Finds the byte offset (into already-unescaped content) after the
-     * header/body blank line plus {@code bodyLines} further lines.
-     */
-    private int computeTopEndOffset(byte[] content, int bodyLines) {
-        int headerEnd = findBlankLine(content);
-        if (headerEnd < 0) {
-            headerEnd = content.length;
-        }
-
-        int resultEnd = headerEnd;
-        if (bodyLines > 0 && headerEnd < content.length) {
-            int pos = headerEnd;
-            int linesFound = 0;
-            while (pos < content.length && linesFound < bodyLines) {
-                int lineEnd = pos;
-                while (lineEnd < content.length && content[lineEnd] != LF) {
-                    lineEnd++;
-                }
-                if (lineEnd < content.length) {
-                    lineEnd++; // Include LF
-                }
-                pos = lineEnd;
-                linesFound++;
-            }
-            resultEnd = pos;
-        }
-        return resultEnd;
+        return messages.get(messageNumber - 1);
     }
 
     @Override
     public ReadableByteChannel getMessageTop(int messageNumber, int bodyLines) throws IOException {
-        byte[] content = unescapedContentForMessage(messageNumber);
-        int resultEnd = computeTopEndOffset(content, bodyLines);
-
-        byte[] result = new byte[resultEnd];
-        System.arraycopy(content, 0, result, 0, resultEnd);
-
-        ByteBuffer buffer = ByteBuffer.wrap(result);
-        return new ByteBufferChannel(buffer);
+        MboxMessageDescriptor msg = readableMessage(messageNumber);
+        long end = MboxContentChannel.measure(channel, msg.getStartOffset(), msg.getEndOffset(),
+                bodyLines)[2];
+        return new MboxContentChannel(channel, msg.getStartOffset(), msg.getEndOffset(), end,
+                MboxContentChannel.CHUNK);
     }
 
     @Override
@@ -785,14 +759,26 @@ public final class MboxMailbox implements Mailbox {
      */
     private String computeContentUniqueId(long start, long end, long fallback)
             throws IOException {
-        byte[] content = readMessageContent(start, end);
+        MessageDigest md;
         try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            md.update(content);
-            return ByteArrays.toHexString(md.digest());
+            md = MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             return String.valueOf(fallback);
         }
+        // a chunk at a time, not the whole message
+        ByteBuffer buf = ByteBuffer.allocate(MboxContentChannel.CHUNK);
+        long at = start;
+        while (at < end) {
+            buf.clear();
+            buf.limit((int) Math.min(buf.capacity(), end - at));
+            int n = channel.read(buf, at);
+            if (n <= 0) {
+                break;
+            }
+            md.update(buf.array(), 0, n);
+            at += n;
+        }
+        return ByteArrays.toHexString(md.digest());
     }
 
     /**
@@ -821,58 +807,8 @@ public final class MboxMailbox implements Mailbox {
     }
 
     /**
-     * Unescapes ">From " lines back to "From " lines in message body.
-     *
-     * <p>Scans for line starts and bulk-{@code write(byte[], off, len)}s
-     * the unchanged spans between matches, instead of the previous
-     * byte-at-a-time loop through {@link ByteArrayOutputStream#write(int)}
-     * (a {@code synchronized} method) - a 25MB attachment with no escaped
-     * lines is now one bulk write instead of 25 million synchronized calls.
-     */
-    private byte[] unescapeFromLines(byte[] content) {
-        // Find where headers end
-        int headerEnd = findBlankLine(content);
-        if (headerEnd < 0 || headerEnd >= content.length) {
-            return content; // No body to unescape
-        }
-
-        ByteArrayOutputStream out = new ByteArrayOutputStream(content.length);
-
-        // Copy headers as-is
-        out.write(content, 0, headerEnd);
-
-        // Process body, unescaping ">From " at line starts. spanStart marks
-        // the beginning of a run of unchanged bytes not yet flushed; it is
-        // only written out (and reset) when a match forces a substitution,
-        // so a body with no escaped lines is copied in a single write().
-        int spanStart = headerEnd;
-        boolean atLineStart = true;
-        int i = headerEnd;
-        while (i < content.length) {
-            if (atLineStart && matchesAt(content, i, ESCAPED_FROM_PREFIX)) {
-                if (i > spanStart) {
-                    out.write(content, spanStart, i - spanStart);
-                }
-                out.write(FROM_PREFIX, 0, FROM_PREFIX.length);
-                i += ESCAPED_FROM_PREFIX.length;
-                spanStart = i;
-                atLineStart = false;
-                continue;
-            }
-            atLineStart = (content[i] == LF);
-            i++;
-        }
-        if (i > spanStart) {
-            out.write(content, spanStart, i - spanStart);
-        }
-
-        return out.toByteArray();
-    }
-
-    /**
      * Escapes "From " lines to ">From " in message body. Bulk-copies
-     * unchanged spans between matches; see {@link #unescapeFromLines} for
-     * why.
+     * unchanged spans between matches rather than copying byte by byte.
      */
     private byte[] escapeFromLines(byte[] content) {
         // Find where headers end
@@ -1494,40 +1430,4 @@ public final class MboxMailbox implements Mailbox {
         return messageNumber;
     }
 
-    /**
-     * Simple ReadableByteChannel backed by a ByteBuffer.
-     */
-    private static class ByteBufferChannel implements ReadableByteChannel {
-        private final ByteBuffer buffer;
-        private boolean open = true;
-
-        ByteBufferChannel(ByteBuffer buffer) {
-            this.buffer = buffer;
-        }
-
-        @Override
-        public int read(ByteBuffer dst) throws IOException {
-            if (!open) {
-                throw new IOException("Channel is closed");
-            }
-            if (!buffer.hasRemaining()) {
-                return -1;
-            }
-            int count = Math.min(dst.remaining(), buffer.remaining());
-            for (int i = 0; i < count; i++) {
-                dst.put(buffer.get());
-            }
-            return count;
-        }
-
-        @Override
-        public boolean isOpen() {
-            return open;
-        }
-
-        @Override
-        public void close() throws IOException {
-            open = false;
-        }
-    }
 }

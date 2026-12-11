@@ -161,6 +161,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Reading a message from an `mbox` mailbox (POP3 `RETR` and `TOP`, IMAP `FETCH`,
+  indexing) loaded the whole message into memory, several times over, so a few
+  large messages could exhaust the heap. A message is now read from the file a
+  chunk at a time, with the `>From ` escaping undone as the chunks go by, and
+  the size or the end of a `TOP` found by reading it through once; memory no
+  longer depends on the size of the message. The unique id of a message is also
+  computed a chunk at a time. Appending and expunging still hold one message at
+  a time.
 - POP3 read the next command while a `RETR` or `TOP` was still being sent, so
   with pipelining the reply to the next command could be written into the middle
   of the message. Reading now waits until the message has been sent. A read that
