@@ -85,6 +85,18 @@ public class BasicRealmLoopBoundTest {
     }
 
     @Test
+    public void unknownUserCostsAsMuchAsAWrongPassword() throws Exception {
+        // answered quickly it would tell a guesser which users exist
+        CapturedCallback<Boolean> cb = new CapturedCallback<Boolean>();
+        bound().passwordMatch("nobody", "secret", cb);
+        assertFalse("the dummy hash must not run on the caller", cb.isDone());
+        assertEquals(1, work.pendingCount());
+        work.runAll();
+        assertTrue(cb.awaitDone(5000));
+        assertFalse(cb.get());
+    }
+
+    @Test
     public void wrongHashedPasswordIsRejectedAfterOffload() throws Exception {
         CapturedCallback<Boolean> cb = new CapturedCallback<Boolean>();
         bound().passwordMatch("hashed", "wrong", cb);

@@ -178,7 +178,15 @@ public class BasicRealm extends AbstractXMLHandler implements SynchronousRealm {
     @Override
     public boolean passwordMatch(String username, String password) {
         String stored = passwords.get(username);
-        if (stored == null || password == null) {
+        if (stored == null) {
+            // An unknown user costs what a wrong password does, or the time
+            // taken would show which users exist
+            if (hasHashedPasswords()) {
+                verifyPbkdf2(dummyPbkdf2Spec(), password == null ? "" : password);
+            }
+            return false;
+        }
+        if (password == null) {
             return false;
         }
         if (isHashedPassword(stored)) {
@@ -187,6 +195,27 @@ public class BasicRealm extends AbstractXMLHandler implements SynchronousRealm {
         return MessageDigest.isEqual(
                 stored.getBytes(StandardCharsets.UTF_8),
                 password.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static volatile String dummySpec;
+
+    /** A PBKDF2 hash of nothing in particular, for the work done for unknown users. */
+    private static String dummyPbkdf2Spec() {
+        String spec = dummySpec;
+        if (spec == null) {
+            spec = createPbkdf2Hash("not a password").substring(8);
+            dummySpec = spec;
+        }
+        return spec;
+    }
+
+    private boolean hasHashedPasswords() {
+        for (String stored : passwords.values()) {
+            if (stored != null && stored.startsWith("{PBKDF2}")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Default PBKDF2 iteration count for newly generated hashes. */
@@ -378,7 +407,10 @@ public class BasicRealm extends AbstractXMLHandler implements SynchronousRealm {
     /** True if checking this user's password runs a slow hash. */
     private boolean passwordCheckIsSlow(String username) {
         String stored = passwords.get(username);
-        return stored != null && isHashedPassword(stored);
+        if (stored == null) {
+            return hasHashedPasswords(); // the dummy hash is as slow
+        }
+        return isHashedPassword(stored);
     }
 
     /** True if this user's SCRAM credentials are plaintext-derived and not yet cached. */

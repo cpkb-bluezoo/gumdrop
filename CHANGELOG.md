@@ -161,6 +161,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `BasicRealm` answered an unknown user at once while a known user with a hashed
+  password took a PBKDF2 computation, so the time taken showed which user names
+  exist, over every protocol that uses it. An unknown user now costs the same
+  hash (when the realm holds PBKDF2 passwords) and, like a known one, is checked
+  off the event loop.
 - NNTP `AUTHINFO SASL SCRAM-SHA-256` answered `481` at once for a user that does
   not exist, where a known user was sent a challenge, which let a client find
   valid user names. An unknown user is now challenged too and fails at the proof.
