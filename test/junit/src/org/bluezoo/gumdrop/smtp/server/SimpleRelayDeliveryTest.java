@@ -546,6 +546,41 @@ public class SimpleRelayDeliveryTest {
         assertTrue(content(o), content(o).contains("Subject: x"));
     }
 
+    // ---- DSN parameters (RFC 3461) ----
+
+    private Outbound submitWithDsn() {
+        expect("EHLO c.example.com", "250");
+        expect("MAIL FROM:<s@example.org> RET=HDRS ENVID=id+3D1", "250");
+        expect("RCPT TO:<a@one.example> NOTIFY=SUCCESS,FAILURE ORCPT=rfc822;a@one.example", "250");
+        expect("RCPT TO:<b@one.example> NOTIFY=NEVER", "250");
+        expect("DATA", "354");
+        endpoint.clearResponses();
+        raw("Subject: x\r\n\r\nbody\r\n.\r\n");
+        return relay.outbound.get(0);
+    }
+
+    @Test
+    public void dsnParametersAreForwardedToAServerThatOffersThem() {
+        Outbound o = submitWithDsn();
+        greetAndEhlo(o, "DSN");
+        assertTrue(o.sent("MAIL FROM:<s@example.org> RET=HDRS ENVID=id+3D1"));
+        o.reply("250 ok");
+        assertTrue(o.sent("RCPT TO:<a@one.example> NOTIFY=SUCCESS,FAILURE ORCPT=rfc822;a@one.example"));
+        o.reply("250 ok");
+        assertTrue(o.sent("RCPT TO:<b@one.example> NOTIFY=NEVER"));
+    }
+
+    @Test
+    public void dsnParametersAreLeftOutWhereTheyAreNotOffered() {
+        Outbound o = submitWithDsn();
+        greetAndEhlo(o, "SIZE 1000");
+        assertTrue(o.sent("MAIL FROM:<s@example.org>"));
+        assertFalse(o.sent("MAIL FROM:<s@example.org> RET"));
+        o.reply("250 ok");
+        assertTrue(o.sent("RCPT TO:<a@one.example>"));
+        assertFalse(o.sent("RCPT TO:<a@one.example> NOTIFY"));
+    }
+
     // ---- other mail exchangers (RFC 5321 section 5.1) ----
 
     @Test

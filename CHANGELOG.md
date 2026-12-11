@@ -68,6 +68,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- `SimpleRelayHandler` passes the sender's DSN parameters (`RET`, `ENVID`,
+  `NOTIFY`, `ORCPT`) on to a server that offers `DSN`.
 - `requireTLSForLogin(boolean)` on `FtpListener`, `FtpServer` and its composer:
   `USER`, `PASS` and `ACCT` are refused with 534 on a control connection that
   is not secure.

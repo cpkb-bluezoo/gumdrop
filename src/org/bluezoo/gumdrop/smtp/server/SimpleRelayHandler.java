@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import org.bluezoo.gumdrop.util.EmptyX509TrustManager;
 import org.bluezoo.gumdrop.util.PrivateAddresses;
+import org.bluezoo.gumdrop.smtp.DsnNotify;
 import org.bluezoo.gumdrop.smtp.DsnReturn;
 import org.bluezoo.gumdrop.smtp.DsnRecipientParameters;
 import org.bluezoo.gumdrop.dns.client.ResolveCallback;
@@ -184,6 +185,8 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     private List<EmailAddress> recipients;
     private MessageBufferPipeline pipeline;
     private final Set<EmailAddress> neverNotify = new HashSet<EmailAddress>();
+    private final Map<EmailAddress, DsnRecipientParameters> dsnParameters =
+            new HashMap<EmailAddress, DsnRecipientParameters>();
 
     /**
      * Creates a new relay handler.
@@ -289,7 +292,8 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         this.deliveryRequirements = deliveryRequirements;
         this.recipients.clear();
         this.neverNotify.clear();
-        
+        this.dsnParameters.clear();
+
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mail_from"), sender != null ? sender : "<>"));
             if (deliveryRequirements != null && !deliveryRequirements.isEmpty()) {
@@ -377,6 +381,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         if (dsn != null && dsn.isNotifyNever()) {
             neverNotify.add(recipient);
         }
+        if (dsn != null && dsn.hasParameters()) {
+            dsnParameters.put(recipient, dsn);
+        }
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.rcpt_to"), recipient));
         }
@@ -421,7 +428,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
         DeliveryContext ctx = new DeliveryContext(state, sender,
                 new ArrayList<EmailAddress>(recipients),
-                new HashSet<EmailAddress>(neverNotify), traced, deliveryRequirements);
+                new HashSet<EmailAddress>(neverNotify),
+                new HashMap<EmailAddress, DsnRecipientParameters>(dsnParameters),
+                traced, deliveryRequirements);
         ctx.deliverNext();
     }
 
@@ -498,6 +507,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         deliveryRequirements = null;
         recipients.clear();
         neverNotify.clear();
+        dsnParameters.clear();
         pipeline = null;
     }
 
@@ -663,6 +673,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         private final List<String> domains;
         private final Map<String, List<EmailAddress>> recipientsByDomain;
         private final Set<EmailAddress> never;
+        private final Map<EmailAddress, DsnRecipientParameters> dsn;
         private final byte[] messageData;
         private final DeliveryRequirements requirements;
         private final List<Failure> failures = new ArrayList<Failure>();
@@ -671,7 +682,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
         DeliveryContext(MessageEndState endState, EmailAddress from,
                         List<EmailAddress> to, Set<EmailAddress> never,
+                        Map<EmailAddress, DsnRecipientParameters> dsn,
                         byte[] messageData, DeliveryRequirements requirements) {
+            this.dsn = dsn;
             this.endState = endState;
             this.from = from;
             this.recipientsByDomain = groupByDomain(to);
@@ -764,7 +777,8 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                     from.getEnvelopeAddress(), recipientAddresses(report),
                     statuses(report), diagnostics(report), full, messageData);
             new DeliveryContext(null, null, Collections.singletonList(from),
-                    Collections.<EmailAddress>emptySet(), notification, null).deliverNext();
+                    Collections.<EmailAddress>emptySet(),
+                    Collections.<EmailAddress, DsnRecipientParameters>emptyMap(), notification, null).deliverNext();
         }
 
         private class MXQueryCallback implements DnsQueryCallback {
@@ -950,6 +964,44 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 fail(false, "4.4.2", reason);
             }
 
+            private MailFromParams mailFromParams() {
+                if (requirements == null || !requirements.hasDsnParameters()) {
+                    return null;
+                }
+                MailFromParams params = new MailFromParams();
+                if (requirements.getDsnReturn() != null) {
+                    params.ret = requirements.getDsnReturn().name();
+                }
+                if (requirements.getDsnEnvelopeId() != null) {
+                    params.envid = xtext(requirements.getDsnEnvelopeId());
+                }
+                return params;
+            }
+
+            // RCPT TO with the NOTIFY and ORCPT the sender gave for it
+            private void rcptTo(ClientEnvelopeState state) {
+                EmailAddress recipient = domainRecipients.get(recipientIndex++);
+                DsnRecipientParameters params = dsn.get(recipient);
+                if (params == null) {
+                    state.rcptTo(recipient, this);
+                    return;
+                }
+                String notify = null;
+                if (!params.getNotify().isEmpty()) {
+                    StringBuilder sb = new StringBuilder();
+                    for (DsnNotify n : params.getNotify()) {
+                        if (sb.length() > 0) {
+                            sb.append(',');
+                        }
+                        sb.append(n.name());
+                    }
+                    notify = sb.toString();
+                }
+                String orcpt = params.hasOrcpt()
+                        ? params.getOrcptType() + ";" + xtext(params.getOrcptAddress()) : null;
+                state.rcptTo(recipient, notify, orcpt, this);
+            }
+
             // Encryption was only a preference, so a server that cannot manage
             // it still gets the message
             private boolean retryInTheClear() {
@@ -985,7 +1037,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 failures.add(new Failure(recipient, permanent,
                         permanent ? "5.1.1" : "4.2.0", "Recipient refused by " + host));
                 if (recipientIndex < domainRecipients.size()) {
-                    state.rcptTo(domainRecipients.get(recipientIndex++), this);
+                    rcptTo(state);
                 } else if (state.hasAcceptedRecipients()) {
                     ((ClientEnvelopeReady) state).data(this);
                 } else {
@@ -1070,10 +1122,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                     session.starttls(this);
                     return;
                 }
-                // DSN parameters (RET, ENVID) are accepted but not propagated
-                // to the next hop. A full MTA would extend ClientSession.mailFrom()
-                // to forward delivery options.
-                session.mailFrom(from, this);
+                // RET and ENVID are only sent to a server that offers DSN, which
+                // the client checks
+                session.mailFrom(from, 0L, mailFromParams(), this);
             }
 
             @Override
@@ -1119,13 +1170,13 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
             @Override
             public void handleMailFromOk(ClientEnvelope envelope) {
-                envelope.rcptTo(domainRecipients.get(recipientIndex++), this);
+                rcptTo(envelope);
             }
 
             @Override
             public void handleRcptToOk(ClientEnvelopeReady envelope) {
                 if (recipientIndex < domainRecipients.size()) {
-                    envelope.rcptTo(domainRecipients.get(recipientIndex++), this);
+                    rcptTo(envelope);
                 } else {
                     envelope.data(this);
                 }
@@ -1218,6 +1269,22 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     /**
      * MX record with preference for sorting.
      */
+    /** RFC 3461 section 4: a value as it is sent, with what is not plain written as hex. */
+    private static String xtext(String value) {
+        StringBuilder sb = new StringBuilder();
+        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for (int i = 0; i < bytes.length; i++) {
+            int c = bytes[i] & 0xff;
+            if (c >= '!' && c <= '~' && c != '+' && c != '=') {
+                sb.append((char) c);
+            } else {
+                sb.append('+').append(Character.toUpperCase(Character.forDigit(c >> 4, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(c & 0xf, 16)));
+            }
+        }
+        return sb.toString();
+    }
+
     /** The most mail exchangers tried for one domain. */
     private static final int MAX_MX_HOSTS = 5;
 
