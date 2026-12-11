@@ -612,6 +612,12 @@ public final class Pop3ProtocolHandler
         endpoint.send(buf);
     }
 
+    private void sendRaw(byte[] data) {
+        if (data.length > 0) {
+            endpoint.send(ByteBuffer.wrap(data));
+        }
+    }
+
     // RFC 1939 section 3 — +OK positive status indicator
     private void sendOK(String message) {
         sendLine("+OK " + message);
@@ -2955,7 +2961,8 @@ public final class Pop3ProtocolHandler
         private final AsyncMessageContent asyncContent;
         private final Runnable completion;
         private final ByteBuffer readBuf;
-        private final StringBuilder lineBuilder;
+        // whether the next byte starts a line, for dot-stuffing
+        private boolean atLineStart = true;
         private long filePosition;
         private long readLimit;
         private boolean channelExhausted;
@@ -2966,7 +2973,6 @@ public final class Pop3ProtocolHandler
             this.asyncContent = asyncContent;
             this.completion = completion;
             this.readBuf = ByteBuffer.allocate(CHUNK_SIZE);
-            this.lineBuilder = new StringBuilder();
             this.readLimit = readLimit;
         }
 
@@ -3054,22 +3060,28 @@ public final class Pop3ProtocolHandler
                     break;
                 }
 
+                java.io.ByteArrayOutputStream out = new ByteArrayOutputStream();
                 while (toProcess.hasRemaining()
                         && linesWritten < MAX_LINES_PER_CHUNK) {
                     byte b = toProcess.get();
                     if (b == '\n') {
-                        String line = stripCR(lineBuilder);
-                        lineBuilder.setLength(0);
-                        if (line.startsWith(".")) {
-                            sendLine("." + line);
-                        } else {
-                            sendLine(line);
-                        }
+                        out.write('\r');
+                        out.write('\n');
+                        atLineStart = true;
                         linesWritten++;
-                    } else {
-                        lineBuilder.append((char) (b & 0xFF));
+                    } else if (b != '\r') {
+                        // RFC 1939 section 3: a line starting with a dot gets
+                        // another. Bare CRs are dropped so that a message
+                        // cannot forge a line ending. The bytes are sent as
+                        // they are: 8-bit content is not changed.
+                        if (atLineStart && b == '.') {
+                            out.write('.');
+                        }
+                        out.write(b);
+                        atLineStart = false;
                     }
                 }
+                sendRaw(out.toByteArray());
             }
 
             boolean hasMore = (pendingAsyncBuf != null
@@ -3088,14 +3100,8 @@ public final class Pop3ProtocolHandler
         }
 
         private void finishTransfer() {
-            if (lineBuilder.length() > 0) {
-                String line = stripCR(lineBuilder);
-                lineBuilder.setLength(0);
-                if (line.startsWith(".")) {
-                    sendLine("." + line);
-                } else {
-                    sendLine(line);
-                }
+            if (!atLineStart) {
+                sendRaw(new byte[] {'\r', '\n'});
             }
             sendLine(".");
         
@@ -3134,18 +3140,6 @@ public final class Pop3ProtocolHandler
         public void run() {
             recordMessageRetrieve(messageNumber, messageSize);
         }
-    }
-
-    /** Strips all CR characters from a line builder to prevent response smuggling. */
-    private static String stripCR(StringBuilder sb) {
-        StringBuilder result = new StringBuilder(sb.length());
-        for (int i = 0; i < sb.length(); i++) {
-            char c = sb.charAt(i);
-            if (c != '\r') {
-                result.append(c);
-            }
-        }
-        return result.toString();
     }
 
     // ── Telemetry ──

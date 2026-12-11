@@ -151,6 +151,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- POP3 `RETR` and `TOP` replaced every byte of 0x80 or above with `?`, so UTF-8
+  and other 8-bit messages were damaged on the way out. Bytes are now sent as
+  stored, and a very long line no longer builds up in memory.
 - `SimpleRelayHandler` only tried the mail exchanger with the lowest
   preference. If it could not be reached the message failed, though others
   were listed. It now tries up to five in order of preference.

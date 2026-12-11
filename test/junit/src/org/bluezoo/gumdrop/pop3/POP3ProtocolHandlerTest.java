@@ -1217,6 +1217,22 @@ public class POP3ProtocolHandlerTest {
     // ═══════════════════════════════════════════════════════════════════
 
     @Test
+    public void testRETRKeepsEightBitBytes() {
+        mailboxFactory.messageContent =
+                "Subject: x\r\n\r\ncaf\u00e9 \u00ff\r\n.dot\r\nbare\rcr\nend";
+        authenticateWithUserPass();
+        endpoint.sentData.clear();
+        sendCommand("RETR 1");
+        StringBuilder wire = new StringBuilder();
+        for (byte[] data : endpoint.sentData) {
+            wire.append(new String(data, StandardCharsets.ISO_8859_1));
+        }
+        String text = wire.toString();
+        String body = text.substring(text.indexOf("\r\n") + 2);
+        assertEquals("Subject: x\r\n\r\ncaf\u00e9 \u00ff\r\n..dot\r\nbarecr\r\nend\r\n.\r\n", body);
+    }
+
+    @Test
     public void testRETRDotStuffing() {
         mailboxFactory.messageContent =
                 "Subject: test\r\n\r\n.This starts with dot\r\n";
@@ -1861,14 +1877,14 @@ public class POP3ProtocolHandlerTest {
         @Override
         public ReadableByteChannel getMessageContent(int msgNum) {
             return Channels.newChannel(new ByteArrayInputStream(
-                    messageContent.getBytes(StandardCharsets.US_ASCII)));
+                    messageContent.getBytes(StandardCharsets.ISO_8859_1)));
         }
 
         @Override
         public ReadableByteChannel getMessageTop(int msgNum,
                                                   int bodyLines) {
             return Channels.newChannel(new ByteArrayInputStream(
-                    messageContent.getBytes(StandardCharsets.US_ASCII)));
+                    messageContent.getBytes(StandardCharsets.ISO_8859_1)));
         }
 
         @Override
