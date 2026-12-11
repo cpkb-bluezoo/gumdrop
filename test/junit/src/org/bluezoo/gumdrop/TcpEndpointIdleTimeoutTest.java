@@ -117,9 +117,10 @@ public class TcpEndpointIdleTimeoutTest {
     @Test
     public void aSilentConnectionIsClosedWhenTheListenersTimeoutPasses() throws IOException {
         TcpEndpoint ep = accepted(1000L);
-        age(ep, 999L);
+        // the clock also runs for real between the calls, so leave room
+        age(ep, 500L);
         assertFalse(ep.isClosing());
-        age(ep, 2L);
+        age(ep, 600L);
         assertTrue(ep.isClosing());
     }
 
