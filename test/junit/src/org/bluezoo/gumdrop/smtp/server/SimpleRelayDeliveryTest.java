@@ -117,6 +117,8 @@ public class SimpleRelayDeliveryTest {
     private static final class CapturingRelay extends SimpleRelayHandler {
         final List<Outbound> outbound = new ArrayList<Outbound>();
         IOException connectFailure;
+        final List<String> unreachable = new ArrayList<String>();
+        final List<String> hostsTried = new ArrayList<String>();
         final List<Boolean> authenticated = new ArrayList<Boolean>();
 
         CapturingRelay(DnsResolver resolver) {
@@ -130,6 +132,10 @@ public class SimpleRelayDeliveryTest {
             if (connectFailure != null) {
                 throw connectFailure;
             }
+            if (unreachable.contains(host)) {
+                throw new IOException("unreachable");
+            }
+            hostsTried.add(host);
             Outbound o = new Outbound(host, ph);
             authenticated.add(Boolean.valueOf(authenticate));
             ph.connected(o.wire);
@@ -246,6 +252,7 @@ public class SimpleRelayDeliveryTest {
     public void testTransportErrorFailsDomainOnlyOnce() {
         submit("a@one.example");
         Outbound o = relay.outbound.get(0);
+        o.reply("220 mx");
         o.client.error(new IOException("reset"));
         assertTrue(last(), last().startsWith("4"));
         endpoint.clearResponses();
@@ -537,6 +544,27 @@ public class SimpleRelayDeliveryTest {
         deliver(o, 1);
         assertFalse(content(o), content(o).contains("spf=pass"));
         assertTrue(content(o), content(o).contains("Subject: x"));
+    }
+
+    // ---- other mail exchangers (RFC 5321 section 5.1) ----
+
+    @Test
+    public void anUnreachableMxLeavesTheNextOneToTry() {
+        relay.unreachable.add("mx.one.example");
+        submit("a@one.example");
+        assertEquals(java.util.Arrays.asList("backup.one.example"), relay.hostsTried);
+        Outbound o = relay.outbound.get(0);
+        greetAndEhlo(o, "SIZE 1000");
+        assertTrue(o.sent("MAIL FROM"));
+    }
+
+    @Test
+    public void everyMxUnreachableIsATemporaryFailure() {
+        relay.unreachable.add("mx.one.example");
+        relay.unreachable.add("backup.one.example");
+        submit("a@one.example");
+        assertTrue(relay.hostsTried.isEmpty());
+        assertTrue(last(), last().startsWith("4"));
     }
 
     // ---- Opportunistic TLS (RFC 7435) ----

@@ -91,6 +91,10 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * can impersonate the server, and a server with which TLS fails is sent the
  * message in the clear (RFC 7435).
  *
+ * <p>The mail exchangers of the recipient's domain are tried in order of
+ * preference, up to five, moving on only when a connection cannot be made or
+ * no greeting comes (RFC 5321 section 5.1).
+ *
  * <h4>No retry</h4>
  *
  * <p>There is no spool, queue or other storage, so <strong>nothing is ever
@@ -792,22 +796,33 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                         mxRecords.add(new MXRecord(rr.getMXPreference(), rr.getMXExchange()));
                     }
                 }
-                String host = domain;
+                List<String> hosts = new ArrayList<String>();
                 if (!mxRecords.isEmpty()) {
                     Collections.sort(mxRecords);
-                    host = mxRecords.get(0).exchange;
+                    String first = mxRecords.get(0).exchange;
                     // RFC 7505: the domain takes no mail
-                    if (host == null || host.isEmpty() || ".".equals(host)) {
+                    if (first == null || first.isEmpty() || ".".equals(first)) {
                         failDomain(true, "5.1.10", "Domain does not accept mail");
                         return;
                     }
-                    if (LOGGER.isLoggable(Level.FINE)) {
-                        LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mx_host"), domain, host));
+                    // in order of preference, as far as is worth trying
+                    for (int i = 0; i < mxRecords.size() && hosts.size() < MAX_MX_HOSTS; i++) {
+                        String exchange = mxRecords.get(i).exchange;
+                        if (exchange != null && !exchange.isEmpty() && !".".equals(exchange)
+                                && !hosts.contains(exchange)) {
+                            hosts.add(exchange);
+                        }
                     }
-                } else if (LOGGER.isLoggable(Level.FINE)) {
-                    LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.no_mx_records"), domain));
+                    if (LOGGER.isLoggable(Level.FINE)) {
+                        LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.mx_host"), domain, hosts.get(0)));
+                    }
+                } else {
+                    hosts.add(domain);
+                    if (LOGGER.isLoggable(Level.FINE)) {
+                        LOGGER.fine(MessageFormat.format(L10N.getString("relay.fine.no_mx_records"), domain));
+                    }
                 }
-                resolveHost(host, domainRecipients);
+                resolveHost(hosts, 0, domainRecipients);
             }
 
             @Override
@@ -821,7 +836,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
         // The addresses are looked up here so that they can be checked: the
         // name alone says nothing about where it leads
-        private void resolveHost(final String host, final List<EmailAddress> domainRecipients) {
+        private void resolveHost(final List<String> hosts, final int hostIndex,
+                                 final List<EmailAddress> domainRecipients) {
+            final String host = hosts.get(hostIndex);
             dnsResolver.resolve(host, new ResolveCallback() {
                 @Override
                 public void onResolved(List<InetAddress> addresses) {
@@ -833,10 +850,14 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                     }
                     if (allowed.isEmpty()) {
                         events().warn("warn.blocked_address").attr("host", host).emit();
+                        if (hostIndex + 1 < hosts.size()) {
+                            resolveHost(hosts, hostIndex + 1, domainRecipients);
+                            return;
+                        }
                         failDomain(true, "5.4.4", "Mail exchanger address is not permitted");
                         return;
                     }
-                    connect(host, allowed, 0, domainRecipients, false);
+                    connect(hosts, hostIndex, allowed, 0, domainRecipients, false);
                 }
 
                 @Override
@@ -844,15 +865,20 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                     events().warn("warn.cannot_connect")
                             .attr("host", host)
                             .attr("reason", error).emit();
+                    if (hostIndex + 1 < hosts.size()) {
+                        resolveHost(hosts, hostIndex + 1, domainRecipients);
+                        return;
+                    }
                     failDomain(false, "4.4.4", "Mail exchanger cannot be found");
                 }
             });
         }
 
-        private void connect(String host, List<InetAddress> addresses, int index,
-                             List<EmailAddress> domainRecipients, boolean plaintext) {
-            DeliveryHandler handler =
-                    new DeliveryHandler(host, addresses, index, domainRecipients, plaintext);
+        private void connect(List<String> hosts, int hostIndex, List<InetAddress> addresses,
+                             int index, List<EmailAddress> domainRecipients, boolean plaintext) {
+            String host = hosts.get(hostIndex);
+            DeliveryHandler handler = new DeliveryHandler(hosts, hostIndex, addresses, index,
+                    domainRecipients, plaintext);
             SmtpClientProtocolHandler client = new SmtpClientProtocolHandler(handler);
             handler.client = client;
             try {
@@ -873,6 +899,8 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 MailFromReplyHandler, RcptToReplyHandler,
                 DataReplyHandler, MessageReplyHandler {
 
+            private final List<String> hosts;
+            private final int hostIndex;
             private final String host;
             private final List<InetAddress> addresses;
             private final int addressIndex;
@@ -888,10 +916,12 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
             private boolean upgrading;
             private final boolean plaintext;
 
-            DeliveryHandler(String host, List<InetAddress> addresses, int addressIndex,
-                            List<EmailAddress> recipients, boolean plaintext) {
+            DeliveryHandler(List<String> hosts, int hostIndex, List<InetAddress> addresses,
+                            int addressIndex, List<EmailAddress> recipients, boolean plaintext) {
                 this.plaintext = plaintext;
-                this.host = host;
+                this.hosts = hosts;
+                this.hostIndex = hostIndex;
+                this.host = hosts.get(hostIndex);
                 this.addresses = addresses;
                 this.addressIndex = addressIndex;
                 this.domainRecipients = recipients;
@@ -908,7 +938,13 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 }
                 if (!greeted && addressIndex + 1 < addresses.size()) {
                     completed = true;
-                    connect(host, addresses, addressIndex + 1, domainRecipients, plaintext);
+                    connect(hosts, hostIndex, addresses, addressIndex + 1, domainRecipients, plaintext);
+                    return;
+                }
+                // nothing answered at this exchanger, so the next may
+                if (!greeted && hostIndex + 1 < hosts.size()) {
+                    completed = true;
+                    resolveHost(hosts, hostIndex + 1, domainRecipients);
                     return;
                 }
                 fail(false, "4.4.2", reason);
@@ -922,7 +958,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 }
                 completed = true;
                 events().warn("warn.opportunistic_tls_failed").attr("host", host).emit();
-                connect(host, addresses, addressIndex, domainRecipients, true);
+                connect(hosts, hostIndex, addresses, addressIndex, domainRecipients, true);
                 return true;
             }
 
@@ -1182,6 +1218,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     /**
      * MX record with preference for sorting.
      */
+    /** The most mail exchangers tried for one domain. */
+    private static final int MAX_MX_HOSTS = 5;
+
     private static class MXRecord implements Comparable<MXRecord> {
         final int preference;
         final String exchange;

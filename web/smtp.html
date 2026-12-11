@@ -245,7 +245,8 @@ and closed internal networks. It shows how to use the API and is not a mail
 transfer agent: <b>it has no spool or queue and never retries</b>. Each
 delivery is tried once while the client waits, and a recipient that fails when
 others succeed is reported to the sender and given up on, even if the failure
-was temporary. It uses <code>STARTTLS</code> when the next server offers it, verifying that
+was temporary. It tries the domain's mail exchangers in order of preference, moving on
+when one cannot be reached. It uses <code>STARTTLS</code> when the next server offers it, verifying that
 server's certificate only for <code>REQUIRETLS</code> messages. Configure it with <code>hostname</code>,
 <code>server(address)</code> or <code>servers(...)</code> (the DNS servers to
 ask for MX records), <code>deliveryPort</code>, <code>dnsResolver</code> and

@@ -142,6 +142,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `SimpleRelayHandler` only tried the mail exchanger with the lowest
+  preference. If it could not be reached the message failed, though others
+  were listed. It now tries up to five in order of preference.
 - `DmarcValidator` gave the `rua=` and `ruf=` report addresses without any way
   to check that an address in another domain had agreed to receive reports
   (RFC 7489 section 7.1), so a sender could direct reports at a third party.
