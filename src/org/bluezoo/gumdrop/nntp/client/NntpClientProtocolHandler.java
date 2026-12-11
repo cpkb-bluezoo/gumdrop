@@ -93,6 +93,7 @@ final class NntpClientProtocolHandler
     private NntpPostStream postStream;
     private NntpStatus blockStatus;
     private String closedReason;
+    private boolean allowCleartextAuth;
     private TimerHandle timer;
 
     // A status line, and the entries of a capabilities list, are bounded so
@@ -352,7 +353,23 @@ final class NntpClientProtocolHandler
         login();
     }
 
+    /**
+     * Sets whether credentials may be sent over a connection that is not
+     * encrypted. They may not by default: a server, or anyone on the path,
+     * could otherwise hide STARTTLS and read the password.
+     */
+    void allowCleartextAuth(boolean allow) {
+        this.allowCleartextAuth = allow;
+    }
+
     private void login() {
+        // SCRAM sends no password, so it may go over a connection without TLS
+        boolean scram = "SCRAM-SHA-256".equalsIgnoreCase(saslMechanism);
+        if ((saslMechanism != null || user != null) && !scram
+                && !endpoint.isSecure() && !allowCleartextAuth) {
+            fail(new IOException("refusing to send credentials without TLS"));
+            return;
+        }
         if (saslMechanism != null) {
             startSasl();
             return;

@@ -12,6 +12,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The NNTP client does not send credentials in the clear.** `AUTHINFO USER`/
+  `PASS` and `AUTHINFO SASL` now fail the connection unless it is encrypted, so a
+  server (or anyone on the path) that hides `STARTTLS` can no longer make
+  `StartTls.IF_OFFERED` fall back to a plaintext login. Use `secure(true)` or
+  `StartTls.REQUIRED`, or call `allowCleartextAuth(true)` to keep the old
+  behaviour.
 - **HTTP connections time out.** A listener now closes a connection idle for 60
   seconds (counted only while it is waiting on the client) and a request whose
   header section takes more than 30 seconds, and gives up on response data that

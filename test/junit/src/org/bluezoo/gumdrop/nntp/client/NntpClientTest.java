@@ -131,6 +131,7 @@ public class NntpClientTest {
         endpoint = new RecordingStubEndpoint();
         events = new Events();
         handler = new NntpClientProtocolHandler(events, user, password, tls, 0, sasl, "news.example.com");
+        handler.allowCleartextAuth(true);
         handler.connected(endpoint);
     }
 

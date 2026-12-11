@@ -79,6 +79,7 @@ public class NntpClient {
     private String password;
     private long commandTimeoutMs = DEFAULT_COMMAND_TIMEOUT_MS;
     private String saslMechanism;
+    private boolean allowCleartextAuth;
 
     private NntpClientProtocolHandler connection;
     private ClientEndpoint clientEndpoint;
@@ -142,9 +143,24 @@ public class NntpClient {
     }
 
     /**
+     * Allows the login to be sent over a connection that is not encrypted
+     * (default false). Without this the connection fails rather than send
+     * a password in the clear (SCRAM-SHA-256 sends none, and is exempt), so a server that hides STARTTLS cannot make
+     * the client fall back to it. Use {@link #secure(boolean)} or
+     * {@link StartTls#REQUIRED}.
+     *
+     * @param allow true to allow it
+     * @return this client
+     */
+    public NntpClient allowCleartextAuth(boolean allow) {
+        this.allowCleartextAuth = allow;
+        return this;
+    }
+
+    /**
      * Sets the login. AUTHINFO USER/PASS is sent once TLS has been set up as
-     * configured. With {@link StartTls#IF_OFFERED} and a server that does not
-     * offer it, the password goes in the clear.
+     * configured. Unless {@link #allowCleartextAuth(boolean)} is set, the
+     * connection fails if it is not encrypted by then.
      *
      * @param user the user name
      * @param password the password
@@ -241,6 +257,7 @@ public class NntpClient {
         final TcpTransportFactory transportFactory = new TcpTransportFactory();
         connection = new NntpClientProtocolHandler(handler, user, password, startTls,
                 commandTimeoutMs, saslMechanism, dial.getHost());
+        connection.allowCleartextAuth(allowCleartextAuth);
         final NntpClientProtocolHandler protocol = connection;
         ClientConnect.discoverEch(gumdrop, secure, dial, tls, new ClientConnect.EchDiscoveryCallback() {
             @Override

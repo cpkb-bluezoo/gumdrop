@@ -384,8 +384,11 @@ in with AUTHINFO USER/PASS as configured, and then gives your
 <code>IF_OFFERED</code> (upgrade when the server offers it, otherwise carry on in
 the clear) or <code>REQUIRED</code> (fail if it is not offered)</li>
 <li><code>credentials(user, password)</code> - log in with AUTHINFO USER/PASS once
-TLS is set up as configured. With <code>IF_OFFERED</code> and a server that does
-not offer STARTTLS, the password is sent in the clear</li>
+TLS is set up as configured. The connection fails rather than send the password
+without TLS, so a server that hides STARTTLS cannot force a plaintext login
+(SCRAM-SHA-256 is exempt, as it sends no password)</li>
+<li><code>allowCleartextAuth(boolean)</code> - allow a password to be sent
+without TLS (default false)</li>
 <li><code>saslMechanism(String)</code> - log in with AUTHINFO SASL instead of USER/PASS:
 SCRAM-SHA-256, PLAIN, EXTERNAL, OAUTHBEARER (the password is the access token) or
 XOAUTH2. The server must offer the mechanism. SCRAM-SHA-256 is the choice for a

@@ -329,7 +329,7 @@ public class NntpClientEndToEndTest {
         Script loggedIn = run(new Script() {
             @Override
             void configure(NntpClient client) {
-                client.credentials("alice", "secret");
+                client.allowCleartextAuth(true).credentials("alice", "secret");
             }
 
             @Override
@@ -348,7 +348,7 @@ public class NntpClientEndToEndTest {
         Script s = run(new Script() {
             @Override
             void configure(NntpClient client) {
-                client.credentials("alice", "wrong");
+                client.allowCleartextAuth(true).credentials("alice", "wrong");
             }
 
             @Override
@@ -367,7 +367,7 @@ public class NntpClientEndToEndTest {
         Script s = run(new Script() {
             @Override
             void configure(NntpClient client) {
-                client.credentials("alice", "secret").saslMechanism("SCRAM-SHA-256");
+                client.allowCleartextAuth(true).credentials("alice", "secret").saslMechanism("SCRAM-SHA-256");
             }
 
             @Override
@@ -386,7 +386,7 @@ public class NntpClientEndToEndTest {
         Script s = run(new Script() {
             @Override
             void configure(NntpClient client) {
-                client.credentials("alice", "wrong").saslMechanism("SCRAM-SHA-256");
+                client.allowCleartextAuth(true).credentials("alice", "wrong").saslMechanism("SCRAM-SHA-256");
             }
 
             @Override
@@ -755,7 +755,7 @@ public class NntpClientEndToEndTest {
         Script s = run(new ReadsAGroup() {
             @Override
             void configure(NntpClient client) {
-                client.credentials("alice", "secret");
+                client.allowCleartextAuth(true).credentials("alice", "secret");
             }
         });
         assertFalse(s.log.toString(), s.log.contains("connected"));
@@ -769,7 +769,7 @@ public class NntpClientEndToEndTest {
         Script s = run(new ReadsAGroup() {
             @Override
             void configure(NntpClient client) {
-                client.credentials("alice", "secret").saslMechanism("PLAIN");
+                client.allowCleartextAuth(true).credentials("alice", "secret").saslMechanism("PLAIN");
             }
         });
         assertFalse(s.log.toString(), s.log.contains("connected"));

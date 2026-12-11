@@ -188,6 +188,7 @@ public class NntpClientEdgeTest {
         wire = new Wire();
         events = new Events();
         handler = new NntpClientProtocolHandler(events, user, password, tls, timeoutMs, sasl, "news.example.com");
+        handler.allowCleartextAuth(true);
         handler.connected(wire);
     }
 
@@ -360,6 +361,48 @@ public class NntpClientEdgeTest {
             sb.append(c);
         }
         return sb.toString();
+    }
+
+    private void startWithoutOptIn(String user, StartTls tls, String sasl) {
+        wire = new Wire();
+        events = new Events();
+        handler = new NntpClientProtocolHandler(events, user, "secret", tls, 0, sasl, "news.example.com");
+        handler.connected(wire);
+    }
+
+    @Test
+    public void testPasswordsAreNotSentInTheClearByDefault() {
+        startWithoutOptIn("alice", StartTls.NEVER, null);
+        server("200 hi\r\n101 caps\r\nREADER\r\n.\r\n");
+        for (String line : wire.lines) {
+            assertFalse(line, line.startsWith("AUTHINFO"));
+        }
+        assertNotNull(events.error);
+        assertNull(events.session);
+    }
+
+    @Test
+    public void testAServerThatHidesStartTlsCannotMakeTheClientFallBackToTheClear() {
+        startWithoutOptIn("alice", StartTls.IF_OFFERED, "PLAIN");
+        server("200 hi\r\n101 caps\r\nSASL PLAIN\r\n.\r\n");
+        for (String line : wire.lines) {
+            assertFalse(line, line.startsWith("AUTHINFO"));
+        }
+        assertNotNull(events.error);
+    }
+
+    @Test
+    public void testScramMayGoWithoutTls() {
+        startWithoutOptIn("alice", StartTls.NEVER, "SCRAM-SHA-256");
+        server("200 hi\r\n101 caps\r\nSASL SCRAM-SHA-256\r\n.\r\n");
+        assertTrue(wire.last(), wire.last().startsWith("AUTHINFO SASL SCRAM-SHA-256"));
+    }
+
+    @Test
+    public void testNoCredentialsNeedNoOptIn() {
+        startWithoutOptIn(null, StartTls.NEVER, null);
+        server("200 hi\r\n101 caps\r\nREADER\r\n.\r\n");
+        assertNotNull(events.session);
     }
 
     @Test
