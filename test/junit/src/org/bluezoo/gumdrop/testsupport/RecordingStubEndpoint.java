@@ -45,7 +45,7 @@ import java.util.concurrent.CountDownLatch;
  * {@code Thread.sleep} loops over {@link #getResponses()}.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
-public final class RecordingStubEndpoint implements Endpoint {
+public class RecordingStubEndpoint implements Endpoint {
 
     /**
      * Optional transform applied to outbound bytes before line recording

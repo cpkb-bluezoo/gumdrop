@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.mailbox.mbox;
 
 import org.bluezoo.gumdrop.mailbox.BackgroundWarmSkippedException;
+import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.BufferedAsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.Flag;
@@ -179,6 +180,13 @@ public final class MboxMailbox implements Mailbox {
      */
     static volatile Runnable beforeJvmGateAcquire;
 
+    /**
+     * How long a session waits for another to let go of the mailbox, which a
+     * storage thread cannot be left blocked on for ever. Package-private so
+     * tests can shorten it.
+     */
+    static volatile long gateWaitMillis = 30000L;
+
     private static final class JvmMailboxGate {
         final Semaphore permit = new Semaphore(1);
         int refCount;
@@ -252,7 +260,11 @@ public final class MboxMailbox implements Mailbox {
                 if (hook != null) {
                     hook.run();
                 }
-                gate.permit.acquire();
+                if (!gate.permit.tryAcquire(gateWaitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    releaseGateRef(gatePath, gate);
+                    gate = null;
+                    throw new MailboxInUseException("Mailbox in use: " + mboxFile);
+                }
             } catch (InterruptedException e) {
                 releaseGateRef(gatePath, gate);
                 gate = null;

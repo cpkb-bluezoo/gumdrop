@@ -73,6 +73,24 @@ public class MboxMailboxTest {
     public void tearDown() {
         // JVM-global test hook: never leak it into another test.
         MboxMailbox.beforeJvmGateAcquire = null;
+        MboxMailbox.gateWaitMillis = 30000L;
+    }
+
+    @Test
+    public void aMailboxHeldByAnotherSessionIsNotWaitedForForever() throws IOException {
+        MboxMailbox held = openSampleMailbox(false);
+        MboxMailbox.gateWaitMillis = 20L;
+        try {
+            try {
+                new MboxMailbox(mboxFile, "test", false);
+                fail("the mailbox is in use");
+            } catch (org.bluezoo.gumdrop.mailbox.MailboxInUseException expected) {
+                // the caller is told, and the thread is free again
+            }
+        } finally {
+            held.close(false);
+        }
+        new MboxMailbox(mboxFile, "test", false).close(false);
     }
 
     private MboxMailbox openSampleMailbox(boolean readOnly) throws IOException {

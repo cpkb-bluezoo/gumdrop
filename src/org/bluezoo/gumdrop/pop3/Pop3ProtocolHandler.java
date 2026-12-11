@@ -67,6 +67,7 @@ import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.BufferedAsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxFactory;
+import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 import org.bluezoo.gumdrop.pop3.server.AuthenticateState;
@@ -210,6 +211,8 @@ public final class Pop3ProtocolHandler
     private Mailbox mailbox;
     private final Pop3MessageListingCache messageListingCache =
             new Pop3MessageListingCache();
+    // set once the connection has closed, for work still in flight
+    private boolean disconnectedSeen;
     private boolean utf8Mode;
     private boolean stlsUsed;
     private long lastActivityTime;
@@ -284,6 +287,7 @@ public final class Pop3ProtocolHandler
 
     @Override
     public void disconnected() {
+        disconnectedSeen = true;
         try {
             if (clientConnected != null) {
                 clientConnected.disconnected();
@@ -2536,7 +2540,19 @@ public final class Pop3ProtocolHandler
         }, new StorageExecutor.Callback<MailboxOpenResult>() {
             @Override
             public void completed(MailboxOpenResult result) {
+                if (disconnectedSeen) {
+                    // The client went while this was being opened, so nothing
+                    // else would ever close it, and an mbox stays locked
+                    store = result.store;
+                    mailbox = result.mailbox;
+                    offloadCloseMailboxAndStore(true);
+                    return;
+                }
                 endpoint.resumeRead();
+                if (store != null || mailbox != null) {
+                    // an earlier login on this connection (a pipelined PASS)
+                    offloadCloseMailboxAndStore(true);
+                }
                 store = result.store;
                 mailbox = result.mailbox;
                 if (onSuccess != null) {
@@ -2550,7 +2566,9 @@ public final class Pop3ProtocolHandler
                 events().warn("warn.failed_open_mailbox_for_user")
                         .attr("username", user)
                         .thrown(error).emit();
-                sendERR(L10N.getString("pop3.err.cannot_open_mailbox"));
+                // RFC 3206: the maildrop is locked, which is not a fault
+                sendERR(L10N.getString(error instanceof MailboxInUseException
+                        ? "pop3.err.mailbox_in_use" : "pop3.err.cannot_open_mailbox"));
             }
         });
     }

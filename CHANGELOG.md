@@ -151,6 +151,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A POP3 login whose mailbox was still opening when the client went away left
+  the mailbox open for good, and with an `mbox` mailbox its lock, so every later
+  login to it hung. A second login on a connection (a pipelined `PASS`) leaked
+  the first mailbox in the same way. Both are now closed.
+- An `mbox` mailbox open waited for ever for another session to let go of the
+  file, so one user opening it again and again could tie up every storage thread
+  and stall the server. It now gives up after 30 seconds with
+  `MailboxInUseException`, which POP3 reports as `-ERR [IN-USE]`.
 - POP3 `RETR` and `TOP` replaced every byte of 0x80 or above with `?`, so UTF-8
   and other 8-bit messages were damaged on the way out. Bytes are now sent as
   stored, and a very long line no longer builds up in memory.

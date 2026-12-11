@@ -77,6 +77,19 @@ public final class TestGumdrop {
         }
 
         /**
+         * Runs the oldest queued task, if there is one.
+         *
+         * @return whether a task was run
+         */
+        public boolean runOne() {
+            if (tasks.isEmpty()) {
+                return false;
+            }
+            tasks.remove(0).run();
+            return true;
+        }
+
+        /**
          * Runs queued tasks, including any they queue in turn, until none
          * are left.
          *
