@@ -297,6 +297,38 @@ public class NntpStreamingPostTest {
         assertTrue(factory.opened.get(0).closed);
     }
 
+    private void limits(final long bytes, final int groups) {
+        listener.sessionProvider(new org.bluezoo.gumdrop.nntp.server.NntpServerSessionProvider() {
+            @Override
+            public org.bluezoo.gumdrop.nntp.server.ClientConnected openSession(org.bluezoo.gumdrop.TcpListener l) {
+                return new org.bluezoo.gumdrop.nntp.server.DefaultNntpHandler("hi", true)
+                        .maxArticleBytes(bytes).maxPostGroups(groups);
+            }
+        });
+        connect();
+    }
+
+    @Test
+    public void testAnArticleOverTheLimitIsRefusedAndNothingKept() {
+        limits(2000, 20);
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            body.append("0123456789012345678901234567890123456789\r\n");
+        }
+        assertEquals("441 Article too large\r\n", post(HEAD + body));
+        assertEquals(1, factory.groups.get("test.group").size());
+        // and the connection is usable again
+        assertTrue(post(HEAD + "ok\r\n").startsWith("240 "));
+    }
+
+    @Test
+    public void testAnArticleNamingTooManyGroupsIsRefused() {
+        limits(1 << 20, 2);
+        String article = "From: a@x\r\nSubject: s\r\nNewsgroups: test.group,other.group,a.b\r\n\r\nbody\r\n";
+        assertEquals("441 Too many newsgroups\r\n", post(article));
+        assertTrue(factory.opened.isEmpty());
+    }
+
     @Test
     public void testHeaderBlockThatNeverEnds() {
         feed("POST\r\n");

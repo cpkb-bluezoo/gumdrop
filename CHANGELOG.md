@@ -155,6 +155,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An NNTP `POST` had no size limit, and an article could name any number of
+  newsgroups, each opening a mailbox. `DefaultNntpHandler` now refuses an article
+  over 64 MiB (`maxArticleBytes`) as soon as it passes the limit, and one naming
+  more than 20 groups (`maxPostGroups`), both with `441`. Both can be set on
+  `MailboxStoreNntpSessionProvider`.
 - NNTP `STARTTLS` now throws away everything read in the clear: bytes sent
   after the command in the same read are no longer run (after the `382`, they
   could be executed as commands once the upgrade began), and a half-read line

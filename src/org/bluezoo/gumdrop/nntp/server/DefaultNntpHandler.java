@@ -80,6 +80,32 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
     private Endpoint endpoint;
     private final String greeting;
     private final boolean postingAllowed;
+    private long maxArticleBytes = 64L * 1024 * 1024;
+    private int maxPostGroups = 20;
+
+    /**
+     * Sets the largest article accepted, headers included. A larger one is
+     * refused with 441 as soon as it passes the limit, and what was read is
+     * thrown away. The default is 64 MiB.
+     *
+     * @param bytes the limit in bytes
+     * @return this handler
+     */
+    public DefaultNntpHandler maxArticleBytes(long bytes) {
+        this.maxArticleBytes = bytes;
+        return this;
+    }
+
+    /**
+     * Sets how many newsgroups one article may name. The default is 20.
+     *
+     * @param groups the limit
+     * @return this handler
+     */
+    public DefaultNntpHandler maxPostGroups(int groups) {
+        this.maxPostGroups = groups;
+        return this;
+    }
 
     private EventLogger events() {
         return (endpoint != null ? endpoint.getTelemetryConfig() : new TelemetryConfig())
@@ -170,6 +196,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
 
         private final ByteArrayOutputStream header = new ByteArrayOutputStream();
         private boolean afterLineEnd;
+        private long received;
 
         // what has arrived and is not yet written: whole chunks, then a partly filled one
         private final ArrayDeque<ByteBuffer> queue = new ArrayDeque<ByteBuffer>();
@@ -203,6 +230,11 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         public void content(ByteBuffer chunk) {
             if (failure != null || replied) {
                 return; // refused already: the rest of the article is read and dropped
+            }
+            received += chunk.remaining();
+            if (received > maxArticleBytes) {
+                fail(L10N.getString("nntp.err.article_too_large"));
+                return;
             }
             if (!opening && !streaming) {
                 chunk = headerBytes(chunk);
@@ -272,8 +304,13 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
                 fail(L10N.getString("nntp.err.article_incomplete"));
                 return;
             }
+            String[] named = newsgroups.split(",");
+            if (named.length > maxPostGroups) {
+                fail(L10N.getString("nntp.err.too_many_newsgroups"));
+                return;
+            }
             final java.util.Set<String> groups = new java.util.LinkedHashSet<String>();
-            for (String group : newsgroups.split(",")) {
+            for (String group : named) {
                 group = group.trim();
                 if (!group.isEmpty() && group.indexOf('*') < 0 && group.indexOf('%') < 0) {
                     groups.add(group);

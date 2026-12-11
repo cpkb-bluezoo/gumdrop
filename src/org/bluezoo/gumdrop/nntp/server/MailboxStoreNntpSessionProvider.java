@@ -44,6 +44,8 @@ public class MailboxStoreNntpSessionProvider implements NntpServerSessionProvide
 
     private MailboxFactory mailboxFactory;
     private String greeting = L10N.getString("nntp.greeting");
+    private long maxArticleBytes = 64L * 1024 * 1024;
+    private int maxPostGroups = 20;
 
     /**
      * Sets the mailbox factory whose store holds the newsgroups.
@@ -81,6 +83,28 @@ public class MailboxStoreNntpSessionProvider implements NntpServerSessionProvide
         return greeting;
     }
 
+    /**
+     * Sets the largest article a reader may post, headers included (default 64 MiB).
+     *
+     * @param bytes the limit
+     * @return this provider
+     */
+    public MailboxStoreNntpSessionProvider maxArticleBytes(long bytes) {
+        this.maxArticleBytes = bytes;
+        return this;
+    }
+
+    /**
+     * Sets how many newsgroups one posted article may name (default 20).
+     *
+     * @param groups the limit
+     * @return this provider
+     */
+    public MailboxStoreNntpSessionProvider maxPostGroups(int groups) {
+        this.maxPostGroups = groups;
+        return this;
+    }
+
     @Override
     public void start() {
         if (mailboxFactory == null) {
@@ -98,7 +122,8 @@ public class MailboxStoreNntpSessionProvider implements NntpServerSessionProvide
             }
             posting = nntpListener.isPostingAllowed();
         }
-        return new DefaultNntpHandler(greeting, posting);
+        return new DefaultNntpHandler(greeting, posting)
+                .maxArticleBytes(maxArticleBytes).maxPostGroups(maxPostGroups);
     }
 
 }
