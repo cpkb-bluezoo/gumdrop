@@ -155,6 +155,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The NNTP client no longer sends a command built from text containing a line
+  break (such as a user name), which would have added commands of its own.
+- The NNTP client closes the connection when a server sends a status line over
+  8192 bytes or more than 1000 capabilities, instead of buffering without limit,
+  and times out a server that stalls part-way through a list or article.
+- The NNTP client no longer accepts a bare `281` as success for `SCRAM` before
+  the server has proved it knows the password.
 - An NNTP line over the limit is now answered in order, after any command still
   running, instead of at once between its replies, and it ends an `AUTHINFO SASL`
   exchange instead of leaving the next line to be read as more of it.

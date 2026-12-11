@@ -95,8 +95,13 @@ final class NntpClientProtocolHandler
     private String closedReason;
     private TimerHandle timer;
 
+    // A status line, and the entries of a capabilities list, are bounded so
+    // that a hostile server cannot make the client buffer for ever
+    private static final int MAX_STATUS_LINE = 8192;
+    private static final int MAX_CAPABILITIES = 1000;
+
     // The status line being read
-    private final NntpClientLexer lexer = new NntpClientLexer(this, Integer.MAX_VALUE);
+    private final NntpClientLexer lexer = new NntpClientLexer(this, MAX_STATUS_LINE);
     private String pendingWord = "";
     private final StringBuilder pendingText = new StringBuilder();
 
@@ -199,6 +204,10 @@ final class NntpClientProtocolHandler
             case SP:
                 return true; // the rest of the line is text
             case TEXT:
+                if (pendingText.length() + window.remaining() > MAX_STATUS_LINE) {
+                    tokenTooLong();
+                    return false;
+                }
                 pendingText.append(new String(bytes(window), StandardCharsets.UTF_8));
                 return false;
             case CRLF:
@@ -221,6 +230,7 @@ final class NntpClientProtocolHandler
     @Override
     public void tokenTooLong() {
         events().warn("warn.nntp_client_unexpected_token_too_long").emit();
+        fail(new IOException("response line from the server too long"));
     }
 
     private static byte[] bytes(ByteBuffer window) {
@@ -420,6 +430,11 @@ final class NntpClientProtocolHandler
         try {
             switch (s.getCode()) {
                 case 281:
+                    if (!saslClient.isComplete()) {
+                        // the mechanism has not verified the server (SCRAM's final message)
+                        fail(new IOException("server ended AUTHINFO SASL without proving itself"));
+                        break;
+                    }
                     authenticated = true;
                     ready();
                     break;
@@ -633,6 +648,7 @@ final class NntpClientProtocolHandler
         }
         unstuffer.reset();
         blockActive = true;
+        armTimer(); // a server that stalls inside a list is timed out too
         lexer.stopForHandoff();
     }
 
@@ -641,6 +657,9 @@ final class NntpClientProtocolHandler
 
         @Override
         public void content(ByteBuffer chunk) {
+            if (phase != Phase.CLOSED) {
+                armTimer();
+            }
             try {
                 if (!blockIsCapabilities && block == Block.CONTENT) {
                     NntpConsumer<ByteBuffer> sink = blockCommand.contentSink;
@@ -672,6 +691,7 @@ final class NntpClientProtocolHandler
         @Override
         public void complete() {
             blockActive = false;
+            cancelTimer();
             if (blockIsCapabilities) {
                 blockIsCapabilities = false;
                 block = Block.NONE;
@@ -702,7 +722,9 @@ final class NntpClientProtocolHandler
         String text = new String(lineBuf, 0, len, StandardCharsets.UTF_8);
         if (blockIsCapabilities) {
             String cap = text.trim();
-            if (!cap.isEmpty()) {
+            if (capabilities.size() >= MAX_CAPABILITIES) {
+                fail(new IOException("too many capabilities from the server"));
+            } else if (!cap.isEmpty()) {
                 capabilities.add(cap.toUpperCase(Locale.ENGLISH));
             }
         } else if (block == Block.NEWSGROUPS) {
@@ -721,6 +743,11 @@ final class NntpClientProtocolHandler
     // ── Transport ──
 
     private void send(String line) {
+        if (line.indexOf('\r') >= 0 || line.indexOf('\n') >= 0 || line.indexOf('\0') >= 0) {
+            // text from the caller must not add commands of its own
+            fail(new IOException("line break in command"));
+            return;
+        }
         endpoint.send(ByteBuffer.wrap((line + "\r\n").getBytes(StandardCharsets.UTF_8)));
         armTimer();
     }

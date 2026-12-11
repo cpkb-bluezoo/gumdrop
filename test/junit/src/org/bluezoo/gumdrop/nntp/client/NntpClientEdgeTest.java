@@ -354,6 +354,68 @@ public class NntpClientEdgeTest {
         assertTrue(events.error.getMessage(), events.error.getMessage().contains("malformed"));
     }
 
+    private static String repeat(char c, int n) {
+        StringBuilder sb = new StringBuilder(n);
+        for (int i = 0; i < n; i++) {
+            sb.append(c);
+        }
+        return sb.toString();
+    }
+
+    @Test
+    public void testAUserNameCannotAddACommand() {
+        start("alice\r\nPOST", "secret", StartTls.NEVER, null, 0);
+        server("200 hi\r\n101 caps\r\nREADER\r\n.\r\n");
+        for (String line : wire.lines) {
+            assertFalse(line, line.startsWith("POST"));
+        }
+        assertNotNull(events.error);
+        assertNull(events.session);
+    }
+
+    @Test
+    public void testABareSuccessIsNotEnoughForScram() {
+        start("alice", "secret", StartTls.NEVER, "SCRAM-SHA-256", 0);
+        server("200 hi\r\n101 caps\r\nSASL SCRAM-SHA-256\r\n.\r\n");
+        // the server never proved it knows the password
+        server("281 welcome\r\n");
+        assertNotNull(events.error);
+        assertNull(events.session);
+    }
+
+    @Test
+    public void testAnEndlessStatusLineClosesTheConnection() {
+        server("200 hi\r\n101 caps\r\nREADER\r\n.\r\n");
+        events.session.group("a.b", new Outcome<GroupResult>());
+        for (int i = 0; i < 100 && wire.open; i++) {
+            server("211 " + repeat('x', 4096));
+        }
+        assertFalse(wire.open);
+    }
+
+    @Test
+    public void testAnEndlessCapabilityListClosesTheConnection() {
+        server("200 hi\r\n101 caps\r\n");
+        for (int i = 0; i < 20000 && wire.open; i++) {
+            server("X-" + i + "\r\n");
+        }
+        assertFalse(wire.open);
+    }
+
+    @Test
+    public void testAServerThatStallsInsideAListIsTimedOut() {
+        start(null, null, StartTls.NEVER, null, 1000);
+        server("200 hi\r\n101 caps\r\nREADER\r\n.\r\n");
+        events.session.listActive(null, new NntpConsumer<NewsgroupEntry>() {
+            @Override public void accept(NewsgroupEntry e) { }
+        }, new Outcome<Void>());
+        server("215 list\r\na.b 2 1 y\r\n");
+        // the last timer is the one in force now, and must be live
+        assertFalse(wire.cancelled.get(wire.cancelled.size() - 1).booleanValue());
+        wire.timers.get(wire.timers.size() - 1).run();
+        assertNotNull(events.error);
+    }
+
     @Test
     public void testSaslFailureOfTheMechanism() {
         start("alice", "secret", StartTls.NEVER, "SCRAM-SHA-256", 0);
