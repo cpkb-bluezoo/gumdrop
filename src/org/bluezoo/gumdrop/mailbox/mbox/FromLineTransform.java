@@ -25,38 +25,60 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Turns the stored form of an mbox message back into the message: each
- * {@code >From } at the start of a line in the body becomes {@code From }.
- * Headers are left as they are, and the body starts after the first blank
- * line.
+ * Converts between a message and the form in which an mbox file stores it.
+ * Stored, a line of the body that begins {@code From } would be taken for the
+ * start of the next message, so it gets a {@code >} in front. {@link #escaping}
+ * adds it; {@link #unescaping} takes it away again. Headers are left as they
+ * are, and the body starts after the first blank line.
  *
  * <p>This is a push transform. Bytes go in as they are read, in chunks of any
  * size, and the result is written to a buffer the caller provides, so a
  * message is never held whole. The header/body boundary and a
- * {@code >From } cut by the end of a chunk are carried over to the next
+ * line start cut by the end of a chunk are carried over to the next
  * {@link #receive}. At the end of the message {@link #finish} writes out
  * what is still held.
  *
- * <p>Output never exceeds input, and the same bytes come out however they
- * are split.
+ * <p>The same bytes come out however the input is split. Unescaping never
+ * produces more than it is given; escaping adds one byte for each line it
+ * escapes.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
-final class FromUnescaper {
+final class FromLineTransform {
 
+    private static final byte[] FROM = "From ".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] ESCAPED = ">From ".getBytes(StandardCharsets.US_ASCII);
     private static final byte LF = '\n';
     private static final byte CR = '\r';
+
+    // what a line starts with before the change, and what it is changed to
+    private final byte[] match;
+    private final byte[] replacement;
 
     // header: 0 nothing pending, 1 after a line feed, 2 after a line feed and a carriage return
     private int headerState;
     private boolean inBody;
     private boolean atLineStart = true;
-    // how much of ">From " has been seen at the start of a line, and is held back
+    // how much of the start of a line has been seen, and is held back
     private int held;
 
     // output that did not fit, to go out first the next time (at most the held bytes and one more)
     private final byte[] pending = new byte[ESCAPED.length + 1];
+
+    private FromLineTransform(byte[] match, byte[] replacement) {
+        this.match = match;
+        this.replacement = replacement;
+    }
+
+    /** Undoes the escaping: {@code >From } at the start of a line in the body becomes {@code From }. */
+    static FromLineTransform unescaping() {
+        return new FromLineTransform(ESCAPED, FROM);
+    }
+
+    /** Escapes: {@code From } at the start of a line in the body becomes {@code >From }. */
+    static FromLineTransform escaping() {
+        return new FromLineTransform(FROM, ESCAPED);
+    }
     private int pendingFrom;
     private int pendingTo;
 
@@ -95,7 +117,7 @@ final class FromUnescaper {
     boolean finish(ByteBuffer out) {
         if (held > 0) {
             for (int i = 0; i < held; i++) {
-                emit(ESCAPED[i], out);
+                emit(match[i], out);
             }
             held = 0;
         }
@@ -140,26 +162,25 @@ final class FromUnescaper {
 
     private void body(byte b, ByteBuffer out) {
         if (held > 0) {
-            if (b == ESCAPED[held]) {
+            if (b == match[held]) {
                 held++;
-                if (held == ESCAPED.length) {
-                    // the whole of ">From ": drop the angle bracket
-                    for (int i = 1; i < ESCAPED.length; i++) {
-                        emit(ESCAPED[i], out);
+                if (held == match.length) {
+                    for (int i = 0; i < replacement.length; i++) {
+                        emit(replacement[i], out);
                     }
                     held = 0;
                     atLineStart = false;
                 }
                 return;
             }
-            // it was not an escaped line after all
+            // it was not one of those lines after all
             for (int i = 0; i < held; i++) {
-                emit(ESCAPED[i], out);
+                emit(match[i], out);
             }
             held = 0;
             atLineStart = false;
         }
-        if (atLineStart && b == ESCAPED[0]) {
+        if (atLineStart && b == match[0]) {
             held = 1;
             return;
         }

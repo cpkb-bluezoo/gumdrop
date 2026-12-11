@@ -101,10 +101,12 @@ stores it as it arrives, in constant memory: it holds only the header block (up 
 64 KiB) until that says where the article goes, then streams the rest to the
 asynchronous writer of each listed newsgroup that exists, and tells the connection to
 stop reading while the store falls behind. It requires the <code>From</code>,
-<code>Subject</code> and <code>Newsgroups</code> headers. There is no limit on the
-size of an article; limit what a user may store with the mailbox quota. A store
-that cannot write a message as it arrives (the mbox store, whose append
-buffers a whole message) refuses the post with 441 rather than buffering it</li>
+<code>Subject</code> and <code>Newsgroups</code> headers. An article over
+64 MiB (<code>maxArticleBytes</code>) is refused with 441 as soon as it passes
+the limit, as is one naming more than 20 newsgroups (<code>maxPostGroups</code>);
+both can be set on <code>MailboxStoreNntpSessionProvider</code>. A store
+that cannot write a message as it arrives (a file system without asynchronous
+channels) refuses the post with 441 rather than buffering it</li>
 <li><b>STARTTLS</b> (RFC 4642) - upgrades a plain connection to TLS. It is
 advertised only on a listener with TLS configured and only before TLS is in use.
 After the upgrade the client starts again: the selected newsgroup and any login
@@ -208,8 +210,8 @@ ARTICLE, HEAD and BODY read the message in chunks from the mailbox's
 asynchronous content interface, convert line endings, dot-stuff, and wait for
 the connection to drain before reading the next chunk. Nothing is read off the
 I/O thread, and an article of any size takes the same small amount of memory.
-(Mailbox backends without asynchronous reads, such as mbox, load the message
-first.)
+(A mailbox on a file system without asynchronous channels reads with plain
+reads, still a chunk at a time.)
 </p>
 
 <h3 id="handlers">Handlers</h3>
@@ -544,7 +546,7 @@ servers (IHAVE) and has no NEWNEWS. AUTHINFO SASL offers PLAIN, LOGIN, SCRAM-SHA
 LIST ACTIVE or OVER entry is delivered once the line after it has begun to
 arrive (or the list ends), and an entry line over 64 KiB is skipped</li>
 <li>The stock handler can post only to a store with asynchronous append (Maildir
-has it; mbox does not, because mbox's append buffers a message whole), and
+and mbox have it, on a file system with asynchronous channels), and
 posts to each newsgroup of a cross-posting separately: if one fails after another
 has been stored, the article stays in the first</li>
 <li>With the stock handler, looking up an article by message-id searches the

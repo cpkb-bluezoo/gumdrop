@@ -30,7 +30,7 @@ import java.nio.channels.ReadableByteChannel;
 /**
  * The text of one message of an mbox file, read from the file a chunk at a
  * time and turned back into the message as it goes (see
- * {@link FromUnescaper}), so that memory in use does not depend on the size
+ * {@link FromLineTransform}), so that memory in use does not depend on the size
  * of the message.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -44,7 +44,7 @@ final class MboxContentChannel implements ReadableByteChannel {
     private final long end;
     private final long limit;
     private final ByteBuffer raw;
-    private final FromUnescaper unescaper = new FromUnescaper();
+    private final FromLineTransform unescaper = FromLineTransform.unescaping();
     private long next;
     private long delivered;
     private boolean finished;

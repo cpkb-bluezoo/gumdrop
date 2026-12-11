@@ -32,7 +32,7 @@ import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 /**
  * One message of an mbox file for an event-driven reader: the file is read
  * with asynchronous positional reads, a chunk at a time, and each chunk is
- * run through {@link FromUnescaper} as it arrives. Nothing blocks the
+ * run through {@link FromLineTransform} as it arrives. Nothing blocks the
  * caller's thread and no more than a chunk is held, whatever the size of the
  * message.
  *
@@ -55,7 +55,7 @@ final class MboxAsyncContent implements AsyncMessageContent {
     private final int chunk;
 
     // the cursor
-    private FromUnescaper unescaper = new FromUnescaper();
+    private FromLineTransform unescaper = FromLineTransform.unescaping();
     private ByteBuffer raw;
     private long next;
     private long position;
@@ -85,7 +85,7 @@ final class MboxAsyncContent implements AsyncMessageContent {
     }
 
     private void rewind() {
-        unescaper = new FromUnescaper();
+        unescaper = FromLineTransform.unescaping();
         raw = ByteBuffer.allocate(chunk);
         raw.limit(0);
         next = start;

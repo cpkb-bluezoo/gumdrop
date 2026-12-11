@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.mailbox.mbox;
 import org.bluezoo.gumdrop.mailbox.BackgroundWarmSkippedException;
 import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxIdFile;
@@ -44,6 +45,7 @@ import org.bluezoo.gumdrop.util.JulWarnings;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.CompletionHandler;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.ReadableByteChannel;
@@ -145,6 +147,8 @@ public final class MboxMailbox implements Mailbox {
     
     /** Pending append data */
     private ByteArrayOutputStream appendBuffer;
+    // the append open through openAsyncAppend, if any
+    private volatile MboxAsyncWriter asyncWriter;
     private OffsetDateTime appendDate;
     private Set<Flag> appendFlags;
 
@@ -316,6 +320,10 @@ public final class MboxMailbox implements Mailbox {
 
     @Override
     public void close(boolean expunge) throws IOException {
+        MboxAsyncWriter unfinished = asyncWriter;
+        if (unfinished != null) {
+            unfinished.abort();
+        }
         try {
             if (expunge && !readOnly && !deletedMessages.isEmpty()) {
                 expungeDeletedMessages();
@@ -545,6 +553,294 @@ public final class MboxMailbox implements Mailbox {
         byte[] bytes = new byte[data.remaining()];
         data.get(bytes);
         appendBuffer.write(bytes);
+    }
+
+    /**
+     * Begins an append that takes the message a chunk at a time, writing it
+     * to the end of the file as it arrives with asynchronous positional
+     * writes, so the message is not held whole (see
+     * {@link MboxAsyncWriter}). Only one append can be open at a time.
+     *
+     * @return the writer, or null if the file system has no asynchronous
+     *         channels, in which case callers use {@link #startAppendMessage}
+     */
+    @Override
+    public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+            throws IOException {
+        if (readOnly) {
+            throw new IOException("Mailbox is read-only");
+        }
+        if (appendBuffer != null || asyncWriter != null) {
+            throw new IllegalStateException("Append already in progress");
+        }
+        java.nio.channels.AsynchronousFileChannel out;
+        try {
+            out = java.nio.channels.AsynchronousFileChannel.open(mboxFile, StandardOpenOption.WRITE);
+        } catch (UnsupportedOperationException e) {
+            return null;
+        }
+        try {
+            long size = channel.size();
+            ByteArrayOutputStream head = new ByteArrayOutputStream();
+            // A message must start at the beginning of a line
+            if (size > 0 && !endsWithLineFeed(size)) {
+                head.write(CR);
+                head.write(LF);
+            }
+            OffsetDateTime date = internalDate != null ? internalDate : OffsetDateTime.now(ZoneOffset.UTC);
+            head.write(("From MAILER-DAEMON@localhost " + date.format(MBOX_DATE_FORMAT) + "\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            Set<Flag> copy = flags != null ? EnumSet.copyOf(flags) : null;
+            MboxAsyncWriter writer = new MboxAsyncWriter(out, size, copy, date);
+            asyncWriter = writer;
+            writer.submit(ByteBuffer.wrap(head.toByteArray()), null, 0, null, false);
+            return writer;
+        } catch (IOException | RuntimeException e) {
+            asyncWriter = null;
+            out.close();
+            throw e;
+        }
+    }
+
+    /**
+     * Writes one message to the end of the file as chunks arrive. Each chunk
+     * is run through {@link FromLineTransform} (so a {@code From } line is
+     * stored as {@code >From }), given its place in the file and written;
+     * writes may complete in any order and the message is finished when they
+     * all have. If it is aborted, or a write fails, the file is cut back to
+     * the size it had. The mailbox is held exclusively by this session, so
+     * nothing else writes meanwhile.
+     */
+    private final class MboxAsyncWriter implements AsyncMessageWriter {
+
+        private final java.nio.channels.AsynchronousFileChannel out;
+        private final long startSize;
+        private final Set<Flag> flags;
+        private final OffsetDateTime date;
+        private final FromLineTransform escaper = FromLineTransform.escaping();
+        private long writePosition;
+        private int lastByte = -1;
+        private int pendingWrites;
+        private Throwable failure;
+        private boolean finishing;
+        private boolean aborted;
+        private boolean done;
+        private CompletionHandler<Long, Void> finishWaiting;
+
+        MboxAsyncWriter(java.nio.channels.AsynchronousFileChannel out, long startSize,
+                Set<Flag> flags, OffsetDateTime date) {
+            this.out = out;
+            this.startSize = startSize;
+            this.flags = flags;
+            this.date = date;
+            this.writePosition = startSize;
+        }
+
+        @Override
+        public void write(ByteBuffer src, CompletionHandler<Integer, ByteBuffer> handler) {
+            int length = src.remaining();
+            synchronized (this) {
+                if (finishing || aborted || done || failure != null) {
+                    handler.failed(failure != null ? failure
+                            : new IOException("The append has ended"), src);
+                    return;
+                }
+            }
+            // room for every line that gains an angle bracket, and for what was held back
+            ByteBuffer escaped = ByteBuffer.allocate(length + length / 4 + 16);
+            escaper.receive(src, escaped);
+            escaped.flip();
+            if (!escaped.hasRemaining()) {
+                handler.completed(Integer.valueOf(length), src);
+                return;
+            }
+            submit(escaped, handler, length, src, true);
+        }
+
+        /**
+         * Gives the data its place in the file, now, so that the caller need
+         * not wait for one write before the next, and writes it.
+         */
+        void submit(ByteBuffer data, CompletionHandler<Integer, ByteBuffer> handler,
+                int reported, ByteBuffer attachment, boolean content) {
+            long at;
+            synchronized (this) {
+                at = writePosition;
+                writePosition += data.remaining();
+                pendingWrites++;
+                if (content && data.hasRemaining()) {
+                    lastByte = data.get(data.limit() - 1) & 0xff;
+                }
+            }
+            writeFully(data, at, handler, reported, attachment);
+        }
+
+        private void writeFully(final ByteBuffer data, final long at,
+                final CompletionHandler<Integer, ByteBuffer> handler,
+                final int reported, final ByteBuffer attachment) {
+            out.write(data, at, null, new CompletionHandler<Integer, Void>() {
+                @Override
+                public void completed(Integer result, Void ignored) {
+                    if (data.hasRemaining()) {
+                        writeFully(data, at + result.intValue(), handler, reported, attachment);
+                        return;
+                    }
+                    if (handler != null) {
+                        handler.completed(Integer.valueOf(reported), attachment);
+                    }
+                    writeEnded(null);
+                }
+
+                @Override
+                public void failed(Throwable error, Void ignored) {
+                    if (handler != null) {
+                        handler.failed(error, attachment);
+                    }
+                    writeEnded(error);
+                }
+            });
+        }
+
+        // the last write to end runs what was waiting for it
+        private void writeEnded(Throwable error) {
+            CompletionHandler<Long, Void> waiting = null;
+            boolean cleanUp = false;
+            synchronized (this) {
+                if (error != null && failure == null) {
+                    failure = error;
+                }
+                pendingWrites--;
+                if (pendingWrites == 0) {
+                    waiting = finishWaiting;
+                    finishWaiting = null;
+                    cleanUp = aborted && waiting == null && !done;
+                }
+            }
+            if (waiting != null) {
+                complete(waiting);
+            } else if (cleanUp) {
+                cut();
+            }
+        }
+
+        @Override
+        public boolean wantsPause() {
+            return false;
+        }
+
+        @Override
+        public void finish(CompletionHandler<Long, Void> handler) {
+            synchronized (this) {
+                if (finishing || done || aborted) {
+                    handler.failed(new IllegalStateException("The append has ended"), null);
+                    return;
+                }
+                finishing = true;
+            }
+            // what was held back, then the line end the message needs, and the
+            // blank line that terminates every message. It is the separator that
+            // indexing strips, so writing it after each message (not before the
+            // next) keeps a message's content the same whether or not another
+            // message follows it.
+            ByteBuffer tail = ByteBuffer.allocate(16);
+            escaper.finish(tail);
+            tail.flip();
+            ByteBuffer ends = ByteBuffer.allocate(tail.remaining() + 4);
+            ends.put(tail);
+            int last;
+            synchronized (this) {
+                last = ends.position() > 0 ? ends.get(ends.position() - 1) & 0xff : lastByte;
+            }
+            if (last != LF) {
+                ends.put(CR);
+                ends.put(LF);
+            }
+            ends.put(CR);
+            ends.put(LF);
+            ends.flip();
+            submit(ends, null, 0, null, false);
+            synchronized (this) {
+                if (pendingWrites > 0) {
+                    finishWaiting = handler;
+                    return;
+                }
+            }
+            complete(handler);
+        }
+
+        private void complete(CompletionHandler<Long, Void> handler) {
+            Throwable error;
+            synchronized (this) {
+                error = failure != null ? failure
+                        : aborted ? new IOException("The append was aborted") : null;
+            }
+            if (error != null) {
+                cut();
+                handler.failed(error, null);
+                return;
+            }
+            long uid;
+            try {
+                out.close();
+                // Re-index to pick up the new message
+                indexMessages();
+                uid = messages.size();
+                if (searchIndex != null) {
+                    addMessageToSearchIndex(messages.get(messages.size() - 1), uid, flags, date);
+                }
+            } catch (IOException | RuntimeException e) {
+                cut();
+                handler.failed(e, null);
+                return;
+            }
+            synchronized (this) {
+                done = true;
+            }
+            asyncWriter = null;
+            handler.completed(Long.valueOf(uid), null);
+        }
+
+        @Override
+        public void abort() {
+            synchronized (this) {
+                if (done || aborted) {
+                    return;
+                }
+                aborted = true;
+                if (pendingWrites > 0 || finishWaiting != null) {
+                    return; // the last write to end cuts the file back
+                }
+            }
+            cut();
+        }
+
+        @Override
+        public void close() {
+            abort();
+        }
+
+        /** Takes the half-written message back off the end of the file. */
+        private void cut() {
+            synchronized (this) {
+                if (done) {
+                    return;
+                }
+                done = true;
+            }
+            try {
+                out.close();
+            } catch (IOException e) {
+                // nothing more can be done with it
+            }
+            try {
+                if (channel.isOpen() && channel.size() > startSize) {
+                    channel.truncate(startSize);
+                }
+            } catch (IOException e) {
+                LOGGER.log(Level.WARNING, L10N.getString("warn.failed_truncate_after_aborted_append"), e);
+            }
+            asyncWriter = null;
+        }
     }
 
     @Override

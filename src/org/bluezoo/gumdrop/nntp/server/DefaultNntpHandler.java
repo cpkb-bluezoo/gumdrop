@@ -65,7 +65,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * <li>Mailboxes carry no creation time, so NEWGROUPS lists nothing.
  * <li>A posted article is written to each newsgroup it names as it arrives,
  * in constant memory, through the mailbox's asynchronous writer; a store
- * that has none (mbox) refuses the post.
+ * that has none (a file system without asynchronous channels) refuses the post.
  * <li>Whatever the backend, LIST ACTIVE opens each mailbox to count its
  * messages.
  * </ul>
@@ -996,8 +996,8 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         if (async != null) {
             return async;
         }
-        // mbox and other backends without asynchronous reads: load the
-        // message here, off the event loop
+        // a backend without asynchronous reads: load the message here, off
+        // the event loop
         ReadableByteChannel channel = mailbox.getMessageContent(number);
         try {
             return new BufferedAsyncMessageContent(drain(channel));

@@ -161,6 +161,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Appending a message to an `mbox` mailbox (SMTP local delivery, IMAP `APPEND`)
+  held the whole message in memory and copied it again to escape its `From `
+  lines. `MboxMailbox` now has an asynchronous writer that escapes the message a
+  chunk at a time as it arrives and writes it to the end of the file, cutting the
+  file back if the append is aborted or fails, and the file it produces is byte
+  for byte what the blocking append writes. NNTP `POST` can therefore store to an
+  `mbox` mailbox, which it refused to before. On a file system without
+  asynchronous channels the blocking append is still used.
 - Reading a message from an `mbox` mailbox (POP3 `RETR` and `TOP`, IMAP `FETCH`,
   indexing) loaded the whole message into memory, several times over, so a few
   large messages could exhaust the heap. A message is now read from the file a

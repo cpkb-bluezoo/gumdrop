@@ -36,7 +36,7 @@ import static org.junit.Assert.assertEquals;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
-public class FromUnescaperTest {
+public class FromLineTransformTest {
 
     private static byte[] bytes(String s) {
         return s.getBytes(StandardCharsets.ISO_8859_1);
@@ -82,8 +82,52 @@ public class FromUnescaperTest {
         return out.toByteArray();
     }
 
+    /** The whole message at once, as the code this replaced did it. */
+    private static byte[] escapeReference(byte[] content) {
+        int headerEnd = -1;
+        for (int i = 0; i < content.length - 1 && headerEnd < 0; i++) {
+            if (content[i] == '\n') {
+                int next = i + 1;
+                if (next < content.length && content[next] == '\r') {
+                    next++;
+                }
+                if (next < content.length && content[next] == '\n') {
+                    headerEnd = next + 1;
+                }
+            }
+        }
+        if (headerEnd < 0 || headerEnd >= content.length) {
+            return content;
+        }
+        byte[] prefix = bytes("From ");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(content, 0, headerEnd);
+        boolean atLineStart = true;
+        int i = headerEnd;
+        while (i < content.length) {
+            boolean match = atLineStart && i + prefix.length <= content.length;
+            for (int j = 0; match && j < prefix.length; j++) {
+                match = content[i + j] == prefix[j];
+            }
+            if (match) {
+                out.write('>');
+                out.write(prefix, 0, prefix.length);
+                i += prefix.length;
+                atLineStart = false;
+                continue;
+            }
+            out.write(content[i]);
+            atLineStart = content[i] == '\n';
+            i++;
+        }
+        return out.toByteArray();
+    }
+
     private static byte[] run(byte[] content, int piece, int room) {
-        FromUnescaper u = new FromUnescaper();
+        return run(FromLineTransform.unescaping(), content, piece, room);
+    }
+
+    private static byte[] run(FromLineTransform u, byte[] content, int piece, int room) {
         ByteArrayOutputStream result = new ByteArrayOutputStream();
         ByteBuffer out = ByteBuffer.allocate(room);
         int off = 0;
@@ -118,6 +162,39 @@ public class FromUnescaperTest {
                 assertArrayEquals("piece " + piece + " room " + room, expected, run(content, piece, room));
             }
         }
+    }
+
+    private void checkEscaping(String message) {
+        byte[] content = bytes(message);
+        byte[] expected = escapeReference(content);
+        for (int piece = 1; piece <= content.length + 1; piece++) {
+            for (int room = 1; room <= 8; room += 3) {
+                assertArrayEquals("escaping, piece " + piece + " room " + room, expected,
+                        run(FromLineTransform.escaping(), content, piece, room));
+            }
+        }
+    }
+
+    @Test
+    public void aFromLineInTheBodyIsEscaped() {
+        checkEscaping("Subject: s\r\n\r\nhello\r\nFrom me\r\nbye\r\n");
+    }
+
+    @Test
+    public void aFromLineInTheHeaderIsLeftAlone() {
+        checkEscaping("Subject: s\r\nFrom x\r\n\r\nbody\r\n");
+    }
+
+    @Test
+    public void escapingLookAlikes() {
+        checkEscaping("S: s\n\nFrom me\nFrom\nFromage\n From x\n>From y\nFrom ");
+    }
+
+    @Test
+    public void escapingThenUnescapingGivesTheMessageBack() {
+        byte[] content = bytes("S: s\r\n\r\nFrom a\r\nplain\r\nFrom b\r\nFrom ");
+        byte[] stored = run(FromLineTransform.escaping(), content, 3, 5);
+        assertArrayEquals(content, run(FromLineTransform.unescaping(), stored, 4, 8));
     }
 
     @Test
@@ -157,7 +234,7 @@ public class FromUnescaperTest {
 
     @Test
     public void bodyStartIsWhereTheBlankLineEnds() {
-        FromUnescaper u = new FromUnescaper();
+        FromLineTransform u = FromLineTransform.unescaping();
         ByteBuffer in = ByteBuffer.wrap(bytes("A: b\r\n\r\n>From x\r\n"));
         ByteBuffer out = ByteBuffer.allocate(64);
         u.receive(in, out);
