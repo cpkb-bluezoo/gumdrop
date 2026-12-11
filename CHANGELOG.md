@@ -155,6 +155,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- NNTP `STARTTLS` now throws away everything read in the clear: bytes sent
+  after the command in the same read are no longer run (after the `382`, they
+  could be executed as commands once the upgrade began), and a half-read line
+  left in the parser no longer joins the first command sent over TLS.
 - The POP3 client no longer sends a command built from text containing a line
   break (a user name, password or mechanism name), which would have added
   commands of its own; it reports an error instead.

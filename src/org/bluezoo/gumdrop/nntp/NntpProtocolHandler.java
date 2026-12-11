@@ -201,8 +201,8 @@ public final class NntpProtocolHandler
     private long selectedHigh;
 
     // Streaming lexer and per-line parse state
-    private final NntpServerLexer lexer;
-    private final TokenErrorRecovery<NntpServerLexer.Token> lexerRecovery =
+    private NntpServerLexer lexer;
+    private TokenErrorRecovery<NntpServerLexer.Token> lexerRecovery =
             new TokenErrorRecovery<NntpServerLexer.Token>(NntpServerLexer.Token.CRLF);
     private final CharsetDecoder argDecoder = StandardCharsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
@@ -246,6 +246,11 @@ public final class NntpProtocolHandler
 
     @Override
     public void receive(ByteBuffer data) {
+        if (starttlsPending) {
+            // Sent in the clear after STARTTLS, so it cannot be trusted
+            data.position(data.limit());
+            return;
+        }
         if (posting) {
             if (unstuffer.process(data)) {
                 return; // more of the article to come
@@ -282,6 +287,10 @@ public final class NntpProtocolHandler
     public void securityEstablished(SecurityInfo info) {
         if (starttlsPending) {
             starttlsPending = false;
+            // nothing of what came before the upgrade carries over into it
+            lexer = new NntpServerLexer(this, MAX_LINE_LENGTH);
+            lexerRecovery = new TokenErrorRecovery<NntpServerLexer.Token>(NntpServerLexer.Token.CRLF);
+            resetLineState();
             NntpServerMetrics m = metrics();
             if (m != null) {
                 m.starttlsUpgraded();
@@ -306,6 +315,9 @@ public final class NntpProtocolHandler
 
     @Override
     public boolean token(NntpServerLexer.Token type, ByteBuffer window) {
+        if (starttlsPending) {
+            return false; // the rest of a read that began with STARTTLS
+        }
         if (lexerRecovery.handleToken(type)) {
             return false; // discarding the rest of a line already refused
         }
@@ -1369,6 +1381,7 @@ public final class NntpProtocolHandler
         sendStatus(382, L10N.getString("nntp.starttls_begin"));
         // Whatever the client sent after STARTTLS was sent in the clear and is dropped.
         queue.clear();
+        resetLineState();
         try {
             endpoint.startTLS();
             starttlsPending = true;

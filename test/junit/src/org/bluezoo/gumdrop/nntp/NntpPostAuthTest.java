@@ -242,6 +242,34 @@ public class NntpPostAuthTest {
         connect();
         exchange("GROUP test.group");
         assertEquals("382 Continue with TLS negotiation\r\n", exchange("STARTTLS"));
+        handler.securityEstablished(null);
+        take();
+        assertEquals("412 No newsgroup selected\r\n", exchange("STAT"));
+    }
+
+    @Test
+    public void testPlaintextSentAfterStartTlsIsNotRun() {
+        listener.tls = true;
+        connect();
+        take();
+        feed("STARTTLS\r\nGROUP test.group\r\n");
+        String r = take();
+        assertTrue(r, r.startsWith("382 "));
+        assertFalse(r, r.contains("211"));
+        handler.securityEstablished(null);
+        take();
+        assertEquals("412 No newsgroup selected\r\n", exchange("STAT"));
+    }
+
+    @Test
+    public void testHalfALineSentBeforeTheUpgradeDoesNotJoinTheNext() {
+        listener.tls = true;
+        connect();
+        take();
+        feed("STARTTLS\r\nGROUP te");
+        take();
+        handler.securityEstablished(null);
+        take();
         assertEquals("412 No newsgroup selected\r\n", exchange("STAT"));
     }
 
