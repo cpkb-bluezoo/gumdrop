@@ -154,6 +154,8 @@ public final class Pop3ProtocolHandler
     private final CharsetDecoder asciiDecoder = US_ASCII.newDecoder();
 
     private static final int MAX_LINE_LENGTH = 512;
+    // RFC 5034 section 4: a SASL line, which can carry a token, may be this long
+    private static final int MAX_AUTH_LINE_LENGTH = 12288;
     private static final String CRLF = "\r\n";
 
     // RFC 1939 section 3 — POP3 session states
@@ -258,8 +260,9 @@ public final class Pop3ProtocolHandler
         this.server = server;
         this.connectionTimeMillis = System.currentTimeMillis();
         this.lastActivityTime = connectionTimeMillis;
-        ByteStreamLexer.checkTokenCap(MAX_LINE_LENGTH, server.getMaxNetInSize());
-        this.lexer = new Pop3ServerLexer(this, MAX_LINE_LENGTH);
+        int tokenCap = Math.min(MAX_AUTH_LINE_LENGTH, server.getMaxNetInSize());
+        ByteStreamLexer.checkTokenCap(tokenCap, server.getMaxNetInSize());
+        this.lexer = new Pop3ServerLexer(this, tokenCap);
     }
 
     // ── ProtocolHandler implementation ──
@@ -389,6 +392,14 @@ public final class Pop3ProtocolHandler
         switch (type) {
             case KEYWORD:
                 lineByteCount = window.remaining();
+                if (lineErrorMessage == null && hasControlChars(window)) {
+                    lineErrorMessage = L10N.getString("pop3.err.invalid_command_encoding");
+                }
+                if (lineErrorMessage == null
+                        && !(state == Pop3State.AUTHORIZATION && authState != AuthState.NONE)
+                        && lineByteCount > MAX_LINE_LENGTH) {
+                    lineErrorMessage = L10N.getString("pop3.err.line_too_long");
+                }
                 if (lineErrorMessage == null) {
                     if (state == Pop3State.AUTHORIZATION
                             && authState != AuthState.NONE) {
@@ -428,7 +439,13 @@ public final class Pop3ProtocolHandler
             case TEXT:
                 if (lineErrorMessage == null) {
                     int len = window.remaining();
-                    if (lineByteCount + len > MAX_LINE_LENGTH) {
+                    // an AUTH line or a reply to a challenge can carry a token
+                    int limit = (pendingCommand == Pop3Command.AUTH
+                            || (state == Pop3State.AUTHORIZATION && authState != AuthState.NONE))
+                            ? MAX_AUTH_LINE_LENGTH : MAX_LINE_LENGTH;
+                    if (hasControlChars(window)) {
+                        lineErrorMessage = L10N.getString("pop3.err.invalid_command_encoding");
+                    } else if (lineByteCount + len > limit) {
                         lineErrorMessage = L10N.getString("pop3.err.line_too_long");
                     } else {
                         try {
@@ -460,7 +477,21 @@ public final class Pop3ProtocolHandler
     public void tokenTooLong() {
         lexerRecovery.beginDiscard();
         resetLineState();
+        // an exchange cut short is over: what follows is a command again
+        resetAuthState();
         sendERR(L10N.getString("pop3.err.line_too_long"));
+    }
+
+    // A control character (a bare CR or LF, a NUL) has no place in a command,
+    // and would be echoed into replies and logs
+    private static boolean hasControlChars(ByteBuffer window) {
+        for (int i = window.position(); i < window.limit(); i++) {
+            int b = window.get(i) & 0xff;
+            if (b < 0x20 || b == 0x7f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String decodeAscii(ByteBuffer window) throws CharacterCodingException {
@@ -590,7 +621,9 @@ public final class Pop3ProtocolHandler
 
             if (LOGGER.isLoggable(Level.FINEST)) {
                 String msg = L10N.getString("log.pop3_command");
-                msg = MessageFormat.format(msg, command.name(), args);
+                // not the password, or a SASL response, which holds one
+                boolean secret = command == Pop3Command.PASS || command == Pop3Command.AUTH;
+                msg = MessageFormat.format(msg, command.name(), secret ? "<hidden>" : args);
                 LOGGER.finest(msg);
             }
 

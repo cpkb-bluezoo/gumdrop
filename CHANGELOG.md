@@ -155,6 +155,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- POP3 refused a SASL line over 512 bytes, so `OAUTHBEARER` and `GSSAPI` tokens
+  failed; lines in an authentication exchange and `AUTH` commands may now be up
+  to 12288 bytes (RFC 5034), other commands stay at 512. A line that was too long
+  in the middle of an exchange left the next line to be read as more of it.
+- POP3 now rejects control characters in a command, so a bare line feed can no
+  longer be echoed back in a reply or written into the log, and no longer logs
+  `PASS` or `AUTH` arguments at the most detailed level.
 - POP3 login delay could be got around by sending several `PASS` commands at
   once, which all went off when the delay ended, and did not apply to `SCRAM`,
   `OAUTHBEARER` or `GSSAPI` at all. Reading now stops until the delay has passed,
