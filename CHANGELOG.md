@@ -155,6 +155,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The POP3 client no longer sends a command built from text containing a line
+  break (a user name, password or mechanism name), which would have added
+  commands of its own; it reports an error instead.
+- The POP3 client now closes the connection when a server sends a line over 8192
+  bytes or more than 1000 capability lines, rather than buffering without limit.
+- A malformed base64 challenge from a server during `AUTH` no longer throws
+  inside the client; the exchange is cancelled with `*` and reported as failed.
 - POP3 refused a SASL line over 512 bytes, so `OAUTHBEARER` and `GSSAPI` tokens
   failed; lines in an authentication exchange and `AUTH` commands may now be up
   to 12288 bytes (RFC 5034), other commands stay at 512. A line that was too long

@@ -120,13 +120,13 @@ public final class Pop3ClientProtocolHandler
     private boolean capaPipelining;
     private String capaImplementation;
 
-    // Streaming lexer (issue #85) and per-line parse state. No overall
-    // line-length cap: the pre-streaming LineParser.parse(data, this)
-    // two-arg call already had none (delegates to Integer.MAX_VALUE) —
-    // the client trusts the server it connected to, unlike the server
-    // side defending against untrusted clients. The transport's own
-    // maxNetInSize is therefore the only backstop, exactly as before.
-    private final Pop3ClientLexer lexer = new Pop3ClientLexer(this, Integer.MAX_VALUE);
+    // Streaming lexer (issue #85) and per-line parse state. A line from the
+    // server is capped (RFC 1939 allows 512 bytes for a status line; real
+    // servers send somewhat more), so that a hostile or broken server
+    // cannot make the client buffer for ever.
+    private static final int MAX_LINE_LENGTH = 8192;
+    private static final int MAX_CAPABILITY_LINES = 1000;
+    private final Pop3ClientLexer lexer = new Pop3ClientLexer(this, MAX_LINE_LENGTH);
     private Pop3Response.Status pendingStatus;
     private String pendingWordText;
     private boolean pendingHasSp;
@@ -247,8 +247,10 @@ public final class Pop3ClientProtocolHandler
                 pendingHasSp = true;
                 return true; // latch text mode for the rest of the line
             case TEXT:
-                // No cap: matches the pre-streaming unbounded behaviour
-                // (see the lexer field's Javadoc).
+                if (textBuilder.length() + window.remaining() > MAX_LINE_LENGTH) {
+                    tokenTooLong();
+                    return false;
+                }
                 textBuilder.append(decodeLenient(window));
                 return false;
             case CRLF:
@@ -268,9 +270,12 @@ public final class Pop3ClientProtocolHandler
 
     @Override
     public void tokenTooLong() {
-        // maxTokenLength is Integer.MAX_VALUE for this lexer (no cap);
-        // structurally unreachable.
+        // The server sent a line no real server would; give up on it
         events().warn("warn.unexpected_token_too_long_client").emit();
+        resetLineState();
+        state = Pop3State.ERROR;
+        handler.onError(new IOException("Line from server too long"));
+        close();
     }
 
     private boolean isDataLineState() {
@@ -590,7 +595,17 @@ public final class Pop3ClientProtocolHandler
 
     // ── Command sending ──
 
+    // A line break in text from the caller would add commands of its own
+    private static boolean hasLineBreak(String text) {
+        return text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0
+                || text.indexOf('\0') >= 0;
+    }
+
     private void sendCommand(String command, Pop3State newState) {
+        if (hasLineBreak(command)) {
+            handler.onError(new IOException("Line break in command"));
+            return;
+        }
         if (!isOpen()) {
             handler.onError(new IOException("Not connected"));
             return;
@@ -612,6 +627,10 @@ public final class Pop3ClientProtocolHandler
     }
 
     private void sendRawLine(String line, Pop3State newState) {
+        if (hasLineBreak(line)) {
+            handler.onError(new IOException("Line break in command"));
+            return;
+        }
         if (!isOpen()) {
             handler.onError(new IOException("Not connected"));
             return;
@@ -737,6 +756,8 @@ public final class Pop3ClientProtocolHandler
                     new ArrayList<String>(capaSaslMechanisms),
                     capaTop, capaUidl, capaUser, capaPipelining,
                     capaImplementation);
+        } else if (capaLines.size() >= MAX_CAPABILITY_LINES) {
+            tokenTooLong();
         } else {
             capaLines.add(line);
         }
@@ -848,7 +869,25 @@ public final class Pop3ClientProtocolHandler
             if (challengeData.isEmpty()) {
                 challenge = new byte[0];
             } else {
-                challenge = Base64.getDecoder().decode(challengeData);
+                try {
+                    challenge = Base64.getDecoder().decode(challengeData);
+                } catch (IllegalArgumentException e) {
+                    // not a challenge we can pass on: cancel the exchange
+                    currentCallback = null;
+                    state = Pop3State.AUTHORIZATION;
+                    sendRawLine("*", Pop3State.AUTH_ABORT_SENT);
+                    currentCallback = new AuthAbortHandler() {
+                        @Override
+                        public void handleAborted(ClientAuthorizationState auth) {
+                        }
+
+                        @Override
+                        public void handleServiceClosing(String message) {
+                        }
+                    };
+                    callback.handleAuthFailed(this, "Invalid challenge from server");
+                    return;
+                }
             }
             callback.handleChallenge(challenge, this);
         } else {
