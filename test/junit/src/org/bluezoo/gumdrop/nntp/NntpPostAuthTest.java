@@ -510,8 +510,11 @@ public class NntpPostAuthTest {
     public void testSaslScramUnknownUserAndBadProof() {
         listener.realm(new TestRealm());
         connect();
-        assertEquals("481 Authentication failed\r\n",
-                exchange("AUTHINFO SASL SCRAM-SHA-256 " + b64("n,,n=nobody,r=abc")));
+        // an unknown user is challenged like a known one, so the reply does not
+        // tell them apart; it fails at the proof
+        String challenge = exchange("AUTHINFO SASL SCRAM-SHA-256 " + b64("n,,n=nobody,r=abc"));
+        assertTrue(challenge, challenge.startsWith("383 "));
+        assertEquals("481 Authentication failed\r\n", exchange(b64("c=biws,r=abcX,p=AAAA")));
         exchange("AUTHINFO SASL SCRAM-SHA-256 " + b64("n,,n=alice,r=abc"));
         assertEquals("481 Authentication failed\r\n", exchange(b64("c=biws,r=abcX,p=AAAA")));
         assertEquals("501 Invalid SCRAM message\r\n",

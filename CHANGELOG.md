@@ -161,6 +161,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- NNTP `AUTHINFO SASL SCRAM-SHA-256` answered `481` at once for a user that does
+  not exist, where a known user was sent a challenge, which let a client find
+  valid user names. An unknown user is now challenged too and fails at the proof.
+- Text from a peer in a log message, such as a user name, could carry line breaks
+  and forge log lines on the default console and file output. Control characters
+  are now escaped there.
 - The NNTP client no longer sends a command built from text containing a line
   break (such as a user name), which would have added commands of its own.
 - The NNTP client closes the connection when a server sends a status line over

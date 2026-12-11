@@ -276,6 +276,28 @@ public final class DefaultExporter implements TelemetryExporter {
         }
     }
 
+    /**
+     * Text from a peer (a user name, say) is shown with line breaks and other
+     * control characters escaped, so that it cannot forge log lines.
+     */
+    static String printable(String text) {
+        StringBuilder sb = null;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < 0x20 || c == 0x7f) {
+                if (sb == null) {
+                    sb = new StringBuilder(text.length() + 8);
+                    sb.append(text, 0, i);
+                }
+                sb.append(c == '\n' ? "\\n" : c == '\r' ? "\\r" : c == '\t' ? "\\t"
+                        : String.format("\\u%04x", Integer.valueOf(c)));
+            } else if (sb != null) {
+                sb.append(c);
+            }
+        }
+        return sb == null ? text : sb.toString();
+    }
+
     static java.util.logging.LogRecord toJul(LogRecord record) {
         ResourceBundle bundle = record.getResourceBundle();
         List<Attribute> attributes = record.getAttributes();
@@ -287,7 +309,8 @@ public final class DefaultExporter implements TelemetryExporter {
             if (!attributes.isEmpty()) {
                 Object[] parameters = new Object[attributes.size()];
                 for (int i = 0; i < parameters.length; i++) {
-                    parameters[i] = attributes.get(i).getValue();
+                    Object value = attributes.get(i).getValue();
+                    parameters[i] = value instanceof String ? printable((String) value) : value;
                 }
                 jul.setParameters(parameters);
             }

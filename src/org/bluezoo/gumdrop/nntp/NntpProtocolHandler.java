@@ -1775,15 +1775,14 @@ public final class NntpProtocolHandler
                 onLoop(new Runnable() {
                     @Override
                     public void run() {
-                        if (creds == null) {
-                            sasl = Sasl.NONE;
-                            authenticated(name, false);
-                            return;
-                        }
+                        // an unknown user is challenged like any other, and
+                        // fails at the proof, so the reply does not reveal who exists
+                        Realm.ScramCredentials use = creds != null
+                                ? creds : SaslUtils.placeholderScramCredentials(name);
                         saslUser = name;
                         saslNonce = nonce + SaslUtils.generateNonce(16);
-                        String serverFirst = SaslUtils.generateScramServerFirst(saslNonce, creds.salt,
-                                creds.iterations);
+                        String serverFirst = SaslUtils.generateScramServerFirst(saslNonce, use.salt,
+                                use.iterations);
                         saslChallenge = clientFirstBare + "," + serverFirst;
                         sasl = Sasl.SCRAM_FINAL;
                         sendStatus(383, SaslUtils.encodeBase64(serverFirst));

@@ -136,6 +136,17 @@ public class DefaultExporterTest {
     }
 
     @Test
+    public void lineBreaksInAttributesCannotForgeLogLines() {
+        DefaultExporter exporter = (DefaultExporter) config.getExporter();
+        events.warn("warn.qlog_events_dropped").attr("count", "7\r\nFORGED line\u0001").emit();
+        exporter.flush();
+        java.util.logging.LogRecord jul = only(capture);
+        String shown = String.valueOf(jul.getParameters()[0]);
+        assertTrue(shown, shown.indexOf('\n') < 0 && shown.indexOf('\r') < 0 && shown.indexOf('\u0001') < 0);
+        assertTrue(shown, shown.startsWith("7"));
+    }
+
+    @Test
     public void levelsMapOntoJul() {
         DefaultExporter exporter = (DefaultExporter) config.getExporter();
         events.info("info.qlog_exporter_shutdown").emit();
