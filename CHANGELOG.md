@@ -155,6 +155,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An NNTP line over the limit is now answered in order, after any command still
+  running, instead of at once between its replies, and it ends an `AUTHINFO SASL`
+  exchange instead of leaving the next line to be read as more of it.
+- A stored `Message-ID` containing a line break or other control character could
+  add lines of its own to the `220` to `223` replies. Spaces and control
+  characters are now left out of the id shown.
 - An NNTP `POST` had no size limit, and an article could name any number of
   newsgroups, each opening a mailbox. `DefaultNntpHandler` now refuses an article
   over 64 MiB (`maxArticleBytes`) as soon as it passes the limit, and one naming

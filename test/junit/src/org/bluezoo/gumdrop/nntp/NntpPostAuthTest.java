@@ -353,6 +353,40 @@ public class NntpPostAuthTest {
 
     // ── AUTHINFO SASL ──
 
+    @Test
+    public void testAnOverlongLineEndsASaslExchange() {
+        listener.realm(new TestRealm());
+        connect();
+        endpoint.secure = true;
+        assertEquals("383 =\r\n", exchange("AUTHINFO SASL PLAIN"));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 2000; i++) {
+            sb.append('A');
+        }
+        take();
+        ByteBuffer data = ByteBuffer.wrap((sb + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
+        while (data.hasRemaining()) {
+            int before = data.remaining();
+            handler.receive(data); // as the transport does, offer what was left again
+            if (data.remaining() == before) {
+                break;
+            }
+        }
+        assertTrue(take().startsWith("501 "));
+        // what follows is a command again, not more of the exchange
+        assertTrue(exchange("DATE").startsWith("111 "));
+    }
+
+    @Test
+    public void testAMessageIdIsNotAllowedToInjectLines() {
+        factory.add("evil.group", "Subject: s\r\nFrom: x@example.com\r\nMessage-ID: <a@x>\r\u0001 223 0 <b@y>\r\n\r\nbody\r\n");
+        connect();
+        exchange("GROUP evil.group");
+        String r = exchange("STAT 1");
+        assertEquals(r, 1, r.split("\r\n").length);
+        assertFalse(r, r.indexOf('\u0001') >= 0);
+    }
+
     private static String b64(String text) {
         return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
     }

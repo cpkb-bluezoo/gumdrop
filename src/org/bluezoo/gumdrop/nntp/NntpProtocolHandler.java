@@ -373,7 +373,14 @@ public final class NntpProtocolHandler
     public void tokenTooLong() {
         lexerRecovery.beginDiscard();
         resetLineState();
-        sendStatus(501, L10N.getString("nntp.err.line_too_long"));
+        // answered in its turn, after any command still running, and it ends
+        // an AUTHINFO SASL exchange as any other bad line does
+        Line line = new Line(Command.UNKNOWN, "", "", L10N.getString("nntp.err.line_too_long"), "");
+        if (busy) {
+            queue.add(line);
+        } else {
+            execute(line);
+        }
     }
 
     private String decode(ByteBuffer window) throws CharacterCodingException {
@@ -921,7 +928,7 @@ public final class NntpProtocolHandler
                 ArticlePart part = inflightPart;
                 if (part == ArticlePart.STAT || content == null) {
                     closeContent(content);
-                    sendStatus(223, shown + " " + messageId);
+                    sendStatus(223, shown + " " + safeMessageId(messageId));
                     finishCommand();
                     return;
                 }
@@ -929,7 +936,7 @@ public final class NntpProtocolHandler
                 String text = L10N.getString(part == ArticlePart.ARTICLE
                         ? "nntp.article_follows"
                         : part == ArticlePart.HEAD ? "nntp.head_follows" : "nntp.body_follows");
-                sendStatus(code, shown + " " + messageId + " " + text);
+                sendStatus(code, shown + " " + safeMessageId(messageId) + " " + text);
                 new ArticleWriter(content, part).start();
             }
         });
@@ -1151,6 +1158,21 @@ public final class NntpProtocolHandler
     }
 
     /** RFC 3977 section 8.3.2: tabs and line breaks in a field become spaces. */
+    /** A stored message-id as it may appear in a status line: no spaces or control characters. */
+    private static String safeMessageId(String id) {
+        if (id == null) {
+            return "<>";
+        }
+        StringBuilder sb = new StringBuilder(id.length());
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (c > 0x20 && c != 0x7f) {
+                sb.append(c);
+            }
+        }
+        return sb.length() == 0 ? "<>" : sb.toString();
+    }
+
     private static String clean(String value) {
         if (value == null) {
             return "";
