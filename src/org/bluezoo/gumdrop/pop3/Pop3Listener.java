@@ -80,6 +80,7 @@ public class Pop3Listener extends TcpListener {
     protected long transactionTimeoutMs = 600000; // 10 minutes default
     protected boolean enableUTF8 = true;
     protected boolean enablePipelining = false;
+    protected boolean requireTlsForAuth = true;
 
     // RFC 2449 section 6.5 — message retention policy (-1 = don't advertise)
     protected int expireDays = -1;
@@ -395,6 +396,30 @@ public class Pop3Listener extends TcpListener {
      */
     public Pop3Listener enablePipelining(boolean enablePipelining) {
         this.enablePipelining = enablePipelining;
+        return this;
+    }
+
+    /**
+     * Returns whether passwords are refused until the connection is encrypted.
+     *
+     * @return true if authentication requires TLS where TLS is available
+     */
+    public boolean isRequireTlsForAuth() {
+        return requireTlsForAuth;
+    }
+
+    /**
+     * Sets whether {@code USER}, {@code PASS} and {@code AUTH} are refused on a
+     * connection that is not encrypted, so that a password is never sent in the
+     * clear (RFC 2595 section 4). The client is told to use {@code STLS} first.
+     * On by default, and only has an effect where the listener has TLS
+     * configured: without it the client has no way to encrypt the connection.
+     *
+     * @param requireTlsForAuth false to accept passwords in the clear
+     * @return this
+     */
+    public Pop3Listener requireTlsForAuth(boolean requireTlsForAuth) {
+        this.requireTlsForAuth = requireTlsForAuth;
         return this;
     }
 

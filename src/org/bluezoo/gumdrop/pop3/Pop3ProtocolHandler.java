@@ -758,8 +758,19 @@ public final class Pop3ProtocolHandler
 
     // ── AUTHORIZATION commands (RFC 1939 section 4, 7) ──
 
+    // RFC 2595 section 4: a password must not cross the wire in the clear when
+    // the client could have encrypted the connection first
+    private boolean cleartextAuthRefused() {
+        return !endpoint.isSecure() && server.isRequireTlsForAuth()
+                && server.isSTARTTLSAvailable();
+    }
+
     // RFC 1939 section 7 — USER command (AUTHORIZATION state)
     private void handleUSER(String args) throws IOException {
+        if (cleartextAuthRefused()) {
+            sendERR(L10N.getString("pop3.err.stls_required"));
+            return;
+        }
         if (args.isEmpty()) {
             sendERR(L10N.getString("pop3.err.username_required"));
             return;
@@ -770,6 +781,10 @@ public final class Pop3ProtocolHandler
 
     // RFC 1939 section 7 — PASS command (must follow USER)
     private void handlePASS(String args) throws IOException {
+        if (cleartextAuthRefused()) {
+            sendERR(L10N.getString("pop3.err.stls_required"));
+            return;
+        }
         if (username == null) {
             sendERR(L10N.getString("pop3.err.user_command_required"));
             return;
@@ -882,6 +897,10 @@ public final class Pop3ProtocolHandler
 
     // RFC 5034 section 4 — AUTH command with optional initial response
     private void handleAUTH(String args) throws IOException {
+        if (!args.isEmpty() && cleartextAuthRefused()) {
+            sendERR(L10N.getString("pop3.err.stls_required"));
+            return;
+        }
         if (args.isEmpty()) {
             Realm realm = getRealm();
             if (realm != null) {
@@ -889,6 +908,9 @@ public final class Pop3ProtocolHandler
                 Set<SaslMechanism> supported =
                         realm.getSupportedSASLMechanisms();
                 for (SaslMechanism mech : supported) {
+                    if (cleartextAuthRefused()) {
+                        break;
+                    }
                     if (!endpoint.isSecure() && mech.requiresTLS()) {
                         continue;
                     }
@@ -2247,7 +2269,9 @@ public final class Pop3ProtocolHandler
     // RFC 2449 section 5 — CAPA command (capability listing)
     private void handleCAPA(String args) throws IOException {
         sendOK(L10N.getString("pop3.capa_follows"));
-        sendLine("USER");
+        if (!cleartextAuthRefused()) {
+            sendLine("USER");
+        }
         sendLine("UIDL");
         sendLine("TOP");
 
@@ -2255,7 +2279,7 @@ public final class Pop3ProtocolHandler
         if (realm != null) {
             Set<SaslMechanism> supported =
                     realm.getSupportedSASLMechanisms();
-            if (!supported.isEmpty()) {
+            if (!supported.isEmpty() && !cleartextAuthRefused()) {
                 StringBuilder saslLine = new StringBuilder("SASL");
                 for (SaslMechanism mech : supported) {
                     if (!endpoint.isSecure()

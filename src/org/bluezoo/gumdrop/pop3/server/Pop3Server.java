@@ -87,6 +87,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
     private long transactionTimeoutMs = 600000;
     private boolean enableUTF8 = true;
     private boolean enablePipelining = false;
+    private boolean requireTlsForAuth = true;
 
     // ── Listener management ──
 
@@ -187,6 +188,16 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
 
     public Pop3Server enablePipelining(boolean enablePipelining) {
         this.enablePipelining = enablePipelining;
+        return this;
+    }
+
+    public boolean isRequireTlsForAuth() {
+        return requireTlsForAuth;
+    }
+
+    /** See {@link Pop3Listener#requireTlsForAuth(boolean)}. */
+    public Pop3Server requireTlsForAuth(boolean requireTlsForAuth) {
+        this.requireTlsForAuth = requireTlsForAuth;
         return this;
     }
 
@@ -305,6 +316,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         ep.transactionTimeoutMs(transactionTimeoutMs);
         ep.enableUTF8(enableUTF8);
         ep.enablePipelining(enablePipelining);
+        ep.requireTlsForAuth(requireTlsForAuth);
     }
 
     private void startListener(Gumdrop gumdrop, Object listener) {
@@ -349,6 +361,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         private long transactionTimeoutMs = 600000;
         private boolean enableUTF8 = true;
         private boolean enablePipelining = false;
+        private boolean requireTlsForAuth = true;
 
         private Composer() {
         }
@@ -424,6 +437,12 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
             return this;
         }
 
+        /** See {@link Pop3Listener#requireTlsForAuth(boolean)}. */
+        public Composer requireTlsForAuth(boolean requireTlsForAuth) {
+            this.requireTlsForAuth = requireTlsForAuth;
+            return this;
+        }
+
         public Pop3Server server() {
             Pop3ServerSessionProvider provider = sessionProvider;
             if (provider == null && listeners.size() == 1) {
@@ -442,6 +461,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
             server.transactionTimeoutMs(transactionTimeoutMs);
             server.enableUTF8(enableUTF8);
             server.enablePipelining(enablePipelining);
+            server.requireTlsForAuth(requireTlsForAuth);
             for (int i = 0; i < listeners.size(); i++) {
                 server.addListener(listeners.get(i));
             }

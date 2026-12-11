@@ -30,6 +30,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **SMTP users who log in with a bare name need `senderDomains`.** Without it
   `alice` can no longer send as `alice@anything`, only as an address the realm's
   `authorizeAs` allows.
+- **POP3 does not accept passwords in the clear where TLS is available.** A
+  listener with TLS configured now answers `USER`, `PASS` and `AUTH` on a
+  connection that has not yet used `STLS` with `-ERR [AUTH]`, and stops
+  advertising `USER` and `SASL` in `CAPA`, as RFC 2595 section 4 recommends.
+  Set `requireTlsForAuth(false)` to accept them.
 - **The relay does not connect to private addresses.** Mail exchangers at
   loopback, link-local and private addresses are refused, since the sender of a
   message chooses them. A relay within a closed network needs

@@ -113,7 +113,11 @@ The CAPA command allows clients to discover server capabilities. The server
 responds with a list of supported extensions. What it lists depends on the
 configuration: <code>SASL</code> names the mechanisms the realm supports (those
 that require TLS only once the connection is secure), <code>STLS</code> only on a cleartext connection with TLS
-configured, and <code>PIPELINING</code> only when enabled.
+configured, and <code>PIPELINING</code> only when enabled. On a listener with TLS
+configured, <code>USER</code> and <code>SASL</code> are left out until the
+connection is encrypted, and <code>USER</code>, <code>PASS</code> and
+<code>AUTH</code> are answered <code>-ERR [AUTH]</code> until then, so a password
+is never sent in the clear (set <code>requireTlsForAuth(false)</code> to allow it).
 </p>
 
 <pre>
@@ -429,6 +433,7 @@ brute-force attacks</li>
 <li><code>bindWildcard()</code> and <code>addresses(InetAddress...)</code> - where to bind</li>
 <li><code>secure(boolean)</code> - implicit TLS (POP3S)</li>
 <li><code>tls(TlsConfig)</code> - certificate and key; also enables STLS</li>
+<li><code>requireTlsForAuth(boolean)</code> - refuse passwords until the connection is encrypted (default: true, where TLS is configured)</li>
 <li><code>maxConnections(int)</code> and <code>maxConnectionsPerIP(int)</code> - connection caps</li>
 <li><code>rateLimit(String)</code>, <code>maxAuthFailures(int)</code>,
 <code>authLockoutTimeMs(long)</code> - abuse protection</li>

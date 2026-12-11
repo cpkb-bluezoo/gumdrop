@@ -83,6 +83,55 @@ public class POP3AuthFlowsTest {
         return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.US_ASCII));
     }
 
+    // ── no cleartext authentication where TLS is available ──
+
+    private String capaText() {
+        endpoint.getResponses().clear();
+        send("CAPA");
+        StringBuilder all = new StringBuilder();
+        for (String line : endpoint.getResponses()) {
+            all.append(line);
+        }
+        return all.toString();
+    }
+
+    @Test
+    public void passwordsAreNotAcceptedInTheClearWhereTlsIsAvailable() {
+        listener.starttlsAvailable = true;
+        connect();
+        send("USER testuser");
+        assertTrue(last(), last().startsWith("-ERR [AUTH]"));
+        send("PASS testpass");
+        assertTrue(last(), last().startsWith("-ERR"));
+        send("AUTH PLAIN " + b64("\0testuser\0testpass"));
+        assertTrue(last(), last().startsWith("-ERR [AUTH]"));
+        send("AUTH LOGIN");
+        assertTrue(last(), last().startsWith("-ERR [AUTH]"));
+        assertFalse(capaText().contains("USER"));
+    }
+
+    @Test
+    public void loggingInIsAllowedAfterStls() {
+        listener.starttlsAvailable = true;
+        endpoint.secure = true;
+        connect();
+        handler.securityEstablished(new POP3ProtocolHandlerTest.StubSecurityInfo());
+        send("USER testuser");
+        assertTrue(last(), last().startsWith("+OK"));
+        send("PASS testpass");
+        assertTrue(last(), last().startsWith("+OK"));
+    }
+
+    @Test
+    public void theRequirementCanBeTurnedOff() {
+        listener.starttlsAvailable = true;
+        listener.requireTlsForAuth(false);
+        connect();
+        send("USER testuser");
+        assertTrue(last(), last().startsWith("+OK"));
+        assertTrue(capaText().contains("USER"));
+    }
+
     // ── USER / PASS edge cases ──
 
     @Test
