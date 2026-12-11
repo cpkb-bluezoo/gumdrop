@@ -217,6 +217,9 @@ public final class Pop3ProtocolHandler
     private boolean stlsUsed;
     private long lastActivityTime;
     private long failedAuthAttempts;
+    // a login waiting out the delay, which no other is allowed to join
+    private boolean delayPending;
+    private boolean closeAfterReply;
     private long lastFailedAuthTime;
 
     // SASL state
@@ -630,6 +633,10 @@ public final class Pop3ProtocolHandler
     // RFC 1939 section 3 — -ERR negative status indicator
     private void sendERR(String message) {
         sendLine("-ERR " + message);
+        if (closeAfterReply) {
+            // too many failed logins on this connection
+            closeEndpoint();
+        }
     }
 
     private void closeEndpoint() {
@@ -791,6 +798,10 @@ public final class Pop3ProtocolHandler
 
     // RFC 1939 section 7 — PASS command (must follow USER)
     private void handlePASS(String args) throws IOException {
+        if (delayPending) {
+            sendERR(L10N.getString("pop3.err.auth_in_progress"));
+            return;
+        }
         if (cleartextAuthRefused()) {
             sendERR(L10N.getString("pop3.err.stls_required"));
             return;
@@ -907,6 +918,10 @@ public final class Pop3ProtocolHandler
 
     // RFC 5034 section 4 — AUTH command with optional initial response
     private void handleAUTH(String args) throws IOException {
+        if (delayPending && !args.isEmpty()) {
+            sendERR(L10N.getString("pop3.err.auth_in_progress"));
+            return;
+        }
         if (!args.isEmpty() && cleartextAuthRefused()) {
             sendERR(L10N.getString("pop3.err.stls_required"));
             return;
@@ -966,6 +981,24 @@ public final class Pop3ProtocolHandler
             return;
         }
 
+        // whatever the mechanism, a guess waits out the delay after a failure
+        final SaslMechanism chosen = mechanism;
+        final String response = initialResponse;
+        enforceLoginDelay(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    startAuth(chosen, response);
+                } catch (IOException e) {
+                    events().error("warn.error_during_authentication").thrown(e).emit();
+                    closeEndpoint();
+                }
+            }
+        });
+    }
+
+    private void startAuth(SaslMechanism mechanism, String initialResponse)
+            throws IOException {
         switch (mechanism) {
             case PLAIN:
                 handleAuthPLAIN(initialResponse);
@@ -1676,13 +1709,32 @@ public final class Pop3ProtocolHandler
         });
     }
 
-    private void enforceLoginDelay(Runnable continuation) {
+    private void enforceLoginDelay(final Runnable continuation) {
         if (failedAuthAttempts > 0) {
             long delay = server.getLoginDelayMs();
             long elapsed =
                     System.currentTimeMillis() - lastFailedAuthTime;
             if (elapsed < delay) {
-                endpoint.scheduleTimer(delay - elapsed, continuation);
+                // Nothing more is read until the delay has passed, and a login
+                // sent in the meantime is refused, so that a batch of guesses
+                // does not all fire together when the timer does
+                delayPending = true;
+                endpoint.pauseRead();
+                endpoint.scheduleTimer(delay - elapsed, new Runnable() {
+                    @Override
+                    public void run() {
+                        delayPending = false;
+                        if (!endpoint.isOpen()) {
+                            return;
+                        }
+                        endpoint.resumeRead();
+                        if (server.isAuthLockedOut(endpoint.getRemoteAddress())) {
+                            sendERR(L10N.getString("pop3.err.auth_locked"));
+                            return;
+                        }
+                        continuation.run();
+                    }
+                });
                 return;
             }
         }
@@ -3261,6 +3313,10 @@ public final class Pop3ProtocolHandler
 
     private void recordAuthenticationFailure(
             String mechanism, String user) {
+        int limit = server.getMaxLoginAttempts();
+        if (limit > 0 && failedAuthAttempts >= limit) {
+            closeAfterReply = true;
+        }
         server.recordAuthFailure(endpoint.getRemoteAddress(), user);
         if (sessionSpan != null && !sessionSpan.isEnded()) {
             sessionSpan.addAttribute(

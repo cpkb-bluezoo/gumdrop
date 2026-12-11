@@ -81,6 +81,7 @@ public class Pop3Listener extends TcpListener {
     protected boolean enableUTF8 = true;
     protected boolean enablePipelining = false;
     protected boolean requireTlsForAuth = true;
+    protected int maxLoginAttempts = 5;
 
     // RFC 2449 section 6.5 — message retention policy (-1 = don't advertise)
     protected int expireDays = -1;
@@ -420,6 +421,29 @@ public class Pop3Listener extends TcpListener {
      */
     public Pop3Listener requireTlsForAuth(boolean requireTlsForAuth) {
         this.requireTlsForAuth = requireTlsForAuth;
+        return this;
+    }
+
+    /**
+     * Returns how many failed logins a connection may make before it is closed.
+     *
+     * @return the limit, or 0 for none
+     */
+    public int getMaxLoginAttempts() {
+        return maxLoginAttempts;
+    }
+
+    /**
+     * Sets how many failed logins a connection may make before it is closed,
+     * so that guessing has to pay for a new connection each time. This is apart
+     * from {@code maxAuthFailures}, which locks out an address across
+     * connections and is off unless set. The default is 5.
+     *
+     * @param maxLoginAttempts the limit, or 0 for none
+     * @return this
+     */
+    public Pop3Listener maxLoginAttempts(int maxLoginAttempts) {
+        this.maxLoginAttempts = maxLoginAttempts;
         return this;
     }
 

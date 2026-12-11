@@ -433,6 +433,7 @@ brute-force attacks</li>
 <li><code>bindWildcard()</code> and <code>addresses(InetAddress...)</code> - where to bind</li>
 <li><code>secure(boolean)</code> - implicit TLS (POP3S)</li>
 <li><code>tls(TlsConfig)</code> - certificate and key; also enables STLS</li>
+<li><code>maxLoginAttempts(int)</code> - failed logins before a connection is closed (default: 5; 0 for no limit)</li>
 <li><code>requireTlsForAuth(boolean)</code> - refuse passwords until the connection is encrypted (default: true, where TLS is configured)</li>
 <li><code>maxConnections(int)</code> and <code>maxConnectionsPerIP(int)</code> - connection caps</li>
 <li><code>rateLimit(String)</code>, <code>maxAuthFailures(int)</code>,

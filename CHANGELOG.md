@@ -35,6 +35,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   connection that has not yet used `STLS` with `-ERR [AUTH]`, and stops
   advertising `USER` and `SASL` in `CAPA`, as RFC 2595 section 4 recommends.
   Set `requireTlsForAuth(false)` to accept them.
+- **POP3 closes a connection after 5 failed logins.** Guessing now costs a new
+  connection each time, as well as the address lockout, which is still off unless
+  `maxAuthFailures` is set. Set `maxLoginAttempts` to another number, or 0 for no
+  limit.
 - **The relay does not connect to private addresses.** Mail exchangers at
   loopback, link-local and private addresses are refused, since the sender of a
   message chooses them. A relay within a closed network needs
@@ -151,6 +155,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- POP3 login delay could be got around by sending several `PASS` commands at
+  once, which all went off when the delay ended, and did not apply to `SCRAM`,
+  `OAUTHBEARER` or `GSSAPI` at all. Reading now stops until the delay has passed,
+  a login sent meanwhile is refused, the lockout is checked again afterwards, and
+  every mechanism waits.
 - A POP3 login whose mailbox was still opening when the client went away left
   the mailbox open for good, and with an `mbox` mailbox its lock, so every later
   login to it hung. A second login on a connection (a pipelined `PASS`) leaked

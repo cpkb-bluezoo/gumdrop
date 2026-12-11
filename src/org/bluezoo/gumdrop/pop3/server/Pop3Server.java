@@ -88,6 +88,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
     private boolean enableUTF8 = true;
     private boolean enablePipelining = false;
     private boolean requireTlsForAuth = true;
+    private int maxLoginAttempts = 5;
 
     // ── Listener management ──
 
@@ -188,6 +189,16 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
 
     public Pop3Server enablePipelining(boolean enablePipelining) {
         this.enablePipelining = enablePipelining;
+        return this;
+    }
+
+    public int getMaxLoginAttempts() {
+        return maxLoginAttempts;
+    }
+
+    /** See {@link Pop3Listener#maxLoginAttempts(int)}. */
+    public Pop3Server maxLoginAttempts(int maxLoginAttempts) {
+        this.maxLoginAttempts = maxLoginAttempts;
         return this;
     }
 
@@ -317,6 +328,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         ep.enableUTF8(enableUTF8);
         ep.enablePipelining(enablePipelining);
         ep.requireTlsForAuth(requireTlsForAuth);
+        ep.maxLoginAttempts(maxLoginAttempts);
     }
 
     private void startListener(Gumdrop gumdrop, Object listener) {
@@ -362,6 +374,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         private boolean enableUTF8 = true;
         private boolean enablePipelining = false;
         private boolean requireTlsForAuth = true;
+        private int maxLoginAttempts = 5;
 
         private Composer() {
         }
@@ -437,6 +450,12 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
             return this;
         }
 
+        /** See {@link Pop3Listener#maxLoginAttempts(int)}. */
+        public Composer maxLoginAttempts(int maxLoginAttempts) {
+            this.maxLoginAttempts = maxLoginAttempts;
+            return this;
+        }
+
         /** See {@link Pop3Listener#requireTlsForAuth(boolean)}. */
         public Composer requireTlsForAuth(boolean requireTlsForAuth) {
             this.requireTlsForAuth = requireTlsForAuth;
@@ -462,6 +481,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
             server.enableUTF8(enableUTF8);
             server.enablePipelining(enablePipelining);
             server.requireTlsForAuth(requireTlsForAuth);
+            server.maxLoginAttempts(maxLoginAttempts);
             for (int i = 0; i < listeners.size(); i++) {
                 server.addListener(listeners.get(i));
             }

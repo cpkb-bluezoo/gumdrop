@@ -132,6 +132,56 @@ public class POP3AuthFlowsTest {
         assertTrue(capaText().contains("USER"));
     }
 
+    // ── throttling ──
+
+    @Test
+    public void pipelinedLoginsDoNotSlipThroughTheDelay() {
+        listener.loginDelayMs(Long.MAX_VALUE / 4);
+        connect();
+        send("USER testuser");
+        send("PASS wrong");
+        assertTrue(last().startsWith("-ERR"));
+        endpoint.timerTask = null;
+        int before = endpoint.getResponses().size();
+        handler.receive(java.nio.ByteBuffer.wrap(
+                "USER testuser\r\nPASS a\r\nPASS b\r\nPASS c\r\n"
+                        .getBytes(StandardCharsets.US_ASCII)));
+        // the first guess waits out the delay; the others are not queued behind it
+        assertNotNull(endpoint.timerTask);
+        int refused = 0;
+        List<String> now = endpoint.getResponses();
+        for (String line : now.subList(before, now.size())) {
+            if (line.startsWith("-ERR")) {
+                refused++;
+            }
+        }
+        assertEquals(now.toString(), 2, refused);
+    }
+
+    @Test
+    public void everyKindOfLoginWaitsOutTheDelay() {
+        listener.loginDelayMs(Long.MAX_VALUE / 4);
+        connect();
+        send("USER testuser");
+        send("PASS wrong");
+        endpoint.timerTask = null;
+        send("AUTH OAUTHBEARER " + b64("n,a=testuser,\u0001auth=Bearer goodtoken\u0001\u0001"));
+        assertNotNull("not tried yet", endpoint.timerTask);
+        assertFalse(last(), last().startsWith("+OK"));
+    }
+
+    @Test
+    public void aConnectionThatKeepsGuessingIsClosed() {
+        listener.maxLoginAttempts(3);
+        connect();
+        for (int i = 0; i < 3; i++) {
+            assertTrue(endpoint.isOpen());
+            send("USER testuser");
+            send("PASS wrong" + i);
+        }
+        assertFalse(endpoint.isOpen());
+    }
+
     // ── USER / PASS edge cases ──
 
     @Test
