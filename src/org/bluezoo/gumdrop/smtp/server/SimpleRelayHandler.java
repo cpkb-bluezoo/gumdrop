@@ -23,6 +23,7 @@ package org.bluezoo.gumdrop.smtp.server;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import org.bluezoo.gumdrop.util.EmptyX509TrustManager;
 import org.bluezoo.gumdrop.util.PrivateAddresses;
 import org.bluezoo.gumdrop.smtp.DsnReturn;
 import org.bluezoo.gumdrop.smtp.DsnRecipientParameters;
@@ -82,6 +83,13 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *   <li>Looks up MX records for recipient domains</li>
  *   <li>Delivers messages via SMTP client</li>
  * </ul>
+ *
+ * <p>{@code STARTTLS} is used whenever the next server offers it. The server's
+ * certificate is only verified for a message sent with {@code REQUIRETLS}
+ * (RFC 8689), which is refused rather than sent without it. For other messages
+ * the encryption protects against someone listening, not against someone who
+ * can impersonate the server, and a server with which TLS fails is sent the
+ * message in the clear (RFC 7435).
  *
  * <h4>No retry</h4>
  *
@@ -163,6 +171,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
     private boolean allowPrivateAddresses;
     private TcpTransportFactory transportFactory;
+    private TcpTransportFactory opportunisticFactory;
     private String heloName;
 
     // Transaction state
@@ -510,18 +519,29 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
      * @param host the MX host to deliver to, whose name TLS is to verify
      * @param address the address of that host to connect to
      * @param endpointHandler the SMTP client protocol handler for the connection
+     * @param authenticate whether TLS must verify the server's certificate
      * @throws IOException if the transport cannot be started or opened
      */
     void connectDelivery(String host, InetAddress address,
-                         SmtpClientProtocolHandler endpointHandler)
+                         SmtpClientProtocolHandler endpointHandler, boolean authenticate)
             throws IOException {
-        if (transportFactory == null) {
-            transportFactory = new TcpTransportFactory();
-            transportFactory.start();
+        TcpTransportFactory factory = authenticate ? transportFactory : opportunisticFactory;
+        if (factory == null) {
+            factory = new TcpTransportFactory();
+            if (authenticate) {
+                transportFactory = factory;
+            } else {
+                // Encrypting against someone listening is worth having even
+                // when the server cannot be authenticated (RFC 7435)
+                factory.setTrustManager(new EmptyX509TrustManager());
+                factory.setVerifyHostname(false);
+                opportunisticFactory = factory;
+            }
+            factory.start();
         }
         SelectorLoop loop = dnsResolver.getSelectorLoop();
         endpointHandler.setIdleTimeoutMs(REPLY_TIMEOUT_MS);
-        transportFactory.connect(loop.getGumdrop(), address, deliveryPort, host,
+        factory.connect(loop.getGumdrop(), address, deliveryPort, host,
                 endpointHandler, loop);
     }
 
@@ -816,7 +836,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                         failDomain(true, "5.4.4", "Mail exchanger address is not permitted");
                         return;
                     }
-                    connect(host, allowed, 0, domainRecipients);
+                    connect(host, allowed, 0, domainRecipients, false);
                 }
 
                 @Override
@@ -830,13 +850,13 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         }
 
         private void connect(String host, List<InetAddress> addresses, int index,
-                             List<EmailAddress> domainRecipients) {
+                             List<EmailAddress> domainRecipients, boolean plaintext) {
             DeliveryHandler handler =
-                    new DeliveryHandler(host, addresses, index, domainRecipients);
+                    new DeliveryHandler(host, addresses, index, domainRecipients, plaintext);
             SmtpClientProtocolHandler client = new SmtpClientProtocolHandler(handler);
             handler.client = client;
             try {
-                connectDelivery(host, addresses.get(index), client);
+                connectDelivery(host, addresses.get(index), client, requiresTls());
             } catch (IOException e) {
                 events().warn("warn.cannot_connect")
                         .attr("host", host)
@@ -864,9 +884,13 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
             private boolean greeted;
             private boolean completed;
             private boolean tlsEstablished;
+            // upgrading a connection that need not have been encrypted
+            private boolean upgrading;
+            private final boolean plaintext;
 
             DeliveryHandler(String host, List<InetAddress> addresses, int addressIndex,
-                            List<EmailAddress> recipients) {
+                            List<EmailAddress> recipients, boolean plaintext) {
+                this.plaintext = plaintext;
                 this.host = host;
                 this.addresses = addresses;
                 this.addressIndex = addressIndex;
@@ -879,12 +903,27 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 if (completed) {
                     return;
                 }
+                if (retryInTheClear()) {
+                    return;
+                }
                 if (!greeted && addressIndex + 1 < addresses.size()) {
                     completed = true;
-                    connect(host, addresses, addressIndex + 1, domainRecipients);
+                    connect(host, addresses, addressIndex + 1, domainRecipients, plaintext);
                     return;
                 }
                 fail(false, "4.4.2", reason);
+            }
+
+            // Encryption was only a preference, so a server that cannot manage
+            // it still gets the message
+            private boolean retryInTheClear() {
+                if (!upgrading) {
+                    return false;
+                }
+                completed = true;
+                events().warn("warn.opportunistic_tls_failed").attr("host", host).emit();
+                connect(host, addresses, addressIndex, domainRecipients, true);
+                return true;
             }
 
             // Ends this domain, failing all not already refused
@@ -990,6 +1029,11 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                     fail(true, "5.7.10", host + " does not offer STARTTLS");
                     return;
                 }
+                if (starttls && !tlsEstablished && !plaintext) {
+                    upgrading = true;
+                    session.starttls(this);
+                    return;
+                }
                 // DSN parameters (RET, ENVID) are accepted but not propagated
                 // to the next hop. A full MTA would extend ClientSession.mailFrom()
                 // to forward delivery options.
@@ -1011,6 +1055,7 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
             @Override
             public void handleTlsEstablished(ClientPostTls postTls) {
                 tlsEstablished = true;
+                upgrading = false;
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(L10N.getString("relay.fine.tls_reissue_ehlo"));
                 }
@@ -1026,6 +1071,8 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                     fail(false, "4.7.0", "TLS could not be negotiated with " + host);
                     return;
                 }
+                // refused, so the connection carries on as it was
+                upgrading = false;
                 session.mailFrom(from, DeliveryHandler.this);
             }
 
@@ -1073,6 +1120,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
 
             @Override
             public void handlePermanentFailure(String message) {
+                if (!completed && retryInTheClear()) {
+                    return;
+                }
                 events().warn("warn.data_permanent_failure").attr("message", message).emit();
                 fail(true, "5.0.0", message);
             }

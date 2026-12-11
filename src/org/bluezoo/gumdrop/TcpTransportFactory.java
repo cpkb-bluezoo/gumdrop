@@ -151,6 +151,7 @@ public class TcpTransportFactory extends TransportFactory {
     private EchConfig clientEchConfig;
     private boolean clientEchGreaseEnabled;
     private boolean clientEchRequired;
+    private boolean verifyHostname = true;
 
     public TcpTransportFactory() {
     }
@@ -362,6 +363,17 @@ public class TcpTransportFactory extends TransportFactory {
      */
     public void setTrustManager(X509TrustManager trustManager) {
         this.trustManager = trustManager;
+    }
+
+    /**
+     * Sets whether a server's certificate must name the host connected to,
+     * which is checked apart from the trust manager. On by default. Turn it
+     * off only for encryption that makes no claim about who the server is.
+     *
+     * @param verifyHostname false to accept a certificate for any name
+     */
+    public void setVerifyHostname(boolean verifyHostname) {
+        this.verifyHostname = verifyHostname;
     }
 
     /**
@@ -759,6 +771,7 @@ public class TcpTransportFactory extends TransportFactory {
         HandshakeConfig config = new HandshakeConfig(HandshakeRole.CLIENT, getCryptoServices());
         config.setServerName(serverName);
         config.setTrustManager(effectiveTrustManager);
+        config.setVerifyHostname(verifyHostname);
         if (clientCredentials != null) {
             config.setClientCredentials(clientCredentials);
         }
@@ -812,6 +825,7 @@ public class TcpTransportFactory extends TransportFactory {
         Tls12HandshakeConfig config = new Tls12HandshakeConfig(HandshakeRole.CLIENT, getCryptoServices());
         config.setServerName(serverName);
         config.setTrustManager(effectiveTrustManager);
+        config.setVerifyHostname(verifyHostname);
         if (clientCredentials != null) {
             config.setClientCredentials(clientCredentials);
         }

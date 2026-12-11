@@ -131,7 +131,7 @@ public class SimpleRelayHandlerDirectTest {
         relay = new SimpleRelayHandler(resolver, "relay.example.com") {
             @Override
             void connectDelivery(String host, java.net.InetAddress address,
-                    SmtpClientProtocolHandler ph)
+                    SmtpClientProtocolHandler ph, boolean authenticate)
                     throws IOException {
                 sink.add(host);
             }

@@ -117,6 +117,7 @@ public class SimpleRelayDeliveryTest {
     private static final class CapturingRelay extends SimpleRelayHandler {
         final List<Outbound> outbound = new ArrayList<Outbound>();
         IOException connectFailure;
+        final List<Boolean> authenticated = new ArrayList<Boolean>();
 
         CapturingRelay(DnsResolver resolver) {
             super(resolver, "relay.example.com");
@@ -124,12 +125,13 @@ public class SimpleRelayDeliveryTest {
 
         @Override
         void connectDelivery(String host, java.net.InetAddress address,
-                SmtpClientProtocolHandler ph)
-                throws IOException {
+                SmtpClientProtocolHandler ph,
+                boolean authenticate) throws IOException {
             if (connectFailure != null) {
                 throw connectFailure;
             }
             Outbound o = new Outbound(host, ph);
+            authenticated.add(Boolean.valueOf(authenticate));
             ph.connected(o.wire);
             outbound.add(o);
         }
@@ -537,6 +539,48 @@ public class SimpleRelayDeliveryTest {
         assertTrue(content(o), content(o).contains("Subject: x"));
     }
 
+    // ---- Opportunistic TLS (RFC 7435) ----
+
+    @Test
+    public void offeredStartTlsIsUsedWithoutAuthenticatingTheServer() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        assertEquals(Boolean.FALSE, relay.authenticated.get(0));
+        greetAndEhlo(o, "STARTTLS");
+        assertTrue(o.sent("STARTTLS"));
+        assertFalse(o.sent("MAIL FROM"));
+        o.reply("220 ready");
+        o.client.securityEstablished(new MockSecurityInfo());
+        o.reply("250 mx");
+        assertTrue(o.sent("MAIL FROM"));
+    }
+
+    @Test
+    public void aFailedUpgradeIsRetriedInTheClear() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        greetAndEhlo(o, "STARTTLS");
+        o.reply("220 ready");
+        o.client.error(new IOException("handshake failed"));
+        assertEquals(2, relay.outbound.size());
+        Outbound again = relay.outbound.get(1);
+        greetAndEhlo(again, "STARTTLS");
+        assertFalse(again.sent("STARTTLS"));
+        assertTrue(again.sent("MAIL FROM"));
+    }
+
+    @Test
+    public void aRefusedUpgradeIsRetriedInTheClear() {
+        submit("a@one.example");
+        Outbound o = relay.outbound.get(0);
+        greetAndEhlo(o, "STARTTLS");
+        o.reply("501 no");
+        assertEquals(2, relay.outbound.size());
+        Outbound again = relay.outbound.get(1);
+        greetAndEhlo(again, "STARTTLS");
+        assertTrue(again.sent("MAIL FROM"));
+    }
+
     // ---- REQUIRETLS (RFC 8689) ----
 
     private void submitRequireTls() {
@@ -578,6 +622,7 @@ public class SimpleRelayDeliveryTest {
     @Test
     public void testRequireTlsUpgradesThenDelivers() {
         submitRequireTls();
+        assertEquals(Boolean.TRUE, relay.authenticated.get(0));
         Outbound o = relay.outbound.get(0);
         greetAndEhlo(o, "STARTTLS");
         assertTrue(o.sent("STARTTLS"));

@@ -142,6 +142,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `SimpleRelayHandler` sent messages in the clear to servers offering
+  `STARTTLS` unless the message required TLS. It now upgrades whenever it is
+  offered, without verifying the certificate, and falls back to plaintext if TLS
+  fails. `REQUIRETLS` messages are verified as before.
 - Commands an SMTP client sent before a delayed greeting were carried out with
   the server's defaults, without the session handler. They are now held until
   the handler accepts or rejects the connection.

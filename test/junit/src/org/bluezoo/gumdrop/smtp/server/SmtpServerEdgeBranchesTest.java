@@ -149,7 +149,7 @@ public class SmtpServerEdgeBranchesTest {
         SimpleRelayHandler relay = new SimpleRelayHandler(resolver, "relay.example.com") {
             @Override
             void connectDelivery(String host, java.net.InetAddress address,
-                    SmtpClientProtocolHandler ph) {
+                    SmtpClientProtocolHandler ph, boolean authenticate) {
                 ph.connected(wire);
                 clients.add(ph);
             }
