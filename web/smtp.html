@@ -685,6 +685,13 @@ The <code>DmarcValidator</code> parses the <code>rua=</code>,
 records. After evaluation, call <code>getLastRua()</code> /
 <code>getLastRuf()</code> to obtain report destination URIs, and
 <code>getLastFo()</code> to retrieve the failure reporting options.
+These addresses come from the sender's DNS record and are not checked. Pass
+them to <code>authorizedReportAddresses(uris, policyDomain, callback)</code>
+before sending a report: it keeps the <code>mailto:</code> addresses in the
+sender's own organisational domain, and those in other domains that have
+published a <code>&lt;policyDomain&gt;._report._dmarc.&lt;domain&gt;</code> record
+agreeing to receive them (RFC 7489 section 7.1). Without this, a sender could
+have reports sent to anyone.
 </p>
 
 <p>

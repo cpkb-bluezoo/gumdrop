@@ -23,6 +23,10 @@ package org.bluezoo.gumdrop.smtp.auth;
 
 import java.util.Collections;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -84,6 +88,45 @@ public class DmarcValidatorExtendedTest {
 
     private Outcome failing(String from) {
         return eval(from, SpfResult.FAIL, null, DkimResult.FAIL, null);
+    }
+
+    // ---- report destinations (RFC 7489 section 7.1) ----
+
+    private List<String> destinations(String... uris) {
+        final List<String> out = new ArrayList<String>();
+        final int[] calls = new int[1];
+        validator.authorizedReportAddresses(Arrays.asList(uris), "example.com",
+                new DmarcValidator.ReportAddressCallback() {
+                    @Override
+                    public void reportAddresses(List<String> addresses) {
+                        out.addAll(addresses);
+                        calls[0]++;
+                    }
+                });
+        assertEquals(1, calls[0]);
+        return out;
+    }
+
+    @Test
+    public void reportsToTheDomainItselfNeedNoPermission() {
+        assertEquals(Arrays.asList("mailto:r@example.com", "mailto:r@mail.example.com!10m"),
+                destinations("mailto:r@example.com", "mailto:r@mail.example.com!10m"));
+    }
+
+    @Test
+    public void reportsToAnotherDomainNeedItsPermission() {
+        dns.txt("example.com._report._dmarc.agreeing.example", "v=DMARC1");
+        assertEquals(Arrays.asList("mailto:r@agreeing.example"),
+                destinations("mailto:victim@elsewhere.example", "mailto:r@agreeing.example",
+                        "mailto:victim@silent.example"));
+    }
+
+    @Test
+    public void aFailedLookupOrAnotherKindOfAddressIsNotAuthorised() {
+        dns.fail(DnsType.TXT, "example.com._report._dmarc.broken.example");
+        dns.txt("example.com._report._dmarc.web.example", "v=DMARC1");
+        assertEquals(new ArrayList<String>(), destinations("mailto:r@broken.example",
+                "https://web.example/reports", "mailto:nobody"));
     }
 
     // ---- author domain lookup ----

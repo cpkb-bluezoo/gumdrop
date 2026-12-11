@@ -278,15 +278,121 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
      * RFC 7489 §7.1 — returns the aggregate report URIs (rua= tag) from the
      * last evaluated DMARC record, or null if not available.
      *
-     * @return the list of rua= URIs, or null
+     * <p>The addresses come from the sender's DNS record, and are not checked.
+     * Pass them to {@link #authorizedReportAddresses} before sending anything.
      *
-     * <p>The addresses come from the sender's DNS record. Before sending a
-     * report to a domain other than the one the record belongs to, check that
-     * it has agreed to receive them (RFC 7489 section 7.1); this class does
-     * not.
+     * @return the list of rua= URIs, or null
      */
     public List<String> getLastRua() {
         return lastRecord != null ? lastRecord.rua : null;
+    }
+
+    /**
+     * Receives the report addresses that may be used.
+     */
+    public interface ReportAddressCallback {
+
+        /**
+         * Called once, with the {@code mailto:} addresses that may be sent
+         * reports, in the order given.
+         *
+         * @param addresses the addresses, possibly none
+         */
+        void reportAddresses(List<String> addresses);
+    }
+
+    /** The most report addresses checked, since the record is the sender's. */
+    private static final int MAX_REPORT_ADDRESSES = 10;
+
+    /**
+     * RFC 7489 section 7.1 - selects, from the {@code rua=} or {@code ruf=}
+     * addresses, those that a report may be sent to. A report to an address in
+     * a different organisational domain from the sender's is only sent if that
+     * domain has published a {@code <policyDomain>._report._dmarc.<domain>}
+     * TXT record saying it agrees; without that, a sender could have reports,
+     * which can be large, sent to anyone. Other kinds of address than
+     * {@code mailto:} are not returned, and neither are addresses beyond the
+     * first ten.
+     *
+     * @param uris the addresses, from {@link #getLastRua} or {@link #getLastRuf}
+     * @param policyDomain the domain the policy applies to, normally the From domain
+     * @param callback receives the addresses that may be used
+     */
+    public void authorizedReportAddresses(List<String> uris, String policyDomain,
+                                          ReportAddressCallback callback) {
+        List<String> candidates = new ArrayList<String>();
+        if (uris != null) {
+            for (int i = 0; i < uris.size() && candidates.size() < MAX_REPORT_ADDRESSES; i++) {
+                if (reportDomain(uris.get(i)) != null) {
+                    candidates.add(uris.get(i));
+                }
+            }
+        }
+        checkReportAddress(candidates, 0, new ArrayList<String>(),
+                policyDomain.toLowerCase(), callback);
+    }
+
+    // The domain of a mailto: report address, or null
+    private static String reportDomain(String uri) {
+        if (uri == null || uri.length() < 8
+                || !uri.regionMatches(true, 0, "mailto:", 0, 7)) {
+            return null;
+        }
+        String address = uri.substring(7);
+        int end = address.length();
+        int bang = address.indexOf('!');
+        if (bang >= 0) {
+            end = bang;
+        }
+        int query = address.indexOf('?');
+        if (query >= 0 && query < end) {
+            end = query;
+        }
+        int at = address.lastIndexOf('@', end);
+        if (at < 0 || at + 1 >= end) {
+            return null;
+        }
+        return address.substring(at + 1, end).toLowerCase();
+    }
+
+    private void checkReportAddress(final List<String> candidates, final int index,
+                                    final List<String> accepted, final String policyDomain,
+                                    final ReportAddressCallback callback) {
+        if (index >= candidates.size()) {
+            callback.reportAddresses(accepted);
+            return;
+        }
+        final String uri = candidates.get(index);
+        String domain = reportDomain(uri);
+        String own = getOrganizationalDomain(policyDomain);
+        if (domain.equals(policyDomain) || domain.endsWith("." + policyDomain)
+                || (own != null && own.equals(getOrganizationalDomain(domain)))) {
+            accepted.add(uri);
+            checkReportAddress(candidates, index + 1, accepted, policyDomain, callback);
+            return;
+        }
+        resolver.queryTXT(policyDomain + "._report._dmarc." + domain, new DnsQueryCallback() {
+            @Override
+            public void onResponse(DnsMessage response) {
+                if (response.getRcode() == DnsMessage.RCODE_NOERROR) {
+                    List<DnsResourceRecord> answers = response.getAnswers();
+                    for (int i = 0; i < answers.size(); i++) {
+                        String txt = answers.get(i).getType() == DnsType.TXT
+                                ? answers.get(i).getText() : null;
+                        if (txt != null && txt.startsWith("v=DMARC1")) {
+                            accepted.add(uri);
+                            break;
+                        }
+                    }
+                }
+                checkReportAddress(candidates, index + 1, accepted, policyDomain, callback);
+            }
+
+            @Override
+            public void onError(String error) {
+                checkReportAddress(candidates, index + 1, accepted, policyDomain, callback);
+            }
+        });
     }
 
     /**
@@ -377,6 +483,8 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     /**
      * RFC 7489 §7.2 — returns the forensic report URIs (ruf= tag) from the
      * last evaluated DMARC record, or null if not available.
+     *
+     * <p>The addresses are not checked; see {@link #authorizedReportAddresses}.
      *
      * @return the list of ruf= URIs, or null
      */

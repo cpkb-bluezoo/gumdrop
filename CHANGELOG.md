@@ -142,6 +142,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- `DmarcValidator` gave the `rua=` and `ruf=` report addresses without any way
+  to check that an address in another domain had agreed to receive reports
+  (RFC 7489 section 7.1), so a sender could direct reports at a third party.
+  `authorizedReportAddresses` now does the check.
 - `SimpleRelayHandler` sent messages in the clear to servers offering
   `STARTTLS` unless the message required TLS. It now upgrades whenever it is
   offered, without verifying the certificate, and falls back to plaintext if TLS
