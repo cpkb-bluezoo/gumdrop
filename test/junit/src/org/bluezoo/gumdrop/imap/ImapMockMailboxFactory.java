@@ -49,6 +49,7 @@ import org.bluezoo.gumdrop.mailbox.MessageContext;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 import org.bluezoo.gumdrop.mailbox.SearchCriteria;
 import org.bluezoo.gumdrop.mailbox.MailboxListener;
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
 
 /**
  * Hand-written mock mailbox factory for IMAP handler tests. It wraps a real
@@ -358,6 +359,11 @@ final class ImapMockMailboxFactory implements MailboxFactory {
             }
             ch.close();
             return out.toByteArray();
+        }
+
+        @Override
+        public boolean apply(MailboxChange change) throws IOException {
+            return delegate.apply(change);
         }
 
         @Override

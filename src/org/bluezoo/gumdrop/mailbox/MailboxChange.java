@@ -58,9 +58,11 @@ public final class MailboxChange {
     private final String newName;
     private final String uniqueId;
     private final Set<Flag> flags;
+    private final String storedAs;
 
     private MailboxChange(Type type, String mailboxName, String newName,
-            String uniqueId, Set<Flag> flags) {
+            String uniqueId, Set<Flag> flags, String storedAs) {
+        this.storedAs = storedAs;
         this.type = type;
         this.mailboxName = mailboxName;
         this.newName = newName;
@@ -79,11 +81,14 @@ public final class MailboxChange {
      * @param mailboxName the mailbox it happened in
      * @param uniqueId the message, as {@link Mailbox#getUniqueId} names it
      * @param flags the message's flags now, or null for none
+     * @param storedAs what the store calls the message's data now, so that
+     *        another view of the mailbox can find it without searching; only
+     *        the store that published it can read it, and it may be null
      * @return the change
      */
     public static MailboxChange message(Type type, String mailboxName,
-            String uniqueId, Set<Flag> flags) {
-        return new MailboxChange(type, mailboxName, null, uniqueId, flags);
+            String uniqueId, Set<Flag> flags, String storedAs) {
+        return new MailboxChange(type, mailboxName, null, uniqueId, flags, storedAs);
     }
 
     /**
@@ -94,7 +99,7 @@ public final class MailboxChange {
      * @return the change
      */
     public static MailboxChange mailbox(Type type, String mailboxName) {
-        return new MailboxChange(type, mailboxName, null, null, null);
+        return new MailboxChange(type, mailboxName, null, null, null, null);
     }
 
     /**
@@ -105,7 +110,7 @@ public final class MailboxChange {
      * @return the change
      */
     public static MailboxChange renamed(String oldName, String newName) {
-        return new MailboxChange(Type.MAILBOX_RENAMED, oldName, newName, null, null);
+        return new MailboxChange(Type.MAILBOX_RENAMED, oldName, newName, null, null, null);
     }
 
     /** @return what happened */
@@ -126,6 +131,11 @@ public final class MailboxChange {
     /** @return the message, for a change to a message, else null */
     public String getUniqueId() {
         return uniqueId;
+    }
+
+    /** @return what the publishing store calls the message's data, or null */
+    public String getStoredAs() {
+        return storedAs;
     }
 
     /** @return the message's flags; empty where they do not apply */

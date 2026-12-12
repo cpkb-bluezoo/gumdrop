@@ -248,6 +248,10 @@ id and flags; it carries no content. Calls arrive on whichever thread made the
 change, so a listener must return at once, typically by handing the change to its
 connection's event loop. Changes another program makes to the files are not told.
 A store implementation can use <code>MailboxChangeHub</code> to keep its listeners.
+An open <code>Mailbox</code> takes a change made elsewhere with
+<code>apply(MailboxChange)</code>, on a storage thread. IMAP does this for the
+selected mailbox, as changes arrive during <code>IDLE</code> and otherwise at the
+next <code>NOOP</code>.
 </p>
 
 <h4>MessageDescriptor</h4>

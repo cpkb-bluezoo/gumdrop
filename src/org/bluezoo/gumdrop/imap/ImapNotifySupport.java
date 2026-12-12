@@ -263,12 +263,6 @@ public final class ImapNotifySupport {
         }
     }
 
-    public void onIdleTick() throws IOException {
-        if (hasActiveSubscription()) {
-            deliverUpdates();
-        }
-    }
-
     private void applySubscription(ImapNotifyRequest request) {
         cancelPollTimer();
         watchStates.clear();

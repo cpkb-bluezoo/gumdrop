@@ -41,6 +41,7 @@ import java.util.Set;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -412,6 +413,11 @@ public class POP3MailboxFailureTest {
         @Override
         public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
             return inner.openAsyncContent(messageNumber);
+        }
+
+        @Override
+        public boolean apply(MailboxChange change) throws IOException {
+            return inner.apply(change);
         }
 
         @Override

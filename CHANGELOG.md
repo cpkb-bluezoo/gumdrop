@@ -19,7 +19,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   store of the same factory for the same user. Changes made by other programs are
   not told. An implementation of `MailboxStore` outside Gumdrop has to add the two
   methods; `MailboxChangeHub` does the bookkeeping. Maildir and mbox publish.
-  Nothing in Gumdrop listens yet.
+- **A `Mailbox` applies changes made elsewhere.** `apply(MailboxChange)` is a new
+  abstract method that brings an open mailbox's view up to date without
+  rescanning. An implementation outside Gumdrop has to add it.
 - **A `Mailbox` must stream, and the blocking way in is deprecated.**
   `openAsyncContent(int)` and `openAsyncAppend(Set, OffsetDateTime)` are now
   abstract, and neither may return `null` (an append that cannot be taken throws
@@ -214,6 +216,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An IMAP client is told of new, removed and re-flagged messages that other
+  sessions or deliveries make in its selected Maildir mailbox. Before, the mailbox
+  was never looked at again after `SELECT`, so `IDLE` and `NOOP` reported nothing.
+  During `IDLE` each change is now sent as it happens, and the once-a-second
+  `IDLE` timer is gone; otherwise it is sent at the next `NOOP`. Changes made by
+  other programs are still not seen, and an mbox mailbox cannot change while a
+  session has it open.
 - IMAP `NOTIFY` no longer does its work on the event loop. Once a second for each
   subscribed connection, and again for each `NOTIFY` command, the mail store was
   listed and up to 128 mailboxes opened on the loop that serves other connections,

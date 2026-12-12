@@ -66,6 +66,21 @@ public interface Mailbox {
     void close(boolean expunge) throws IOException;
 
     /**
+     * Brings this open mailbox's view up to date with a change made through
+     * another one, as told to a {@link MailboxListener}, without looking for
+     * anything else. A change already in the view, or one to another
+     * mailbox, does nothing. Removing a message renumbers those after it, so
+     * a protocol calls this only when it may tell its client.
+     *
+     * <p>May do blocking work: call it on a storage thread.
+     *
+     * @param change a change published by the same kind of store
+     * @return whether the view changed
+     * @throws IOException if the message cannot be read
+     */
+    boolean apply(MailboxChange change) throws IOException;
+
+    /**
      * Returns the name of this mailbox.
      * For POP3, this is typically "INBOX".
      * 

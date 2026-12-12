@@ -422,8 +422,74 @@ public final class MaildirMailbox implements Mailbox {
 
     private void publish(MailboxChange.Type type, long uid, Set<Flag> flags) {
         if (changes != null) {
-            changes.publish(changesKey,
-                    MailboxChange.message(type, getName(), String.valueOf(uid), flags));
+            MaildirMessageDescriptor msg = uidToMessage.get(uid);
+            String storedAs = (msg == null) ? null
+                    : msg.getFilePath().getFileName().toString();
+            changes.publish(changesKey, MailboxChange.message(type, getName(),
+                    String.valueOf(uid), flags, storedAs));
+        }
+    }
+
+    @Override
+    public boolean apply(MailboxChange change) throws IOException {
+        if (change.getUniqueId() == null || !change.getMailboxName().equals(getName())) {
+            return false;
+        }
+        long uid = Long.parseLong(change.getUniqueId());
+        MaildirMessageDescriptor known = uidToMessage.get(uid);
+        if (change.getType() == MailboxChange.Type.MESSAGE_EXPUNGED) {
+            if (known == null) {
+                return false;
+            }
+            forget(known);
+            return true;
+        }
+        if (change.getStoredAs() == null) {
+            return false;
+        }
+        MaildirFilename filename = new MaildirFilename(change.getStoredAs());
+        Path file = curPath.resolve(change.getStoredAs());
+        if (known != null) {
+            if (change.getType() != MailboxChange.Type.FLAGS_CHANGED
+                    || known.getFilePath().equals(file) || !Files.exists(file)) {
+                return false;
+            }
+            MaildirMessageDescriptor updated = known.withPath(file, filename);
+            messages.set(known.getMessageNumber() - 1, updated);
+            uidToMessage.put(uid, updated);
+            uidModSeq.put(uid, ++highestModSeq);
+            if (searchIndex != null) {
+                searchIndex.updateFlags(uid, change.getFlags());
+            }
+            return true;
+        }
+        if (change.getType() != MailboxChange.Type.MESSAGE_ADDED || !Files.exists(file)) {
+            return false;
+        }
+        MaildirMessageDescriptor added = new MaildirMessageDescriptor(
+                messages.size() + 1, uid, file, filename);
+        messages.add(added);
+        uidToMessage.put(uid, added);
+        uidModSeq.put(uid, ++highestModSeq);
+        if (searchIndex != null) {
+            addMessageToSearchIndex(added, change.getFlags(), null);
+        }
+        return true;
+    }
+
+    /** Drops a message another view has already removed, and renumbers. */
+    private void forget(MaildirMessageDescriptor gone) throws IOException {
+        messages.remove(gone.getMessageNumber() - 1);
+        uidToMessage.remove(gone.getUid());
+        deletedMessages.remove(gone.getUid());
+        for (int i = gone.getMessageNumber() - 1; i < messages.size(); i++) {
+            MaildirMessageDescriptor renumbered = messages.get(i).withMessageNumber(i + 1);
+            messages.set(i, renumbered);
+            uidToMessage.put(renumbered.getUid(), renumbered);
+        }
+        if (searchIndex != null) {
+            searchIndex.removeEntry(gone.getUid());
+            searchIndex.compact();
         }
     }
 

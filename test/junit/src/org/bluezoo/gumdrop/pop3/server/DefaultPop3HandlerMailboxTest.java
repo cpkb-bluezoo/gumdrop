@@ -37,6 +37,7 @@ import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.testsupport.StubMailboxes;
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -148,6 +149,11 @@ public class DefaultPop3HandlerMailboxTest {
         @Override
         public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
             return StubMailboxes.contentOf(getMessageContent(messageNumber));
+        }
+
+        @Override
+        public boolean apply(MailboxChange change) {
+            return false;
         }
 
         @Override

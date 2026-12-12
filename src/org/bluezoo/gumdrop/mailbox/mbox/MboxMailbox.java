@@ -330,10 +330,19 @@ public final class MboxMailbox implements Mailbox {
         this.changesKey = key;
     }
 
+    /**
+     * Nothing to do: an mbox file is locked for as long as a session has it
+     * open, so no other view can have changed it.
+     */
+    @Override
+    public boolean apply(MailboxChange change) {
+        return false;
+    }
+
     private void publish(MailboxChange.Type type, String uniqueId, Set<Flag> flags) {
         if (changes != null) {
             changes.publish(changesKey,
-                    MailboxChange.message(type, getName(), uniqueId, flags));
+                    MailboxChange.message(type, getName(), uniqueId, flags, null));
         }
     }
 

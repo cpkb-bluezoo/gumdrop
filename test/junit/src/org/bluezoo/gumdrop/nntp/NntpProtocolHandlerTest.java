@@ -51,6 +51,7 @@ import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.Trace;
 import org.bluezoo.gumdrop.mailbox.MailboxListener;
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -620,6 +621,11 @@ public class NntpProtocolHandlerTest {
             for (StubWriter w : writers) {
                 w.completePending();
             }
+        }
+
+        @Override
+        public boolean apply(MailboxChange change) {
+            return false;
         }
 
         @Override public org.bluezoo.gumdrop.mailbox.AsyncMessageWriter openAsyncAppend(

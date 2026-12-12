@@ -45,6 +45,7 @@ import java.time.format.SignStyle;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoField;
 import java.text.ParseException;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -68,6 +69,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.DataFormatException;
 
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 import org.bluezoo.gumdrop.ByteStreamLexer;
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.Gumdrop;
@@ -284,9 +287,29 @@ public final class ImapProtocolHandler
 
     // IDLE state
     private boolean idling = false;
+
+    /** The most changes held for a client that has not yet been told. */
+    private static final int MAX_PENDING_CHANGES = 10000;
+
+    /** Changes others made that the selected mailbox's view does not have yet. */
+    private final List<MailboxChange> pendingChanges = new ArrayList<MailboxChange>();
+
+    /** Hears of changes on whatever thread made them; brings them to the loop. */
+    private final MailboxListener changeListener = new MailboxListener() {
+        @Override
+        public void mailboxChanged(final MailboxChange change) {
+            Endpoint connection = endpoint;
+            if (connection != null) {
+                connection.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        changed(change);
+                    }
+                });
+            }
+        }
+    };
     private String idleTag = null;
-    private TimerHandle idleTimerHandle;
-    private static final long IDLE_POLL_INTERVAL_MS = 1000L;
 
     /**
      * Timeout for the CountDownLatch await in {@link #finishAsyncWriter},
@@ -567,7 +590,6 @@ public final class ImapProtocolHandler
                 endSessionSpan("Connection closed");
             }
         } finally {
-            cancelIdleTimer();
             notifySupport.disconnected();
             offloadCloseMailboxAndStore();
             if (deflateLayer != null) {
@@ -1869,11 +1891,125 @@ public final class ImapProtocolHandler
     }
 
     // RFC 9051 section 6.1.2 — NOOP command
-    private void handleNoop(String tag) throws IOException {
-        if (selectedMailbox != null) {
-            sendMailboxUpdates();
+    private void handleNoop(final String tag) throws IOException {
+        reportMailboxChanges(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    sendTaggedOk(tag, L10N.getString("imap.noop_complete"));
+                } catch (IOException e) {
+                    LOGGER.log(Level.FINE,
+                            L10N.getString("debug.error_sending_idle_updates"), e);
+                }
+            }
+        });
+    }
+
+    /** Takes a change another view of this user's mail has made. */
+    private void changed(MailboxChange change) {
+        if (disconnected || change.getUniqueId() == null) {
+            return;
         }
-        sendTaggedOk(tag, L10N.getString("imap.noop_complete"));
+        if (selectedMailbox == null) {
+            // a SELECT in progress may or may not see it: keep it
+            if (holds == 0) {
+                return;
+            }
+        } else if (!change.getMailboxName().equals(selectedMailbox.getName())) {
+            return;
+        }
+        if (pendingChanges.size() >= MAX_PENDING_CHANGES) {
+            pendingChanges.clear();
+            try {
+                sendUntagged("BYE " + L10N.getString("imap.err.too_many_changes"));
+            } catch (IOException e) {
+                LOGGER.log(Level.FINE,
+                        L10N.getString("debug.error_sending_idle_updates"), e);
+            }
+            endpoint.close();
+            return;
+        }
+        pendingChanges.add(change);
+        if (idling && holds == 0) {
+            reportMailboxChanges(null);
+        }
+    }
+
+    /**
+     * Brings the selected mailbox's view up to date with what is waiting,
+     * tells the client, then runs {@code then}. Only for a point at which the
+     * protocol allows message numbers to change: IDLE, or a NOOP.
+     */
+    private void reportMailboxChanges(final Runnable then) {
+        final Mailbox mailbox = selectedMailbox;
+        if (mailbox == null || pendingChanges.isEmpty()) {
+            tellClient(mailbox, Collections.<String>emptySet());
+            if (then != null) {
+                then.run();
+            }
+            return;
+        }
+        final List<MailboxChange> batch = new ArrayList<MailboxChange>(pendingChanges);
+        pendingChanges.clear();
+        submitStorage(new Callable<Set<String>>() {
+            @Override
+            public Set<String> call() {
+                Set<String> flagged = new HashSet<String>();
+                for (MailboxChange change : batch) {
+                    try {
+                        if (mailbox.apply(change)
+                                && change.getType() == MailboxChange.Type.FLAGS_CHANGED) {
+                            flagged.add(change.getUniqueId());
+                        }
+                    } catch (IOException e) {
+                        LOGGER.log(Level.WARNING,
+                                L10N.getString("warn.failed_apply_change"), e);
+                    }
+                }
+                return flagged;
+            }
+        }, new StorageExecutor.Callback<Set<String>>() {
+            @Override
+            public void completed(Set<String> flagged) {
+                if (mailbox == selectedMailbox) {
+                    tellClient(mailbox, flagged);
+                }
+                if (idling && !pendingChanges.isEmpty()) {
+                    reportMailboxChanges(then);
+                } else if (then != null) {
+                    then.run();
+                }
+            }
+
+            @Override
+            public void failed(Throwable error) {
+                LOGGER.log(Level.WARNING, L10N.getString("warn.failed_apply_change"), error);
+                if (then != null) {
+                    then.run();
+                }
+            }
+        });
+    }
+
+    /** Untagged EXPUNGE and EXISTS for the view, then FETCH for new flags. */
+    private void tellClient(Mailbox mailbox, Set<String> flagged) {
+        if (mailbox == null) {
+            return;
+        }
+        try {
+            sendMailboxUpdates();
+            if (!flagged.isEmpty()) {
+                int count = mailbox.getMessageCount();
+                for (int i = 1; i <= count; i++) {
+                    if (flagged.contains(mailbox.getUniqueId(i))) {
+                        sendUntagged(i + " FETCH (FLAGS ("
+                                + formatFlags(mailbox.getFlags(i)) + "))");
+                    }
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.FINE, L10N.getString("debug.error_sending_idle_updates"), e);
+        }
     }
 
     // RFC 9051 section 6.1.3 — LOGOUT command
@@ -2821,6 +2957,7 @@ public final class ImapProtocolHandler
             public MailboxStore call() throws IOException {
                 MailboxStore s = factory.createStore();
                 s.open(username);
+                s.addListener(changeListener);
                 return s;
             }
         }, new StorageExecutor.Callback<MailboxStore>() {
@@ -3076,6 +3213,8 @@ public final class ImapProtocolHandler
         final MailboxStore currentStore = store;
         selectedMailbox = null;
         selectedMailboxName = null;
+        // what was waiting is in the mailbox about to be opened
+        pendingChanges.clear();
 
         submitStorage(new Callable<Mailbox>() {
             @Override
@@ -4454,46 +4593,14 @@ public final class ImapProtocolHandler
         idling = true;
         idleTag = tag;
         sendContinuation(L10N.getString("imap.idle_waiting"));
-        startIdleTimer();
+        // from here each change is told as it arrives
+        reportMailboxChanges(null);
     }
 
     private void handleIdleDone() throws IOException {
-        cancelIdleTimer();
         idling = false;
         sendTaggedOk(idleTag, L10N.getString("imap.idle_complete"));
         idleTag = null;
-    }
-
-    // RFC 2177 section 3: while IDLE, poll the mailbox for changes
-    // and push untagged notifications to the client in real time.
-    private void startIdleTimer() {
-        if (endpoint == null || selectedMailbox == null) {
-            return;
-        }
-        idleTimerHandle = endpoint.scheduleTimer(
-                IDLE_POLL_INTERVAL_MS, new Runnable() {
-            @Override
-            public void run() {
-                if (!idling || selectedMailbox == null) {
-                    return;
-                }
-                try {
-                    sendMailboxUpdates();
-                    notifySupport.onIdleTick();
-                } catch (IOException e) {
-                    LOGGER.log(Level.FINE,
-                            L10N.getString("debug.error_sending_idle_updates"), e);
-                }
-                startIdleTimer();
-            }
-        });
-    }
-
-    private void cancelIdleTimer() {
-        if (idleTimerHandle != null) {
-            idleTimerHandle.cancel();
-            idleTimerHandle = null;
-        }
     }
 
     // ── QUOTA commands (RFC 9208) ──

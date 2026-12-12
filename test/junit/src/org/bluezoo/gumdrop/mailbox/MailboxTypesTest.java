@@ -105,6 +105,11 @@ public class MailboxTypesTest {
         }
 
         @Override
+        public boolean apply(MailboxChange change) {
+            return false;
+        }
+
+        @Override
         public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
                 throws IOException {
             throw new IOException("this mailbox takes no messages");
