@@ -170,4 +170,15 @@ public class QuicStreamEndpointTest {
         ep.resumeRead();
         assertEquals("all data delivered before the finish", "held", textAtFinish[0]);
     }
+
+    /** Some servers act on a request only if its end arrives with it. */
+    @Test
+    public void sendAndCloseQueuesTheDataAndTheEndInOneFrame() {
+        QuicConnection conn = QuicConnectionTestFactory.create(false);
+        QuicStreamEndpoint ep = new QuicStreamEndpoint(conn, 0L, new UnitHandler(1));
+        ep.sendAndClose(ByteBuffer.wrap(new byte[] {1, 2, 3}));
+        assertEquals(java.util.Collections.singletonList("3+fin"),
+                QuicConnectionTestFactory.queuedFrames(conn, 0L));
+    }
+
 }

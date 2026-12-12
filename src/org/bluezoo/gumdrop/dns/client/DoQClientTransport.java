@@ -41,6 +41,7 @@ import org.bluezoo.gumdrop.dns.DnsMessage;
 import org.bluezoo.gumdrop.dns.DnsTcpFraming;
 import org.bluezoo.gumdrop.quic.QuicConnection;
 import org.bluezoo.gumdrop.quic.QuicEngine;
+import org.bluezoo.gumdrop.quic.QuicStreamEndpoint;
 import org.bluezoo.gumdrop.quic.QuicTransportFactory;
 
 /**
@@ -335,8 +336,12 @@ public class DoQClientTransport implements DnsClientTransport {
 
         @Override
         public void connected(Endpoint ep) {
-            ep.send(pendingQuery);
-            ep.close();
+            if (ep instanceof QuicStreamEndpoint) {
+                ((QuicStreamEndpoint) ep).sendAndClose(pendingQuery);
+            } else {
+                ep.send(pendingQuery);
+                ep.close();
+            }
         }
 
         @Override

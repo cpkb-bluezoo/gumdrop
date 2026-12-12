@@ -229,4 +229,22 @@ public class DnsMessageEdgeCasesTest {
         assertEquals(1, parsed.getAdditionals().size());
         assertEquals(DnsType.OPT, parsed.getAdditionals().get(0).getType());
     }
+
+    /** RFC 6891 section 6.1.1 allows one OPT record; padding joins it. */
+    @Test
+    public void paddingJoinsAnExistingOptRecord() throws Exception {
+        byte[] cookie = {0, 10, 0, 8, 1, 2, 3, 4, 5, 6, 7, 8};
+        DnsMessage query = DnsMessage.createQuery(1, "example.com", DnsType.A,
+                java.util.Collections.singletonList(DnsResourceRecord.opt(1232,
+                        DnsResourceRecord.EDNS_FLAG_DO, cookie)));
+        ByteBuffer padded = DnsMessage.padToBlockSize(query.serialize(), 128);
+        assertEquals(128, padded.remaining());
+        DnsMessage parsed = DnsMessage.parse(padded);
+        assertEquals(1, parsed.getAdditionals().size());
+        assertTrue(parsed.hasDO());
+        byte[] options = parsed.getAdditionals().get(0).getRData();
+        assertNotNull(DnsCookie.findEdnsOption(options, 10));
+        assertNotNull(DnsCookie.findEdnsOption(options, 12));
+    }
+
 }

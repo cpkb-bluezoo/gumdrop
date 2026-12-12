@@ -283,6 +283,23 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
         connection.queueStreamData(streamId, data, false);
     }
 
+    /**
+     * Sends the last data on this stream and ends it, in one STREAM frame
+     * where it fits. {@link #send} followed by {@link #close} puts the end of
+     * the stream in a frame of its own, which some peers do not act on.
+     *
+     * @param data the last data to send
+     */
+    public void sendAndClose(ByteBuffer data) {
+        if (closing || !open) {
+            return;
+        }
+        closing = true;
+        open = false;
+        connection.queueStreamData(streamId, data, true);
+        connection.retireStreamIfFullyClosed(streamId, this);
+    }
+
     @Override
     public boolean sendDatagram(ByteBuffer data) {
         return connection.sendDatagram(data);

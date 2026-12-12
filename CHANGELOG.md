@@ -250,6 +250,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- DNS over QUIC got no reply from some servers (Quad9 among them), because a
+  query and the end of its stream were sent in separate frames. Padding also
+  added a second OPT record to messages that had one.
 - The DNS relay passed on the upstream's AD (authenticated data) flag for
   answers it had not verified itself, including when its own validation could
   not be completed. AD is now set only when the relay's validation succeeds.

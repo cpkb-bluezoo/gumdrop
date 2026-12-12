@@ -920,8 +920,83 @@ public final class DnsMessage {
 
     // RFC 6891: OPT record overhead = name(1) + type(2) + class(2) + ttl(4) + rdlen(2) = 11
     private static final int OPT_RECORD_OVERHEAD = 11;
+
+    /** RFC 8945: TSIG is the last record and covers the whole message. */
+    private static final int TSIG_TYPE = 250;
     // Padding option header: option-code(2) + option-length(2) = 4
     private static final int PADDING_OPTION_OVERHEAD = 4;
+
+    /**
+     * Pads a message that already has an OPT record by adding the padding
+     * option to it, as only one is allowed (RFC 6891 section 6.1.1).
+     *
+     * @return the padded message; the message as it is if it is signed
+     *         (padding would break the signature) or cannot be read; or null
+     *         if it has no OPT record
+     */
+    private static ByteBuffer padExistingOpt(ByteBuffer serialized, int blockSize) {
+        ByteBuffer in = serialized.slice();
+        int length = in.remaining();
+        int rdLengthAt = -1;
+        int rdEnd = -1;
+        try {
+            int questions = in.getShort(4) & 0xFFFF;
+            int records = (in.getShort(6) & 0xFFFF) + (in.getShort(8) & 0xFFFF)
+                    + (in.getShort(10) & 0xFFFF);
+            int at = 12;
+            for (int i = 0; i < questions; i++) {
+                at = skipName(in, at) + 4;
+            }
+            for (int i = 0; i < records; i++) {
+                at = skipName(in, at);
+                int type = in.getShort(at) & 0xFFFF;
+                int end = at + 10 + (in.getShort(at + 8) & 0xFFFF);
+                if (type == DnsType.OPT.getValue()) {
+                    rdLengthAt = at + 8;
+                    rdEnd = end;
+                } else if (type == TSIG_TYPE) {
+                    return serialized;
+                }
+                at = end;
+            }
+        } catch (IndexOutOfBoundsException e) {
+            return serialized;
+        }
+        if (rdEnd < 0) {
+            return null;
+        }
+        if (rdEnd > length) {
+            return serialized;
+        }
+        int padding = (blockSize - ((length + PADDING_OPTION_OVERHEAD) % blockSize)) % blockSize;
+        int added = PADDING_OPTION_OVERHEAD + padding;
+        ByteBuffer out = ByteBuffer.allocate(length + added);
+        ByteBuffer head = in.duplicate();
+        head.limit(rdEnd);
+        out.put(head);
+        out.putShort((short) 12); // padding option, RFC 7830
+        out.putShort((short) padding);
+        out.position(rdEnd + added); // the padding itself is zeros
+        ByteBuffer tail = in.duplicate();
+        tail.position(rdEnd);
+        out.put(tail);
+        out.putShort(rdLengthAt, (short) (out.getShort(rdLengthAt) + added));
+        out.flip();
+        return out;
+    }
+
+    private static int skipName(ByteBuffer in, int at) {
+        while (true) {
+            int length = in.get(at) & 0xFF;
+            if (length == 0) {
+                return at + 1;
+            }
+            if ((length & 0xC0) == 0xC0) {
+                return at + 2;
+            }
+            at += 1 + length;
+        }
+    }
 
     /**
      * Adds EDNS(0) padding to a serialized DNS message so that the total
@@ -938,6 +1013,10 @@ public final class DnsMessage {
      * @return a new buffer with the padded message
      */
     public static ByteBuffer padToBlockSize(ByteBuffer serialized, int blockSize) {
+        ByteBuffer joined = padExistingOpt(serialized, blockSize);
+        if (joined != null) {
+            return joined;
+        }
         int msgLen = serialized.remaining();
         int overhead = OPT_RECORD_OVERHEAD + PADDING_OPTION_OVERHEAD;
         int totalWithOpt = msgLen + overhead;

@@ -276,6 +276,10 @@ final class DoQStreamHandler implements ProtocolHandler {
     // RFC 9250 section 4.2: 2-octet length prefix required.
     // RFC 9250 section 5.4: EDNS(0) padding applied.
     private void sendResponseAndClose(DnsMessage response) {
+        if (endpoint instanceof QuicStreamEndpoint) {
+            ((QuicStreamEndpoint) endpoint).sendAndClose(framedResponse(response));
+            return;
+        }
         sendFramedResponse(response);
         if (endpoint.isOpen()) {
             endpoint.close();
@@ -283,6 +287,10 @@ final class DoQStreamHandler implements ProtocolHandler {
     }
 
     private void sendFramedResponse(DnsMessage response) {
+        endpoint.send(framedResponse(response));
+    }
+
+    private static ByteBuffer framedResponse(DnsMessage response) {
         ByteBuffer payload = response.serialize();
         payload = DnsMessage.padToBlockSize(payload, PADDING_BLOCK_SIZE);
         int len = payload.remaining();
@@ -290,7 +298,7 @@ final class DoQStreamHandler implements ProtocolHandler {
         framed.putShort((short) len);
         framed.put(payload);
         framed.flip();
-        endpoint.send(framed);
+        return framed;
     }
 
     /** Whether the listener has allowed networks, which admitted this client. */

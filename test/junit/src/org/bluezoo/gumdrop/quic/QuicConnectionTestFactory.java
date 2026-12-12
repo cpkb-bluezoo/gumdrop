@@ -178,6 +178,24 @@ public final class QuicConnectionTestFactory {
         return -1L;
     }
 
+    /** The queued chunks of a stream, as "length" or "length+fin". */
+    public static java.util.List<String> queuedFrames(QuicConnection conn, long streamId) {
+        try {
+            java.util.List<String> frames = new java.util.ArrayList<String>();
+            for (Object chunk : queuedChunks(conn, streamId)) {
+                java.lang.reflect.Field data = chunk.getClass().getDeclaredField("data");
+                data.setAccessible(true);
+                java.lang.reflect.Field fin = chunk.getClass().getDeclaredField("fin");
+                fin.setAccessible(true);
+                frames.add(((byte[]) data.get(chunk)).length
+                        + (fin.getBoolean(chunk) ? "+fin" : ""));
+            }
+            return frames;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static java.util.List<?> queuedChunks(QuicConnection conn, long streamId)
             throws ReflectiveOperationException {
         java.lang.reflect.Field pending = QuicConnection.class.getDeclaredField("pendingStream");
