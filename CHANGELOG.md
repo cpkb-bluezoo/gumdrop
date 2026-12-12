@@ -12,6 +12,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **IMAP answers `BAD` to a message sequence number past the end of the mailbox** in
+  `FETCH`, `STORE`, `COPY` and `MOVE` (RFC 9051 section 9). Before, it was read as the
+  last message. A client that relied on that, or on a sequence number it had not
+  checked against `EXISTS`, gets an error and not another message. Ranges ending in
+  `*`, and UIDs that do not exist, are not errors.
 - **A successful login no longer clears the failure count that leads to a lockout.**
   A client with one valid account could otherwise interleave good logins with its
   guesses and never be locked out. The count now starts again only when a lockout
@@ -184,6 +189,19 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP keeps the client's message numbers right when the selected mailbox changes
+  under it:
+  - A message removed by another session was reported as expunged only when the
+    mailbox had fewer messages than at the last report. If others had been added in
+    the same time, nothing was reported, and the client's numbers then pointed at
+    other messages, so a `STORE` or `COPY` could act on the wrong one. Removed
+    messages are now reported whatever has been added, and with `QRESYNC` as
+    `VANISHED`. Before, comparing from the end also reported a message that was
+    still there as expunged when new ones had been added.
+  - A message sequence number (not a UID) past the end of the mailbox in `FETCH`,
+    `STORE`, `COPY` or `MOVE` is now answered `BAD`, as RFC 9051 section 9 requires,
+    and is not read as the last message. A range ending in `*`, such as `4:*`, is not
+    an error. A `STORE` or `COPY` of such a number used to act on the last message.
 - IMAP `STATUS` and `APPEND` on the mailbox the session itself has selected opened it
   a second time. An `mbox` mailbox cannot be opened twice, so the second open waited
   for the first (the session's own) until it gave up after 30 seconds, holding a

@@ -5639,6 +5639,9 @@ public final class ImapProtocolHandler
     private void executeFetch(String tag, Mailbox mailbox,
             MessageSet seqSet, Set<String> fetchItems, boolean uid)
             throws IOException {
+        if (rejectOutOfRange(tag, mailbox, seqSet, uid)) {
+            return;
+        }
         List<Integer> matching = resolveMatchingMessages(mailbox,
                 seqSet, uid);
 
@@ -6992,6 +6995,9 @@ public final class ImapProtocolHandler
             MessageSet seqSet, final StoreAction action,
             final Set<Flag> flags, final boolean silent, boolean uid,
             final long unchangedSince) throws IOException {
+        if (rejectOutOfRange(tag, mailbox, seqSet, uid)) {
+            return;
+        }
         final List<Integer> matching = resolveMatchingMessages(mailbox,
                 seqSet, uid);
         final boolean condstore = condstoreEnabled;
@@ -7102,6 +7108,9 @@ public final class ImapProtocolHandler
     private void executeCopy(final String tag, final Mailbox mailbox,
             MessageSet seqSet, final String targetMailboxName, boolean uid)
             throws IOException {
+        if (rejectOutOfRange(tag, mailbox, seqSet, uid)) {
+            return;
+        }
         // resolveMatchingMessages reads in-memory sequence state, so it stays
         // on the loop. The copy itself (reading source message bodies, opening
         // and writing the target) is blocking disk I/O and is offloaded.
@@ -7199,6 +7208,9 @@ public final class ImapProtocolHandler
     private void executeMove(final String tag, final Mailbox mailbox,
             MessageSet seqSet, final String targetMailboxName, boolean uid)
             throws IOException {
+        if (rejectOutOfRange(tag, mailbox, seqSet, uid)) {
+            return;
+        }
         final List<Integer> matching = resolveMatchingMessages(mailbox,
                 seqSet, uid);
 
@@ -7282,6 +7294,31 @@ public final class ImapProtocolHandler
     }
 
     // ── FETCH/STORE/COPY/MOVE helpers ──
+
+    /**
+     * RFC 9051 section 9: a message sequence number, as opposed to a UID,
+     * that is greater than the number of messages is an error. Answers BAD
+     * and returns true if the set names one. A range that ends in
+     * {@code *} is not an error, since {@code *} is the last message.
+     */
+    private boolean rejectOutOfRange(String tag, Mailbox mailbox,
+            MessageSet seqSet, boolean uid) throws IOException {
+        if (uid) {
+            return false;
+        }
+        int count = mailbox.getMessageCount();
+        for (MessageSet.Range range : seqSet.getRanges()) {
+            if (range.getStart() == MessageSet.WILDCARD
+                    || range.getEnd() == MessageSet.WILDCARD) {
+                continue;
+            }
+            if (range.getStart() > count || range.getEnd() > count) {
+                sendTaggedBad(tag, L10N.getString("imap.err.invalid_sequence_set"));
+                return true;
+            }
+        }
+        return false;
+    }
 
     private List<Integer> resolveMatchingMessages(Mailbox mailbox,
             MessageSet seqSet, boolean uid) throws IOException {
@@ -8091,51 +8128,43 @@ public final class ImapProtocolHandler
         List<String> currentUIDs = snapshotUIDs(selectedMailbox,
                 currentCount);
 
-        if (lastReportedUIDs != null && currentCount < lastReportedExists) {
-            if (qresyncEnabled) {
-                // QRESYNC: send VANISHED with UIDs of removed messages
-                StringBuilder vanished = new StringBuilder();
-                int oldIdx = lastReportedUIDs.size() - 1;
-                int newIdx = currentUIDs.size() - 1;
-                while (oldIdx >= 0) {
-                    if (newIdx >= 0
-                            && lastReportedUIDs.get(oldIdx)
-                                    .equals(currentUIDs.get(newIdx))) {
-                        oldIdx--;
-                        newIdx--;
-                    } else {
-                        if (vanished.length() > 0) {
-                            vanished.append(',');
-                        }
-                        vanished.append(
-                                lastReportedUIDs.get(oldIdx));
-                        oldIdx--;
-                    }
+        // What the client holds is the messages of the last report, in
+        // order, then any new ones. Those no longer in the mailbox are
+        // expunged, whatever has been added since, so the numbers the client
+        // uses stay those of the messages it means.
+        int reportedCount = lastReportedExists;
+        if (lastReportedUIDs != null) {
+            Set<String> present = new HashSet<String>(currentUIDs);
+            StringBuilder vanished = new StringBuilder();
+            int removed = 0;
+            for (int oldIdx = lastReportedUIDs.size() - 1; oldIdx >= 0; oldIdx--) {
+                String id = lastReportedUIDs.get(oldIdx);
+                if (present.contains(id)) {
+                    continue;
                 }
-                if (vanished.length() > 0) {
-                    sendUntagged("VANISHED " + vanished);
-                }
-            } else {
-                int oldIdx = lastReportedUIDs.size() - 1;
-                int newIdx = currentUIDs.size() - 1;
-                while (oldIdx >= 0) {
-                    if (newIdx >= 0
-                            && lastReportedUIDs.get(oldIdx)
-                                    .equals(currentUIDs.get(newIdx))) {
-                        oldIdx--;
-                        newIdx--;
-                    } else {
-                        sendUntagged((oldIdx + 1) + " EXPUNGE");
-                        oldIdx--;
+                removed++;
+                if (qresyncEnabled) {
+                    // QRESYNC (RFC 7162): VANISHED with the UIDs removed
+                    if (vanished.length() > 0) {
+                        vanished.append(',');
                     }
+                    vanished.append(id);
+                } else {
+                    // Descending, so each number is still right when it is
+                    // used: removing a message does not move those before it
+                    sendUntagged((oldIdx + 1) + " EXPUNGE");
                 }
             }
+            if (vanished.length() > 0) {
+                sendUntagged("VANISHED " + vanished);
+            }
+            reportedCount = lastReportedUIDs.size() - removed;
         }
 
-        if (currentCount != lastReportedExists) {
+        if (currentCount != reportedCount || currentCount != lastReportedExists) {
             sendUntagged(currentCount + " EXISTS");
-            lastReportedExists = currentCount;
         }
+        lastReportedExists = currentCount;
         lastReportedUIDs = currentUIDs;
     }
 
