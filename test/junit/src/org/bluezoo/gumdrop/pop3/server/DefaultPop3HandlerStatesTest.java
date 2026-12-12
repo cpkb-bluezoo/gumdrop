@@ -292,6 +292,11 @@ public class DefaultPop3HandlerStatesTest {
         public String getUniqueId() {
             return "uid-" + number;
         }
+
+        @Override
+        public java.time.OffsetDateTime getInternalDate() {
+            return null;
+        }
     }
 
     private static final class Box implements Mailbox {

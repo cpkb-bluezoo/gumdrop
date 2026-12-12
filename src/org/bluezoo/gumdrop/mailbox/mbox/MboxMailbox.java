@@ -28,7 +28,6 @@ import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
-import org.bluezoo.gumdrop.mailbox.ImapMessageDescriptor;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxIdFile;
 import org.bluezoo.gumdrop.mailbox.MailboxRuntime;
@@ -530,7 +529,7 @@ public final class MboxMailbox implements Mailbox {
             // one no longer in the file cannot be read, and waits to be dropped
             messages.add(at < 0
                     ? new MboxMessageDescriptor(i + 1, -1, -1, old.getUniqueId(), -1, -1,
-                            old.recordedDate())
+                            old.getInternalDate())
                     : renumbered(onDisk.get(at), i + 1));
         }
         uids = viewUids;
@@ -539,7 +538,7 @@ public final class MboxMailbox implements Mailbox {
 
     private static MboxMessageDescriptor renumbered(MboxMessageDescriptor msg, int number) {
         return new MboxMessageDescriptor(number, msg.getStartOffset(), msg.getEndOffset(),
-                msg.getUniqueId(), msg.getFromOffset(), msg.getRegionEnd(), msg.recordedDate());
+                msg.getUniqueId(), msg.getFromOffset(), msg.getRegionEnd(), msg.getInternalDate());
     }
 
     /** Takes into the view what has arrived after its last message. */
@@ -675,40 +674,7 @@ public final class MboxMailbox implements Mailbox {
         if (deletedMessages.contains(messageNumber)) {
             return null;
         }
-        return new Described(messages.get(messageNumber - 1));
-    }
-
-    /** A message as IMAP sees it, with its flags as they are now. */
-    private final class Described extends MboxMessageDescriptor
-            implements ImapMessageDescriptor {
-
-        Described(MboxMessageDescriptor msg) {
-            super(msg.getMessageNumber(), msg.getStartOffset(), msg.getEndOffset(),
-                    msg.getUniqueId(), msg.getFromOffset(), msg.getRegionEnd(),
-                    msg.recordedDate());
-        }
-
-        @Override
-        public long getUID() {
-            return uids[getMessageNumber() - 1];
-        }
-
-        @Override
-        public Set<String> getFlags() {
-            Set<String> atoms = new HashSet<String>();
-            Set<Flag> set = viewFlags.get(Long.valueOf(getUID()));
-            if (set != null) {
-                for (Flag flag : set) {
-                    atoms.add(flag.getImapAtom());
-                }
-            }
-            return atoms;
-        }
-
-        @Override
-        public OffsetDateTime getInternalDate() {
-            return recordedDate();
-        }
+        return messages.get(messageNumber - 1);
     }
 
     @Override
@@ -1829,7 +1795,7 @@ public final class MboxMailbox implements Mailbox {
                             parsedContext = new ParsedMessageContext(
                                     MboxMailbox.this, ctxNumber, ctxUid,
                                     ctxSize, indexed.getFlags(),
-                                    msg.recordedDate());
+                                    msg.getInternalDate());
                         }
                         return parsedContext;
                     }
@@ -1897,7 +1863,7 @@ public final class MboxMailbox implements Mailbox {
                     uid,
                     msg.getSize(),
                     getFlags(msgNum),
-                    msg.recordedDate()
+                    msg.getInternalDate()
                 );
             }
             
@@ -2190,7 +2156,7 @@ public final class MboxMailbox implements Mailbox {
         long internalDateMillis = 0;
         OffsetDateTime effectiveDate = internalDate;
         if (effectiveDate == null) {
-            effectiveDate = msg.recordedDate();
+            effectiveDate = msg.getInternalDate();
         }
         if (effectiveDate != null) {
             internalDateMillis = effectiveDate.toInstant().toEpochMilli();

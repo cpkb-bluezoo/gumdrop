@@ -144,6 +144,11 @@ public class MessageSorterTest {
                     public String getUniqueId() {
                         return String.valueOf(n);
                     }
+
+                    @Override
+                    public java.time.OffsetDateTime getInternalDate() {
+                        return null;
+                    }
                 });
             }
             return list.iterator();
@@ -169,6 +174,11 @@ public class MessageSorterTest {
                 @Override
                 public String getUniqueId() {
                     return String.valueOf(n);
+                }
+
+                @Override
+                public java.time.OffsetDateTime getInternalDate() {
+                    return null;
                 }
             };
         }

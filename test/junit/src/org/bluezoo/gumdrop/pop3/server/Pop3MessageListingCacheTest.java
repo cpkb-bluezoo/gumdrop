@@ -219,5 +219,10 @@ public class Pop3MessageListingCacheTest {
         public String getUniqueId() {
             return "uid-" + number;
         }
+
+        @Override
+        public java.time.OffsetDateTime getInternalDate() {
+            return null;
+        }
     }
 }

@@ -2019,6 +2019,11 @@ public class POP3ProtocolHandlerTest {
 
         @Override
         public String getUniqueId() { return uid; }
+
+        @Override
+        public java.time.OffsetDateTime getInternalDate() {
+            return null;
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════

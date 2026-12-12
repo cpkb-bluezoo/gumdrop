@@ -591,6 +591,7 @@ public class NntpProtocolHandlerTest {
                 @Override public int getMessageNumber() { return n; }
                 @Override public long getSize() { return articles.get(n - 1).length(); }
                 @Override public String getUniqueId() { return Integer.toString(n); }
+                @Override public java.time.OffsetDateTime getInternalDate() { return null; }
             };
         }
         @Override public org.bluezoo.gumdrop.mailbox.AsyncMessageContent openAsyncContent(int n)

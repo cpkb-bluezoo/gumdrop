@@ -55,6 +55,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -1058,6 +1059,13 @@ public final class MaildirMailbox implements Mailbox {
         return uidList.getUidNext();
     }
 
+    /** Gives a new message its internal date, before it is delivered. */
+    private static void recordDate(Path file, OffsetDateTime date) throws IOException {
+        if (date != null) {
+            Files.setLastModifiedTime(file, FileTime.from(date.toInstant()));
+        }
+    }
+
     @Override
     @Deprecated
     public void startAppendMessage(Set<Flag> flags, OffsetDateTime internalDate) throws IOException {
@@ -1112,6 +1120,7 @@ public final class MaildirMailbox implements Mailbox {
 
             // Move from tmp to cur/ (atomic)
             Path curFile = curPath.resolve(filename.toString());
+            recordDate(appendTempPath, dateToUse);
             Files.move(appendTempPath, curFile, StandardCopyOption.ATOMIC_MOVE);
             appendTempPath = null;
 
@@ -1614,6 +1623,7 @@ public final class MaildirMailbox implements Mailbox {
                         MaildirFilename.generate(size, flags, keywordIndices);
 
                 Path curFile = curPath.resolve(filename.toString());
+                recordDate(tempFile, internalDate);
                 Files.move(tempFile, curFile, StandardCopyOption.ATOMIC_MOVE);
 
                 long uid = uidList.assignUid(filename.getBaseFilename());
@@ -2049,14 +2059,8 @@ public final class MaildirMailbox implements Mailbox {
         // Location is the filename in cur/
         String location = msg.getFilePath().getFileName().toString();
         
-        // Get internal date from filename timestamp, or use provided date
-        long internalDateMillis = 0;
-        if (internalDate != null) {
-            internalDateMillis = internalDate.toInstant().toEpochMilli();
-        } else {
-            // Use timestamp from Maildir filename
-            internalDateMillis = msg.getParsedFilename().getTimestamp() * 1000;
-        }
+        long internalDateMillis = (internalDate != null ? internalDate : msg.getInternalDate())
+                .toInstant().toEpochMilli();
         
         // Build index entry by parsing message headers, computing the
         // RFC 8474 EMAILID (content hash) in the same pass.

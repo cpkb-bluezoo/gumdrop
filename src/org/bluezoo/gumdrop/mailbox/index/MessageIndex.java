@@ -113,7 +113,7 @@ public class MessageIndex {
      * property descriptor ({@link MessageIndexEntry#DESC_EMAILID}, RFC
      * 8474) to each entry.
      */
-    public static final short VERSION = 3;
+    public static final short VERSION = 4;
 
     /**
      * Minimum version this reader accepts without rebuild. Equal to
@@ -121,7 +121,7 @@ public class MessageIndex {
      * every entry, so it is treated as stale and rebuilt rather than
      * loaded with that field silently blank.
      */
-    public static final short MIN_VERSION = 3;
+    public static final short MIN_VERSION = 4;
 
     /** Header size in bytes (excluding checksum). */
     private static final int HEADER_SIZE = 28;

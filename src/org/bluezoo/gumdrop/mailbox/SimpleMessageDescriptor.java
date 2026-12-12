@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.mailbox;
 
+import java.time.OffsetDateTime;
+
 /**
  * Simple implementation of {@link MessageDescriptor} for basic mail access.
  * Provides the core message metadata required by POP3 and similar protocols.
@@ -68,6 +70,12 @@ public class SimpleMessageDescriptor implements MessageDescriptor {
                 ", size=" + size +
                 ", uniqueId='" + uniqueId + '\'' +
                 '}';
+    }
+
+    /** A message described only by number, size and id has no known date. */
+    @Override
+    public OffsetDateTime getInternalDate() {
+        return null;
     }
 
 }

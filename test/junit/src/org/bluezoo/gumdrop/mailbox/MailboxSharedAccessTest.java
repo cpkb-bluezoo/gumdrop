@@ -435,8 +435,7 @@ public class MailboxSharedAccessTest {
 
     private static OffsetDateTime dateOf(Mailbox box, int number) throws IOException {
         MessageDescriptor message = box.getMessage(number);
-        assertTrue("IMAP cannot read a date", message instanceof ImapMessageDescriptor);
-        return ((ImapMessageDescriptor) message).getInternalDate();
+        return message.getInternalDate();
     }
 
     private Path userInbox() throws IOException {

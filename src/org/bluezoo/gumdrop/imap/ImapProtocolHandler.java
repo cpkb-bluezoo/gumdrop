@@ -7442,9 +7442,8 @@ public final class ImapProtocolHandler
     private OffsetDateTime resolveInternalDate(Mailbox mailbox,
             int msgNum) throws IOException {
         MessageDescriptor desc = mailbox.getMessage(msgNum);
-        if (desc instanceof ImapMessageDescriptor) {
-            OffsetDateTime date =
-                    ((ImapMessageDescriptor) desc).getInternalDate();
+        if (desc != null) {
+            OffsetDateTime date = desc.getInternalDate();
             if (date != null) {
                 return date;
             }

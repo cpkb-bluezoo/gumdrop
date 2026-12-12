@@ -559,7 +559,6 @@ final class MemoryFileSystemProvider extends FileSystemProvider {
             dst.parent.children.put(dst.leaf, src.node);
             src.parent.modified = fs.tick();
             dst.parent.modified = fs.tick();
-            src.node.modified = fs.tick();
         }
     }
 

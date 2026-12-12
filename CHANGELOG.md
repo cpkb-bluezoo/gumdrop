@@ -25,6 +25,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **A `Mailbox` gives a message's IMAP UID with `getUid(int)`.** IMAP no longer
   reads it from `getUniqueId`, which is now only the POP3 unique id. An
   implementation outside Gumdrop has to add it.
+- **A `MessageDescriptor` gives its internal date.** `getInternalDate()` is a
+  new abstract method, which may return null. An implementation outside Gumdrop
+  has to add it.
 - **A `Mailbox` reserves removal with `reserveRemoval()`.** It is a new abstract
   method. POP3 calls it at login; until that view closes, no other can expunge
   the mailbox, and it cannot be renamed or deleted. An implementation outside
@@ -229,6 +232,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `FETCH INTERNALDATE` on a Maildir mailbox gave the current time, and
+  `APPEND` with a date did not keep it. The date is now the message file's
+  modification time. A date search could also place a message far in the past
+  or future, as the file name's timestamp was misread. Existing search indexes
+  are rebuilt.
 - IMAP `FETCH INTERNALDATE` on an mbox mailbox gave the current time, and an
   expunge replaced every remaining message's `From ` line with a new one, losing
   its sender and arrival date. The date is now kept in `.uidlist`, `COPY` carries

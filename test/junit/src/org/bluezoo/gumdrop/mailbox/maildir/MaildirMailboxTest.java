@@ -39,6 +39,10 @@ import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
 import java.util.Collections;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.nio.file.attribute.FileTime;
+import org.bluezoo.gumdrop.mailbox.SearchCriteria;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -268,6 +272,41 @@ public class MaildirMailboxTest {
         inbox.setFlags(1, EnumSet.of(Flag.SEEN), true);
         inbox.replaceFlags(1, Collections.<Flag>emptySet());
         assertTrue(inbox.getFlags(1).isEmpty());
+    }
+
+
+    private OffsetDateTime dateOf(int number) throws IOException {
+        return ((MaildirMessageDescriptor) inbox.getMessage(number)).getInternalDate();
+    }
+
+    private void reopen() throws IOException {
+        inbox.close(false);
+        inbox = store.openMailbox("INBOX", false);
+    }
+
+    @Test(timeout = 30000)
+    public void appendKeepsItsInternalDate() throws IOException {
+        OffsetDateTime date = OffsetDateTime.of(2001, 3, 4, 5, 6, 7, 0, ZoneOffset.UTC);
+        inbox.startAppendMessage(null, date);
+        inbox.appendMessageContent(ByteBuffer.wrap(MESSAGE.getBytes(StandardCharsets.US_ASCII)));
+        inbox.endAppendMessage();
+        assertEquals(date, dateOf(1));
+        inbox.setFlags(1, EnumSet.of(Flag.SEEN), true);
+        reopen();
+        assertEquals(date, dateOf(1));
+        assertEquals("[1]", inbox.search(SearchCriteria.on(date.toLocalDate())).toString());
+    }
+
+    @Test(timeout = 30000)
+    public void deliveredMessageIsDatedByItsFile() throws IOException {
+        // named by another program, in seconds, as Maildir has it
+        Path file = root.resolve("alice").resolve("cur").resolve("1700000000.M1P1.host:2,");
+        Files.write(file, MESSAGE.getBytes(StandardCharsets.US_ASCII));
+        OffsetDateTime date = OffsetDateTime.of(2002, 2, 2, 2, 2, 2, 0, ZoneOffset.UTC);
+        Files.setLastModifiedTime(file, FileTime.from(date.toInstant()));
+        reopen();
+        assertEquals(date, dateOf(1));
+        assertEquals("[1]", inbox.search(SearchCriteria.on(date.toLocalDate())).toString());
     }
 
 }

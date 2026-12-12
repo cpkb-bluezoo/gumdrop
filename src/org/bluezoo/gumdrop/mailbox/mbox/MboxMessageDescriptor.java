@@ -85,7 +85,8 @@ public class MboxMessageDescriptor implements MessageDescriptor {
         return regionEnd;
     }
 
-    OffsetDateTime recordedDate() {
+    @Override
+    public OffsetDateTime getInternalDate() {
         return internalDate;
     }
 

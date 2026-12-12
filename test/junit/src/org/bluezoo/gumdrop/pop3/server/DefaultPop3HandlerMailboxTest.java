@@ -230,6 +230,11 @@ public class DefaultPop3HandlerMailboxTest {
         public String getUniqueId() {
             return "uid-" + number;
         }
+
+        @Override
+        public java.time.OffsetDateTime getInternalDate() {
+            return null;
+        }
     }
 
     private static final class ListedMessage {

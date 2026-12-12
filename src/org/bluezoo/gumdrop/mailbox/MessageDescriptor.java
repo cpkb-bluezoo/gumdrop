@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.mailbox;
 
+import java.time.OffsetDateTime;
+
 /**
  * Interface describing a message in a mailbox.
  * Contains metadata about a message without loading the entire content.
@@ -63,5 +65,13 @@ public interface MessageDescriptor {
      * @return the unique identifier string
      */
     String getUniqueId();
+
+    /**
+     * Returns when the message entered the mailbox, which IMAP gives as
+     * INTERNALDATE (RFC 9051 section 2.3.3).
+     *
+     * @return the date, or null if the mailbox does not know it
+     */
+    OffsetDateTime getInternalDate();
 
 }

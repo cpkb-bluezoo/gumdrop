@@ -632,11 +632,8 @@ public class MaildirMailboxStore implements MailboxStore {
         Set<Flag> flags = EnumSet.noneOf(Flag.class);
         flags.addAll(source.getFlags(messageNumber));
         flags.remove(Flag.RECENT);
-        OffsetDateTime date = null;
         MessageDescriptor descriptor = source.getMessage(messageNumber);
-        if (descriptor instanceof MaildirMessageDescriptor) {
-            date = ((MaildirMessageDescriptor) descriptor).getInternalDate();
-        }
+        OffsetDateTime date = descriptor == null ? null : descriptor.getInternalDate();
 
         AsyncMessageWriter writer = destination.openAsyncAppend(flags, date);
         ReadableByteChannel in = null;

@@ -187,13 +187,23 @@ public class MaildirMessageDescriptor implements MessageDescriptor {
     }
 
     /**
-     * Returns the internal date (delivery timestamp).
-     *
-     * @return the internal date
+     * The modification time of the message's file, which is where Maildir
+     * records when a message arrived; renaming it for a flag change leaves
+     * that alone. The timestamp in the file's name serves if the file cannot
+     * be read, in seconds as other programs write it or milliseconds as
+     * Gumdrop does.
      */
+    @Override
     public OffsetDateTime getInternalDate() {
-        long timestamp = parsedFilename.getTimestamp();
-        return OffsetDateTime.ofInstant(Instant.ofEpochMilli(timestamp), ZoneOffset.UTC);
+        Instant instant;
+        try {
+            instant = Files.getLastModifiedTime(filePath).toInstant();
+        } catch (IOException e) {
+            long timestamp = parsedFilename.getTimestamp();
+            instant = Instant.ofEpochMilli(timestamp < 100000000000L
+                    ? timestamp * 1000L : timestamp);
+        }
+        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
     /**
