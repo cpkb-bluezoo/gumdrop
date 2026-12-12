@@ -239,6 +239,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SOCKS UDP associations could be used to send replies to another host, took
+  datagrams from any host, and started name lookups without limit. They now
+  take datagrams only from the client's address and first port, relay back only
+  from hosts it has sent to, and allow 16 lookups at once. An address named in
+  `UDP ASSOCIATE` no longer replaces the client's own.
+- SOCKS GSSAPI logins ignored the authentication lockout.
 - The SOCKS server stalled on a client that did not wait for each reply: a
   request sent with the greeting, or data sent before the tunnel opened, stayed
   unhandled until more arrived.

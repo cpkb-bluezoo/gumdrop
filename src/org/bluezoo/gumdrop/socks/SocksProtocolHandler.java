@@ -650,6 +650,12 @@ public class SocksProtocolHandler implements ProtocolHandler {
         byte[] clientToken = new byte[tokenLen];
         data.get(clientToken);
 
+        if (listener.isAuthLockedOut(endpoint.getRemoteAddress())) {
+            sendSOCKS5GSSAPIFailure();
+            close();
+            return;
+        }
+
         SocksServerMetrics metrics = getServerMetrics();
         if (metrics != null) {
             metrics.authAttempt("gssapi");
@@ -672,12 +678,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                 }
             }
         } catch (IOException e) {
-            if (metrics != null) {
-                metrics.authFailure();
-            }
-            events().warn("log.gssapi_auth_failed").thrown(e).emit();
-            sendSOCKS5GSSAPIFailure();
-            close();
+            gssapiFailed(e);
         }
     }
 
@@ -748,6 +749,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void gssapiFailed(Throwable cause) {
+        listener.recordAuthFailure(endpoint.getRemoteAddress(), null);
         SocksServerMetrics metrics = getServerMetrics();
         if (metrics != null) {
             metrics.authFailure();
@@ -874,7 +876,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
         if (cmd == SOCKS5_CMD_UDP_ASSOCIATE) {
             // RFC 1928 section 4: CMD=0x03 UDP ASSOCIATE (section 7 defines the relay)
-            handleUDPAssociate(address);
+            handleUDPAssociate();
             return;
         }
         if (cmd != SOCKS5_CMD_CONNECT) {
@@ -1384,7 +1386,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
      * If the address is all zeros (0.0.0.0 or ::), the TCP connection's
      * remote address is used for source validation.
      */
-    private void handleUDPAssociate(InetAddress address) {
+    private void handleUDPAssociate() {
         SocksServerMetrics mtr = getServerMetrics();
         if (mtr != null) {
             mtr.connectRequest("5");
@@ -1405,15 +1407,12 @@ public class SocksProtocolHandler implements ProtocolHandler {
             return;
         }
 
-        // RFC 1928 section 7: determine expected client source IP.
-        // If DST.ADDR is all zeros, use the TCP connection's remote
-        // address for source validation.
-        InetAddress expectedClient = address;
-        if (expectedClient == null || expectedClient.isAnyLocalAddress()) {
-            InetSocketAddress tcpRemote =
-                    (InetSocketAddress) endpoint.getRemoteAddress();
-            expectedClient = tcpRemote.getAddress();
-        }
+        // RFC 1928 section 7 lets the client say where it will send from, but
+        // honouring another address would let it aim replies at a third
+        // party, so datagrams are taken only from the client of this
+        // connection
+        InetAddress expectedClient =
+                ((InetSocketAddress) endpoint.getRemoteAddress()).getAddress();
 
         try {
             udpRelay = new SocksUdpRelay(transport, endpoint, server,

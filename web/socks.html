@@ -376,6 +376,12 @@ SocksClientHandler assoc = new SocksClientHandler(config, udpTransportFactory,
 client.connect(gumdrop, assoc);
 </pre>
 
+<p>
+The Gumdrop server takes an association's datagrams only from the address of
+the TCP connection and the first port used, and relays back only from hosts
+the client has sent to.
+</p>
+
 <h3 id="telemetry">Telemetry</h3>
 
 <p>

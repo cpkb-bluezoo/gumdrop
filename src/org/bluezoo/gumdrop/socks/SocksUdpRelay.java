@@ -26,7 +26,10 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.text.MessageFormat;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -91,6 +94,11 @@ class SocksUdpRelay {
     private SocksTransport.UdpPort clientFacingEndpoint;
     private SocksTransport.UdpPort upstreamEndpoint;
     private InetSocketAddress clientDatagramAddress;
+    // hosts the client has sent to, the only ones whose datagrams reach it
+    private final Set<InetAddress> destinations = new LinkedHashSet<InetAddress>();
+    private int pendingLookups;
+    private static final int MAX_DESTINATIONS = 1024;
+    private static final int MAX_PENDING_LOOKUPS = 16;
 
     private boolean closed;
     private long startTimeMillis;
@@ -252,6 +260,12 @@ class SocksUdpRelay {
                 return;
             }
 
+            // the association belongs to the port that used it first
+            if (clientDatagramAddress != null
+                    && clientDatagramAddress.getPort() != source.getPort()) {
+                return;
+            }
+
             SocksUDPHeader.parse(data, new SocksUDPHeader.Handler() {
                 @Override
                 public void datagram(byte frag, InetAddress address,
@@ -326,6 +340,10 @@ class SocksUdpRelay {
 
             // UdpEndpoint sets remoteAddress before calling receive()
             InetSocketAddress source = upstreamEndpoint.remoteAddress();
+            // by host, not port: some protocols answer from another one
+            if (!destinations.contains(source.getAddress())) {
+                return;
+            }
 
             tcpControlEndpoint.touchIdle();
 
@@ -373,12 +391,17 @@ class SocksUdpRelay {
 
     private void resolveAndForward(final String hostname, final int port,
                                    final ByteBuffer payload) {
+        if (pendingLookups >= MAX_PENDING_LOOKUPS) {
+            return; // as a congested network would
+        }
+        pendingLookups++;
         // the datagram is in the read buffer, which the next one overwrites
         final ByteBuffer copy = ByteBuffer.allocate(payload.remaining());
         copy.put(payload).flip();
         transport.resolve(selectorLoop, hostname, new ResolveCallback() {
             @Override
             public void onResolved(List<InetAddress> addresses) {
+                pendingLookups--;
                 // Validate every resolved address before forwarding.
                 for (InetAddress addr : addresses) {
                     if (!server.isDestinationAllowed(addr)) {
@@ -393,6 +416,7 @@ class SocksUdpRelay {
 
             @Override
             public void onError(String error) {
+                pendingLookups--;
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(MessageFormat.format(
                             L10N.getString("log.dns_resolution_failed"),
@@ -401,6 +425,17 @@ class SocksUdpRelay {
                 // RFC 1928 section 7: silently drop datagrams we cannot relay
             }
         });
+    }
+
+    /** Keeps the most recently used destinations, dropping the oldest. */
+    private void remember(InetAddress destination) {
+        destinations.remove(destination);
+        destinations.add(destination);
+        if (destinations.size() > MAX_DESTINATIONS) {
+            Iterator<InetAddress> oldest = destinations.iterator();
+            oldest.next();
+            oldest.remove();
+        }
     }
 
     private void forwardUpstream(InetSocketAddress dest,
@@ -423,6 +458,7 @@ class SocksUdpRelay {
         }
 
         int bytes = payload.remaining();
+        remember(dest.getAddress());
         upstreamEndpoint.sendTo(payload, dest);
 
         if (metrics != null && bytes > 0) {

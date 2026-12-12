@@ -669,18 +669,17 @@ public class SocksTransferMockTest {
     }
 
     @Test
-    public void udpAssociateWithExplicitClientAddressChecksThatSource() throws Exception {
+    public void udpAssociateCannotNameAnotherSource() throws Exception {
         control.setRemoteAddress(clientSource());
         greet5();
         feed(request5(SOCKS5_CMD_UDP_ASSOCIATE, ip(127, 0, 0, 9), 0));
         transport.clientPort().deliver(
                 udpHeader((byte) 0, ip(192, 0, 2, 50), 9, new byte[] {'a'}), clientSource());
-        assertTrue("source differs from the announced client address",
-                transport.upstreamPort().sent.isEmpty());
+        assertEquals(1, transport.upstreamPort().sent.size());
         transport.clientPort().deliver(
                 udpHeader((byte) 0, ip(192, 0, 2, 50), 9, new byte[] {'a'}),
                 new InetSocketAddress("127.0.0.9", 1234));
-        assertEquals(1, transport.upstreamPort().sent.size());
+        assertEquals("another host used the relay", 1, transport.upstreamPort().sent.size());
     }
 
     @Test
@@ -945,6 +944,78 @@ public class SocksTransferMockTest {
         StubEndpoint upstream = new StubEndpoint();
         transport.connects.get(0).handler.connected(upstream);
         assertArrayEquals("early".getBytes("US-ASCII"), upstream.getLastSent());
+    }
+
+
+    // -- UDP association limits --
+
+    private static byte[] datagramTo(int lastOctet) {
+        return udpHeader((byte) 0, new byte[] {(byte) 192, 0, 2, (byte) lastOctet}, 9,
+                new byte[] {'x'});
+    }
+
+    @Test
+    public void udpAssociationKeepsToTheClientsFirstPort() throws Exception {
+        associate();
+        transport.clientPort().deliver(datagramTo(50), clientSource());
+        transport.clientPort().deliver(datagramTo(50),
+                new InetSocketAddress("127.0.0.1", 40001));
+        assertEquals(1, transport.upstreamPort().sent.size());
+    }
+
+    @Test
+    public void udpRepliesComeOnlyFromHostsTheClientSentTo() throws Exception {
+        associate();
+        transport.clientPort().deliver(datagramTo(50), clientSource());
+        transport.upstreamPort().deliver(new byte[] {'n'},
+                new InetSocketAddress("192.0.2.66", 9));
+        assertTrue("a stranger reached the client", transport.clientPort().sent.isEmpty());
+        // the same host from another port is still the host that was asked
+        transport.upstreamPort().deliver(new byte[] {'y'},
+                new InetSocketAddress("192.0.2.50", 1234));
+        assertEquals(1, transport.clientPort().sent.size());
+    }
+
+    @Test
+    public void udpNameLookupsAreLimited() throws Exception {
+        associate();
+        for (int i = 0; i < 40; i++) {
+            transport.clientPort().deliver(
+                    udpDomain("h" + i + ".example", 53, new byte[] {'n'}), clientSource());
+        }
+        assertEquals(16, transport.resolves.size());
+        transport.resolves.get(0).callback.onError("NXDOMAIN");
+        transport.clientPort().deliver(
+                udpDomain("again.example", 53, new byte[] {'n'}), clientSource());
+        assertEquals(17, transport.resolves.size());
+    }
+
+    // -- GSSAPI lockout --
+
+    private void lockOutAfterOneFailure() {
+        listener.authLockoutTimeMs(60000);
+        listener.getAuthRateLimiter().setMaxFailures(1);
+    }
+
+    @Test
+    public void aFailedGssapiLoginCountsTowardsTheLockout() throws Exception {
+        lockOutAfterOneFailure();
+        GssapiServer gssapi = MockGssapi.server();
+        listener.gssapiServer(gssapi);
+        listener.realm(nobodyRealm());
+        feed(new byte[] {5, 1, SOCKS5_AUTH_GSSAPI});
+        handler.useGssapiExchange(MockGssapi.established(gssapi, "stranger@EXAMPLE.COM"));
+        feed(new byte[] {1, 1, 0, 1, 42});
+        feed(new byte[] {1, 2, 0, 2, 'W', 2});
+        assertTrue(listener.isAuthLockedOut(control.getRemoteAddress()));
+    }
+
+    @Test
+    public void aLockedOutClientCannotTryGssapi() throws Exception {
+        lockOutAfterOneFailure();
+        listener.recordAuthFailure(control.getRemoteAddress(), "someone");
+        establishGssapi();
+        assertFalse(control.isOpen());
     }
 
 }
