@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.bluezoo.gumdrop.dns.client.DnssecTestFixtures.*;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.*;
 
 /**
@@ -362,9 +363,8 @@ public class DnssecChainValidatorTest {
     }
 
     @Test
-    public void testChainDepthLimitIsIndeterminate() throws Exception {
-        // The zone's DS is signed by the zone's own (untrusted) key, so the
-        // walk never reaches an anchor and must stop at the depth limit.
+    public void testSelfSignedDsIsBogus() throws Exception {
+        // RFC 4035 section 2.4: only the parent may sign a zone's DS
         TestKey ksk = ecdsaP256("example.com.", 257);
         DnsResourceRecord ds = ds(ksk, 2);
         DnsResourceRecord dsSig = signCurrent(list(ds), ksk, "example.com.");
@@ -373,7 +373,7 @@ public class DnssecChainValidatorTest {
         List<DnsResourceRecord> rrset = a("www.example.com.");
         DnsResourceRecord sig = signCurrent(rrset, ksk, "example.com.");
         run(concat(rrset, sig, ksk.dnskey), none());
-        assertEquals(DnssecStatus.INDETERMINATE, status);
+        assertEquals(DnssecStatus.BOGUS, status);
         assertEquals(1, calls);
     }
 
@@ -410,25 +410,130 @@ public class DnssecChainValidatorTest {
 
     @Test
     public void testNsecSecure() throws Exception {
-        TestKey zsk = ecdsaP256("example.com.", 257);
-        anchors.addDNSKEYAnchor("example.com.", zsk.dnskey);
+        TestKey zsk = zone("example.com.");
         DnsResourceRecord nsec = nsec("a.example.com.", "c.example.com.", new int[] {1});
         DnsResourceRecord sig = signCurrent(list(nsec), zsk, "example.com.");
-        resolver.put("example.com.", DnsType.DNSKEY, message(list(zsk.dnskey), none()));
-        run(none(), list(nsec, sig));
+        ask("a.example.com.", DnsType.AAAA, 0, none(), list(nsec, sig));
         assertEquals(DnssecStatus.SECURE, status);
     }
 
     @Test
     public void testNsec3Secure() throws Exception {
-        TestKey zsk = ecdsaP256("example.com.", 257);
-        anchors.addDNSKEYAnchor("example.com.", zsk.dnskey);
-        DnsResourceRecord n3 = nsec3("AAAA.example.com.", 1, 0, new byte[0],
-                new byte[20], new int[] {1});
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord n3 = matching("a.example.com.", "example.com.", new int[] {1});
         DnsResourceRecord sig = signCurrent(list(n3), zsk, "example.com.");
-        resolver.put("example.com.", DnsType.DNSKEY, message(list(zsk.dnskey), none()));
-        run(none(), list(n3, sig));
+        ask("a.example.com.", DnsType.AAAA, 0, none(), list(n3, sig));
         assertEquals(DnssecStatus.SECURE, status);
+    }
+
+    // -- What a signature is allowed to speak for --
+
+    /** A trusted zone whose keys the canned resolver serves. */
+    private TestKey zone(String name) throws Exception {
+        TestKey key = ecdsaP256(name, 257);
+        anchors.addDNSKEYAnchor(name, key.dnskey);
+        resolver.put(name, DnsType.DNSKEY, message(list(key.dnskey), none()));
+        return key;
+    }
+
+    private void ask(String name, DnsType type, int rcode,
+                     List<DnsResourceRecord> answers,
+                     List<DnsResourceRecord> authorities) {
+        validator.validate(DnssecTestFixtures.reply(name, type, rcode, answers,
+                authorities), callback);
+    }
+
+    private static DnsResourceRecord matching(String name, String zone, int[] types) {
+        byte[] hash = DnssecValidator.nsec3Hash(name, 1, 0, new byte[0]);
+        byte[] next = hash.clone();
+        next[next.length - 1]++;
+        return nsec3(DnssecValidator.base32HexEncode(hash) + "." + zone, 1, 0,
+                new byte[0], next, types);
+    }
+
+    @Test
+    public void aZoneCannotSignForNamesOutsideIt() throws Exception {
+        TestKey evil = zone("evil.example.");
+        List<DnsResourceRecord> rrset = a("www.bank.example.");
+        DnsResourceRecord sig = signCurrent(rrset, evil, "evil.example.");
+        ask("www.bank.example.", DnsType.A, 0, concat(rrset, sig), none());
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void everyRecordSetInAnAnswerIsChecked() throws Exception {
+        TestKey zsk = zone("example.com.");
+        List<DnsResourceRecord> cname = list(DnsResourceRecord.cname(
+                "www.example.com.", 300, "host.example.net."));
+        DnsResourceRecord sig = signCurrent(cname, zsk, "example.com.");
+        List<DnsResourceRecord> all = concat(cname, sig);
+        all.addAll(a("host.example.net."));
+        ask("www.example.com.", DnsType.A, 0, all, none());
+        assertEquals(DnssecStatus.INSECURE, status);
+    }
+
+    @Test
+    public void aForgedSecondRecordSetIsBogus() throws Exception {
+        TestKey zsk = zone("example.com.");
+        List<DnsResourceRecord> cname = list(DnsResourceRecord.cname(
+                "www.example.com.", 300, "host.example.com."));
+        List<DnsResourceRecord> address = a("host.example.com.");
+        DnsResourceRecord sig = signCurrent(cname, zsk, "example.com.");
+        DnsResourceRecord other = signCurrent(address, zsk, "example.com.");
+        List<DnsResourceRecord> all = concat(cname, sig, other);
+        all.add(DnsResourceRecord.a("host.example.com.", 300,
+                InetAddress.getByName("203.0.113.5")));
+        ask("www.example.com.", DnsType.A, 0, all, none());
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void signedRecordsForAnotherNameDoNotAnswer() throws Exception {
+        TestKey zsk = zone("example.com.");
+        List<DnsResourceRecord> rrset = a("other.example.com.");
+        DnsResourceRecord sig = signCurrent(rrset, zsk, "example.com.");
+        ask("www.example.com.", DnsType.A, 0, concat(rrset, sig), none());
+        assertNotEquals(DnssecStatus.SECURE, status);
+    }
+
+    @Test
+    public void aDenialOfAnotherNameProvesNothing() throws Exception {
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord nsec = nsec("a.example.com.", "b.example.com.", new int[] {1});
+        DnsResourceRecord sig = signCurrent(list(nsec), zsk, "example.com.");
+        ask("www.example.com.", DnsType.A, DnsMessage.RCODE_NXDOMAIN, none(),
+                list(nsec, sig));
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void aDenialOfATypeThatExistsProvesNothing() throws Exception {
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord n3 = matching("a.example.com.", "example.com.", new int[] {1});
+        DnsResourceRecord sig = signCurrent(list(n3), zsk, "example.com.");
+        ask("a.example.com.", DnsType.A, 0, none(), list(n3, sig));
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void aNameAndItsWildcardDeniedIsSecure() throws Exception {
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord apex = nsec("example.com.", "a.example.com.", new int[] {2, 6});
+        DnsResourceRecord gap = nsec("a.example.com.", "c.example.com.", new int[] {1});
+        ask("b.example.com.", DnsType.A, DnsMessage.RCODE_NXDOMAIN, none(),
+                list(apex, signCurrent(list(apex), zsk, "example.com."),
+                        gap, signCurrent(list(gap), zsk, "example.com.")));
+        assertEquals(DnssecStatus.SECURE, status);
+    }
+
+    @Test
+    public void anUnsignedProofBesideASignedOneIsBogus() throws Exception {
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord nsec = nsec("a.example.com.", "c.example.com.", new int[] {1});
+        DnsResourceRecord extra = nsec("x.a.example.com.", "z.a.example.com.", new int[] {1});
+        ask("a.example.com.", DnsType.AAAA, 0, none(),
+                list(nsec, signCurrent(list(nsec), zsk, "example.com."), extra));
+        assertEquals(DnssecStatus.BOGUS, status);
     }
 
     @Test

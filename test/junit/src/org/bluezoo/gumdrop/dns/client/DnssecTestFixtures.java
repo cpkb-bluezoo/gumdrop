@@ -341,6 +341,15 @@ public final class DnssecTestFixtures {
                 answers, authorities, Collections.<DnsResourceRecord>emptyList());
     }
 
+    /** A reply to a question, with a response code. */
+    public static DnsMessage reply(String name, DnsType type, int rcode,
+                              List<DnsResourceRecord> answers,
+                              List<DnsResourceRecord> authorities) {
+        return new DnsMessage(1, DnsMessage.FLAG_QR | rcode,
+                Collections.singletonList(new DnsQuestion(name, type)),
+                answers, authorities, Collections.<DnsResourceRecord>emptyList());
+    }
+
     public static List<DnsResourceRecord> list(DnsResourceRecord... records) {
         List<DnsResourceRecord> out = new ArrayList<DnsResourceRecord>();
         for (int i = 0; i < records.length; i++) {

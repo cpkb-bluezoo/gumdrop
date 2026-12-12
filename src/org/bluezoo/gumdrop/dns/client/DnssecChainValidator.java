@@ -21,6 +21,11 @@
 
 package org.bluezoo.gumdrop.dns.client;
 
+import org.bluezoo.gumdrop.dns.DnsQuestion;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Collections;
+import java.nio.charset.StandardCharsets;
 import org.bluezoo.gumdrop.CryptoExecutor;
 import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.SelectorLoop;
@@ -76,6 +81,9 @@ public final class DnssecChainValidator {
             ResourceBundle.getBundle("org.bluezoo.gumdrop.dns.L10N");
 
     private static final int MAX_CHAIN_DEPTH = 8;
+    // bounds the verification work one response can ask for
+    private static final int MAX_RECORD_SETS = 32;
+    private static final int TYPE_DNAME = 39;
 
     private final DnsResolver resolver;
     private final DnssecTrustAnchor trustAnchor;
@@ -107,37 +115,150 @@ public final class DnssecChainValidator {
     }
 
     /**
-     * Validates a DNS response by verifying its RRSIG signatures
-     * and walking the chain of trust to a trust anchor.
+     * Validates a DNS response. Every record set in the answer is verified
+     * along its chain of trust, and a denial (no such name, or no such type)
+     * must be proven for the name actually asked about. The result is the
+     * worst of the parts: SECURE only if all of them are.
      *
      * @param response the DNS response to validate
      * @param callback receives the validation result
      */
     public void validate(DnsMessage response,
                          DnssecValidationCallback callback) {
-        List<DnsResourceRecord> answers = response.getAnswers();
-        if (answers.isEmpty()) {
-            validateAuthority(response, callback);
+        Map<String, List<DnsResourceRecord>> sets = recordSets(response.getAnswers(), null);
+        if (sets.size() > MAX_RECORD_SETS) {
+            callback.onValidated(DnssecStatus.INDETERMINATE, response);
             return;
         }
+        validateAnswers(new ArrayList<List<DnsResourceRecord>>(sets.values()), 0,
+                DnssecStatus.SECURE, response, callback);
+    }
 
-        DnsResourceRecord firstAnswer = answers.get(0);
-        if (firstAnswer.getType() == null) {
-            callback.onValidated(DnssecStatus.INSECURE, response);
+    /** Groups records by owner and type, leaving out signatures. */
+    private static Map<String, List<DnsResourceRecord>> recordSets(
+            List<DnsResourceRecord> records, DnsType only) {
+        Map<String, List<DnsResourceRecord>> sets =
+                new LinkedHashMap<String, List<DnsResourceRecord>>();
+        for (DnsResourceRecord rr : records) {
+            if (rr.getType() == DnsType.RRSIG || rr.getType() == DnsType.OPT
+                    || only != null && rr.getType() != only) {
+                continue;
+            }
+            String key = DnssecValidator.canonicalizeName(rr.getName()) + "/" + rr.getRawType();
+            List<DnsResourceRecord> set = sets.get(key);
+            if (set == null) {
+                set = new ArrayList<DnsResourceRecord>();
+                sets.put(key, set);
+            }
+            set.add(rr);
+        }
+        return sets;
+    }
+
+    private void validateAnswers(final List<List<DnsResourceRecord>> sets, final int index,
+                                 final DnssecStatus soFar, final DnsMessage response,
+                                 final DnssecValidationCallback callback) {
+        if (index == sets.size()) {
+            answersValidated(soFar, response, callback);
             return;
         }
+        final List<DnsResourceRecord> rrset = sets.get(index);
+        if (synthesisedFromDname(rrset, response.getAnswers())
+                || keysSuppliedAlongside(rrset, response)) {
+            // RFC 6672 section 5.3.1: a synthesised CNAME is unsigned and the
+            // signed DNAME vouches for it. Unsigned keys sent along with an
+            // answer are only material for checking it, trusted or not by
+            // the chain.
+            validateAnswers(sets, index + 1, soFar, response, callback);
+            return;
+        }
+        validateRecordSet(rrset, response.getAnswers(), response, new DnssecValidationCallback() {
+            @Override
+            public void onValidated(DnssecStatus status, DnsMessage unused) {
+                if (status == DnssecStatus.BOGUS || status == DnssecStatus.INDETERMINATE) {
+                    callback.onValidated(status, response);
+                    return;
+                }
+                validateAnswers(sets, index + 1,
+                        status == DnssecStatus.SECURE ? soFar : status, response, callback);
+            }
+        });
+    }
 
-        int coveredType = firstAnswer.getRawType();
-        List<DnsResourceRecord> rrset = new ArrayList<>();
-        for (int i = 0; i < answers.size(); i++) {
-            DnsResourceRecord rr = answers.get(i);
-            if (rr.getRawType() == coveredType) {
-                rrset.add(rr);
+    private static boolean keysSuppliedAlongside(List<DnsResourceRecord> rrset,
+                                                 DnsMessage response) {
+        return rrset.get(0).getType() == DnsType.DNSKEY
+                && signaturesFor(rrset, response.getAnswers()).isEmpty()
+                && (response.getQuestions().isEmpty()
+                        || response.getQuestions().get(0).getType() != DnsType.DNSKEY);
+    }
+
+    /** Whether this is the CNAME a DNAME in the answer implies. */
+    private static boolean synthesisedFromDname(List<DnsResourceRecord> rrset,
+                                                List<DnsResourceRecord> answers) {
+        DnsResourceRecord cname = rrset.get(0);
+        if (cname.getType() != DnsType.CNAME || rrset.size() != 1
+                || !signaturesFor(rrset, answers).isEmpty()) {
+            return false;
+        }
+        String owner = DnssecValidator.canonicalizeName(cname.getName());
+        String target = DnssecValidator.canonicalizeName(cname.getTargetName());
+        for (DnsResourceRecord rr : answers) {
+            if (rr.getRawType() == TYPE_DNAME) {
+                String from = DnssecValidator.canonicalizeName(rr.getName());
+                if (owner.endsWith("." + from)) {
+                    String to = DnssecValidator.canonicalizeName(uncompressedName(rr.getRData()));
+                    String prefix = owner.substring(0, owner.length() - from.length());
+                    if (target.equals(prefix + to)) {
+                        return true;
+                    }
+                }
             }
         }
+        return false;
+    }
 
-        List<DnsResourceRecord> rrsigs =
-                DnssecValidator.findRRSIGs(answers, coveredType);
+    /** A name in wire form without compression, as RFC 6672 requires of DNAME. */
+    private static String uncompressedName(byte[] wire) {
+        StringBuilder name = new StringBuilder();
+        int at = 0;
+        while (at < wire.length && wire[at] > 0 && at + 1 + wire[at] <= wire.length) {
+            if (name.length() > 0) {
+                name.append('.');
+            }
+            name.append(new String(wire, at + 1, wire[at], StandardCharsets.US_ASCII));
+            at += 1 + wire[at];
+        }
+        return name.toString();
+    }
+
+    /** The signatures among the records that cover this set, by owner and type. */
+    private static List<DnsResourceRecord> signaturesFor(List<DnsResourceRecord> rrset,
+                                                         List<DnsResourceRecord> records) {
+        String owner = DnssecValidator.canonicalizeName(rrset.get(0).getName());
+        List<DnsResourceRecord> signatures = new ArrayList<DnsResourceRecord>();
+        for (DnsResourceRecord sig : DnssecValidator.findRRSIGs(records,
+                rrset.get(0).getRawType())) {
+            if (owner.equals(DnssecValidator.canonicalizeName(sig.getName()))) {
+                signatures.add(sig);
+            }
+        }
+        return signatures;
+    }
+
+    /** Whether the name is the zone's own apex or below it. */
+    private static boolean isAtOrBelow(String name, String zone) {
+        String n = DnssecValidator.canonicalizeName(name);
+        String z = DnssecValidator.canonicalizeName(zone);
+        return z.isEmpty() || n.equals(z) || n.endsWith("." + z);
+    }
+
+    /** Verifies one record set with the signatures found beside it. */
+    private void validateRecordSet(List<DnsResourceRecord> rrset,
+                                   List<DnsResourceRecord> section,
+                                   DnsMessage response,
+                                   DnssecValidationCallback callback) {
+        List<DnsResourceRecord> rrsigs = signaturesFor(rrset, section);
         if (rrsigs.isEmpty()) {
             callback.onValidated(DnssecStatus.INSECURE, response);
             return;
@@ -157,10 +278,9 @@ public final class DnssecChainValidator {
         String signerZone = current.get(0).getRRSIGSignerName();
         current = sameSigner(current, signerZone);
 
-        List<DnsResourceRecord> dnskeys =
-                DnssecValidator.filterByType(answers, DnsType.DNSKEY);
+        List<DnsResourceRecord> dnskeys = recordsOwnedBy(section, DnsType.DNSKEY, signerZone);
         if (!dnskeys.isEmpty()) {
-            verifyWithKeys(rrset, current, answers, signerZone,
+            verifyWithKeys(rrset, current, section, signerZone,
                     response, callback, 0);
         } else {
             fetchDNSKEY(rrset, current, signerZone, response,
@@ -168,61 +288,146 @@ public final class DnssecChainValidator {
         }
     }
 
-    /**
-     * Validates a negative response (NXDOMAIN or NODATA) by checking
-     * NSEC/NSEC3 records in the authority section.
-     */
-    private void validateAuthority(DnsMessage response,
-                                   DnssecValidationCallback callback) {
-        List<DnsResourceRecord> authorities = response.getAuthorities();
-        List<DnsResourceRecord> nsecRecords =
-                DnssecValidator.filterByType(authorities, DnsType.NSEC);
-        List<DnsResourceRecord> nsec3Records =
-                DnssecValidator.filterByType(authorities, DnsType.NSEC3);
+    private static List<DnsResourceRecord> recordsOwnedBy(List<DnsResourceRecord> records,
+                                                          DnsType type, String owner) {
+        String name = DnssecValidator.canonicalizeName(owner);
+        List<DnsResourceRecord> owned = new ArrayList<DnsResourceRecord>();
+        for (DnsResourceRecord rr : DnssecValidator.filterByType(records, type)) {
+            if (name.equals(DnssecValidator.canonicalizeName(rr.getName()))) {
+                owned.add(rr);
+            }
+        }
+        return owned;
+    }
 
-        if (nsecRecords.isEmpty() && nsec3Records.isEmpty()) {
-            callback.onValidated(DnssecStatus.INSECURE, response);
+    /**
+     * All answer records verified: see whether they answer the question, and
+     * if not require proof that there is nothing to answer it with.
+     */
+    private void answersValidated(DnssecStatus soFar, DnsMessage response,
+                                  DnssecValidationCallback callback) {
+        List<DnsResourceRecord> answers = response.getAnswers();
+        if (response.getQuestions().isEmpty()) {
+            if (!answers.isEmpty()) {
+                callback.onValidated(soFar, response);
+            } else {
+                validateDenial(null, soFar, response, callback);
+            }
             return;
         }
+        DnsQuestion question = response.getQuestions().get(0);
+        DnsType type = question.getType();
+        String name = DnssecValidator.canonicalizeName(question.getName());
+        // follow the CNAMEs, at most one step for each record
+        for (int i = 0; i <= answers.size(); i++) {
+            String next = null;
+            for (DnsResourceRecord rr : answers) {
+                if (!name.equals(DnssecValidator.canonicalizeName(rr.getName()))) {
+                    continue;
+                }
+                if (rr.getType() == type || type == DnsType.ANY) {
+                    callback.onValidated(soFar, response);
+                    return;
+                }
+                if (rr.getType() == DnsType.CNAME) {
+                    next = DnssecValidator.canonicalizeName(rr.getTargetName());
+                }
+            }
+            if (next == null) {
+                break;
+            }
+            name = next;
+        }
+        validateDenial(name, soFar, response, callback);
+    }
 
+    /**
+     * Validates the NSEC or NSEC3 records in the authority section and checks
+     * that together they deny the name.
+     *
+     * @param name the name being denied, or null if the response does not say
+     */
+    private void validateDenial(String name, DnssecStatus soFar,
+                                DnsMessage response,
+                                DnssecValidationCallback callback) {
+        List<DnsResourceRecord> authorities = response.getAuthorities();
+        List<DnsResourceRecord> proofs =
+                DnssecValidator.filterByType(authorities, DnsType.NSEC);
+        DnsType proofType = DnsType.NSEC;
+        if (proofs.isEmpty()) {
+            proofType = DnsType.NSEC3;
+            proofs = DnssecValidator.filterByType(authorities, DnsType.NSEC3);
+        }
         // RFC 9276 section 3.2: an NSEC3 proof above the iteration limit is
         // insecure; do not spend any further work on it
-        if (nsecRecords.isEmpty()
-                && DnssecValidator.exceedsNsec3IterationLimit(nsec3Records)) {
+        if (proofs.isEmpty() || proofType == DnsType.NSEC3
+                && DnssecValidator.exceedsNsec3IterationLimit(proofs)) {
             callback.onValidated(DnssecStatus.INSECURE, response);
             return;
         }
-
-        List<DnsResourceRecord> rrsigs;
-        if (!nsecRecords.isEmpty()) {
-            rrsigs = DnssecValidator.findRRSIGs(
-                    authorities, DnsType.NSEC.getValue());
-        } else {
-            rrsigs = DnssecValidator.findRRSIGs(
-                    authorities, DnsType.NSEC3.getValue());
-        }
-
-        if (rrsigs.isEmpty()) {
+        if (DnssecValidator.findRRSIGs(authorities, proofType.getValue()).isEmpty()) {
             callback.onValidated(DnssecStatus.INSECURE, response);
             return;
         }
+        Map<String, List<DnsResourceRecord>> sets = recordSets(authorities, proofType);
+        if (sets.size() > MAX_RECORD_SETS) {
+            callback.onValidated(DnssecStatus.INDETERMINATE, response);
+            return;
+        }
+        validateProofs(new ArrayList<List<DnsResourceRecord>>(sets.values()), 0, proofs,
+                name, soFar, response, callback);
+    }
 
-        List<DnsResourceRecord> current = currentSignatures(rrsigs);
-        if (current.isEmpty()) {
+    private void validateProofs(final List<List<DnsResourceRecord>> sets, final int index,
+                                final List<DnsResourceRecord> proofs, final String name,
+                                final DnssecStatus soFar, final DnsMessage response,
+                                final DnssecValidationCallback callback) {
+        if (index == sets.size()) {
+            denialValidated(proofs, name, soFar, response, callback);
+            return;
+        }
+        final List<DnsResourceRecord> rrset = sets.get(index);
+        List<DnsResourceRecord> signatures = signaturesFor(rrset, response.getAuthorities());
+        if (signatures.isEmpty()
+                || name != null && !isAtOrBelow(name, signatures.get(0).getRRSIGSignerName())) {
             callback.onValidated(DnssecStatus.BOGUS, response);
             return;
         }
+        validateRecordSet(rrset, response.getAuthorities(), response,
+                new DnssecValidationCallback() {
+                    @Override
+                    public void onValidated(DnssecStatus status, DnsMessage unused) {
+                        if (status == DnssecStatus.BOGUS
+                                || status == DnssecStatus.INDETERMINATE) {
+                            callback.onValidated(status, response);
+                            return;
+                        }
+                        validateProofs(sets, index + 1, proofs, name,
+                                status == DnssecStatus.SECURE ? soFar : status,
+                                response, callback);
+                    }
+                });
+    }
 
-        String signerZone = current.get(0).getRRSIGSignerName();
-        current = sameSigner(current, signerZone);
-        List<DnsResourceRecord> rrset;
-        if (!nsecRecords.isEmpty()) {
-            rrset = nsecRecords;
-        } else {
-            rrset = nsec3Records;
+    private void denialValidated(List<DnsResourceRecord> proofs, String name,
+                                 DnssecStatus soFar, DnsMessage response,
+                                 DnssecValidationCallback callback) {
+        if (name == null) {
+            callback.onValidated(DnssecStatus.BOGUS, response);
+            return;
         }
-
-        fetchDNSKEY(rrset, current, signerZone, response, callback, 0);
+        String zone = signaturesFor(Collections.singletonList(proofs.get(0)),
+                response.getAuthorities()).get(0).getRRSIGSignerName();
+        DnssecDenial.Result result = DnssecDenial.check(name,
+                response.getQuestions().get(0).getType(),
+                response.getRcode() == DnsMessage.RCODE_NXDOMAIN, zone, proofs);
+        if (result == DnssecDenial.Result.UNPROVEN) {
+            callback.onValidated(DnssecStatus.BOGUS, response);
+        } else if (result == DnssecDenial.Result.OPT_OUT) {
+            callback.onValidated(DnssecStatus.INSECURE, response);
+        } else {
+            callback.onValidated(soFar, response);
+        }
     }
 
     /** The validation time, in seconds since the epoch. */
@@ -271,8 +476,19 @@ public final class DnssecChainValidator {
             DnssecValidationCallback callback,
             int depth) {
 
+        // RFC 4035 section 5.3.1: the signer is the zone holding the records,
+        // and only the parent side of a delegation signs its DS
+        String owner = rrset.get(0).getName();
+        boolean delegation = rrset.get(0).getType() == DnsType.DS;
+        if (!isAtOrBelow(owner, signerZone) || delegation
+                && DnssecValidator.canonicalizeName(owner).equals(
+                        DnssecValidator.canonicalizeName(signerZone))) {
+            callback.onValidated(DnssecStatus.BOGUS, response);
+            return;
+        }
+
         List<DnsResourceRecord> dnskeys =
-                DnssecValidator.filterByType(keyRecords, DnsType.DNSKEY);
+                recordsOwnedBy(keyRecords, DnsType.DNSKEY, signerZone);
 
         // Pair each signature with the key it names, supported algorithms
         // first so that one verifiable signature is enough.
@@ -391,7 +607,7 @@ public final class DnssecChainValidator {
         // DS record must vouch for. Without a valid signature over the
         // RRset the signing key has to be vouched for itself.
         List<DnsResourceRecord> dnskeys =
-                DnssecValidator.filterByType(keyRecords, DnsType.DNSKEY);
+                recordsOwnedBy(keyRecords, DnsType.DNSKEY, signerZone);
         List<DnsResourceRecord> keySigs = new ArrayList<>();
         List<DnsResourceRecord> keySigKeys = new ArrayList<>();
         List<DnsResourceRecord> sigs = DnssecValidator.findRRSIGs(
@@ -573,8 +789,8 @@ public final class DnssecChainValidator {
                     public void onResponse(DnsMessage dnskeyResponse) {
                         List<DnsResourceRecord> keyRecords =
                                 dnskeyResponse.getAnswers();
-                        if (DnssecValidator.filterByType(
-                                keyRecords, DnsType.DNSKEY).isEmpty()) {
+                        if (recordsOwnedBy(keyRecords, DnsType.DNSKEY,
+                                signerZone).isEmpty()) {
                             callback.onValidated(
                                     DnssecStatus.INSECURE, response);
                             return;
@@ -616,10 +832,8 @@ public final class DnssecChainValidator {
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dsResponse) {
-                        List<DnsResourceRecord> dsRecords =
-                                DnssecValidator.filterByType(
-                                        dsResponse.getAnswers(),
-                                        DnsType.DS);
+                        List<DnsResourceRecord> dsRecords = recordsOwnedBy(
+                                dsResponse.getAnswers(), DnsType.DS, zone);
                         if (dsRecords.isEmpty()) {
                             callback.onValidated(
                                     DnssecStatus.INSECURE, response);
@@ -726,9 +940,7 @@ public final class DnssecChainValidator {
         }
 
         List<DnsResourceRecord> dsRRSIGs = currentSignatures(
-                DnssecValidator.findRRSIGs(
-                        dsResponse.getAnswers(),
-                        DnsType.DS.getValue()));
+                signaturesFor(dsRecords, dsResponse.getAnswers()));
         if (dsRRSIGs.isEmpty()) {
             for (int i = 0; i < entryKeys.size(); i++) {
                 if (trustAnchor.isDNSKEYTrusted(zone, entryKeys.get(i))) {

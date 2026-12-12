@@ -179,12 +179,16 @@ public class DnssecChainValidatorOffloadTest {
     public void nsec3AtTheIterationLimitIsStillValidated() throws Exception {
         TestKey zsk = ecdsaP256("example.com.", 257);
         anchors.addDNSKEYAnchor("example.com.", zsk.dnskey);
-        DnsResourceRecord n3 = nsec3("AAAA.example.com.", 1,
+        byte[] hash = DnssecValidator.nsec3Hash("a.example.com", 1,
+                DnssecValidator.MAX_NSEC3_ITERATIONS, new byte[0]);
+        DnsResourceRecord n3 = nsec3(
+                DnssecValidator.base32HexEncode(hash) + ".example.com.", 1,
                 DnssecValidator.MAX_NSEC3_ITERATIONS, new byte[0],
                 new byte[20], new int[] {1});
         DnsResourceRecord sig = signCurrent(list(n3), zsk, "example.com.");
         resolver.put("example.com.", DnsType.DNSKEY, message(list(zsk.dnskey), none()));
-        validator.validate(message(none(), list(n3, sig)), callback);
+        validator.validate(DnssecTestFixtures.reply("a.example.com.", DnsType.AAAA, 0,
+                none(), list(n3, sig)), callback);
         pool.runAll();
         assertEquals(DnssecStatus.SECURE, status);
     }

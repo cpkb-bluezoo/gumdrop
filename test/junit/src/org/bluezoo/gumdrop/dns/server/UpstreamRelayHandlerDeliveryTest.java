@@ -276,7 +276,10 @@ public class UpstreamRelayHandlerDeliveryTest {
         DnsQuestion q = question("b.example.com.", DnsType.A);
         DnsResourceRecord nsec = nsec("a.example.com.", "c.example.com.", new int[] {1, 47});
         DnsResourceRecord sig = signCurrent(list(nsec), zsk, "example.com.");
-        DnsMessage up = response(q, DnsMessage.RCODE_NXDOMAIN, none(), list(nsec, sig));
+        // the second span shows there is no *.example.com either
+        DnsResourceRecord apex = nsec("example.com.", "a.example.com.", new int[] {2, 6});
+        DnsMessage up = response(q, DnsMessage.RCODE_NXDOMAIN, none(),
+                list(nsec, sig, apex, signCurrent(list(apex), zsk, "example.com.")));
         Capture c = deliver(DnsMessage.createQuery(1, "b.example.com.", DnsType.A), q, up);
         assertTrue(c.response.isAuthenticatedData());
         assertEquals(DnsMessage.RCODE_NXDOMAIN, c.response.getRcode());

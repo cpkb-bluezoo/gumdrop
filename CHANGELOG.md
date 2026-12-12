@@ -239,6 +239,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Security:** DNSSEC validation accepted forged answers as secure. A
+  signature from any signed zone was accepted for any name, only the first
+  record set in an answer was checked, and a proof of non-existence was not
+  matched against the name asked about.
 - The MQTT server ignored an MQTT 5 client's Receive Maximum. Messages beyond
   it now wait until the client acknowledges earlier ones.
 - **Security:** an MQTT client could still use memory without limit by not
