@@ -271,7 +271,29 @@ public class RecordingStubEndpoint implements Endpoint {
     @Override public SecurityInfo getSecurityInfo() { return securityInfo; }
     @Override public void startTLS() { }
     @Override public SelectorLoop getSelectorLoop() { return selectorLoop; }
-    @Override public void execute(Runnable task) { task.run(); }
+    @Override public void execute(Runnable task) {
+        if (held == null) {
+            task.run();
+        } else {
+            held.add(task);
+        }
+    }
+
+    private List<Runnable> held;
+
+    /** From now on, holds what is given to {@link #execute} until {@link #runHeld}. */
+    public void holdTasks() {
+        held = new java.util.ArrayList<Runnable>();
+    }
+
+    /** Runs the held tasks, as the event loop would, and stops holding. */
+    public void runHeld() {
+        List<Runnable> due = held;
+        held = null;
+        for (Runnable task : due) {
+            task.run();
+        }
+    }
 
     private long idleTimeoutMs;
     private Endpoint.IdleHandler idleHandler;

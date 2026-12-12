@@ -146,12 +146,27 @@ public final class ImapClientProtocolHandler
     // RFC 4978 — DEFLATE on the wire (null until COMPRESS DEFLATE succeeds)
     private ImapDeflateLayer deflateLayer;
 
+    /** Plaintext inflated before other connections get a turn. */
+    private static final int INFLATE_PER_TURN = 65536;
+
+    // Compressed input not yet inflated; null when there is none
+    private ByteBuffer compressed;
+    private int inflatedThisTurn;
+    private boolean inflateStopped;
+    private TimerHandle inflateTimer;
+    // A FETCH handler has asked for no more until it says so
+    private boolean fetchPaused;
+
     /** Feeds decompressed bytes to the lexer as the deflate layer produces them. */
     private final ImapDeflateLayer.Sink inflatedSink = new ImapDeflateLayer.Sink() {
         @Override
         public boolean inflated(ByteBuffer plaintext) {
+            int before = plaintext.position();
             lexer.feed(plaintext);
-            return state != ImapState.CLOSED;
+            inflatedThisTurn += plaintext.position() - before;
+            inflateStopped = state != ImapState.CLOSED
+                    && (fetchPaused || inflatedThisTurn >= INFLATE_PER_TURN);
+            return !inflateStopped && state != ImapState.CLOSED;
         }
     };
 
@@ -280,17 +295,75 @@ public final class ImapClientProtocolHandler
             lexer.feed(data);
             return;
         }
+        ByteBuffer input = data;
+        if (compressed != null) {
+            // reading is paused while input waits, but what had already
+            // been read may still arrive
+            input = ByteBuffer.allocate(compressed.remaining() + data.remaining());
+            input.put(compressed).put(data).flip();
+        }
+        inflate(input, input != data);
+        data.position(data.limit()); // anything left is held, or followed the close
+    }
+
+    /**
+     * Inflates until the input is used up, a FETCH handler asks for a pause,
+     * or this turn's share is done. What is not inflated is kept compressed,
+     * so it takes no more memory than was received.
+     *
+     * @param owned whether the input may be kept, rather than copied
+     */
+    private void inflate(ByteBuffer input, boolean owned) {
+        boolean waiting = compressed != null;
+        inflatedThisTurn = 0;
+        inflateStopped = false;
         try {
             if (timer != null) {
                 armTimer();
             }
-            deflateLayer.inflate(data, inflatedSink);
-            data.position(data.limit()); // anything left followed the close
+            deflateLayer.inflate(input, inflatedSink);
         } catch (DataFormatException e) {
+            compressed = null;
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
             handler.onError(new IOException("DEFLATE decompression failed", e));
             close();
+            return;
         }
+        if (inflateStopped) {
+            if (owned) {
+                compressed = input;
+            } else {
+                ByteBuffer rest = ByteBuffer.allocate(input.remaining());
+                rest.put(input).flip();
+                compressed = rest;
+            }
+            endpoint.pauseRead();
+            if (!fetchPaused) {
+                scheduleInflate();
+            }
+        } else {
+            compressed = null;
+            if (waiting && !fetchPaused) {
+                endpoint.resumeRead();
+            }
+        }
+    }
+
+    /** Takes up the compressed input again after other work has had a turn. */
+    private void scheduleInflate() {
+        if (inflateTimer != null) {
+            return;
+        }
+        inflateTimer = endpoint.scheduleTimer(1, new Runnable() {
+            @Override
+            public void run() {
+                inflateTimer = null;
+                if (compressed != null && deflateLayer != null
+                        && state != ImapState.CLOSED && !fetchPaused) {
+                    inflate(compressed, true);
+                }
+            }
+        });
     }
 
     @Override
@@ -299,6 +372,11 @@ public final class ImapClientProtocolHandler
         if (deflateLayer != null) {
             deflateLayer.close();
             deflateLayer = null;
+        }
+        compressed = null;
+        if (inflateTimer != null) {
+            inflateTimer.cancel();
+            inflateTimer = null;
         }
         state = ImapState.CLOSED;
         cancelTimer();
@@ -435,9 +513,11 @@ public final class ImapClientProtocolHandler
                     (FetchReplyHandler) currentCallback;
             fetchHandler.handleFetchLiteralContent(data);
             if (fetchHandler.wantsPause()) {
+                // paused first: the handler may resume at once
+                fetchPaused = true;
+                endpoint.pauseRead();
                 fetchHandler.setResumeCallback(
                         new FetchResumeTask());
-                endpoint.pauseRead();
             }
         }
     }
@@ -2760,7 +2840,18 @@ public final class ImapClientProtocolHandler
     private class FetchResumeTask implements Runnable {
         @Override
         public void run() {
-            endpoint.resumeRead();
+            // the handler may call from any thread
+            endpoint.execute(new Runnable() {
+                @Override
+                public void run() {
+                    fetchPaused = false;
+                    if (compressed != null) {
+                        scheduleInflate();
+                    } else {
+                        endpoint.resumeRead();
+                    }
+                }
+            });
         }
     }
 }

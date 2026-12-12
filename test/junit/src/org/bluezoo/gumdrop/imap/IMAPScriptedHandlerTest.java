@@ -1379,7 +1379,12 @@ public class IMAPScriptedHandlerTest {
             endpoint.fireTimers();
             assertEquals("carried on without being resumed", before, sink.taken.size());
             sink.full = false;
+            // as from another thread: nothing happens until the loop takes it up
+            endpoint.holdTasks();
             sink.resume.run();
+            endpoint.fireTimers();
+            assertEquals("resumed off the event loop", before, sink.taken.size());
+            endpoint.runHeld();
             endpoint.fireTimers();
             assertTrue("did not carry on", sink.taken.size() > before);
             pauses++;

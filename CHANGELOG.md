@@ -235,6 +235,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Resuming a paused IMAP `APPEND` or client `FETCH` from another thread
+  changed connection state off the event loop.
+- The IMAP client decompressed everything one read contained in a single turn
+  of the event loop, so a server using `COMPRESS` could hold the loop for a
+  long time. It now does 64 KB a turn, keeping the rest compressed.
+- With `COMPRESS`, the IMAP client went on delivering `FETCH` data after the
+  handler had asked for a pause.
 - POP3 `QUIT` also removed messages that an IMAP client had flagged `\Deleted`
   but not expunged. It now removes only the messages the session marked with
   `DELE` (RFC 1939).

@@ -6503,12 +6503,18 @@ public final class ImapProtocolHandler
     private class AppendResumeTask implements Runnable {
         @Override
         public void run() {
-            appendPaused = false;
-            if (compressed == null) {
-                endpoint.resumeRead();
-            } else if (holds == 0) {
-                scheduleInflate();
-            }
+            // the handler may call from any thread
+            endpoint.execute(new Runnable() {
+                @Override
+                public void run() {
+                    appendPaused = false;
+                    if (compressed == null) {
+                        endpoint.resumeRead();
+                    } else if (holds == 0) {
+                        scheduleInflate();
+                    }
+                }
+            });
         }
     }
 

@@ -1407,6 +1407,104 @@ public class IMAPClientProtocolHandlerTest {
                 serverEncoder.compressAndFlush(plain)));
     }
 
+    private void startCompression() {
+        enterSelectedState();
+        RecordingCompressHandler compressHandler = new RecordingCompressHandler();
+        greetingHandler.selectedState.compress(compressHandler);
+        receiveResponse(lastSentTag() + " OK DEFLATE active");
+    }
+
+    @Test(timeout = 30000)
+    public void compressedInputIsInflatedAShareAtATime() throws Exception {
+        startCompression();
+        RecordingMailboxEventListener events = new RecordingMailboxEventListener();
+        handler.setMailboxEventListener(events);
+        StringBuilder lines = new StringBuilder();
+        for (int i = 0; i < 40000; i++) {
+            lines.append("* ").append(i).append(" EXISTS\r\n");
+        }
+        ImapDeflateLayer server = new ImapDeflateLayer();
+        handler.receive(ByteBuffer.wrap(server.compressAndFlush(
+                lines.toString().getBytes(StandardCharsets.US_ASCII))));
+
+        assertTrue("all in one turn", events.existsCounts.size() < 10000);
+        assertTrue("still reading", endpoint.readPaused);
+        for (int turns = 0; turns < 100 && !endpoint.soon.isEmpty(); turns++) {
+            endpoint.fireSoonTimers();
+        }
+        assertEquals(40000, events.existsCounts.size());
+        assertEquals(Integer.valueOf(39999), events.existsCounts.get(39999));
+        assertFalse(endpoint.readPaused);
+        server.close();
+    }
+
+    @Test(timeout = 30000)
+    public void compressedFetchWaitsForItsHandler() throws Exception {
+        startCompression();
+        final Runnable[] resume = new Runnable[1];
+        final boolean[] full = new boolean[1];
+        RecordingFetchHandler fetch = new RecordingFetchHandler() {
+            @Override
+            public void handleFetchLiteralContent(ByteBuffer content) {
+                assertFalse("given more while it asked for a pause", full[0]);
+                super.handleFetchLiteralContent(content);
+                full[0] = true;
+            }
+
+            @Override
+            public boolean wantsPause() {
+                return full[0];
+            }
+
+            @Override
+            public void setResumeCallback(Runnable callback) {
+                resume[0] = callback;
+            }
+        };
+        greetingHandler.selectedState.fetch("1", "(BODY[])", fetch);
+        String tag = handler.getPendingTag();
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 5000; i++) {
+            body.append("line ").append(i).append("\r\n");
+        }
+        ImapDeflateLayer server = new ImapDeflateLayer();
+        handler.receive(ByteBuffer.wrap(server.compressAndFlush(("* 1 FETCH (BODY[] {"
+                + body.length() + "}\r\n" + body + ")\r\n" + tag + " OK done\r\n")
+                .getBytes(StandardCharsets.US_ASCII))));
+
+        assertTrue(endpoint.readPaused);
+        assertFalse(fetch.literalEndReceived);
+        while (!fetch.literalEndReceived) {
+            int before = fetch.literalContent.size();
+            endpoint.fireSoonTimers();
+            assertEquals("carried on without being resumed",
+                    before, fetch.literalContent.size());
+            full[0] = false;
+            // as from another thread: nothing happens until the loop takes it up
+            List<Runnable> loop = new ArrayList<Runnable>();
+            endpoint.loop = loop;
+            resume[0].run();
+            endpoint.fireSoonTimers();
+            assertEquals("resumed off the event loop",
+                    before, fetch.literalContent.size());
+            endpoint.loop = null;
+            for (Runnable task : loop) {
+                task.run();
+            }
+            endpoint.fireSoonTimers();
+            assertTrue("did not carry on", fetch.literalContent.size() > before
+                    || fetch.literalEndReceived);
+        }
+        full[0] = false;
+        resume[0].run();
+        endpoint.fireSoonTimers();
+        assertEquals(body.toString(),
+                new String(fetch.literalContent.toByteArray(), StandardCharsets.US_ASCII));
+        assertTrue(fetch.fetchComplete);
+        assertFalse(endpoint.readPaused);
+        server.close();
+    }
+
     // ── LOGOUT tests ──
 
     @Test
@@ -1564,6 +1662,19 @@ public class IMAPClientProtocolHandlerTest {
         private final List<byte[]> sentData = new ArrayList<byte[]>();
         private boolean open = true;
         boolean startTLSCalled;
+        boolean readPaused;
+        /** When not null, holds what is given to execute. */
+        List<Runnable> loop;
+        /** Scheduled tasks of a moment from now, run by fireSoonTimers. */
+        final List<Runnable> soon = new ArrayList<Runnable>();
+
+        void fireSoonTimers() {
+            List<Runnable> due = new ArrayList<Runnable>(soon);
+            soon.clear();
+            for (Runnable task : due) {
+                task.run();
+            }
+        }
 
         @Override
         public void send(ByteBuffer data) {
@@ -1610,10 +1721,17 @@ public class IMAPClientProtocolHandlerTest {
             return null;
         }
         @Override public void execute(Runnable task) {
+            if (loop != null) {
+                loop.add(task);
+                return;
+            }
             task.run();
         }
         @Override public TimerHandle scheduleTimer(long delayMs,
                                                    Runnable cb) {
+            if (delayMs <= 1) {
+                soon.add(cb);
+            }
             return new TimerHandle() {
                 @Override public void cancel() {}
                 @Override public boolean isCancelled() {
@@ -1626,8 +1744,8 @@ public class IMAPClientProtocolHandlerTest {
         @Override public TelemetryConfig getTelemetryConfig() {
             return org.bluezoo.gumdrop.testsupport.StubTelemetry.CONFIG;
         }
-        @Override public void pauseRead() {}
-        @Override public void resumeRead() {}
+        @Override public void pauseRead() { readPaused = true; }
+        @Override public void resumeRead() { readPaused = false; }
         @Override public void onWriteReady(Runnable callback) {
             if (callback != null) {
                 callback.run();
