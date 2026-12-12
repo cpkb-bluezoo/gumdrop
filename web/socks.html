@@ -317,6 +317,13 @@ client.connect(gumdrop, new SocksClientHandler(
 </pre>
 
 <p>
+TLS that the inner handler starts in the tunnel (<code>startTLS</code>) is
+verified against the destination's name. If instead the client factory is
+secure, TLS reaches only as far as the proxy: the endpoint reports itself
+secure, and a second layer cannot be started through it.
+</p>
+
+<p>
 <code>SocksClientConfig</code> is configured with <code>version(...)</code>
 (<code>AUTO</code>, <code>SOCKS4</code> or <code>SOCKS5</code>, the default),
 <code>username(...)</code> and <code>password(...)</code> (or the two-argument

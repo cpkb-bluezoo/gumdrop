@@ -111,6 +111,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
 
     private Endpoint endpoint;
     private State state = State.VERSION_DETECT;
+    // bytes received before they could be handled; null if none
+    private ByteBuffer held;
+    private static final int MAX_EARLY_DATA = 65536;
     private ConnectHandler connectHandler;
     private BindHandler bindHandler;
     private long connectionTimeMillis;
@@ -220,6 +223,69 @@ public class SocksProtocolHandler implements ProtocolHandler {
 
     @Override
     public void receive(ByteBuffer data) {
+        if (held == null) {
+            dispatch(data);
+            if (data.hasRemaining() && awaitingCompletion()) {
+                hold(data);
+            }
+        } else {
+            hold(data);
+            dispatchHeld();
+        }
+    }
+
+    /**
+     * Handles as many messages as the data holds. An incomplete one is left
+     * at the buffer's position.
+     */
+    private void dispatch(ByteBuffer data) {
+        State before;
+        do {
+            before = state;
+            dispatchOne(data);
+        } while (state != before && data.hasRemaining());
+    }
+
+    /** Whether the next message must wait for something to finish. */
+    private boolean awaitingCompletion() {
+        return state == State.SOCKS5_AUTHENTICATING || state == State.CONNECT_AUTHORIZE
+                || state == State.CONNECTING_UPSTREAM || state == State.BIND_WAITING;
+    }
+
+    /**
+     * Keeps bytes that arrived early: nothing would deliver them again once
+     * the wait is over, if the client sends no more.
+     */
+    private void hold(ByteBuffer data) {
+        int already = held == null ? 0 : held.remaining();
+        if (already + data.remaining() > MAX_EARLY_DATA) {
+            held = null;
+            close();
+            return;
+        }
+        ByteBuffer joined = ByteBuffer.allocate(already + data.remaining());
+        if (held != null) {
+            joined.put(held);
+        }
+        joined.put(data);
+        joined.flip();
+        held = joined;
+    }
+
+    /** Handles what was held, now that the wait for it may be over. */
+    private void dispatchHeld() {
+        ByteBuffer data = held;
+        if (data == null || awaitingCompletion() || state == State.CLOSED) {
+            return;
+        }
+        held = null;
+        dispatch(data);
+        if (data.hasRemaining() && state != State.CLOSED) {
+            hold(data);
+        }
+    }
+
+    private void dispatchOne(ByteBuffer data) {
         try {
             switch (state) {
                 case VERSION_DETECT:
@@ -533,6 +599,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                 LOGGER.fine(MessageFormat.format(
                         L10N.getString("log.auth_success"), username));
             }
+            dispatchHeld();
         } else {
             listener.recordAuthFailure(endpoint.getRemoteAddress(), username);
             if (metrics != null) {
@@ -714,6 +781,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                     L10N.getString("log.gssapi_auth_success"),
                     authenticatedUser));
         }
+        dispatchHeld();
     }
 
     // ===================================================================
@@ -981,6 +1049,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                     outbound.upstreamConnected(upstream);
                     sendConnectSuccess(request, resolved);
                     state = State.RELAY;
+                    dispatchHeld();
                 }
 
                 @Override
@@ -1065,6 +1134,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                     request.getPort()));
         }
 
+        state = State.CONNECT_AUTHORIZE;
         if (bindHandler != null) {
             bindHandler.handleBind(
                     new BindStateImpl(request), request, endpoint);
@@ -1265,6 +1335,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                     transport.adoptBindPeer(loop, sc, upstreamHandler);
             upstreamHandler.connected(peerEndpoint);
             bindRelay.handOver();
+            dispatchHeld();
 
         } catch (IOException e) {
             events().warn("log.bind_failed").thrown(e).emit();

@@ -239,6 +239,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The SOCKS server stalled on a client that did not wait for each reply: a
+  request sent with the greeting, or data sent before the tunnel opened, stayed
+  unhandled until more arrived.
+- **Security:** TLS started through a SOCKS tunnel (`STARTTLS` and the like)
+  checked the certificate against the proxy's name, so a proxy with a valid
+  certificate of its own could pose as the destination. The destination's name
+  is now required.
 - Starting an `mbox` append straight after aborting one could fail with
   "Append already in progress".
 - SOCKS GSSAPI authentication skipped the protection level exchange of RFC

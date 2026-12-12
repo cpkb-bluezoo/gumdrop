@@ -37,6 +37,7 @@ import java.util.logging.Logger;
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
+import org.bluezoo.gumdrop.TcpEndpoint;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.UdpTransportFactory;
 import org.bluezoo.gumdrop.socks.SocksUDPHeader;
@@ -1061,6 +1062,11 @@ public class SocksClientHandler implements ProtocolHandler {
             LOGGER.fine(MessageFormat.format(
                     L10N.getString("log.client_tunnel_established"),
                     destHost, destPort));
+        }
+        // TLS started in the tunnel is with the destination, not the proxy
+        // whose name this connection was made with
+        if (endpoint instanceof TcpEndpoint) {
+            ((TcpEndpoint) endpoint).setTlsPeerName(destHost);
         }
         innerHandler.connected(endpoint);
     }

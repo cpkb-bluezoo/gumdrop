@@ -1537,6 +1537,7 @@
           <include name='**/quic/QuicConnectionDirectIntegrationTest.java'/>
           <include name='**/socks/SocksLiveLoopIntegrationTest.java'/>
           <include name='**/socks/client/SocksClientHandlerFlowsIntegrationTest.java'/>
+          <include name='**/socks/client/SocksTunnelTlsIntegrationTest.java'/>
           <include name='**/mqtt/client/MqttClientLoopbackIntegrationTest.java'/>
           <include name='**/auth/oauth/OAuthRealmIntrospectionIntegrationTest.java'/>
           <include name='**/auth/BasicRealmHrefIntegrationTest.java'/>

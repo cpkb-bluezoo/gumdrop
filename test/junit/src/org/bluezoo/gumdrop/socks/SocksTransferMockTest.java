@@ -27,6 +27,7 @@ import org.bluezoo.gumdrop.auth.RealmCallback;
 import org.bluezoo.gumdrop.auth.Realm;
 import org.bluezoo.gumdrop.auth.MockGssapi;
 import org.bluezoo.gumdrop.auth.GssapiServer;
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Proxy;
 import java.lang.reflect.Method;
 import java.lang.reflect.InvocationHandler;
@@ -901,6 +902,49 @@ public class SocksTransferMockTest {
         feed(new byte[] {1, 2, 0, 3, 'W', 2, 2});
         assertFalse(control.isOpen());
         assertEquals((byte) 0xFF, lastReply()[1]);
+    }
+
+
+    // -- Several messages in one read --
+
+    private static byte[] join(byte[]... parts) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (byte[] part : parts) {
+            out.write(part, 0, part.length);
+        }
+        return out.toByteArray();
+    }
+
+    @Test
+    public void aRequestSentWithTheGreetingIsServed() throws Exception {
+        feed(join(new byte[] {5, 1, 0}, request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 80)));
+        assertEquals(1, transport.connects.size());
+    }
+
+    @Test
+    public void aRequestSplitAcrossTheReadThatCarriedTheGreetingIsServed() throws Exception {
+        byte[] request = request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 80);
+        // the endpoint keeps what is not consumed, as compact() does
+        ByteBuffer first = ByteBuffer.wrap(join(new byte[] {5, 1, 0},
+                Arrays.copyOf(request, 4)));
+        handler.receive(first);
+        byte[] rest = new byte[first.remaining()];
+        first.get(rest);
+        feed(join(rest, Arrays.copyOfRange(request, 4, request.length)));
+        assertEquals(1, transport.connects.size());
+    }
+
+    @Test
+    public void dataSentBeforeTheTunnelOpensReachesTheDestination() throws Exception {
+        greet5();
+        ByteBuffer read = ByteBuffer.wrap(join(
+                request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 80),
+                new byte[] {'e', 'a', 'r', 'l', 'y'}));
+        handler.receive(read);
+        assertFalse("left for a read that may never come", read.hasRemaining());
+        StubEndpoint upstream = new StubEndpoint();
+        transport.connects.get(0).handler.connected(upstream);
+        assertArrayEquals("early".getBytes("US-ASCII"), upstream.getLastSent());
     }
 
 }

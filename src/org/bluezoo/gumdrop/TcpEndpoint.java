@@ -647,6 +647,22 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         return NullSecurityInfo.INSTANCE;
     }
 
+    /**
+     * Sets the name the peer of a later {@link #startTLS} must prove, when it
+     * is not the host this client connected to; a tunnel through a proxy is
+     * such a case. Call it before TLS starts.
+     *
+     * @param name the host name or address literal of the peer
+     */
+    public void setTlsPeerName(String name) {
+        if (config != null) {
+            config.setServerName(name);
+        }
+        if (config12 != null) {
+            config12.setServerName(name);
+        }
+    }
+
     @Override
     public void startTLS() throws IOException {
         if (config == null && config12 == null) {
