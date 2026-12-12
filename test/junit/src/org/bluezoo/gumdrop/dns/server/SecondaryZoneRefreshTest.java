@@ -85,7 +85,7 @@ public class SecondaryZoneRefreshTest {
     }
 
     private AuthoritativeZoneHandler secondary() throws Exception {
-        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zone(ZoneFile.load(zoneFile).asMutable())
                 .slaveOf(ORIGIN, MASTER)
                 .notifyFromNsRecords(false)
@@ -185,7 +185,7 @@ public class SecondaryZoneRefreshTest {
 
     @Test
     public void secondaryWithNoZoneTransfersFirstCopy() throws Exception {
-        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .slaveOf(ORIGIN, MASTER)
                 .notifyFromNsRecords(false)
                 .build();
@@ -273,7 +273,7 @@ public class SecondaryZoneRefreshTest {
     }
 
     private AuthoritativeZoneHandler primaryNotifying() throws Exception {
-        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zone(ZoneFile.load(zoneFile).asMutable())
                 .notifyPeer("replicas.example.svc", 5353)
                 .notifyFromNsRecords(false)

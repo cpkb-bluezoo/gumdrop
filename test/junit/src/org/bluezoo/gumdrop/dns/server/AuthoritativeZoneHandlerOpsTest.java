@@ -116,7 +116,7 @@ public class AuthoritativeZoneHandlerOpsTest {
     }
 
     private AuthoritativeZoneHandler handler() throws Exception {
-        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zone(ZoneFile.load(file))
                 .notifyFromNsRecords(false)
                 .build();
@@ -229,7 +229,7 @@ public class AuthoritativeZoneHandlerOpsTest {
             zone.addRecord(DnsResourceRecord.a("host" + i + ".example.com.", 300,
                     InetAddress.getByName("192.0.2." + (i + 10))));
         }
-        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().zone(zone).build();
+        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().requireTsig(false).zone(zone).build();
         DnsMessage udp = ask(h, ORIGIN, DnsType.AXFR);
         assertTrue(udp.isTruncated());
         assertTrue(udp.getAnswers().isEmpty());
@@ -340,9 +340,22 @@ public class AuthoritativeZoneHandlerOpsTest {
     }
 
     @Test
+    public void unsignedUpdatesAndTransfersAreRefusedByDefault() throws Exception {
+        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder()
+                .zone(ZoneFile.load(file))
+                .build();
+        DnsMessage update = DnsMessage.createDynamicUpdate(1,
+                Collections.singletonList(soaOf(h)),
+                Collections.<DnsResourceRecord>emptyList(),
+                Collections.<DnsResourceRecord>emptyList());
+        assertEquals(DnsMessage.RCODE_REFUSED, nonQuery(h, update).getRcode());
+        assertEquals(DnsMessage.RCODE_REFUSED, ask(h, ORIGIN, DnsType.AXFR).getRcode());
+    }
+
+    @Test
     public void testUpdateNotifiesPeersOnce() throws Exception {
         InetSocketAddress peer = new InetSocketAddress(InetAddress.getByName("192.0.2.30"), 5300);
-        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zone(ZoneFile.load(file))
                 .notifyPeer(peer)
                 .notifyPeer(peer)
@@ -378,7 +391,7 @@ public class AuthoritativeZoneHandlerOpsTest {
     public void testUpdateWithUnresolvablePeerStillNotifiesOthers() throws Exception {
         client.failResolve = true;
         InetSocketAddress peer = new InetSocketAddress(InetAddress.getByName("192.0.2.30"), 5300);
-        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zone(ZoneFile.load(file))
                 .notifyPeer(peer)
                 .notifyPeer("gone.example.net", 5301)
@@ -398,7 +411,7 @@ public class AuthoritativeZoneHandlerOpsTest {
     @Test
     public void testFailedUpdateDoesNotNotify() throws Exception {
         InetSocketAddress peer = new InetSocketAddress(InetAddress.getByName("192.0.2.30"), 5300);
-        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zone(ZoneFile.load(file)).notifyPeer(peer).build();
         h.setMasterClient(client);
         DnsResourceRecord soa = DnsResourceRecord.soa(ORIGIN, 60, "a.", "b.", 1, 1, 1, 1, 1);
@@ -412,7 +425,7 @@ public class AuthoritativeZoneHandlerOpsTest {
     @Test
     public void testBuilderValidation() throws Exception {
         try {
-            AuthoritativeZoneHandler.builder().build();
+            AuthoritativeZoneHandler.builder().requireTsig(false).build();
             fail("expected IllegalStateException");
         } catch (IllegalStateException expected) {
             assertNotNull(expected.getMessage());
@@ -475,7 +488,7 @@ public class AuthoritativeZoneHandlerOpsTest {
                     + "@ IN NS ns.sub.example.com.\n"
                     + "x IN A 192.0.2.200\n");
             MutableZone child = ZoneFile.load(childFile).asMutable();
-            AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder()
+            AuthoritativeZoneHandler h = AuthoritativeZoneHandler.builder().requireTsig(false)
                     .zone(parent).zone(child).build();
             assertEquals("sub.example.com.", h.getZones().get(0).getOrigin());
             DnsMessage r = ask(h, "x.sub.example.com.", DnsType.A);

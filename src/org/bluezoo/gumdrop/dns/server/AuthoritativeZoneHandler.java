@@ -851,7 +851,7 @@ public final class AuthoritativeZoneHandler implements DnsQueryHandler {
         private boolean deferZoneFileLoad = true;
         private MinimalAnyPolicy minimalAnyPolicy = MinimalAnyPolicy.ENABLED;
         private TsigKey tsigKey;
-        private boolean tsigRequired;
+        private boolean tsigRequired = true;
         private boolean notifyFromNsRecords = true;
         private final List<InetSocketAddress> notifyPeers = new ArrayList<InetSocketAddress>();
         private final Map<String, InetSocketAddress> mastersByOrigin =
@@ -917,6 +917,15 @@ public final class AuthoritativeZoneHandler implements DnsQueryHandler {
             return this;
         }
 
+        /**
+         * Sets whether dynamic updates and zone transfers must be signed with
+         * the {@link #tsigKey TSIG key}. The default is true, so without a key
+         * both are refused. Setting it to false lets anyone who can reach the
+         * server read and change its zones.
+         *
+         * @param required whether a valid signature is required
+         * @return this builder
+         */
         public Builder requireTsig(boolean required) {
             this.tsigRequired = required;
             return this;

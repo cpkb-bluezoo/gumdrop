@@ -222,7 +222,10 @@ with glue A/AAAA on port 53 (default: <code>true</code>)</li>
 <li><code>tsigKey</code> / <code>requireTsig</code> - RFC 2845 / RFC 8945 TSIG for
 dynamic update (only HMAC-SHA256 is supported, wire name <code>hmac-sha256.</code> as in BIND;
 <code>hmac-md5</code> and <code>hmac-sha1</code> keys are rejected, RFC 8945
-makes HMAC-SHA256 mandatory and obsoletes HMAC-MD5); use
+makes HMAC-SHA256 mandatory and obsoletes HMAC-MD5). Updates and transfers
+must be signed (<code>requireTsig</code> defaults to <code>true</code>), so
+without a key both are refused; <code>requireTsig(false)</code> opens them to
+anyone who can reach the server. Use
 <code>TsigKey.fromBase64(name, algorithm, secret)</code> with the same
 algorithm string as in <code>named.conf</code>. Signed UPDATE requests receive
 a TSIG-signed response (request MAC included) for <code>nsupdate</code>
@@ -460,7 +463,7 @@ some zones primary, some <code>slaveOf</code> for different origins.</li>
 <li><b>Static</b> - <code>zoneFile(path)</code> with default
 <code>READ_ONLY</code>; redeploy or reload the file when records change.</li>
 <li><b>Dynamic</b> - <code>zoneFile(path, READ_WRITE)</code>,
-<code>tsigKey</code>, and usually <code>requireTsig(true)</code>; clients use
+and a <code>tsigKey</code>, which updates must be signed with; clients use
 <code>nsupdate</code> or <code>DnsZoneClient.sendUpdate</code>. Successful
 updates persist asynchronously on the storage pool.</li>
 </ul></li>
@@ -502,7 +505,7 @@ Quick map from pattern to main APIs:
 <td><code>AuthoritativeZoneHandler</code> + <code>DnsListener</code> (and TCP/DoT/DoQ if you need large responses or transfers)</td>
 <td><code>DnsResolver</code> (stub clients), or any DNS client</td></tr>
 <tr><td>Automate record changes</td>
-<td><code>READ_WRITE</code>, <code>tsigKey</code>, <code>requireTsig</code></td>
+<td><code>READ_WRITE</code>, <code>tsigKey</code></td>
 <td><code>DnsZoneClient.sendUpdate</code>, <code>nsupdate</code></td></tr>
 <tr><td>Notify downstream servers</td>
 <td><code>notifyPeer</code>, <code>notifyFromNsRecords</code></td>

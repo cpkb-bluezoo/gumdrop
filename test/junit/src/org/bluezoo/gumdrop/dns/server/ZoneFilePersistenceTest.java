@@ -86,7 +86,7 @@ public class ZoneFilePersistenceTest {
         Files.writeString(zone, ZONE);
         TestGumdrop.QueuedExecutor work = new TestGumdrop.QueuedExecutor();
         Gumdrop gumdrop = TestGumdrop.create(work);
-        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zoneFile(zone, ZoneFileAccessMode.READ_WRITE)
                 .deferZoneFileLoad(false)
                 .notifyFromNsRecords(false)
@@ -115,7 +115,7 @@ public class ZoneFilePersistenceTest {
         Files.writeString(zone, ZONE);
         TestGumdrop.QueuedExecutor work = new TestGumdrop.QueuedExecutor();
         Gumdrop gumdrop = TestGumdrop.create(work);
-        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder()
+        AuthoritativeZoneHandler handler = AuthoritativeZoneHandler.builder().requireTsig(false)
                 .zoneFile(zone, ZoneFileAccessMode.READ_ONLY)
                 .deferZoneFileLoad(false)
                 .notifyFromNsRecords(false)

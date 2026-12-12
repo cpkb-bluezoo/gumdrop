@@ -176,6 +176,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Changed
 
+- **DNS zone server: updates and transfers must be signed** (breaking).
+  `AuthoritativeZoneHandler` accepted unsigned dynamic updates and zone
+  transfers from anyone, even with a TSIG key set. `requireTsig` now defaults
+  to true, so configure a `tsigKey`, or call `requireTsig(false)` to keep the
+  old behaviour.
 - Updated gonzalez-core to 1.4.0, and micula to 1.1.2, which `pom.xml` named
   but the build and the published POMs did not use.
 - Dependency versions are now defined only in `pom.xml`;
