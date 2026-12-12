@@ -22,6 +22,8 @@
 package org.bluezoo.gumdrop.imap;
 
 import org.bluezoo.gumdrop.auth.SynchronousRealm;
+import java.util.zip.DataFormatException;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -88,6 +90,7 @@ import org.bluezoo.gumdrop.quota.QuotaManager;
 import org.bluezoo.gumdrop.testsupport.RecordingStubEndpoint;
 import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.*;
 
 /**
@@ -573,6 +576,7 @@ public class IMAPScriptedHandlerTest {
         int connectVariant;
         int variant;
         int literalSize;
+        PausingData pausing;
 
         @Override
         public void connected(ConnectedState state, Endpoint ep) {
@@ -921,6 +925,10 @@ public class IMAPScriptedHandlerTest {
                     break;
                 case 2:
                     state.acceptLiteral(literalSize, new SinkData(this));
+                    break;
+                case 99:
+                    pausing = new PausingData(this);
+                    state.acceptLiteral(literalSize, pausing);
                     break;
                 case 3:
                     state.tryCreate(this);
@@ -1300,6 +1308,89 @@ public class IMAPScriptedHandlerTest {
         public void setResumeCallback(Runnable callback) {
             this.resume = callback;
         }
+    }
+
+    /** Takes a chunk and then no more until it is told to resume. */
+    private static final class PausingData implements AppendDataHandler {
+        private final ScriptHandler owner;
+        final ByteArrayOutputStream taken = new ByteArrayOutputStream();
+        boolean full;
+        Runnable resume;
+
+        PausingData(ScriptHandler owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public void appendData(Mailbox mailbox, ByteBuffer data) {
+            assertFalse("given more while it asked for a pause", full);
+            byte[] bytes = new byte[data.remaining()];
+            data.get(bytes);
+            taken.write(bytes, 0, bytes.length);
+            full = true;
+        }
+
+        @Override
+        public void appendComplete(AppendCompleteState state, Mailbox mailbox) {
+            state.appended(owner);
+        }
+
+        @Override
+        public boolean wantsPause() {
+            return full;
+        }
+
+        @Override
+        public void setResumeCallback(Runnable callback) {
+            resume = callback;
+        }
+    }
+
+    @Test(timeout = 30000)
+    public void compressedAppendWaitsForASlowMailbox() throws Exception {
+        login();
+        ok("COMPRESS DEFLATE");
+        final ImapDeflateLayer client = new ImapDeflateLayer();
+        endpoint.setSendFilter(new RecordingStubEndpoint.SendFilter() {
+            @Override
+            public byte[] filter(byte[] outbound) {
+                try {
+                    return InflatedBytes.of(client, ByteBuffer.wrap(outbound));
+                } catch (DataFormatException e) {
+                    throw new AssertionError(e.getMessage());
+                }
+            }
+        });
+        StringBuilder message = new StringBuilder("Subject: big\r\n\r\n");
+        for (int i = 0; i < 4000; i++) {
+            message.append("line ").append(i).append(" of the message\r\n");
+        }
+        script.variant = 99;
+        endpoint.clearResponses();
+        handler.receive(ByteBuffer.wrap(client.compressAndFlush(("z APPEND INBOX {"
+                + message.length() + "+}\r\n" + message + "\r\n")
+                .getBytes(StandardCharsets.US_ASCII))));
+
+        PausingData sink = script.pausing;
+        assertTrue("took it all at once", sink.taken.size() < message.length() / 2);
+        int pauses = 0;
+        while (sink.taken.size() < message.length()) {
+            int before = sink.taken.size();
+            endpoint.fireTimers();
+            assertEquals("carried on without being resumed", before, sink.taken.size());
+            sink.full = false;
+            sink.resume.run();
+            endpoint.fireTimers();
+            assertTrue("did not carry on", sink.taken.size() > before);
+            pauses++;
+        }
+        assertTrue(pauses > 2);
+        assertEquals(message.toString(),
+                new String(sink.taken.toByteArray(), StandardCharsets.US_ASCII));
+        sink.full = false;
+        endpoint.fireTimers();
+        assertNotNull(endpoint.awaitLineStartingWith("z OK"));
+        client.close();
     }
 
     static final class AcceptingRealm implements SynchronousRealm {

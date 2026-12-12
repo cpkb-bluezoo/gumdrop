@@ -236,6 +236,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `COMPRESS` cut short any line or response that compressed to more than
+  8 KB, sending the rest only with whatever came next, so a large `FETCH` or
+  `APPEND` could stall.
 - IMAP `COMPRESS=DEFLATE` expected a zlib header, where RFC 4978 uses raw
   DEFLATE, so it did not work with other implementations. Server and client now
   use raw DEFLATE, and neither can use compression with an earlier Gumdrop.

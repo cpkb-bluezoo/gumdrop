@@ -127,15 +127,13 @@ public final class ImapDeflateLayer {
         deflater.setInput(plaintext);
         ByteArrayOutputStream out =
                 new ByteArrayOutputStream(plaintext.length + 64);
-        while (!deflater.needsInput()) {
-            int count = deflater.deflate(scratch, 0, scratch.length,
-                    Deflater.SYNC_FLUSH);
-            if (count > 0) {
-                out.write(scratch, 0, count);
-            } else {
-                break;
-            }
-        }
+        // Until the output is not filled: taking the input does not mean
+        // all that it makes has been written
+        int count;
+        do {
+            count = deflater.deflate(scratch, 0, scratch.length, Deflater.SYNC_FLUSH);
+            out.write(scratch, 0, count);
+        } while (count == scratch.length);
         return out.toByteArray();
     }
 

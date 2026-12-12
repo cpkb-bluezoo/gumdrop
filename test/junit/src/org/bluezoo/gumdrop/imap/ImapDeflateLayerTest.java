@@ -28,6 +28,7 @@ import java.util.zip.Deflater;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.*;
 
 /**
@@ -251,4 +252,21 @@ public class ImapDeflateLayerTest {
         sender.close();
         receiver.close();
     }
+
+    @Test(timeout = 10000)
+    public void aFrameIsCompressedWholeHoweverLargeItComesOut() throws Exception {
+        // incompressible, so it comes out larger than any one output buffer
+        byte[] plain = new byte[100000];
+        new java.util.Random(1).nextBytes(plain);
+        ImapDeflateLayer sender = new ImapDeflateLayer();
+        ImapDeflateLayer receiver = new ImapDeflateLayer();
+        try {
+            byte[] wire = sender.compressAndFlush(plain);
+            assertArrayEquals(plain, InflatedBytes.of(receiver, ByteBuffer.wrap(wire)));
+        } finally {
+            sender.close();
+            receiver.close();
+        }
+    }
+
 }
