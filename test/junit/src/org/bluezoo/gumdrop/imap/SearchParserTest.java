@@ -417,5 +417,64 @@ public class SearchParserTest {
     public void testTrailingGarbage() throws ParseException {
         new SearchParser("SEEN invalid").parse();
     }
+
+    private static String repeat(String unit, int times) {
+        StringBuilder sb = new StringBuilder(unit.length() * times);
+        for (int i = 0; i < times; i++) {
+            sb.append(unit);
+        }
+        return sb.toString();
+    }
+
+    @Test
+    public void deeplyNestedParenthesesAreRefusedNotOverflowed() {
+        String deep = repeat("(", 20000) + "ALL" + repeat(")", 20000);
+        try {
+            new SearchParser(deep).parse();
+            fail("expected ParseException");
+        } catch (ParseException expected) {
+            assertTrue(expected.getMessage(),
+                    expected.getMessage().contains("too deeply"));
+        }
+    }
+
+    @Test
+    public void deeplyNestedNotIsRefused() {
+        try {
+            new SearchParser(repeat("NOT ", 20000) + "ALL").parse();
+            fail("expected ParseException");
+        } catch (ParseException expected) {
+            assertTrue(expected.getMessage(),
+                    expected.getMessage().contains("too deeply"));
+        }
+    }
+
+    @Test
+    public void deeplyNestedOrIsRefused() {
+        try {
+            new SearchParser(repeat("OR ALL ", 20000) + "ALL").parse();
+            fail("expected ParseException");
+        } catch (ParseException expected) {
+            assertTrue(expected.getMessage(),
+                    expected.getMessage().contains("too deeply"));
+        }
+    }
+
+    @Test
+    public void reasonableNestingStillParses() throws Exception {
+        assertNotNull(new SearchParser(repeat("(", 20) + "ALL" + repeat(")", 20)).parse());
+        assertNotNull(new SearchParser(repeat("NOT ", 20) + "ALL").parse());
+    }
+
+    @Test
+    public void aLiteralLengthThatOverflowsIsASyntaxError() {
+        try {
+            new SearchParser("TEXT {2147483647}\r\nabc").parse();
+            fail("expected ParseException");
+        } catch (ParseException expected) {
+            assertTrue(expected.getMessage(),
+                    expected.getMessage().contains("beyond"));
+        }
+    }
 }
 

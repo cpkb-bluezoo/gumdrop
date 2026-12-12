@@ -41,6 +41,8 @@ final class ThreadMessageRecord {
     final String messageId;
     final List<String> references;
     final String baseSubject;
+    /** The base subject as a key that orders and compares equal as the collation does. */
+    final String subjectKey;
     final Instant sentDate;
     final boolean replyOrForward;
 
@@ -51,6 +53,7 @@ final class ThreadMessageRecord {
         this.messageId = messageId;
         this.references = references;
         this.baseSubject = baseSubject;
+        this.subjectKey = ImapUnicodeCasemap.key(baseSubject);
         this.sentDate = sentDate;
         this.replyOrForward = replyOrForward;
     }
@@ -86,7 +89,7 @@ final class ThreadMessageRecord {
         copy.sort(new Comparator<ThreadMessageRecord>() {
             @Override
             public int compare(ThreadMessageRecord a, ThreadMessageRecord b) {
-                int c = ImapUnicodeCasemap.compare(a.baseSubject, b.baseSubject);
+                int c = a.subjectKey.compareTo(b.subjectKey);
                 if (c != 0) {
                     return c;
                 }

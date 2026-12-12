@@ -183,7 +183,11 @@ public class ImapMetadataParser {
         if (num.length() == 0) {
             throw new ParseException("Invalid MAXSIZE", pos);
         }
-        return Integer.parseInt(num.toString());
+        try {
+            return Integer.parseInt(num.toString());
+        } catch (NumberFormatException e) {
+            throw new ParseException("Invalid MAXSIZE", pos);
+        }
     }
 
     private int parseDepth(String group) throws ParseException {

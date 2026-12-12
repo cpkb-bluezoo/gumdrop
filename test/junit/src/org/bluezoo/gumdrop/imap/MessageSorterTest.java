@@ -99,6 +99,9 @@ public class MessageSorterTest {
     static final class SortMailbox implements Mailbox {
         private final String[] bodies;
 
+        /** How many times a header has been asked for, over all messages. */
+        int headerReads;
+
         SortMailbox(String... bodies) {
             this.bodies = bodies;
         }
@@ -229,8 +232,14 @@ public class MessageSorterTest {
             }
             return new ParsedMessageContext(this, messageNumber,
                     messageNumber, md.getSize(), getFlags(messageNumber),
-                    OffsetDateTime.of(2025, 5, messageNumber, 12, 0, 0, 0,
-                            ZoneOffset.UTC));
+                    OffsetDateTime.of(2025, 5, 1 + ((messageNumber - 1) % 28),
+                            12, 0, 0, 0, ZoneOffset.UTC)) {
+                @Override
+                public String getHeader(String name) throws IOException {
+                    headerReads++;
+                    return super.getHeader(name);
+                }
+            };
         }
     }
 }

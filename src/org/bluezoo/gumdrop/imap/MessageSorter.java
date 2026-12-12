@@ -26,7 +26,6 @@ import org.bluezoo.gumdrop.mailbox.MessageContext;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -45,6 +44,11 @@ public final class MessageSorter {
     /**
      * Sorts message numbers in place according to the sort program.
      *
+     * <p>A message's sort keys are read once, before sorting, not each time
+     * it is compared: sorting n messages compares about n log n pairs, and
+     * reading a key means finding a header, decoding it and, for a subject,
+     * stripping it down to its base.
+     *
      * @param mailbox mailbox for message context access
      * @param messageNumbers modifiable list of sequence numbers to sort
      * @param sortProgram sort criteria in priority order
@@ -54,97 +58,91 @@ public final class MessageSorter {
         if (messageNumbers.size() < 2 || sortProgram.isEmpty()) {
             return;
         }
-        Map<Integer, MessageContext> contexts = new HashMap<>();
+        final int criteria = sortProgram.size();
+        final Map<Integer, Comparable<?>[]> keys =
+                new HashMap<Integer, Comparable<?>[]>();
         for (Integer num : messageNumbers) {
+            if (keys.containsKey(num)) {
+                continue;
+            }
             MessageContext ctx = mailbox.getMessageContext(num);
-            if (ctx != null) {
-                contexts.put(num, ctx);
+            Comparable<?>[] row = new Comparable<?>[criteria];
+            for (int i = 0; i < criteria; i++) {
+                row[i] = key(sortProgram.get(i).getKey(), ctx);
             }
+            keys.put(num, row);
         }
-        Comparator<Integer> cmp = buildComparator(sortProgram, contexts);
-        Collections.sort(messageNumbers, cmp);
-    }
-
-    private static Comparator<Integer> buildComparator(
-            List<SortCriterion> sortProgram,
-            Map<Integer, MessageContext> contexts) {
-        List<Comparator<Integer>> parts = new ArrayList<>();
-        for (SortCriterion criterion : sortProgram) {
-            Comparator<Integer> keyCmp = keyComparator(criterion.getKey(), contexts);
-            if (criterion.isReverse()) {
-                keyCmp = keyCmp.reversed();
-            }
-            parts.add(keyCmp);
+        final boolean[] reverse = new boolean[criteria];
+        for (int i = 0; i < criteria; i++) {
+            reverse[i] = sortProgram.get(i).isReverse();
         }
-        parts.add(Comparator.naturalOrder());
-        return new Comparator<Integer>() {
+        Collections.sort(messageNumbers, new Comparator<Integer>() {
             @Override
+            @SuppressWarnings({"unchecked", "rawtypes"})
             public int compare(Integer a, Integer b) {
-                for (Comparator<Integer> part : parts) {
-                    int c = part.compare(a, b);
+                Comparable<?>[] ka = keys.get(a);
+                Comparable<?>[] kb = keys.get(b);
+                for (int i = 0; i < criteria; i++) {
+                    int c = ((Comparable) ka[i]).compareTo(kb[i]);
                     if (c != 0) {
-                        return c;
+                        return reverse[i] ? -c : c;
                     }
                 }
-                return 0;
+                return a.compareTo(b);
             }
-        };
+        });
     }
 
-    private static Comparator<Integer> keyComparator(final SortKey key,
-            final Map<Integer, MessageContext> contexts) {
-        return new Comparator<Integer>() {
-            @Override
-            public int compare(Integer a, Integer b) {
-                try {
-                    return compareKey(key, contexts.get(a), contexts.get(b),
-                            a, b);
-                } catch (IOException e) {
-                    return Integer.compare(a, b);
-                }
+    /**
+     * Reads the value a message sorts by for one key. A message that
+     * cannot be read, or has no such header, sorts as an empty value.
+     */
+    private static Comparable<?> key(SortKey key, MessageContext ctx) {
+        if (ctx == null) {
+            return emptyKey(key);
+        }
+        try {
+            switch (key) {
+                case ARRIVAL:
+                    return orEpoch(SortKeyAccess.arrival(ctx));
+                case DATE:
+                    return orEpoch(SortKeyAccess.date(ctx));
+                case SIZE:
+                    return Long.valueOf(SortKeyAccess.size(ctx));
+                case SUBJECT:
+                    return ImapUnicodeCasemap.key(SortKeyAccess.subject(ctx));
+                case FROM:
+                    return ImapUnicodeCasemap.key(SortKeyAccess.from(ctx));
+                case TO:
+                    return ImapUnicodeCasemap.key(SortKeyAccess.to(ctx));
+                case CC:
+                    return ImapUnicodeCasemap.key(SortKeyAccess.cc(ctx));
+                default:
+                    return Integer.valueOf(0);
             }
-        };
-    }
-
-    private static int compareKey(SortKey key, MessageContext ca,
-            MessageContext cb, int seqA, int seqB) throws IOException {
-        switch (key) {
-            case ARRIVAL:
-                return compareInstant(
-                        ca != null ? SortKeyAccess.arrival(ca) : null,
-                        cb != null ? SortKeyAccess.arrival(cb) : null);
-            case DATE:
-                return compareInstant(
-                        ca != null ? SortKeyAccess.date(ca) : null,
-                        cb != null ? SortKeyAccess.date(cb) : null);
-            case SIZE:
-                return Long.compare(
-                        ca != null ? SortKeyAccess.size(ca) : 0L,
-                        cb != null ? SortKeyAccess.size(cb) : 0L);
-            case SUBJECT:
-                return ImapUnicodeCasemap.compare(
-                        ca != null ? SortKeyAccess.subject(ca) : "",
-                        cb != null ? SortKeyAccess.subject(cb) : "");
-            case FROM:
-                return ImapUnicodeCasemap.compare(
-                        ca != null ? SortKeyAccess.from(ca) : "",
-                        cb != null ? SortKeyAccess.from(cb) : "");
-            case TO:
-                return ImapUnicodeCasemap.compare(
-                        ca != null ? SortKeyAccess.to(ca) : "",
-                        cb != null ? SortKeyAccess.to(cb) : "");
-            case CC:
-                return ImapUnicodeCasemap.compare(
-                        ca != null ? SortKeyAccess.cc(ca) : "",
-                        cb != null ? SortKeyAccess.cc(cb) : "");
-            default:
-                return Integer.compare(seqA, seqB);
+        } catch (IOException e) {
+            return emptyKey(key);
         }
     }
 
-    private static int compareInstant(Instant a, Instant b) {
-        Instant ia = a != null ? a : Instant.EPOCH;
-        Instant ib = b != null ? b : Instant.EPOCH;
-        return ia.compareTo(ib);
+    private static Comparable<?> emptyKey(SortKey key) {
+        switch (key) {
+            case ARRIVAL:
+            case DATE:
+                return Instant.EPOCH;
+            case SIZE:
+                return Long.valueOf(0L);
+            case SUBJECT:
+            case FROM:
+            case TO:
+            case CC:
+                return "";
+            default:
+                return Integer.valueOf(0);
+        }
+    }
+
+    private static Instant orEpoch(Instant instant) {
+        return instant != null ? instant : Instant.EPOCH;
     }
 }

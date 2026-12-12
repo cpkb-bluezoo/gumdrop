@@ -83,6 +83,23 @@ public class ReferencesThreaderTest {
         assertEquals("(1 2 3)", f);
     }
 
+    /**
+     * Two missing parents each hold two replies with the same subject, so
+     * both stay as dummies at the top level and are then merged by subject.
+     * Moving the children of one to the other used to skip every second
+     * child, which then left the thread with the dummy it was moved from,
+     * so a message was missing from the reply.
+     */
+    @Test
+    public void testTwoMissingParentsWithTheSameSubjectAreMerged() throws Exception {
+        String f = thread(
+                msg(1, "Re: Topic", "<a@t>", "<x@t>", null),
+                msg(2, "Re: Topic", "<b@t>", "<x@t>", null),
+                msg(3, "Re: Topic", "<c@t>", "<y@t>", null),
+                msg(4, "Re: Topic", "<d@t>", "<y@t>", null));
+        assertEquals(f, 4, f.replaceAll("[^0-9]", "").length());
+    }
+
     @Test
     public void testInReplyToOnly() throws Exception {
         String f = thread(

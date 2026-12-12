@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.mailbox.maildir;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxAttribute;
 import org.bluezoo.gumdrop.mailbox.MailboxNameCodec;
+import org.bluezoo.gumdrop.mailbox.MailboxPattern;
 import org.bluezoo.gumdrop.mailbox.MailboxRuntime;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
@@ -413,86 +414,22 @@ public class MaildirMailboxStore implements MailboxStore {
     public List<String> listMailboxes(String reference, String pattern) throws IOException {
         ensureOpen();
 
-        String fullPattern = reference + pattern;
+        MailboxPattern compiled = MailboxPattern.compile(reference + pattern, HIERARCHY_DELIMITER);
         List<String> result = new ArrayList<>();
 
-        if (MaildirLayout.isMaildir(userDirectory) && matchesPattern(INBOX, fullPattern)) {
+        if (MaildirLayout.isMaildir(userDirectory) && compiled.matches(INBOX)) {
             result.add(INBOX);
         }
         List<Path> subfolders = MaildirLayout.listSubfolders(userDirectory);
         for (Path folder : subfolders) {
             String mailboxName = directoryToMailboxName(folder.getFileName().toString());
-            if (matchesPattern(mailboxName, fullPattern)) {
+            if (compiled.matches(mailboxName)) {
                 result.add(mailboxName);
             }
         }
 
         Collections.sort(result, String.CASE_INSENSITIVE_ORDER);
         return result;
-    }
-
-    /**
-     * Matches a mailbox name against an IMAP pattern.
-     * Supports * (any chars) and % (any chars except delimiter).
-     */
-    private boolean matchesPattern(String name, String pattern) {
-        return matchesPatternRecursive(name, 0, pattern, 0);
-    }
-
-    private boolean matchesPatternRecursive(String name, int nameIdx, String pattern, int patIdx) {
-        while (patIdx < pattern.length()) {
-            char pc = pattern.charAt(patIdx);
-            
-            if (pc == '*') {
-                // * matches any sequence including delimiter
-                patIdx++;
-                if (patIdx >= pattern.length()) {
-                    return true; // * at end matches everything
-                }
-                for (int i = nameIdx; i <= name.length(); i++) {
-                    if (matchesPatternRecursive(name, i, pattern, patIdx)) {
-                        return true;
-                    }
-                }
-                return false;
-                
-            } else if (pc == '%') {
-                // % matches any sequence except delimiter
-                patIdx++;
-                if (patIdx >= pattern.length()) {
-                    // % at end - check no more delimiters
-                    for (int i = nameIdx; i < name.length(); i++) {
-                        if (name.charAt(i) == HIERARCHY_DELIMITER) {
-                            return false;
-                        }
-                    }
-                    return true;
-                }
-                for (int i = nameIdx; i <= name.length(); i++) {
-                    if (i > nameIdx && name.charAt(i - 1) == HIERARCHY_DELIMITER) {
-                        break; // Can't match past delimiter
-                    }
-                    if (matchesPatternRecursive(name, i, pattern, patIdx)) {
-                        return true;
-                    }
-                }
-                return false;
-                
-            } else {
-                if (nameIdx >= name.length()) {
-                    return false;
-                }
-                char nc = name.charAt(nameIdx);
-                // Case-insensitive for INBOX, case-sensitive otherwise
-                if (Character.toLowerCase(nc) != Character.toLowerCase(pc)) {
-                    return false;
-                }
-                nameIdx++;
-                patIdx++;
-            }
-        }
-        
-        return nameIdx >= name.length();
     }
 
     // -- Subscriptions --
@@ -548,11 +485,11 @@ public class MaildirMailboxStore implements MailboxStore {
     public List<String> listSubscribed(String reference, String pattern) throws IOException {
         ensureOpen();
         
-        String fullPattern = reference + pattern;
+        MailboxPattern compiled = MailboxPattern.compile(reference + pattern, HIERARCHY_DELIMITER);
         List<String> result = new ArrayList<>();
         
         for (String mailbox : subscriptions) {
-            if (matchesPattern(mailbox, fullPattern)) {
+            if (compiled.matches(mailbox)) {
                 result.add(mailbox);
             }
         }

@@ -49,16 +49,14 @@ public final class OrderedSubjectThreader {
 
         List<List<ThreadMessageRecord>> groups = new ArrayList<>();
         List<ThreadMessageRecord> current = new ArrayList<>();
-        String prevSubject = null;
+        String prevKey = null;
         for (ThreadMessageRecord rec : sorted) {
-            if (prevSubject == null
-                    || ImapUnicodeCasemap.compare(prevSubject,
-                            rec.baseSubject) != 0) {
+            if (prevKey == null || !prevKey.equals(rec.subjectKey)) {
                 if (!current.isEmpty()) {
                     groups.add(current);
                 }
                 current = new ArrayList<>();
-                prevSubject = rec.baseSubject;
+                prevKey = rec.subjectKey;
             }
             current.add(rec);
         }

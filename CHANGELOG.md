@@ -170,6 +170,33 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `LIST` and `LSUB` patterns are matched without backtracking. Each name was
+  tried against a pattern by splitting it between the wildcards in every possible
+  way, so a pattern of a few dozen `*a` or `%a` pairs took exponential time and
+  held a storage thread for as long as the client liked. A pattern is now compiled
+  once and each name read once, in the time of its length. `mbox` and Maildir share
+  the new `MailboxPattern`.
+- IMAP `SEARCH`, `SORT` and `THREAD` refuse a search that nests more than 100 levels
+  of parentheses, `NOT` or `OR` with `BAD`, instead of overflowing the stack. A
+  literal length close to the limit of an integer is a syntax error too, and so is a
+  metadata `MAXSIZE` too large for one; both threw an unrelated exception before.
+- IMAP `THREAD=REFERENCES` no longer depends on the stack or on the square of the
+  number of messages. A reply chain of tens of thousands of messages, or a thread
+  that branches at every level, overflowed the stack, and many separate threads
+  made each of them search all the others for its subject. The tree is walked with
+  stacks of its own, subjects are looked up in a table, and the answers are those
+  of the old code on every small mailbox tried. As a departure from RFC 5256, a
+  message is not made a child of one more than 1000 levels deep, and starts a
+  thread of its own. A pair of threads whose missing parents had the same subject
+  were also merged by moving every second child, which left a message out of the
+  reply.
+- IMAP `SORT` reads each message's keys once instead of for every comparison, and
+  the base subject of a message (`Re:`, `Fwd:`, `(fwd)` and `[Fwd: ...]` removed) is
+  worked out in the time of the subject, not its square, so a subject made of
+  hundreds of thousands of `Re:` no longer takes minutes.
+- A `FETCH`, `STORE`, `COPY` or `SEARCH` message set that names the same messages
+  again and again, such as `1:*,1:*,1:*` a thousand times, is now resolved in the
+  time of the mailbox, not of the mailbox times the repetitions.
 - IMAP ran every command in the input it had been given at once, whatever the
   commands before it were waiting for. Pausing reads while the realm or the storage
   answered did not hold back what had already been read, so a client could send

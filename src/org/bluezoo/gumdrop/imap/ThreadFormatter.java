@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.imap;
 
+import java.util.ArrayDeque;
 import java.util.List;
 
 /**
@@ -43,7 +44,43 @@ public final class ThreadFormatter {
         return sb.toString();
     }
 
-    private static void formatBranch(StringBuilder sb, ThreadBranch branch) {
+    /** A branch being written, and how many of its nested branches are done. */
+    private static final class Frame {
+        final ThreadBranch branch;
+        final boolean hadMembers;
+        int next;
+
+        Frame(ThreadBranch branch) {
+            this.branch = branch;
+            this.hadMembers = !branch.getMembers().isEmpty();
+        }
+    }
+
+    /**
+     * Writes a branch and everything nested in it. The nesting of a thread
+     * follows the References headers its senders chose, so it is walked with
+     * a stack of its own, not by recursion that a deep thread could
+     * overflow.
+     */
+    private static void formatBranch(StringBuilder sb, ThreadBranch root) {
+        ArrayDeque<Frame> stack = new ArrayDeque<Frame>();
+        stack.push(open(sb, root));
+        while (!stack.isEmpty()) {
+            Frame frame = stack.peek();
+            List<ThreadBranch> nested = frame.branch.getNested();
+            if (frame.next < nested.size()) {
+                if (frame.next == 0 && frame.hadMembers) {
+                    sb.append(' ');
+                }
+                stack.push(open(sb, nested.get(frame.next++)));
+            } else {
+                sb.append(')');
+                stack.pop();
+            }
+        }
+    }
+
+    private static Frame open(StringBuilder sb, ThreadBranch branch) {
         sb.append('(');
         boolean first = true;
         for (Long num : branch.getMembers()) {
@@ -53,14 +90,6 @@ public final class ThreadFormatter {
             sb.append(num);
             first = false;
         }
-        boolean hadMembers = !branch.getMembers().isEmpty();
-        List<ThreadBranch> nested = branch.getNested();
-        for (int i = 0; i < nested.size(); i++) {
-            if (i == 0 && hadMembers) {
-                sb.append(' ');
-            }
-            formatBranch(sb, nested.get(i));
-        }
-        sb.append(')');
+        return new Frame(branch);
     }
 }

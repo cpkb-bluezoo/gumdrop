@@ -230,6 +230,23 @@ public class MboxMailboxStoreEdgeTest {
         assertTrue(store.getMailboxAttributes("deep/er").contains(MailboxAttribute.HASCHILDREN));
     }
 
+    @Test(timeout = 20000)
+    public void aPathologicalListPatternIsAnswered() throws IOException {
+        store.open("bob");
+        StringBuilder name = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            name.append('a');
+        }
+        store.createMailbox(name.toString());
+        StringBuilder pattern = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            pattern.append("*a");
+        }
+        pattern.append("*b");
+        assertEquals(0, store.listMailboxes("", pattern.toString()).size());
+        assertEquals(0, store.listSubscribed("", pattern.toString()).size());
+    }
+
     @Test
     public void listPatternsMatchLikeImap() throws IOException {
         store.open("bob");

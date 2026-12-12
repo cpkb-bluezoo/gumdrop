@@ -61,9 +61,17 @@ public class SearchParser {
     private static final DateTimeFormatter IMAP_DATE_FORMAT = 
             DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH);
 
+    /**
+     * The deepest nesting of parentheses, NOT and OR accepted. Each level
+     * is a call, so a key nested without limit could overflow the stack
+     * with a few thousand characters.
+     */
+    static final int MAX_DEPTH = 100;
+
     private final String input;
     private int pos;
     private final int length;
+    private int depth;
 
     /**
      * Creates a new search parser for the given input.
@@ -136,6 +144,17 @@ public class SearchParser {
      * Parses a single search key.
      */
     private SearchCriteria parseSearchKey() throws ParseException {
+        if (++depth > MAX_DEPTH) {
+            throw new ParseException("Search keys nested too deeply", pos);
+        }
+        try {
+            return parseSearchKeyAtDepth();
+        } finally {
+            depth--;
+        }
+    }
+
+    private SearchCriteria parseSearchKeyAtDepth() throws ParseException {
         skipWhitespace();
         if (pos >= length) {
             return null;
@@ -574,7 +593,7 @@ public class SearchParser {
             pos++;
         }
         
-        if (pos + literalLength > length) {
+        if (literalLength > length - pos) {
             throw new ParseException("Literal extends beyond input", pos);
         }
         

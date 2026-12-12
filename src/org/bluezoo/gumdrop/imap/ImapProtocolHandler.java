@@ -7165,23 +7165,7 @@ public final class ImapProtocolHandler
             return uidIndexFor(mailbox).resolve(seqSet, lastUid);
         }
 
-        int msgCount = mailbox.getMessageCount();
-        LinkedHashSet<Integer> matching = new LinkedHashSet<Integer>();
-        for (MessageSet.Range range : seqSet.getRanges()) {
-            long start = resolveSequenceBound(range.getStart(), msgCount);
-            long end = resolveSequenceBound(range.getEnd(), msgCount);
-            if (start > end) {
-                long tmp = start;
-                start = end;
-                end = tmp;
-            }
-            for (int msgNum = (int) start; msgNum <= (int) end; msgNum++) {
-                if (!mailbox.isDeleted(msgNum)) {
-                    matching.add(Integer.valueOf(msgNum));
-                }
-            }
-        }
-        return new ArrayList<Integer>(matching);
+        return SequenceSetResolver.resolve(mailbox, seqSet);
     }
 
     private UidSequenceIndex uidIndexFor(Mailbox mailbox) throws IOException {
@@ -7197,13 +7181,6 @@ public final class ImapProtocolHandler
         uidIndexMessageCount = msgCount;
         uidIndexUidNext = uidNext;
         return uidSequenceIndex;
-    }
-
-    private static long resolveSequenceBound(long bound, int msgCount) {
-        if (bound == MessageSet.WILDCARD) {
-            return msgCount;
-        }
-        return Math.min(bound, msgCount);
     }
 
     private long resolveUid(Mailbox mailbox, int msgNum)

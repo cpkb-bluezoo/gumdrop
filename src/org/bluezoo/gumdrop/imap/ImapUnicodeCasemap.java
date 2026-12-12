@@ -56,6 +56,21 @@ public final class ImapUnicodeCasemap {
         return ab.length - bb.length;
     }
 
+    /**
+     * Returns a key for hashing and ordering text under the collation:
+     * two strings have equal keys exactly when {@link #compare} finds them
+     * equal, and keys order as the collation does. The key holds the folded
+     * text's UTF-8 octets as characters, so it can be computed once for a
+     * string compared many times.
+     *
+     * @param text the text, or null for the empty text
+     * @return the key
+     */
+    public static String key(String text) {
+        byte[] octets = foldToUtf8(text != null ? text : "");
+        return new String(octets, StandardCharsets.ISO_8859_1);
+    }
+
     private static byte[] foldToUtf8(String s) {
         StringBuilder folded = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); ) {

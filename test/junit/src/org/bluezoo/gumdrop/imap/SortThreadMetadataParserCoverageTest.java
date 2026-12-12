@@ -198,6 +198,7 @@ public class SortThreadMetadataParserCoverageTest {
         getRejects("");
         getRejects("INBOX");
         getRejects("INBOX (MAXSIZE x) /private");
+        getRejects("INBOX (MAXSIZE 99999999999999999999) /private");
         getRejects("INBOX (DEPTH 7) /private");
         getRejects("INBOX (DEPTH) /private");
         getRejects("INBOX (/private/a");

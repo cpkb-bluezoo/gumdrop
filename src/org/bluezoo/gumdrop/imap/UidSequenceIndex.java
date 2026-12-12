@@ -26,7 +26,6 @@ import org.bluezoo.gumdrop.mailbox.MessageSet;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -65,7 +64,8 @@ final class UidSequenceIndex {
     }
 
     List<Integer> resolve(MessageSet seqSet, long lastUid) {
-        LinkedHashSet<Integer> matching = new LinkedHashSet<Integer>();
+        List<Integer> matching = new ArrayList<Integer>();
+        CoveredRanges named = new CoveredRanges();
         for (MessageSet.Range range : seqSet.getRanges()) {
             long rangeStart = range.getStart() == MessageSet.WILDCARD
                     ? lastUid : range.getStart();
@@ -78,11 +78,16 @@ final class UidSequenceIndex {
             }
             int lo = lowerBound(uids, rangeStart);
             int hi = upperBound(uids, rangeEnd);
-            for (int i = lo; i < hi; i++) {
-                matching.add(Integer.valueOf(seqNums[i]));
+            if (lo >= hi) {
+                continue;
+            }
+            for (int[] piece : named.add(lo, hi - 1)) {
+                for (int i = piece[0]; i <= piece[1]; i++) {
+                    matching.add(Integer.valueOf(seqNums[i]));
+                }
             }
         }
-        return new ArrayList<Integer>(matching);
+        return matching;
     }
 
     private static long parseUid(String uniqueId) {

@@ -25,20 +25,40 @@ import org.bluezoo.gumdrop.mailbox.Mailbox;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * RFC 5256 REFERENCES threading.
-  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
+ *
+ * <p>The shape of a thread is chosen by the senders of its messages, through
+ * their References headers, so nothing here may cost more than the number of
+ * messages warrants. The tree is walked with explicit stacks, never by
+ * recursion that a long chain of replies could overflow, and each step that
+ * would otherwise search a whole list (the subject of a thread, a position
+ * among siblings) uses a table or a remembered position instead. One bound
+ * is a departure from the RFC: a message is not made the child of a message
+ * more than {@link #MAX_DEPTH} levels deep, and starts a thread of its own
+ * instead.
+ *
+ * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class ReferencesThreader {
+
+    /**
+     * The deepest ancestry followed when checking that a link would not
+     * make a loop. Past it a link is refused, which bounds that check, and
+     * with it the time taken by a References header that chains thousands
+     * of messages together.
+     */
+    static final int MAX_DEPTH = 1000;
 
     private ReferencesThreader() {
     }
@@ -107,6 +127,7 @@ public final class ReferencesThreader {
         }
 
         pruneDummies(root);
+        rememberSortDates(root);
         root.children.sort(sentDateComparator());
         mergeBySubject(root);
         sortSiblingsYoungestFirst(root);
@@ -131,16 +152,22 @@ public final class ReferencesThreader {
             }
             unlink(child);
         }
-        if (!parent.children.contains(child)) {
-            parent.children.add(child);
-        }
+        parent.children.add(child);
         child.parent = parent;
     }
 
+    /**
+     * Returns whether making {@code child} a child of {@code parent} would
+     * make a loop, or would go deeper than {@link #MAX_DEPTH} levels.
+     */
     private static boolean wouldCreateLoop(RefNode parent, RefNode child) {
+        int steps = 0;
         RefNode walk = parent;
         while (walk != null) {
             if (walk == child) {
+                return true;
+            }
+            if (++steps > MAX_DEPTH) {
                 return true;
             }
             walk = walk.parent;
@@ -149,49 +176,92 @@ public final class ReferencesThreader {
     }
 
     private static void unlink(RefNode child) {
-        if (child.parent != null) {
-            child.parent.children.remove(child);
-            child.parent = null;
+        RefNode parent = child.parent;
+        if (parent == null) {
+            return;
+        }
+        if (parent.slotted) {
+            parent.children.set(child.slot, null);
+        } else {
+            parent.children.remove(child);
+        }
+        child.parent = null;
+    }
+
+    /**
+     * Returns the nodes of the tree below {@code root}, each after all the
+     * nodes below it.
+     */
+    private static List<RefNode> childrenFirst(RefNode root) {
+        List<RefNode> out = new ArrayList<>();
+        ArrayDeque<RefNode> stack = new ArrayDeque<RefNode>();
+        stack.push(root);
+        while (!stack.isEmpty()) {
+            RefNode node = stack.pop();
+            out.add(node);
+            for (RefNode child : node.children) {
+                stack.push(child);
+            }
+        }
+        Collections.reverse(out);
+        return out;
+    }
+
+    private static void pruneDummies(RefNode root) {
+        for (RefNode node : childrenFirst(root)) {
+            pruneDummyChildren(node);
         }
     }
 
-    private static void pruneDummies(RefNode node) {
-        for (RefNode child : new ArrayList<>(node.children)) {
-            pruneDummies(child);
+    /**
+     * Replaces the dummy children of {@code node} that have no children by
+     * nothing, and those that have by their own children, in one pass over
+     * the list of children.
+     */
+    private static void pruneDummyChildren(RefNode node) {
+        boolean any = false;
+        for (RefNode child : node.children) {
+            if (child.dummy) {
+                any = true;
+                break;
+            }
         }
-        for (RefNode child : new ArrayList<>(node.children)) {
+        if (!any) {
+            return;
+        }
+        List<RefNode> kept = new ArrayList<>(node.children.size());
+        for (RefNode child : node.children) {
             if (!child.dummy) {
+                kept.add(child);
                 continue;
             }
             if (child.children.isEmpty()) {
-                unlink(child);
+                child.parent = null;
                 continue;
             }
-            RefNode parent = child.parent;
             // RFC 5256 section 2.2: do not promote the children of a
             // dummy if that would make several of them children of the
             // root; they stay together under the dummy.
-            if (parent.parent == null && child.children.size() > 1) {
+            if (node.parent == null && child.children.size() > 1) {
+                kept.add(child);
                 continue;
             }
-            int insertAt = parent.children.indexOf(child);
-            parent.children.remove(child);
-            child.parent = null;
-            List<RefNode> promote = new ArrayList<>(child.children);
-            for (int i = 0; i < promote.size(); i++) {
-                RefNode grand = promote.get(i);
-                unlink(grand);
-                parent.children.add(insertAt + i, grand);
-                grand.parent = parent;
+            for (RefNode grand : child.children) {
+                grand.parent = node;
+                kept.add(grand);
             }
+            child.children.clear();
+            child.parent = null;
         }
+        node.children.clear();
+        node.children.addAll(kept);
     }
 
     private static Comparator<RefNode> sentDateComparator() {
         return new Comparator<RefNode>() {
             @Override
             public int compare(RefNode a, RefNode b) {
-                int c = sentDateForSort(a).compareTo(sentDateForSort(b));
+                int c = a.sortDate.compareTo(b.sortDate);
                 if (c != 0) {
                     return c;
                 }
@@ -200,14 +270,24 @@ public final class ReferencesThreader {
         };
     }
 
+    /**
+     * The date a node sorts by: its message's, or for a node with none
+     * that of its first child. Children must have theirs already.
+     */
     private static Instant sentDateForSort(RefNode node) {
         if (node.record != null) {
             return node.record.sentDate;
         }
         if (!node.children.isEmpty()) {
-            return sentDateForSort(node.children.get(0));
+            return node.children.get(0).sortDate;
         }
         return Instant.EPOCH;
+    }
+
+    private static void rememberSortDates(RefNode root) {
+        for (RefNode node : childrenFirst(root)) {
+            node.sortDate = sentDateForSort(node);
+        }
     }
 
     private static int seqOrMax(RefNode node) {
@@ -216,58 +296,65 @@ public final class ReferencesThreader {
     }
 
     private static void mergeBySubject(RefNode root) {
-        Map<String, RefNode> subjectTable = new LinkedHashMap<>();
-        for (RefNode child : new ArrayList<>(root.children)) {
+        // The thread's subject, as a key that is equal for subjects that
+        // collate equal
+        Map<String, RefNode> subjectTable = new HashMap<>();
+        List<RefNode> top = new ArrayList<>(root.children);
+        for (int i = 0; i < top.size(); i++) {
+            top.get(i).slot = i;
+        }
+        for (RefNode child : top) {
             String subj = threadSubject(child);
             if (subj.isEmpty()) {
                 continue;
             }
-            String existingKey = findSubjectKey(subjectTable, subj);
-            if (existingKey == null) {
-                subjectTable.put(subj, child);
+            String key = ImapUnicodeCasemap.key(subj);
+            RefNode existing = subjectTable.get(key);
+            if (existing == null) {
+                subjectTable.put(key, child);
                 continue;
             }
-            RefNode existing = subjectTable.get(existingKey);
             if (!existing.dummy
                     && (child.dummy || (existing.record != null
                             && existing.record.replyOrForward
                             && child.record != null
                             && !child.record.replyOrForward))) {
-                subjectTable.remove(existingKey);
-                subjectTable.put(subj, child);
+                subjectTable.put(key, child);
             }
         }
-        for (RefNode child : new ArrayList<>(root.children)) {
+        // Taking a thread out of the root is then a mark in its place, not
+        // a search and a shift of everything after it
+        root.slotted = true;
+        for (RefNode child : top) {
             String subj = threadSubject(child);
             if (subj.isEmpty()) {
                 continue;
             }
-            String key = findSubjectKey(subjectTable, subj);
-            if (key == null) {
+            String key = ImapUnicodeCasemap.key(subj);
+            RefNode tableNode = subjectTable.get(key);
+            if (tableNode == null) {
                 continue;
             }
-            RefNode tableNode = subjectTable.get(key);
             if (tableNode == child) {
                 continue;
             }
-            mergePair(tableNode, child, subjectTable, subj);
+            mergePair(tableNode, child, subjectTable, key);
         }
-    }
-
-    private static String findSubjectKey(Map<String, RefNode> table,
-            String subject) {
-        for (Map.Entry<String, RefNode> e : table.entrySet()) {
-            if (ImapUnicodeCasemap.compare(e.getKey(), subject) == 0) {
-                return e.getKey();
+        root.slotted = false;
+        List<RefNode> kept = new ArrayList<>(root.children.size());
+        for (RefNode child : root.children) {
+            if (child != null) {
+                kept.add(child);
             }
         }
-        return null;
+        root.children.clear();
+        root.children.addAll(kept);
     }
 
     private static void mergePair(RefNode tableNode, RefNode current,
-            Map<String, RefNode> subjectTable, String subj) {
+            Map<String, RefNode> subjectTable, String key) {
         if (tableNode.dummy && current.dummy) {
-            for (RefNode c : current.children) {
+            for (RefNode c : new ArrayList<>(current.children)) {
                 unlink(c);
                 linkIfAllowed(tableNode, c);
             }
@@ -288,66 +375,92 @@ public final class ReferencesThreader {
         dummy.messageId = ThreadHeaders.syntheticId(-1);
         dummy.dummy = true;
         RefNode parent = tableNode.parent;
-        int idx = parent.children.indexOf(tableNode);
+        boolean inSlots = parent.slotted;
+        int idx = inSlots ? tableNode.slot : parent.children.indexOf(tableNode);
         unlink(tableNode);
         unlink(current);
         linkIfAllowed(dummy, tableNode);
         linkIfAllowed(dummy, current);
-        parent.children.add(idx, dummy);
-        dummy.parent = parent;
-        String key = findSubjectKey(subjectTable, subj);
-        if (key != null) {
-            subjectTable.remove(key);
+        if (inSlots) {
+            parent.children.set(idx, dummy);
+            dummy.slot = idx;
+        } else {
+            parent.children.add(idx, dummy);
         }
-        subjectTable.put(subj, dummy);
+        dummy.parent = parent;
+        subjectTable.put(key, dummy);
     }
 
     private static String threadSubject(RefNode node) {
-        if (node.record != null && !node.record.baseSubject.isEmpty()) {
-            return node.record.baseSubject;
+        RefNode walk = node;
+        while (true) {
+            if (walk.record != null && !walk.record.baseSubject.isEmpty()) {
+                return walk.record.baseSubject;
+            }
+            if (walk.children.isEmpty()) {
+                return "";
+            }
+            walk = walk.children.get(0);
         }
-        if (!node.children.isEmpty()) {
-            return threadSubject(node.children.get(0));
-        }
-        return "";
     }
 
-    private static void sortSiblingsYoungestFirst(RefNode node) {
-        for (RefNode child : node.children) {
-            sortSiblingsYoungestFirst(child);
+    private static void sortSiblingsYoungestFirst(RefNode root) {
+        Comparator<RefNode> byDate = sentDateComparator();
+        for (RefNode node : childrenFirst(root)) {
+            if (node.children.size() > 1) {
+                node.children.sort(byDate);
+            }
+            node.sortDate = sentDateForSort(node);
         }
-        node.children.sort(sentDateComparator());
     }
 
-    private static ThreadBranch toBranch(RefNode node) {
-        if (node.record == null && node.children.isEmpty()) {
+    /**
+     * Builds the branch that starts at {@code top}, or null if there is
+     * nothing in it. A chain of nodes with one child each is one branch;
+     * a node with several children has a nested branch for each.
+     */
+    private static ThreadBranch toBranch(RefNode top) {
+        if (isEmpty(top)) {
             return null;
         }
-        ThreadBranch branch = new ThreadBranch();
-        appendChain(branch, node);
-        return branch;
-    }
-
-    private static void appendChain(ThreadBranch branch, RefNode node) {
-        if (node.record != null) {
-            branch.addMember((long) node.record.sequenceNumber);
-        }
-        int count = node.children.size();
-        if (count == 0) {
-            return;
-        }
-        if (count == 1) {
-            appendChain(branch, node.children.get(0));
-            return;
-        }
-        // RFC 5256: a node with several children (including a dummy
-        // parent) yields one nested branch per child
-        for (int i = 0; i < count; i++) {
-            ThreadBranch nested = toBranch(node.children.get(i));
-            if (nested != null) {
-                branch.addNested(nested);
+        ThreadBranch first = new ThreadBranch();
+        ArrayDeque<Object[]> pending = new ArrayDeque<Object[]>();
+        pending.push(new Object[] {top, first});
+        while (!pending.isEmpty()) {
+            Object[] work = pending.pop();
+            RefNode node = (RefNode) work[0];
+            ThreadBranch branch = (ThreadBranch) work[1];
+            while (true) {
+                if (node.record != null) {
+                    branch.addMember((long) node.record.sequenceNumber);
+                }
+                int count = node.children.size();
+                if (count == 0) {
+                    break;
+                }
+                if (count == 1) {
+                    node = node.children.get(0);
+                    continue;
+                }
+                // RFC 5256: a node with several children (including a
+                // dummy parent) yields one nested branch per child
+                for (int i = 0; i < count; i++) {
+                    RefNode child = node.children.get(i);
+                    if (isEmpty(child)) {
+                        continue;
+                    }
+                    ThreadBranch nested = new ThreadBranch();
+                    branch.addNested(nested);
+                    pending.push(new Object[] {child, nested});
+                }
+                break;
             }
         }
+        return first;
+    }
+
+    private static boolean isEmpty(RefNode node) {
+        return node.record == null && node.children.isEmpty();
     }
 
     private static final class RefNode {
@@ -356,6 +469,12 @@ public final class ReferencesThreader {
         boolean dummy;
         RefNode parent;
         final List<RefNode> children = new ArrayList<>();
+        /** The date this node sorts by, as sentDateForSort. */
+        Instant sortDate = Instant.EPOCH;
+        /** Whether children may hold null where one has been taken out. */
+        boolean slotted;
+        /** Where this node is in its parent's children while that is slotted. */
+        int slot;
 
         RefNode(ThreadMessageRecord record) {
             attach(record);

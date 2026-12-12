@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.mailbox.mbox;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxAttribute;
 import org.bluezoo.gumdrop.mailbox.MailboxNameCodec;
+import org.bluezoo.gumdrop.mailbox.MailboxPattern;
 import org.bluezoo.gumdrop.mailbox.MailboxRuntime;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 import org.bluezoo.gumdrop.mailbox.index.MailboxIndexKey;
@@ -299,7 +300,7 @@ public class MboxMailboxStore implements MailboxStore {
         }
         
         // Scan for mbox files
-        scanMailboxes(userDirectory, fullPattern, result);
+        scanMailboxes(userDirectory, MailboxPattern.compile(fullPattern, HIERARCHY_DELIMITER), result);
         
         // Sort results
         Collections.sort(result);
@@ -311,14 +312,14 @@ public class MboxMailboxStore implements MailboxStore {
      * Adds the mailboxes matching {@code pattern} to {@code result},
      * decoding filesystem-encoded names back to Unicode.
      */
-    private void scanMailboxes(Path directory, String pattern, List<String> result)
+    private void scanMailboxes(Path directory, MailboxPattern pattern, List<String> result)
             throws IOException {
         if (!Files.isDirectory(directory)) {
             return;
         }
         for (Path file : MboxLayout.findMailboxFiles(directory, extension)) {
             String fullName = mailboxNameOf(directory.relativize(file));
-            if (matchesPattern(fullName, pattern)) {
+            if (pattern.matches(fullName)) {
                 result.add(fullName);
             }
         }
@@ -351,9 +352,10 @@ public class MboxMailboxStore implements MailboxStore {
         
         String fullPattern = reference + pattern;
         
+        MailboxPattern compiled = MailboxPattern.compile(fullPattern, HIERARCHY_DELIMITER);
         List<String> result = new ArrayList<>();
         for (String mailbox : subscriptions) {
-            if (matchesPattern(mailbox, fullPattern)) {
+            if (compiled.matches(mailbox)) {
                 result.add(mailbox);
             }
         }
@@ -771,70 +773,6 @@ public class MboxMailboxStore implements MailboxStore {
         }
         
         return component;
-    }
-
-    /**
-     * Matches a mailbox name against an IMAP pattern.
-     * Supports {@code *} (any chars, including hierarchy delimiter) and
-     * {@code %} (any chars except delimiter). Comparison is case-insensitive.
-     */
-    private boolean matchesPattern(String name, String pattern) {
-        return matchesPatternRecursive(name, 0, pattern, 0);
-    }
-
-    private boolean matchesPatternRecursive(String name, int nameIdx, String pattern, int patIdx) {
-        while (patIdx < pattern.length()) {
-            char pc = pattern.charAt(patIdx);
-
-            if (pc == '*') {
-                // * matches any sequence including delimiter
-                patIdx++;
-                if (patIdx >= pattern.length()) {
-                    return true; // * at end matches everything
-                }
-                for (int i = nameIdx; i <= name.length(); i++) {
-                    if (matchesPatternRecursive(name, i, pattern, patIdx)) {
-                        return true;
-                    }
-                }
-                return false;
-
-            } else if (pc == '%') {
-                // % matches any sequence except delimiter
-                patIdx++;
-                if (patIdx >= pattern.length()) {
-                    // % at end - check no more delimiters
-                    for (int i = nameIdx; i < name.length(); i++) {
-                        if (name.charAt(i) == HIERARCHY_DELIMITER) {
-                            return false;
-                        }
-                    }
-                    return true;
-                }
-                for (int i = nameIdx; i <= name.length(); i++) {
-                    if (i > nameIdx && name.charAt(i - 1) == HIERARCHY_DELIMITER) {
-                        break; // Can't match past delimiter
-                    }
-                    if (matchesPatternRecursive(name, i, pattern, patIdx)) {
-                        return true;
-                    }
-                }
-                return false;
-
-            } else {
-                if (nameIdx >= name.length()) {
-                    return false;
-                }
-                char nc = name.charAt(nameIdx);
-                if (Character.toLowerCase(nc) != Character.toLowerCase(pc)) {
-                    return false;
-                }
-                nameIdx++;
-                patIdx++;
-            }
-        }
-
-        return nameIdx >= name.length();
     }
 
     /**

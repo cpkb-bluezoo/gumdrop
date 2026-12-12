@@ -23,11 +23,16 @@ package org.bluezoo.gumdrop.imap;
 
 import org.bluezoo.gumdrop.mime.rfc2047.Rfc2047Decoder;
 
-import java.util.Locale;
-
 /**
  * RFC 5256 base subject extraction (section 2.1).
-  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
+ *
+ * <p>A subject comes from a sender and can be as long, and as full of
+ * leaders, trailers and forward wrappers, as the sender likes. Each step
+ * therefore works on a range of one string, moving the start and the end
+ * inwards, and never copies what is left: the cost is the length of the
+ * subject, not that times the number of things stripped from it.
+ *
+ * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class BaseSubject {
 
@@ -44,16 +49,16 @@ public final class BaseSubject {
         }
         String subject = Rfc2047Decoder.decodeHeaderValue(rawSubject);
         subject = ImapUnicodeCasemap.normalizeSpaces(subject);
-        String before = subject;
-        subject = removeTrailers(subject);
-        if (!subject.equals(before)) {
+        int[] range = trimmed(subject, 0, subject.length());
+        removeTrailers(subject, range);
+        if (range[0] != 0 || range[1] != subject.length()) {
             return true;
         }
-        if (stripOneLeaderOrBlob(subject) != null) {
+        if (stripOneLeaderOrBlob(subject, range[0], range[1]) >= 0) {
             return true;
         }
-        String lower = subject.trim().toLowerCase(Locale.ROOT);
-        return lower.startsWith("[fwd:") && subject.trim().endsWith("]");
+        return startsWithForwardWrapper(subject, range[0], range[1])
+                && range[1] > range[0] && subject.charAt(range[1] - 1) == ']';
     }
 
     /**
@@ -65,88 +70,108 @@ public final class BaseSubject {
         }
         String subject = Rfc2047Decoder.decodeHeaderValue(rawSubject);
         subject = ImapUnicodeCasemap.normalizeSpaces(subject);
-
+        int[] range = trimmed(subject, 0, subject.length());
         for (;;) {
-            subject = removeTrailers(subject);
-            subject = removeLeadersAndBlobs(subject);
-            String unwrapped = unwrapForwardWrapper(subject);
-            if (unwrapped == null) {
-                return subject.trim();
+            removeTrailers(subject, range);
+            removeLeadersAndBlobs(subject, range);
+            if (!unwrapForwardWrapper(subject, range)) {
+                return subject.substring(range[0], range[1]);
             }
-            subject = ImapUnicodeCasemap.normalizeSpaces(unwrapped);
         }
     }
 
-    private static String removeTrailers(String subject) {
-        String s = subject.trim();
+    /** Returns {start, end} of the range with characters up to space cut off both ends. */
+    private static int[] trimmed(String s, int start, int end) {
+        while (start < end && s.charAt(start) <= ' ') {
+            start++;
+        }
+        while (end > start && s.charAt(end - 1) <= ' ') {
+            end--;
+        }
+        return new int[] {start, end};
+    }
+
+    private static void removeTrailers(String s, int[] range) {
+        int start = range[0];
+        int end = range[1];
+        while (end - start >= 5 && s.regionMatches(true, end - 5, "(fwd)", 0, 5)) {
+            end -= 5;
+            while (end > start && s.charAt(end - 1) <= ' ') {
+                end--;
+            }
+        }
+        range[1] = end;
+    }
+
+    private static void removeLeadersAndBlobs(String s, int[] range) {
+        int start = range[0];
+        int end = range[1];
         for (;;) {
-            if (s.regionMatches(true, s.length() - 5, "(fwd)", 0, 5)) {
-                s = s.substring(0, s.length() - 5).trim();
-                continue;
+            int next = stripOneLeaderOrBlob(s, start, end);
+            if (next < 0) {
+                break;
             }
-            if (s.endsWith(" ")) {
-                s = s.trim();
-                continue;
-            }
-            return s;
+            start = next;
         }
+        range[0] = start;
     }
 
-    private static String removeLeadersAndBlobs(String subject) {
-        String s = subject.trim();
-        for (;;) {
-            String next = stripOneLeaderOrBlob(s);
-            if (next == null) {
-                return s;
-            }
-            s = next.trim();
+    /**
+     * Returns where the range starts once one leader ("Re:", "Fw:", "Fwd:")
+     * or blob (text in square brackets that is followed by more) has been
+     * taken off its start and the space after it, or -1 if it has none.
+     */
+    private static int stripOneLeaderOrBlob(String s, int start, int end) {
+        if (start >= end) {
+            return -1;
         }
+        int after;
+        if (s.charAt(start) == '[') {
+            int close = s.indexOf(']', start);
+            if (close < 0 || close >= end) {
+                return -1;
+            }
+            after = close + 1;
+            while (after < end && s.charAt(after) <= ' ') {
+                after++;
+            }
+            return after < end ? after : -1;
+        }
+        if (end - start >= 3 && s.regionMatches(true, start, "re:", 0, 3)) {
+            after = start + 3;
+        } else if (end - start >= 3 && s.regionMatches(true, start, "fw:", 0, 3)) {
+            after = start + 3;
+        } else if (end - start >= 4 && s.regionMatches(true, start, "fwd:", 0, 4)) {
+            after = start + 4;
+        } else {
+            return -1;
+        }
+        while (after < end && s.charAt(after) <= ' ') {
+            after++;
+        }
+        return after;
     }
 
-    private static String stripOneLeaderOrBlob(String s) {
-        if (s.isEmpty()) {
-            return null;
-        }
-        int i = 0;
-        while (i < s.length() && s.charAt(i) == ' ') {
-            i++;
-        }
-        if (i >= s.length()) {
-            return null;
-        }
-        if (s.charAt(i) == '[') {
-            int close = s.indexOf(']', i);
-            if (close > i) {
-                String after = s.substring(close + 1).trim();
-                if (!after.isEmpty()) {
-                    return after;
-                }
-            }
-            return null;
-        }
-        String tail = s.substring(i);
-        String lower = tail.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("re:")) {
-            return tail.substring(3);
-        }
-        if (lower.startsWith("fw:")) {
-            return tail.substring(3);
-        }
-        if (lower.startsWith("fwd:")) {
-            return tail.substring(4);
-        }
-        return null;
+    private static boolean startsWithForwardWrapper(String s, int start, int end) {
+        return end - start >= 5 && s.regionMatches(true, start, "[fwd:", 0, 5);
     }
 
-    private static String unwrapForwardWrapper(String subject) {
-        String s = subject.trim();
-        String lower = s.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("[fwd:") && s.endsWith("]")) {
-            String inner = s.substring(5, s.length() - 1).trim();
-            if (!inner.isEmpty()) {
-                return inner;
-            }
+    /**
+     * Takes "[Fwd: ... ]" off the range, leaving what is inside it, if it
+     * has something inside.
+     */
+    private static boolean unwrapForwardWrapper(String s, int[] range) {
+        int start = range[0];
+        int end = range[1];
+        if (!startsWithForwardWrapper(s, start, end) || s.charAt(end - 1) != ']') {
+            return false;
         }
-        return null;
+        int[] inner = trimmed(s, start + 5, end - 1);
+        if (inner[0] >= inner[1]) {
+            return false;
+        }
+        range[0] = inner[0];
+        range[1] = inner[1];
+        return true;
     }
 }
