@@ -164,6 +164,15 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP leaked mailboxes and stores, and with `mbox` kept them locked for every later
+  session. A mailbox or store that finished opening after the client had gone
+  (`LOGIN`, `SELECT` or `APPEND`) was never closed. An `APPEND` that failed part-way,
+  or whose client disconnected, left the mailbox it had opened and its temporary
+  file behind, because only the selected mailbox and the store were closed on
+  disconnect. Two `LOGIN` or `SELECT` commands sent together each opened a handle and
+  the second overwrote the first. Each handle is now closed, off the event loop, by
+  whichever step ends with no further use for it. A second `LOGIN` that loses the race
+  is refused with `NO Already authenticated`.
 - IMAP `COMPRESS DEFLATE` could be used to exhaust the server's memory and to
   stall every connection on its event loop. Decompression collected all the output
   of one read in a single array, so a client could send about 1 MB and have the

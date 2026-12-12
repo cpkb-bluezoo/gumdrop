@@ -98,7 +98,11 @@ final class ImapMockMailboxFactory implements MailboxFactory {
     boolean failMailboxClose;
     int mailboxCloses;
     int storeCloses;
+    /** Mailboxes opened and stores created, to set against the closes. */
+    int mailboxOpens;
+    int storeOpens;
     Box lastBox;
+    ScriptedWriter lastWriter;
     Store lastStore;
 
     ImapMockMailboxFactory(MailboxFactory real) {
@@ -107,6 +111,7 @@ final class ImapMockMailboxFactory implements MailboxFactory {
 
     @Override
     public MailboxStore createStore() {
+        storeOpens++;
         lastStore = new Store(real.createStore());
         return lastStore;
     }
@@ -181,6 +186,7 @@ final class ImapMockMailboxFactory implements MailboxFactory {
                 throws IOException {
             check("openMailbox");
             Mailbox inner = delegate.openMailbox(mailboxName, readOnly);
+            mailboxOpens++;
             lastBox = new Box(inner);
             return lastBox;
         }
@@ -349,8 +355,9 @@ final class ImapMockMailboxFactory implements MailboxFactory {
             if (appendMode == AppendMode.DELEGATE) {
                 return delegate.openAsyncAppend(flags, internalDate);
             }
-            return new ScriptedWriter(delegate, flags, internalDate,
+            lastWriter = new ScriptedWriter(delegate, flags, internalDate,
                     appendMode);
+            return lastWriter;
         }
 
         @Override

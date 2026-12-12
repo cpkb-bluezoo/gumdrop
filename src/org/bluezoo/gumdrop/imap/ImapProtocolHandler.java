@@ -339,6 +339,14 @@ public final class ImapProtocolHandler
     // APPEND literal state
     private String appendTag = null;
     private Mailbox appendMailbox = null;
+    /**
+     * The mailbox an APPEND of this handler opened itself, and so must close.
+     * Distinct from {@link #appendMailbox}, which an application's own
+     * append handler may also supply and own.
+     */
+    private Mailbox appendOpened = null;
+    /** True once {@link #disconnected()} has run; late completions check it. */
+    private boolean disconnected;
     private long appendLiteralRemaining = 0;
     private String appendMailboxName = null;
     private long appendMessageSize = 0;
@@ -429,6 +437,7 @@ public final class ImapProtocolHandler
 
     @Override
     public void disconnected() {
+        disconnected = true;
         try {
             if (clientConnected != null) {
                 clientConnected.disconnected();
@@ -457,16 +466,22 @@ public final class ImapProtocolHandler
     private void offloadCloseMailboxAndStore() {
         final Mailbox mb = selectedMailbox;
         final MailboxStore st = store;
+        final Mailbox am = appendOpened;
+        final AsyncMessageWriter aw = appendWriter;
         selectedMailbox = null;
         selectedMailboxName = null;
         store = null;
         metadataFileStore = null;
-        if (mb == null && st == null) {
+        appendOpened = null;
+        appendWriter = null;
+        appendMailbox = null;
+        if (mb == null && st == null && am == null && aw == null) {
             return;
         }
         submitStorage(new Callable<Void>() {
             @Override
             public Void call() {
+                abandon(aw, am);
                 if (mb != null) {
                     try {
                         mb.close(false);
@@ -495,6 +510,72 @@ public final class ImapProtocolHandler
                         L10N.getString("debug.disconnect_close_offload_failed"), error);
             }
         }, false);
+    }
+
+    /**
+     * Aborts an append writer and closes the mailbox it was writing to,
+     * logging and swallowing any failure. Blocking: run on a storage thread.
+     */
+    private void abandon(AsyncMessageWriter writer, Mailbox mailbox) {
+        if (writer != null) {
+            try {
+                writer.abort();
+            } catch (Exception e) {
+                LOGGER.log(Level.FINE, L10N.getString("debug.error_aborting_append_writer"), e);
+            }
+        }
+        if (mailbox != null) {
+            try {
+                mailbox.close(false);
+            } catch (IOException e) {
+                events().warn("warn.error_closing_abandoned_mailbox").thrown(e).emit();
+            }
+        }
+    }
+
+    /**
+     * Closes, off the loop, a mailbox or store that nothing refers to any
+     * longer: one that finished opening after the client had gone, or that
+     * another command has since replaced. Safe to call after disconnect.
+     */
+    private void closeOffLoop(final Mailbox mailbox, final boolean expunge,
+            final MailboxStore mailStore) {
+        submitStorage(new Callable<Void>() {
+            @Override
+            public Void call() {
+                if (mailbox != null) {
+                    try {
+                        mailbox.close(expunge);
+                    } catch (IOException e) {
+                        events().warn("warn.error_closing_abandoned_mailbox").thrown(e).emit();
+                    }
+                }
+                if (mailStore != null) {
+                    try {
+                        mailStore.close();
+                    } catch (IOException e) {
+                        events().warn("warn.error_closing_abandoned_store").thrown(e).emit();
+                    }
+                }
+                return null;
+            }
+        }, ignoringResult(), false);
+    }
+
+    /** A storage callback that has nothing to do with the outcome. */
+    private StorageExecutor.Callback<Void> ignoringResult() {
+        return new StorageExecutor.Callback<Void>() {
+            @Override
+            public void completed(Void result) {
+                // Best-effort
+            }
+
+            @Override
+            public void failed(Throwable error) {
+                LOGGER.log(Level.FINE,
+                        L10N.getString("debug.disconnect_close_offload_failed"), error);
+            }
+        };
     }
 
     @Override
@@ -2504,6 +2585,19 @@ public final class ImapProtocolHandler
         }, new StorageExecutor.Callback<MailboxStore>() {
             @Override
             public void completed(MailboxStore s) {
+                if (disconnected) {
+                    // The client left while the store was opening; nothing
+                    // else will ever close it.
+                    closeOffLoop(null, false, s);
+                    return;
+                }
+                if (store != null) {
+                    // A second login, pipelined behind this one, finished
+                    // opening its own store first.
+                    closeOffLoop(null, false, s);
+                    sendTaggedNoQuietly(tag, "imap.err.already_authenticated");
+                    return;
+                }
                 store = s;
                 metadataFileStore = createMetadataStore(s);
                 state = ImapState.AUTHENTICATED;
@@ -2747,6 +2841,16 @@ public final class ImapProtocolHandler
         }, new StorageExecutor.Callback<Mailbox>() {
             @Override
             public void completed(Mailbox mbox) {
+                if (disconnected) {
+                    // The client left while the mailbox was opening.
+                    closeOffLoop(mbox, false, null);
+                    return;
+                }
+                if (selectedMailbox != null) {
+                    // Another SELECT, pipelined behind this one, completed
+                    // first; this one replaces it.
+                    closeOffLoop(selectedMailbox, !selectedReadOnly, null);
+                }
                 try {
                     selectedMailbox = mbox;
                     selectedMailboxName = mailboxName;
@@ -3617,8 +3721,20 @@ public final class ImapProtocolHandler
             }
         }, new StorageExecutor.Callback<AppendOpenResult>() {
             @Override
-            public void completed(AppendOpenResult opened) {
+            public void completed(final AppendOpenResult opened) {
+                if (disconnected) {
+                    // The client left while the mailbox was opening.
+                    submitStorage(new Callable<Void>() {
+                        @Override
+                        public Void call() {
+                            abandon(opened.writer, opened.mailbox);
+                            return null;
+                        }
+                    }, ignoringResult(), false);
+                    return;
+                }
                 appendMailbox = opened.mailbox;
+                appendOpened = opened.mailbox;
                 appendMailboxOpening = false;
                 if (opened.writer != null) {
                     appendWriter = opened.writer;
@@ -3728,6 +3844,7 @@ public final class ImapProtocolHandler
         appendPendingData = null;
         appendWriter = null;
         appendMailbox = null;
+        appendOpened = null;
         appendBufferedFallback = false;
         appendMailboxOpening = false;
         appendDiscarding = false;
@@ -3961,15 +4078,26 @@ public final class ImapProtocolHandler
         return uid != null ? uid.longValue() : 0L;
     }
 
-    private void abortAppendWriter() {
-        if (appendWriter != null) {
-            try {
-                appendWriter.abort();
-            } catch (Exception e) {
-                LOGGER.log(Level.FINE, L10N.getString("debug.error_aborting_append_writer"), e);
-            }
-            appendWriter = null;
+    /**
+     * Gives up the APPEND in progress: aborts its writer and closes the
+     * mailbox this handler opened for it, off the loop. Does nothing once
+     * {@link #finishAppend()} has taken them over, or a second time.
+     */
+    private void abandonAppend() {
+        final AsyncMessageWriter writer = appendWriter;
+        final Mailbox opened = appendOpened;
+        appendWriter = null;
+        appendOpened = null;
+        if (writer == null && opened == null) {
+            return;
         }
+        submitStorage(new Callable<Void>() {
+            @Override
+            public Void call() {
+                abandon(writer, opened);
+                return null;
+            }
+        }, ignoringResult(), false);
     }
 
     /**
@@ -3977,7 +4105,7 @@ public final class ImapProtocolHandler
      * written), swallowing any I/O error while writing the reply.
      */
     private void sendAppendFailure() {
-        abortAppendWriter();
+        abandonAppend();
         try {
             sendTaggedNo(appendTag, "[TRYCREATE] "
                     + L10N.getString("imap.err.append_failed"));
@@ -3987,7 +4115,7 @@ public final class ImapProtocolHandler
     }
 
     private void resetAppendState() {
-        abortAppendWriter();
+        abandonAppend();
         appendDataHandler = null;
         appendTag = null;
         appendMailbox = null;
