@@ -137,7 +137,6 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void disconnectingAbortsEveryOpenWriter() {
-        factory.async = true;
         begin("alice", "bob");
         handler.startMessage(states);
         handler.disconnected();
@@ -163,7 +162,7 @@ public class LocalDeliveryHandlerDirectTest {
     }
 
     @Test
-    public void bufferedContentIsDeliveredToEveryRecipient() {
+    public void contentIsDeliveredToEveryRecipient() {
         begin("alice", "bob");
         handler.startMessage(states);
         handler.messageContent(bytes("part one "));
@@ -175,14 +174,15 @@ public class LocalDeliveryHandlerDirectTest {
     }
 
     @Test
-    public void bufferedDeliveryFailureReportsFirstError() {
+    public void anAppendThatCannotBeOpenedRejectsTemporarily() {
         factory.failAppend = true;
         begin("alice", "bob");
         handler.startMessage(states);
         handler.messageContent(bytes("x"));
         handler.messageComplete(states);
         assertEquals("rejectMessageTemporary", lastCall());
-        assertEquals("append failed", states.lastMessage);
+        assertEquals("Local delivery is not available", states.lastMessage);
+        assertTrue(factory.deliveries.isEmpty());
     }
 
     @Test
@@ -197,7 +197,6 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void asyncWriterReceivesStreamedContentAndPauseIsReported() {
-        factory.async = true;
         begin("alice", "bob");
         handler.startMessage(states);
         assertEquals(2, factory.writers.size());
@@ -215,7 +214,6 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void asyncWriteFailureIsLoggedNotFatal() {
-        factory.async = true;
         factory.failWrite = true;
         begin("alice");
         handler.startMessage(states);
@@ -226,7 +224,6 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void asyncFinishFailureRejectsTemporarily() {
-        factory.async = true;
         factory.failFinish = true;
         factory.failClose = true;
         begin("alice");
@@ -239,7 +236,6 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void abortingAbortsEveryOpenWriter() {
-        factory.async = true;
         factory.failClose = true;
         begin("alice", "bob");
         handler.startMessage(states);
@@ -250,35 +246,38 @@ public class LocalDeliveryHandlerDirectTest {
     }
 
     @Test
-    public void abortingWithoutWritersIsHarmless() {
+    public void abortingTwiceIsHarmless() {
         begin("alice");
         handler.startMessage(states);
         handler.messageAborted();
-        assertTrue(factory.writers.isEmpty());
+        handler.messageAborted();
+        assertEquals(1, factory.writers.size());
+        assertTrue(factory.writers.get(0).aborted);
+        assertTrue(factory.deliveries.isEmpty());
     }
 
     @Test
-    public void secondWriterFailureAbortsTheFirstAndFallsBack() {
-        factory.async = true;
+    public void secondWriterFailureAbortsTheFirstAndRejectsTemporarily() {
         factory.asyncLimit = 1;
         factory.failClose = true;
         begin("alice", "bob");
         handler.startMessage(states);
         assertTrue(factory.writers.get(0).aborted);
-        handler.messageContent(bytes("fallback"));
+        handler.messageContent(bytes("dropped"));
         handler.messageComplete(states);
-        assertEquals(2, factory.deliveries.size());
+        assertEquals("rejectMessageTemporary", lastCall());
+        assertTrue(factory.deliveries.isEmpty());
     }
 
     @Test
-    public void mailboxOpenFailureFallsBackToBufferedDelivery() {
+    public void mailboxOpenFailureRejectsTemporarily() {
         factory.failOpenMailbox = true;
         begin("alice");
         handler.startMessage(states);
         handler.messageContent(bytes("x"));
         handler.messageComplete(states);
         assertEquals("rejectMessageTemporary", lastCall());
-        assertEquals("no mailbox", states.lastMessage);
+        assertEquals("Local delivery is not available", states.lastMessage);
     }
 
     @Test
@@ -291,7 +290,7 @@ public class LocalDeliveryHandlerDirectTest {
     }
 
     @Test
-    public void contentWithoutMailFromIsBuffered() {
+    public void contentBeforeTheMessageStartsIsKept() {
         LocalDeliveryHandler fresh = new LocalDeliveryHandler(factory, new AnyUserRealm(), "example.com");
         fresh.messageContent(bytes("orphan"));
         fresh.rcptTo(states, addr("a", "example.com"), null);
@@ -302,19 +301,18 @@ public class LocalDeliveryHandlerDirectTest {
     }
 
     @Test
-    public void storeCreationFailureFallsBackThenRejectsTemporarily() {
+    public void storeCreationFailureRejectsTemporarily() {
         factory.createThrows = true;
         begin("alice");
         handler.startMessage(states);
         handler.messageContent(bytes("x"));
         handler.messageComplete(states);
         assertEquals("rejectMessageTemporary", lastCall());
-        assertEquals("store unavailable", states.lastMessage);
+        assertEquals("Local delivery is not available", states.lastMessage);
     }
 
     @Test
     public void writerFailureDuringFinishRejectsTemporarily() {
-        factory.async = true;
         factory.finishThrows = true;
         begin("alice");
         handler.startMessage(states);
@@ -326,7 +324,6 @@ public class LocalDeliveryHandlerDirectTest {
 
     @Test
     public void interruptedFinalisationIsReportedAndPreservesInterrupt() {
-        factory.async = true;
         begin("alice");
         handler.startMessage(states);
         handler.messageContent(bytes("x"));

@@ -28,6 +28,8 @@ import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.After;
 import org.junit.Before;
@@ -132,10 +134,18 @@ public class MboxStreamingContentTest {
         ByteBuffer dst = ByteBuffer.allocate(room);
         final int[] result = new int[1];
         final Throwable[] failure = new Throwable[1];
+        final CountDownLatch done = new CountDownLatch(1);
         content.read(dst, position, new CompletionHandler<Integer, ByteBuffer>() {
-            @Override public void completed(Integer r, ByteBuffer a) { result[0] = r.intValue(); }
-            @Override public void failed(Throwable t, ByteBuffer a) { failure[0] = t; }
+            @Override public void completed(Integer r, ByteBuffer a) { result[0] = r.intValue(); done.countDown(); }
+            @Override public void failed(Throwable t, ByteBuffer a) { failure[0] = t; done.countDown(); }
         });
+        try {
+            if (!done.await(10, TimeUnit.SECONDS)) {
+                throw new IOException("no completion");
+            }
+        } catch (InterruptedException e) {
+            throw new IOException(e);
+        }
         if (failure[0] != null) {
             throw new IOException(failure[0]);
         }

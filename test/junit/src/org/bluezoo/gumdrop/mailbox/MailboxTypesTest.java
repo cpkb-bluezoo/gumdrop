@@ -72,14 +72,42 @@ public class MailboxTypesTest {
             return null;
         }
 
+        /** The content the reader hands out, and whether it was closed. */
+        final byte[] data = "Subject: x\r\n\r\nbody line\r\n".getBytes(
+                java.nio.charset.StandardCharsets.US_ASCII);
+        boolean contentClosed;
+
         @Override
-        public ReadableByteChannel getMessageContent(int messageNumber) {
-            return null;
+        public AsyncMessageContent openAsyncContent(int messageNumber) {
+            final AsyncMessageContent inner = new BufferedAsyncMessageContent(data);
+            return new AsyncMessageContent() {
+                @Override
+                public long size() {
+                    return inner.size();
+                }
+
+                @Override
+                public long bodyOffset() {
+                    return inner.bodyOffset();
+                }
+
+                @Override
+                public void read(java.nio.ByteBuffer dst, long position,
+                        java.nio.channels.CompletionHandler<Integer, java.nio.ByteBuffer> handler) {
+                    inner.read(dst, position, handler);
+                }
+
+                @Override
+                public void close() {
+                    contentClosed = true;
+                }
+            };
         }
 
         @Override
-        public ReadableByteChannel getMessageTop(int messageNumber, int bodyLines) {
-            return null;
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            throw new IOException("this mailbox takes no messages");
         }
 
         @Override
@@ -185,11 +213,68 @@ public class MailboxTypesTest {
         Mailbox mailbox = new BareMailbox();
         assertEquals("INBOX", mailbox.getName());
         assertFalse(mailbox.isReadOnly());
-        assertNull(mailbox.openAsyncContent(1));
-        assertNull(mailbox.openAsyncAppend(Collections.<Flag>emptySet(), null));
         assertNull(mailbox.getMessagePath(1));
         assertTrue(mailbox.getFlags(1).isEmpty());
         assertEquals(Flag.permanentFlags(), mailbox.getPermanentFlags());
+    }
+
+    private static String readAll(ReadableByteChannel in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(7);
+        while (in.read(buf) >= 0) {
+            buf.flip();
+            sb.append(java.nio.charset.StandardCharsets.US_ASCII.decode(buf));
+            buf.clear();
+        }
+        return sb.toString();
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void theBlockingContentChannelReadsThroughTheAsyncReader() throws IOException {
+        BareMailbox mailbox = new BareMailbox();
+        ReadableByteChannel in = mailbox.getMessageContent(1);
+        assertEquals("Subject: x\r\n\r\nbody line\r\n", readAll(in));
+        assertFalse("still open until the caller closes it", mailbox.contentClosed);
+        in.close();
+        assertTrue("closing the channel closes the content", mailbox.contentClosed);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void theBlockingTopChannelStopsAtTheTopOffset() throws IOException {
+        BareMailbox mailbox = new BareMailbox() {
+            @Override
+            public long getMessageTopEndOffset(int messageNumber, int bodyLines) {
+                return 12;
+            }
+        };
+        ReadableByteChannel in = mailbox.getMessageTop(1, 0);
+        assertEquals("Subject: x\r\n", readAll(in));
+        in.close();
+        assertTrue(mailbox.contentClosed);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void aTopThatCannotBeMeasuredClosesTheContentAndSaysSo() throws IOException {
+        BareMailbox mailbox = new BareMailbox();
+        try {
+            mailbox.getMessageTop(1, 0);
+            fail("no top offset");
+        } catch (UnsupportedOperationException expected) {
+            assertTrue("the content was not left open", mailbox.contentClosed);
+        }
+    }
+
+    @Test(expected = IOException.class)
+    @SuppressWarnings("deprecation")
+    public void theBlockingAppendIsNotOfferedByDefault() throws IOException {
+        try {
+            new BareMailbox().startAppendMessage(null, null);
+        } catch (UnsupportedOperationException e) {
+            throw new IOException(e);
+        }
     }
 
     @Test(expected = UnsupportedOperationException.class)

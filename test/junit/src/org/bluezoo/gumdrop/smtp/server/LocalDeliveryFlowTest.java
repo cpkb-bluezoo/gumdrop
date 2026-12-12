@@ -140,7 +140,7 @@ public class LocalDeliveryFlowTest {
     }
 
     @Test
-    public void testBufferedDeliveryToMailbox() {
+    public void testDeliveryToEachRecipientMailbox() {
         toRcpt();
         expect("RCPT TO:<carol@EXAMPLE.com>", "250");
         expect("DATA", "354");
@@ -171,7 +171,7 @@ public class LocalDeliveryFlowTest {
     }
 
     @Test
-    public void testBufferedDeliveryFailureIsTemporary() {
+    public void testMailboxThatCannotTakeAMessageIsTemporary() {
         factory.failAppend = true;
         toRcpt();
         expect("DATA", "354");
@@ -181,7 +181,6 @@ public class LocalDeliveryFlowTest {
 
     @Test
     public void testAsyncDelivery() {
-        factory.async = true;
         toRcpt();
         expect("DATA", "354");
         raw("Subject: hi\r\n\r\nasync body\r\n.\r\n");
@@ -194,7 +193,6 @@ public class LocalDeliveryFlowTest {
 
     @Test
     public void testAsyncDeliveryFinishFailure() {
-        factory.async = true;
         factory.failFinish = true;
         toRcpt();
         expect("DATA", "354");
@@ -203,32 +201,48 @@ public class LocalDeliveryFlowTest {
     }
 
     @Test
-    public void testAsyncOpenFailureFallsBackToBuffer() {
+    public void testMailboxThatCannotBeOpenedIsTemporary() {
         factory.failOpenMailbox = true;
         toRcpt();
         expect("DATA", "354");
         raw("body\r\n.\r\n");
-        String response = last();
-        assertTrue(response, response.startsWith("4") || response.startsWith("250"));
+        assertTrue(last(), last().startsWith("4"));
+        assertTrue(factory.deliveries.isEmpty());
     }
 
     @Test
-    public void testAsyncSecondTargetUnavailableFallsBack() {
-        factory.async = true;
+    public void testAfterAnOpenFailureTheNextMessageIsDelivered() {
+        factory.failOpenMailbox = true;
+        toRcpt();
+        expect("DATA", "354");
+        raw("lost\r\n.\r\n");
+        assertTrue(last(), last().startsWith("4"));
+        factory.failOpenMailbox = false;
+        expect("MAIL FROM:<s@remote.example.net>", "250");
+        expect("RCPT TO:<alice@example.com>", "250");
+        expect("DATA", "354");
+        raw("kept\r\n.\r\n");
+        assertTrue(last(), last().startsWith("250"));
+        assertEquals(1, factory.deliveries.size());
+        assertTrue(factory.deliveries.get(0).contains("kept"));
+        assertFalse("nothing of the refused message", factory.deliveries.get(0).contains("lost"));
+    }
+
+    @Test
+    public void testSecondTargetUnavailableAbortsTheFirstAndIsTemporary() {
         factory.asyncLimit = 1;
         toRcpt();
         expect("RCPT TO:<dave@example.com>", "250");
         expect("DATA", "354");
         raw("body\r\n.\r\n");
-        assertTrue(last(), last().startsWith("250"));
+        assertTrue(last(), last().startsWith("4"));
         assertEquals(1, factory.writers.size());
         assertTrue(factory.writers.get(0).aborted);
-        assertEquals(2, factory.deliveries.size());
+        assertTrue(factory.deliveries.isEmpty());
     }
 
     @Test
     public void testAsyncAbortOnDisconnectAndPause() {
-        factory.async = true;
         toRcpt();
         expect("DATA", "354");
         raw("Subject: partial\r\n");
@@ -242,7 +256,6 @@ public class LocalDeliveryFlowTest {
 
     @Test
     public void testAsyncWriterNotFinishedBeforeTerminator() {
-        factory.async = true;
         toRcpt();
         expect("DATA", "354");
         raw("partial\r\n");
@@ -284,7 +297,6 @@ public class LocalDeliveryFlowTest {
         final List<String> deliveries = new ArrayList<String>();
         final List<String> users = new ArrayList<String>();
         final List<MockWriter> writers = new ArrayList<MockWriter>();
-        boolean async;
         boolean failAppend;
         boolean failFinish;
         boolean failOpenMailbox;
@@ -336,7 +348,6 @@ public class LocalDeliveryFlowTest {
     private static final class MailboxHandler implements InvocationHandler {
         private final MockFactory factory;
         private final String[] user;
-        private StringBuilder current;
 
         MailboxHandler(MockFactory factory, String[] user) {
             this.factory = factory;
@@ -347,30 +358,13 @@ public class LocalDeliveryFlowTest {
         public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             String name = method.getName();
             if ("openAsyncAppend".equals(name)) {
-                if (factory.async && factory.writers.size() < factory.asyncLimit) {
-                    MockWriter writer = new MockWriter(factory.failFinish, factory.failWrite, factory.finishThrows);
-                    factory.writers.add(writer);
-                    return writer;
-                }
-                return null;
-            }
-            if ("startAppendMessage".equals(name)) {
-                if (factory.failAppend) {
+                if (factory.failAppend || factory.writers.size() >= factory.asyncLimit) {
                     throw new IOException("append failed");
                 }
-                current = new StringBuilder();
-                return null;
-            }
-            if ("appendMessageContent".equals(name)) {
-                ByteBuffer data = (ByteBuffer) args[0];
-                byte[] bytes = new byte[data.remaining()];
-                data.get(bytes);
-                current.append(new String(bytes, StandardCharsets.US_ASCII));
-                return null;
-            }
-            if ("endAppendMessage".equals(name)) {
-                factory.deliveries.add(current.toString());
-                return Long.valueOf(1L);
+                MockWriter writer = new MockWriter(factory.deliveries, factory.failFinish,
+                        factory.failWrite, factory.finishThrows);
+                factory.writers.add(writer);
+                return writer;
             }
             if ("close".equals(name) && factory.failClose) {
                 throw new IOException("mailbox close failed");
@@ -395,6 +389,7 @@ public class LocalDeliveryFlowTest {
     /** Asynchronous writer capturing everything written to it. */
     static final class MockWriter implements AsyncMessageWriter {
         final StringBuilder written = new StringBuilder();
+        private final List<String> deliveries;
         final boolean failFinish;
         final boolean failWrite;
         final boolean finishThrows;
@@ -402,7 +397,9 @@ public class LocalDeliveryFlowTest {
         boolean aborted;
         boolean pause;
 
-        MockWriter(boolean failFinish, boolean failWrite, boolean finishThrows) {
+        MockWriter(List<String> deliveries, boolean failFinish, boolean failWrite,
+                boolean finishThrows) {
+            this.deliveries = deliveries;
             this.finishThrows = finishThrows;
             this.failFinish = failFinish;
             this.failWrite = failWrite;
@@ -434,6 +431,7 @@ public class LocalDeliveryFlowTest {
             if (failFinish) {
                 h.failed(new IOException("finish failed"), null);
             } else {
+                deliveries.add(written.toString());
                 h.completed(Long.valueOf(7L), null);
             }
         }

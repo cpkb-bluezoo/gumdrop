@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.mailbox.maildir;
 
 import org.bluezoo.gumdrop.mailbox.BackgroundWarmSkippedException;
+import org.bluezoo.gumdrop.mailbox.AsyncFileChannels;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
@@ -546,6 +547,7 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public ReadableByteChannel getMessageContent(int messageNumber) throws IOException {
         MaildirMessageDescriptor msg = (MaildirMessageDescriptor) getMessage(messageNumber);
         if (msg == null) {
@@ -568,6 +570,7 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public ReadableByteChannel getMessageTop(int messageNumber, int bodyLines) throws IOException {
         MaildirMessageDescriptor msg = (MaildirMessageDescriptor) getMessage(messageNumber);
         if (msg == null) {
@@ -870,6 +873,7 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public void startAppendMessage(Set<Flag> flags, OffsetDateTime internalDate) throws IOException {
         if (readOnly) {
             throw new IOException("Mailbox is read-only");
@@ -887,6 +891,7 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public void appendMessageContent(ByteBuffer data) throws IOException {
         if (appendChannel == null) {
             throw new IllegalStateException("No append in progress");
@@ -898,6 +903,7 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public long endAppendMessage() throws IOException {
         if (appendChannel == null) {
             throw new IllegalStateException("No append in progress");
@@ -1160,15 +1166,8 @@ public final class MaildirMailbox implements Mailbox {
         // Resolve body offset on this StorageExecutor/open path if an
         // older descriptor never had it scanned — never by waiting on async-file I/O.
         msg = ensureBodyOffset(msg);
-        AsynchronousFileChannel channel;
-        try {
-            channel = AsynchronousFileChannel.open(
-                    msg.getFilePath(), StandardOpenOption.READ);
-        } catch (UnsupportedOperationException e) {
-            // The file system provider has no asynchronous channels (a zip
-            // or in-memory file system, say): callers use getMessageContent.
-            return null;
-        }
+        AsynchronousFileChannel channel = AsyncFileChannels.open(
+                msg.getFilePath(), StandardOpenOption.READ);
         return new MaildirAsyncMessageContent(channel, msg.getSize(),
                 msg.getBodyOffset());
     }
@@ -1248,15 +1247,13 @@ public final class MaildirMailbox implements Mailbox {
         Path tempFile = Files.createTempFile(tmpPath, "mail", ".tmp");
         AsynchronousFileChannel channel;
         try {
-            channel = AsynchronousFileChannel.open(
+            channel = AsyncFileChannels.open(
                     tempFile,
                     StandardOpenOption.WRITE,
                     StandardOpenOption.CREATE);
-        } catch (UnsupportedOperationException e) {
-            // No asynchronous channels on this file system: callers use
-            // startAppendMessage and its blocking companions instead.
+        } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(tempFile);
-            return null;
+            throw e;
         }
         Set<Flag> flagsCopy = flags != null
                 ? EnumSet.copyOf(flags)

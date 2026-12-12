@@ -130,36 +130,6 @@ public class ImapAppendBranchTest extends ImapSessionHarness {
     }
 
     @Test(timeout = 30000)
-    public void appendBufferedWhenNoAsyncWriter() throws Exception {
-        login();
-        mock.appendMode = ImapMockMailboxFactory.AppendMode.NULL_WRITER;
-        tagCounter++;
-        String tag = "t" + tagCounter;
-        endpoint.clearResponses();
-        send(tag + " APPEND INBOX (\\Seen) {" + LEN + "+}\r\n"
-                + HEAD);
-        send(TAIL + "\r\n");
-        String line = endpoint.awaitLineStartingWith(tag + " ");
-        assertContains(line, "OK [APPENDUID ");
-        ok("SELECT INBOX");
-        assertSaw("1 EXISTS");
-    }
-
-    @Test(timeout = 30000)
-    public void appendBufferedFailureIsReported() throws Exception {
-        login();
-        mock.appendMode = ImapMockMailboxFactory.AppendMode.NULL_WRITER;
-        mock.failing.add("endAppendMessage");
-        tagCounter++;
-        String tag = "t" + tagCounter;
-        endpoint.clearResponses();
-        send(tag + " APPEND INBOX {" + LEN + "+}\r\n" + MSG + "\r\n");
-        String line = endpoint.awaitLineStartingWith(tag + " ");
-        assertContains(line, " NO ");
-        assertNotContains(line, "APPENDUID");
-    }
-
-    @Test(timeout = 30000)
     public void appendThroughStreamingWriterCompletes() throws Exception {
         login();
         mock.appendMode = ImapMockMailboxFactory.AppendMode.STREAM;

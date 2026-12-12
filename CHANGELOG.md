@@ -12,6 +12,23 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **A `Mailbox` must stream, and the blocking way in is deprecated.**
+  `openAsyncContent(int)` and `openAsyncAppend(Set, OffsetDateTime)` are now
+  abstract, and neither may return `null` (an append that cannot be taken throws
+  `IOException`). `getMessageContent(int)` and `getMessageTop(int, int)` are
+  deprecated and, unless an implementation overrides them, read through the
+  asynchronous content; `startAppendMessage`, `appendMessageContent` and
+  `endAppendMessage` are deprecated. An implementation of `Mailbox` outside
+  Gumdrop has to add the two methods. For a reader that must pull its input, on a
+  storage thread, `AsyncMessageContent.asChannel()` gives a blocking channel over
+  the content. Maildir and mbox now stream on any file system: where the
+  file system has no asynchronous channels (such as an in-memory one) they read
+  and write on threads of their own, and so the callbacks run on those threads.
+  The consequences for the protocols: SMTP local delivery no longer buffers a
+  message when it cannot stream, and answers `450` (a temporary rejection) if a
+  mailbox cannot be opened; IMAP `APPEND`, POP3 `RETR` and `TOP`, and the NNTP
+  article commands have no buffering fallback; and an NNTP `POST` to an mbox
+  store, which was refused with `441`, is now accepted.
 - **IMAP answers `BAD` to a message sequence number past the end of the mailbox** in
   `FETCH`, `STORE`, `COPY` and `MOVE` (RFC 9051 section 9). Before, it was read as the
   last message. A client that relied on that, or on a sequence number it had not

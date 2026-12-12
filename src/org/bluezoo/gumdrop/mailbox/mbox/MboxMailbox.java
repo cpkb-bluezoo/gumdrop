@@ -33,6 +33,7 @@ import org.bluezoo.gumdrop.mailbox.MessageContext;
 import org.bluezoo.gumdrop.mailbox.index.MailboxIndexKey;
 import org.bluezoo.gumdrop.mailbox.index.MailboxIndexer;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
+import org.bluezoo.gumdrop.mailbox.AsyncFileChannels;
 import org.bluezoo.gumdrop.mailbox.ParsedMessageContext;
 import org.bluezoo.gumdrop.mailbox.SearchCriteria;
 import org.bluezoo.gumdrop.mailbox.index.IndexedMessageContext;
@@ -404,6 +405,7 @@ public final class MboxMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public ReadableByteChannel getMessageContent(int messageNumber) throws IOException {
         MboxMessageDescriptor msg = readableMessage(messageNumber);
         return new MboxContentChannel(channel, msg.getStartOffset(), msg.getEndOffset(),
@@ -418,26 +420,20 @@ public final class MboxMailbox implements Mailbox {
      * message through once, here on the storage thread.
      *
      * @return the reader; where the file system has no asynchronous channels
-     *         it reads with plain reads
+     *         it reads on threads of its own
      */
     @Override
     public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
         MboxMessageDescriptor msg = readableMessage(messageNumber);
-        java.nio.channels.AsynchronousFileChannel async = null;
-        try {
-            async = java.nio.channels.AsynchronousFileChannel.open(mboxFile, StandardOpenOption.READ);
-        } catch (UnsupportedOperationException e) {
-            // no asynchronous channels in this file system: plain reads then
-        }
+        java.nio.channels.AsynchronousFileChannel async =
+                AsyncFileChannels.open(mboxFile, StandardOpenOption.READ);
         try {
             long[] measured = MboxContentChannel.measure(channel, msg.getStartOffset(),
                     msg.getEndOffset(), 0);
-            return new MboxAsyncContent(async, channel, msg.getStartOffset(), msg.getEndOffset(),
+            return new MboxAsyncContent(async, msg.getStartOffset(), msg.getEndOffset(),
                     measured[0], measured[1], MboxContentChannel.CHUNK);
         } catch (IOException | RuntimeException e) {
-            if (async != null) {
-                async.close();
-            }
+            async.close();
             throw e;
         }
     }
@@ -462,6 +458,7 @@ public final class MboxMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public ReadableByteChannel getMessageTop(int messageNumber, int bodyLines) throws IOException {
         MboxMessageDescriptor msg = readableMessage(messageNumber);
         long end = MboxContentChannel.measure(channel, msg.getStartOffset(), msg.getEndOffset(),
@@ -531,6 +528,7 @@ public final class MboxMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public void startAppendMessage(Set<Flag> flags, OffsetDateTime internalDate) throws IOException {
         if (readOnly) {
             throw new IOException("Mailbox is read-only");
@@ -545,6 +543,7 @@ public final class MboxMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public void appendMessageContent(ByteBuffer data) throws IOException {
         if (appendBuffer == null) {
             throw new IllegalStateException("No append in progress");
@@ -573,12 +572,8 @@ public final class MboxMailbox implements Mailbox {
         if (appendBuffer != null || asyncWriter != null) {
             throw new IllegalStateException("Append already in progress");
         }
-        java.nio.channels.AsynchronousFileChannel out;
-        try {
-            out = java.nio.channels.AsynchronousFileChannel.open(mboxFile, StandardOpenOption.WRITE);
-        } catch (UnsupportedOperationException e) {
-            return null;
-        }
+        java.nio.channels.AsynchronousFileChannel out =
+                AsyncFileChannels.open(mboxFile, StandardOpenOption.WRITE);
         try {
             long size = channel.size();
             ByteArrayOutputStream head = new ByteArrayOutputStream();
@@ -844,6 +839,7 @@ public final class MboxMailbox implements Mailbox {
     }
 
     @Override
+    @Deprecated
     public long endAppendMessage() throws IOException {
         if (appendBuffer == null) {
             throw new IllegalStateException("No append in progress");

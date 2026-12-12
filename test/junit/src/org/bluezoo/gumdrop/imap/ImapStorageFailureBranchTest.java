@@ -66,8 +66,8 @@ public class ImapStorageFailureBranchTest extends ImapSessionHarness {
         failsWhen("search", "SEARCH ALL");
         failsWhen("search", "UID SEARCH ALL");
         failsWhen("getFlags", "FETCH 1:3 (FLAGS)");
-        failsWhen("getMessageContent", "FETCH 1 (BODY.PEEK[HEADER.FIELDS (Subject)])");
-        failsWhen("getMessageContent", "FETCH 1:2 (RFC822.HEADER)");
+        failsWhen("openAsyncContent", "FETCH 1 (BODY.PEEK[HEADER.FIELDS (Subject)])");
+        failsWhen("openAsyncContent", "FETCH 1:2 (RFC822.HEADER)");
         failsWhen("setFlags", "STORE 1 +FLAGS (\\Seen)");
         failsWhen("replaceFlags", "STORE 1 FLAGS (\\Seen)");
         failsWhen("copyMessages", "COPY 1 INBOX");

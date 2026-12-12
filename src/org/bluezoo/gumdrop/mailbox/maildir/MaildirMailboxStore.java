@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.mailbox.maildir;
 
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxAttribute;
 import org.bluezoo.gumdrop.mailbox.MailboxNameCodec;
@@ -36,7 +37,9 @@ import org.bluezoo.gumdrop.mailbox.index.MailboxWatcher;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.CompletionHandler;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -54,6 +57,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -590,19 +594,90 @@ public class MaildirMailboxStore implements MailboxStore {
             date = ((MaildirMessageDescriptor) descriptor).getInternalDate();
         }
 
-        destination.startAppendMessage(flags, date);
-        ReadableByteChannel in = source.getMessageContent(messageNumber);
+        AsyncMessageWriter writer = destination.openAsyncAppend(flags, date);
+        ReadableByteChannel in = null;
         try {
+            in = source.openAsyncContent(messageNumber).asChannel();
             ByteBuffer buf = ByteBuffer.allocate(COPY_BUFFER_SIZE);
             while (in.read(buf) >= 0) {
                 buf.flip();
-                destination.appendMessageContent(buf);
+                while (buf.hasRemaining()) {
+                    awaitWrite(writer, buf);
+                }
                 buf.clear();
             }
+            return awaitFinish(writer);
+        } catch (IOException | RuntimeException e) {
+            writer.abort();
+            throw e;
         } finally {
-            in.close();
+            if (in != null) {
+                in.close();
+            }
         }
-        return destination.endAppendMessage();
+    }
+
+    /** Writes some of a buffer and waits for it; this runs on a storage thread. */
+    private static void awaitWrite(AsyncMessageWriter writer, ByteBuffer buf)
+            throws IOException {
+        final CountDownLatch done = new CountDownLatch(1);
+        final Throwable[] failure = new Throwable[1];
+        writer.write(buf, new CompletionHandler<Integer, ByteBuffer>() {
+            @Override
+            public void completed(Integer result, ByteBuffer attachment) {
+                done.countDown();
+            }
+
+            @Override
+            public void failed(Throwable t, ByteBuffer attachment) {
+                failure[0] = t;
+                done.countDown();
+            }
+        });
+        await(done);
+        rethrow(failure[0]);
+    }
+
+    /** Completes a message and waits for its UID. */
+    private static long awaitFinish(AsyncMessageWriter writer) throws IOException {
+        final CountDownLatch done = new CountDownLatch(1);
+        final Throwable[] failure = new Throwable[1];
+        final long[] uid = new long[1];
+        writer.finish(new CompletionHandler<Long, Void>() {
+            @Override
+            public void completed(Long result, Void attachment) {
+                uid[0] = result.longValue();
+                done.countDown();
+            }
+
+            @Override
+            public void failed(Throwable t, Void attachment) {
+                failure[0] = t;
+                done.countDown();
+            }
+        });
+        await(done);
+        rethrow(failure[0]);
+        return uid[0];
+    }
+
+    private static void await(CountDownLatch done) throws IOException {
+        try {
+            done.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("interrupted copying a message");
+        }
+    }
+
+    private static void rethrow(Throwable failure) throws IOException {
+        if (failure == null) {
+            return;
+        }
+        if (failure instanceof IOException) {
+            throw (IOException) failure;
+        }
+        throw new IOException(failure);
     }
 
     @Override

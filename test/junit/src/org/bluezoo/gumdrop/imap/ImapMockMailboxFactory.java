@@ -62,10 +62,10 @@ import org.bluezoo.gumdrop.mailbox.SearchCriteria;
 final class ImapMockMailboxFactory implements MailboxFactory {
 
     /** How {@link Box#openAsyncAppend} behaves. */
-    enum AppendMode { DELEGATE, NULL_WRITER, STREAM, WRITE_FAIL, FINISH_FAIL, FINISH_THROW }
+    enum AppendMode { DELEGATE, STREAM, WRITE_FAIL, FINISH_FAIL, FINISH_THROW }
 
     /** How {@link Box#openAsyncContent(int)} behaves. */
-    enum AsyncMode { DELEGATE, STREAMED, NONE, NO_BODY_OFFSET, THROW, READ_ZERO, READ_FAIL }
+    enum AsyncMode { DELEGATE, STREAMED, NO_BODY_OFFSET, THROW, READ_ZERO, READ_FAIL }
 
     final MailboxFactory real;
 
@@ -308,9 +308,8 @@ final class ImapMockMailboxFactory implements MailboxFactory {
         @Override
         public AsyncMessageContent openAsyncContent(int messageNumber)
                 throws IOException {
+            check("openAsyncContent");
             switch (asyncMode) {
-                case NONE:
-                    return null;
                 case THROW:
                     throw new IOException("mock failure: openAsyncContent");
                 case NO_BODY_OFFSET:
@@ -353,9 +352,6 @@ final class ImapMockMailboxFactory implements MailboxFactory {
         public AsyncMessageWriter openAsyncAppend(Set<Flag> flags,
                 OffsetDateTime internalDate) throws IOException {
             check("openAsyncAppend");
-            if (appendMode == AppendMode.NULL_WRITER) {
-                return null;
-            }
             if (appendMode == AppendMode.DELEGATE) {
                 return delegate.openAsyncAppend(flags, internalDate);
             }

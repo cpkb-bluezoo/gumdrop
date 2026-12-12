@@ -41,7 +41,6 @@ import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.StorageExecutor;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
-import org.bluezoo.gumdrop.mailbox.BufferedAsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
@@ -359,9 +358,6 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
                         if (writer == null) {
                             mailbox.close(false);
                         }
-                    }
-                    if (writer == null) {
-                        throw new Refusal(L10N.getString("nntp.err.store_cannot_stream"));
                     }
                     opened.add(new Target(mailbox, writer));
                 }
@@ -750,7 +746,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
             }
             String messageId = messageId(mailbox, (int) number);
             AsyncMessageContent content = part == ArticlePart.STAT
-                    ? null : openContent(mailbox, (int) number);
+                    ? null : mailbox.openAsyncContent((int) number);
             state.found(number, messageId, content, this);
         } catch (IOException e) {
             events().warn("warn.failed_retrieve_article").attr("ref", String.valueOf(ref))
@@ -901,15 +897,27 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         return result;
     }
 
+    /**
+     * Reads the header of an article, and no more of it than that. Blocks:
+     * call it from a storage thread.
+     */
     private static byte[] readTop(Mailbox mailbox, int number) throws IOException {
-        ReadableByteChannel channel = mailbox.getMessageTop(number, 0);
+        AsyncMessageContent content = mailbox.openAsyncContent(number);
+        long headerEnd = content.bodyOffset();
+        long cap = (headerEnd >= 0) ? Math.min(headerEnd, MAX_HEADER_BYTES)
+                : MAX_HEADER_BYTES;
+        ReadableByteChannel channel = content.asChannel();
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ByteBuffer buf = ByteBuffer.allocate(4096);
-            while (out.size() < MAX_HEADER_BYTES && channel.read(buf) >= 0) {
+            while (out.size() < cap) {
+                buf.clear();
+                buf.limit((int) Math.min(buf.capacity(), cap - out.size()));
+                if (channel.read(buf) < 0) {
+                    break;
+                }
                 buf.flip();
                 out.write(buf.array(), 0, buf.limit());
-                buf.clear();
             }
             return out.toByteArray();
         } finally {
@@ -1009,40 +1017,6 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
             }
         }
         return null;
-    }
-
-    // ── Content ──
-
-    private static AsyncMessageContent openContent(Mailbox mailbox, int number)
-            throws IOException {
-        AsyncMessageContent async = null;
-        try {
-            async = mailbox.openAsyncContent(number);
-        } catch (IOException e) {
-            // fall through to loading the message
-        }
-        if (async != null) {
-            return async;
-        }
-        // a backend without asynchronous reads: load the message here, off
-        // the event loop
-        ReadableByteChannel channel = mailbox.getMessageContent(number);
-        try {
-            return new BufferedAsyncMessageContent(drain(channel));
-        } finally {
-            channel.close();
-        }
-    }
-
-    private static byte[] drain(ReadableByteChannel channel) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ByteBuffer buf = ByteBuffer.allocate(8192);
-        while (channel.read(buf) >= 0) {
-            buf.flip();
-            out.write(buf.array(), 0, buf.limit());
-            buf.clear();
-        }
-        return out.toByteArray();
     }
 
 }

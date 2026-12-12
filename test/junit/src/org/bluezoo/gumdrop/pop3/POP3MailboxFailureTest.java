@@ -36,6 +36,11 @@ import org.bluezoo.gumdrop.auth.SaslMechanism;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
+import java.time.OffsetDateTime;
+import java.util.Set;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.mailbox.Flag;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -402,6 +407,17 @@ public class POP3MailboxFailureTest {
                 throw new IOException("get failed");
             }
             return inner.getMessage(messageNumber);
+        }
+
+        @Override
+        public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
+            return inner.openAsyncContent(messageNumber);
+        }
+
+        @Override
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            return inner.openAsyncAppend(flags, internalDate);
         }
 
         @Override

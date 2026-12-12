@@ -34,6 +34,10 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.testsupport.StubMailboxes;
 
 import static org.junit.Assert.*;
 
@@ -75,6 +79,17 @@ public class ParsedMessageContextTest {
         @Override
         public MessageDescriptor getMessage(int messageNumber) {
             return null;
+        }
+
+        @Override
+        public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
+            return StubMailboxes.contentOf(getMessageContent(messageNumber));
+        }
+
+        @Override
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            return StubMailboxes.noAppend();
         }
 
         @Override

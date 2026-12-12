@@ -2955,38 +2955,19 @@ public final class Pop3ProtocolHandler
      */
     private static PreparedPop3Content prepareMessageContent(Mailbox mailbox,
             int msgNum, int lines) throws IOException {
-        AsyncMessageContent async = null;
-        try {
-            async = mailbox.openAsyncContent(msgNum);
-        } catch (IOException e) {
-            // Fall through to sync load
-        }
-        if (async != null) {
-            long end = async.size();
-            if (lines >= 0) {
-                try {
-                    end = mailbox.getMessageTopEndOffset(msgNum, lines);
-                } catch (UnsupportedOperationException e) {
-                    end = async.size();
-                }
-            }
-            return new PreparedPop3Content(async, end);
-        }
-
-        // mbox (and other sync backends): load entire content off-loop.
+        AsyncMessageContent async = mailbox.openAsyncContent(msgNum);
+        long end = async.size();
         if (lines >= 0) {
-            try (ReadableByteChannel ch =
-                    mailbox.getMessageTop(msgNum, lines)) {
-                byte[] data = drainChannel(ch);
-                return new PreparedPop3Content(
-                        new BufferedAsyncMessageContent(data), data.length);
+            try {
+                end = mailbox.getMessageTopEndOffset(msgNum, lines);
+            } catch (UnsupportedOperationException e) {
+                end = async.size();
+            } catch (IOException | RuntimeException e) {
+                closePrepared(new PreparedPop3Content(async, end));
+                throw e;
             }
         }
-        try (ReadableByteChannel ch = mailbox.getMessageContent(msgNum)) {
-            byte[] data = drainChannel(ch);
-            return new PreparedPop3Content(
-                    new BufferedAsyncMessageContent(data), data.length);
-        }
+        return new PreparedPop3Content(async, end);
     }
 
     private static void closePrepared(PreparedPop3Content prep) {

@@ -134,38 +134,41 @@ public interface Mailbox {
     // ========================================================================
 
     /**
-     * Opens an asynchronous content reader for the given message.
-     * Returns {@code null} if async reading is not supported, in which
-     * case callers fall back to {@link #getMessageContent(int)}.
+     * Opens an asynchronous content reader for the given message. Message
+     * content is read only through this reader, a chunk at a time, so that no
+     * message is ever held whole in memory.
+     *
+     * <p>Every mailbox implements this, whatever it is stored on. One that
+     * keeps its messages in files can use {@link AsyncFileChannels}, which
+     * gives a file system without asynchronous channels one that works.
      *
      * @param messageNumber the message sequence number (1-based)
-     * @return an async content reader, or null if not supported
+     * @return an async content reader; never null
      * @throws IOException if the reader cannot be opened
      * @see AsyncMessageContent
      */
-    default AsyncMessageContent openAsyncContent(int messageNumber)
-            throws IOException {
-        return null;
-    }
+    AsyncMessageContent openAsyncContent(int messageNumber)
+            throws IOException;
 
     /**
      * Begins an asynchronous append operation. The returned writer
      * accepts successive {@link java.nio.ByteBuffer} chunks of message
-     * data, then is finished to finalize the message. Returns {@code null}
-     * if async append is not supported, in which case callers fall back
-     * to {@link #startAppendMessage}/{@link #appendMessageContent}/
-     * {@link #endAppendMessage}.
+     * data, then is finished to finalize the message. A message is added to
+     * a mailbox only through this writer, a chunk at a time, so that no
+     * message is ever held whole in memory.
+     *
+     * <p>Every mailbox implements this, whatever it is stored on (see
+     * {@link AsyncFileChannels}).
      *
      * @param flags initial flags for the message, or null for no flags
      * @param internalDate the internal date, or null for current time
-     * @return an async writer, or null if not supported
-     * @throws IOException if the writer cannot be opened
+     * @return an async writer; never null
+     * @throws IOException if the writer cannot be opened, for instance
+     *         because the mailbox is read-only or another append is open
      * @see AsyncMessageWriter
      */
-    default AsyncMessageWriter openAsyncAppend(Set<Flag> flags,
-            OffsetDateTime internalDate) throws IOException {
-        return null;
-    }
+    AsyncMessageWriter openAsyncAppend(Set<Flag> flags,
+            OffsetDateTime internalDate) throws IOException;
 
     // ========================================================================
     // Message Content Access
@@ -192,11 +195,22 @@ public interface Mailbox {
      * 
      * <p>The caller is responsible for closing the returned channel.
      * 
+     * <p>The default reads through {@link #openAsyncContent(int)}, so an
+     * implementation need not provide this.
+     * 
      * @param messageNumber the message sequence number (1-based)
      * @return a readable channel for the message content
      * @throws IOException if the message cannot be opened
+     * @deprecated blocks the caller for each read, and so is for a storage
+     *             thread at most; read through {@link #openAsyncContent(int)},
+     *             or wrap it with {@link AsyncMessageContent#asChannel()} for a
+     *             reader that pulls
      */
-    ReadableByteChannel getMessageContent(int messageNumber) throws IOException;
+    @Deprecated
+    default ReadableByteChannel getMessageContent(int messageNumber)
+            throws IOException {
+        return openAsyncContent(messageNumber).asChannel();
+    }
 
     /**
      * Returns the byte offset (exclusive) for the end of the message "top"
@@ -235,8 +249,22 @@ public interface Mailbox {
      *                  (0 means headers only, with trailing blank line)
      * @return a readable channel for the headers and body lines
      * @throws IOException if the content cannot be retrieved
+     * @deprecated blocks the caller for each read; read through
+     *             {@link #openAsyncContent(int)} as far as
+     *             {@link #getMessageTopEndOffset(int, int)}
      */
-    ReadableByteChannel getMessageTop(int messageNumber, int bodyLines) throws IOException;
+    @Deprecated
+    default ReadableByteChannel getMessageTop(int messageNumber, int bodyLines)
+            throws IOException {
+        AsyncMessageContent content = openAsyncContent(messageNumber);
+        try {
+            return new AsyncContentChannel(content,
+                    getMessageTopEndOffset(messageNumber, bodyLines));
+        } catch (IOException | RuntimeException e) {
+            content.close();
+            throw e;
+        }
+    }
 
     // ========================================================================
     // Message Flags (IMAP)
@@ -480,7 +508,11 @@ public interface Mailbox {
      * @param flags initial flags for the message, or null for no flags
      * @param internalDate the internal date, or null for current time
      * @throws IOException if the append cannot be started
+     * @deprecated the whole message passes through the caller's thread
+     *             and, in most implementations, memory; append through
+     *             {@link #openAsyncAppend(Set, OffsetDateTime)}
      */
+    @Deprecated
     default void startAppendMessage(Set<Flag> flags, OffsetDateTime internalDate) 
             throws IOException {
         throw new UnsupportedOperationException("Append not supported");
@@ -499,7 +531,9 @@ public interface Mailbox {
      * @param data buffer containing message content data, ready for reading
      * @throws IOException if the content cannot be written
      * @throws IllegalStateException if no append is in progress
+     * @deprecated see {@link #startAppendMessage}
      */
+    @Deprecated
     default void appendMessageContent(ByteBuffer data) throws IOException {
         throw new UnsupportedOperationException("Append not supported");
     }
@@ -518,7 +552,9 @@ public interface Mailbox {
      * @return the UID of the newly appended message
      * @throws IOException if the append cannot be completed
      * @throws IllegalStateException if no append is in progress
+     * @deprecated see {@link #startAppendMessage}
      */
+    @Deprecated
     default long endAppendMessage() throws IOException {
         throw new UnsupportedOperationException("Append not supported");
     }

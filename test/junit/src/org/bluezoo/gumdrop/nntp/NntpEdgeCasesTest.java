@@ -469,7 +469,6 @@ public class NntpEdgeCasesTest {
         boolean failRead;
         boolean failClose;
         boolean failAsyncOpen;
-        boolean noAsyncAppend;
 
         Faulty(StubFactory factory) {
             super(factory);
@@ -499,41 +498,27 @@ public class NntpEdgeCasesTest {
                 }
 
                 @Override
-                public java.nio.channels.ReadableByteChannel getMessageTop(int n, int lines) throws IOException {
-                    topReads++;
-                    if (failTop) {
-                        throw new IOException("top");
-                    }
-                    return super.getMessageTop(n, lines);
-                }
-
-                @Override
-                public java.nio.channels.ReadableByteChannel getMessageContent(int n) throws IOException {
-                    if (failContent) {
-                        throw new IOException("content");
-                    }
-                    return super.getMessageContent(n);
-                }
-
-                @Override
                 public org.bluezoo.gumdrop.mailbox.AsyncMessageWriter openAsyncAppend(
                         java.util.Set<org.bluezoo.gumdrop.mailbox.Flag> flags,
                         java.time.OffsetDateTime date) throws IOException {
                     if (failAppend) {
                         throw new IOException("append");
                     }
-                    return noAsyncAppend ? null : super.openAsyncAppend(flags, date);
+                    return super.openAsyncAppend(flags, date);
                 }
 
                 @Override
                 public AsyncMessageContent openAsyncContent(int n) throws IOException {
-                    if (failAsyncOpen) {
+                    topReads++;
+                    if (failAsyncOpen || failTop || failContent) {
                         throw new IOException("async");
                     }
                     if (!failRead) {
-                        return null;
+                        return super.openAsyncContent(n);
                     }
                     return new AsyncMessageContent() {
+                        private boolean readFailed;
+
                         @Override
                         public long size() {
                             return 10;
@@ -547,12 +532,15 @@ public class NntpEdgeCasesTest {
                         @Override
                         public void read(ByteBuffer dst, long position,
                                 CompletionHandler<Integer, ByteBuffer> h) {
+                            readFailed = true;
                             h.failed(new IOException("read"), dst);
                         }
 
                         @Override
                         public void close() throws IOException {
-                            throw new IOException("close");
+                            if (readFailed) {
+                                throw new IOException("close");
+                            }
                         }
                     };
                 }
@@ -755,11 +743,13 @@ public class NntpEdgeCasesTest {
     }
 
     @Test
-    public void testArticleLoadedWhenAsyncReadsCannotBeOpened() {
+    public void testArticleThatCannotBeOpenedIsRefusedAndTheSessionGoesOn() {
         Faulty f = faulty();
         f.failAsyncOpen = true;
         connect();
         exchange("GROUP test.group");
+        assertEquals("403 Unable to retrieve article\r\n", exchange("BODY 1"));
+        f.failAsyncOpen = false;
         String r = exchange("BODY 1");
         assertTrue(r, r.startsWith("222 1 <1@example.com> body follows\r\nHello\r\n"));
     }

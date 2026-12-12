@@ -277,7 +277,7 @@ public class NntpStreamingPostTest {
     // ── what is refused ──
 
     @Test
-    public void testStoreThatCannotStreamRefusesRatherThanBuffering() {
+    public void testStoreThatCannotOpenItsWriterRefusesThePost() {
         listener.mailboxFactory(new MailboxFactory() {
             @Override
             public MailboxStore createStore() {
@@ -285,14 +285,14 @@ public class NntpStreamingPostTest {
                     @Override
                     public Mailbox openMailbox(String name, boolean readOnly) throws IOException {
                         StubMailbox m = (StubMailbox) super.openMailbox(name, readOnly);
-                        m.asyncAppend = false;
+                        m.failOpen = true;
                         return m;
                     }
                 };
             }
         });
         connect();
-        assertEquals("441 This newsgroup store cannot take posts\r\n", post(HEAD + "body\r\n"));
+        assertEquals("441 Posting failed\r\n", post(HEAD + "body\r\n"));
         assertEquals(1, factory.groups.get("test.group").size());
         assertTrue(factory.opened.get(0).closed);
     }

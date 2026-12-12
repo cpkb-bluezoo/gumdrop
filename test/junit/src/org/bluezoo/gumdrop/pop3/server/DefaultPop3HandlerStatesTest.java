@@ -35,6 +35,12 @@ import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 import org.bluezoo.gumdrop.mime.HeaderLineTooLongException;
 import org.bluezoo.gumdrop.mime.HeaderValueTooLongException;
+import java.time.OffsetDateTime;
+import java.util.Set;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.testsupport.StubMailboxes;
 
 import static org.junit.Assert.*;
 
@@ -337,6 +343,17 @@ public class DefaultPop3HandlerStatesTest {
                 return new Desc(2, 50L);
             }
             return null;
+        }
+
+        @Override
+        public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
+            return StubMailboxes.contentOf(getMessageContent(messageNumber));
+        }
+
+        @Override
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            return StubMailboxes.noAppend();
         }
 
         @Override

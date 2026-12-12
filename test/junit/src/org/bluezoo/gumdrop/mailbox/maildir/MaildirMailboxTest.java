@@ -23,12 +23,19 @@ package org.bluezoo.gumdrop.mailbox.maildir;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.CompletionHandler;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
 import org.junit.After;
@@ -36,6 +43,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -44,8 +52,8 @@ import static org.junit.Assert.assertTrue;
  *
  * <p>An in-memory provider has no asynchronous file channels, which is the
  * same situation as any other file system that lacks them (a zip file
- * system, for instance). {@link Mailbox} says that a mailbox which cannot
- * offer async I/O returns {@code null} so callers use the blocking calls.
+ * system, for instance). The mailbox still streams, through a stand-in
+ * channel that does plain reads and writes on threads of its own.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class MaildirMailboxTest {
@@ -101,17 +109,137 @@ public class MaildirMailboxTest {
         assertEquals(MESSAGE, readAll(inbox.getMessageContent(1)));
     }
 
-    @Test
-    public void testAsyncContentUnsupportedWithoutAsyncChannels() throws IOException {
-        append(MESSAGE);
-        assertNull(inbox.openAsyncContent(1));
-        assertEquals("the blocking path still works", MESSAGE,
-                readAll(inbox.getMessageContent(1)));
+    /** Reads the whole of a message through its asynchronous reader. */
+    private static String readAsync(AsyncMessageContent content) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        long position = 0;
+        while (true) {
+            final ByteBuffer dst = ByteBuffer.allocate(16);
+            final CountDownLatch done = new CountDownLatch(1);
+            final int[] n = new int[1];
+            content.read(dst, position, new CompletionHandler<Integer, ByteBuffer>() {
+                @Override
+                public void completed(Integer result, ByteBuffer attachment) {
+                    n[0] = result.intValue();
+                    done.countDown();
+                }
+
+                @Override
+                public void failed(Throwable t, ByteBuffer attachment) {
+                    n[0] = Integer.MIN_VALUE;
+                    done.countDown();
+                }
+            });
+            assertTrue("no completion", done.await(10, TimeUnit.SECONDS));
+            assertTrue("read failed", n[0] != Integer.MIN_VALUE);
+            if (n[0] < 0) {
+                return sb.toString();
+            }
+            dst.flip();
+            sb.append(StandardCharsets.US_ASCII.decode(dst));
+            position += n[0];
+        }
     }
 
-    @Test
-    public void testAsyncAppendUnsupportedLeavesNoTempFile() throws IOException {
-        assertNull(inbox.openAsyncAppend(null, null));
+    /** The outcome of an asynchronous write or finish. */
+    private static final class Result<T> implements CompletionHandler<T, Object> {
+        final CountDownLatch done = new CountDownLatch(1);
+        volatile T value;
+        volatile Throwable failure;
+
+        @Override
+        public void completed(T result, Object attachment) {
+            value = result;
+            done.countDown();
+        }
+
+        @Override
+        public void failed(Throwable t, Object attachment) {
+            failure = t;
+            done.countDown();
+        }
+
+        T await() throws Exception {
+            assertTrue("no completion", done.await(10, TimeUnit.SECONDS));
+            assertNull("failed: " + failure, failure);
+            return value;
+        }
+    }
+
+    private static void write(AsyncMessageWriter w, String text) throws Exception {
+        ByteBuffer src = ByteBuffer.wrap(text.getBytes(StandardCharsets.US_ASCII));
+        while (src.hasRemaining()) {
+            final Result<Integer> r = new Result<Integer>();
+            w.write(src, new CompletionHandler<Integer, ByteBuffer>() {
+                @Override
+                public void completed(Integer result, ByteBuffer attachment) {
+                    r.completed(result, null);
+                }
+
+                @Override
+                public void failed(Throwable t, ByteBuffer attachment) {
+                    r.failed(t, null);
+                }
+            });
+            r.await();
+        }
+    }
+
+    @Test(timeout = 30000)
+    public void testAsyncContentStreamsWithoutAsyncChannels() throws Exception {
+        append(MESSAGE);
+        AsyncMessageContent content = inbox.openAsyncContent(1);
+        assertNotNull("every mailbox streams, whatever its file system", content);
+        try {
+            assertEquals(MESSAGE.length(), content.size());
+            assertEquals(MESSAGE.indexOf("\r\n\r\n") + 4, content.bodyOffset());
+            assertEquals(MESSAGE, readAsync(content));
+        } finally {
+            content.close();
+        }
+    }
+
+    @Test(timeout = 30000)
+    public void testAsyncAppendStreamsWithoutAsyncChannels() throws Exception {
+        AsyncMessageWriter w = inbox.openAsyncAppend(
+                EnumSet.of(Flag.SEEN), null);
+        assertNotNull("every mailbox streams, whatever its file system", w);
+        write(w, MESSAGE.substring(0, 10));
+        write(w, MESSAGE.substring(10));
+        final Result<Long> finished = new Result<Long>();
+        w.finish(new CompletionHandler<Long, Void>() {
+            @Override
+            public void completed(Long result, Void attachment) {
+                finished.completed(result, null);
+            }
+
+            @Override
+            public void failed(Throwable t, Void attachment) {
+                finished.failed(t, null);
+            }
+        });
+        assertTrue("a uid", finished.await().longValue() > 0);
+        assertEquals(1, inbox.getMessageCount());
+        assertTrue(inbox.getFlags(1).contains(Flag.SEEN));
+        AsyncMessageContent content = inbox.openAsyncContent(1);
+        try {
+            assertEquals(MESSAGE, readAsync(content));
+        } finally {
+            content.close();
+        }
+        assertNoTempFile();
+    }
+
+    @Test(timeout = 30000)
+    public void testAbortedAsyncAppendLeavesNoTempFile() throws Exception {
+        AsyncMessageWriter w = inbox.openAsyncAppend(null, null);
+        write(w, MESSAGE);
+        w.abort();
+        assertEquals(0, inbox.getMessageCount());
+        assertNoTempFile();
+    }
+
+    private void assertNoTempFile() throws IOException {
         DirectoryStream<Path> tmp = Files.newDirectoryStream(root.resolve("alice/tmp"));
         try {
             assertTrue("no orphaned temp file", !tmp.iterator().hasNext());

@@ -39,6 +39,9 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.testsupport.StubMailboxes;
 
 /**
  * Regression coverage for issue #315: UID FETCH/STORE/COPY/MOVE previously
@@ -131,6 +134,17 @@ public class UidSequenceIndexTest {
         @Override public Path getMessagePath(int messageNumber) {
             return null;
         }
+        @Override
+        public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
+            return StubMailboxes.contentOf(getMessageContent(messageNumber));
+        }
+
+        @Override
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            return StubMailboxes.noAppend();
+        }
+
         @Override public ReadableByteChannel getMessageContent(int messageNumber) {
             return null;
         }

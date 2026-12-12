@@ -582,6 +582,10 @@ public class NntpProtocolHandlerTest {
                 @Override public String getUniqueId() { return Integer.toString(n); }
             };
         }
+        @Override public org.bluezoo.gumdrop.mailbox.AsyncMessageContent openAsyncContent(int n)
+                throws IOException {
+            return org.bluezoo.gumdrop.testsupport.StubMailboxes.contentOf(getMessageContent(n));
+        }
         @Override public ReadableByteChannel getMessageContent(int n) throws IOException {
             return Channels.newChannel(new java.io.ByteArrayInputStream(
                     articles.get(n - 1).getBytes(StandardCharsets.ISO_8859_1)));
@@ -594,8 +598,8 @@ public class NntpProtocolHandlerTest {
         @Override public void undeleteAll() { deleted.clear(); }
         @Override public String getUniqueId(int n) throws IOException { return Integer.toString(n); }
 
-        /** Whether openAsyncAppend works; false makes it return null, as mbox does. */
-        boolean asyncAppend = true;
+        /** Makes openAsyncAppend fail, as a store that cannot open its file would. */
+        boolean failOpen;
         /** Holds each write's completion until completeWrites() is called. */
         boolean deferWrites;
         boolean failWrites;
@@ -611,8 +615,8 @@ public class NntpProtocolHandlerTest {
         @Override public org.bluezoo.gumdrop.mailbox.AsyncMessageWriter openAsyncAppend(
                 java.util.Set<org.bluezoo.gumdrop.mailbox.Flag> flags, java.time.OffsetDateTime date)
                 throws IOException {
-            if (!asyncAppend) {
-                return null;
+            if (failOpen) {
+                throw new IOException("cannot open");
             }
             StubWriter w = new StubWriter();
             w.failWrites = failWrites;

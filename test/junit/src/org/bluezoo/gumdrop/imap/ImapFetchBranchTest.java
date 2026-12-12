@@ -123,12 +123,12 @@ public class ImapFetchBranchTest extends ImapSessionHarness {
     }
 
     @Test(timeout = 30000)
-    public void asyncContentUnavailableLoadsBytes() throws Exception {
+    public void aContentThatCannotBeOpenedFailsTheFetchAndTheSessionGoesOn() throws Exception {
         selectedInbox();
-        mock.asyncMode = ImapMockMailboxFactory.AsyncMode.NONE;
-        ok("FETCH 1 (BODY.PEEK[TEXT] FLAGS)");
-        assertSaw("Body of one");
         mock.asyncMode = ImapMockMailboxFactory.AsyncMode.THROW;
+        no("FETCH 2 (BODY.PEEK[TEXT])");
+        assertNotSaw("Body of two");
+        mock.asyncMode = ImapMockMailboxFactory.AsyncMode.DELEGATE;
         ok("FETCH 2 (BODY.PEEK[TEXT])");
         assertSaw("Body of two");
     }
@@ -310,7 +310,6 @@ public class ImapFetchBranchTest extends ImapSessionHarness {
         login();
         appendRaw("INBOX", null, FOLDED);
         ok("SELECT INBOX");
-        mock.asyncMode = ImapMockMailboxFactory.AsyncMode.NONE;
         ImapMockDescriptor oversized = new ImapMockDescriptor();
         oversized.size = -1;
         mock.descriptors.put(Integer.valueOf(1), oversized);

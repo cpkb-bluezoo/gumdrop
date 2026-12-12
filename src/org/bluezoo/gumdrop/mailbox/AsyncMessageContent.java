@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.mailbox;
 import java.io.Closeable;
 import java.nio.ByteBuffer;
 import java.nio.channels.CompletionHandler;
+import java.nio.channels.ReadableByteChannel;
 
 /**
  * Asynchronous, positional reader for message content.
@@ -75,5 +76,20 @@ public interface AsyncMessageContent extends Closeable {
      */
     void read(ByteBuffer dst, long position,
               CompletionHandler<Integer, ByteBuffer> handler);
+
+    /**
+     * Returns a channel that reads this content from its start, waiting for
+     * each read. It is for a reader that pulls its input, such as a parser,
+     * and so must be used on a thread where waiting is allowed (a storage
+     * thread), never on a selector loop. A reader that can be driven by
+     * completions should call {@link #read} instead, and hold no thread.
+     *
+     * <p>Closing the channel closes this content.
+     *
+     * @return a blocking channel over this content
+     */
+    default ReadableByteChannel asChannel() {
+        return new AsyncContentChannel(this, Long.MAX_VALUE);
+    }
 
 }

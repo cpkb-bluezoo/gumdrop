@@ -200,10 +200,17 @@ Message operations:
 <ul>
 <li><b>Enumeration</b> - <code>getMessageCount()</code>,
 <code>getMessageList()</code>, <code>getMessage(int)</code></li>
-<li><b>Content access</b> - <code>getMessageContent(int)</code> returns a
-<code>ReadableByteChannel</code> for streaming</li>
-<li><b>TOP command</b> - <code>getMessageTop(int, lines)</code> for POP3
-header + body line retrieval</li>
+<li><b>Content access</b> - <code>openAsyncContent(int)</code> returns an
+<code>AsyncMessageContent</code>, read a chunk at a time with a callback. Every
+mailbox must implement it, and it never returns <code>null</code>. A reader that
+has to pull its input, on a storage thread, calls
+<code>asChannel()</code> on it for a blocking <code>ReadableByteChannel</code>.
+<code>getMessageContent(int)</code> and <code>getMessageTop(int, lines)</code>
+are deprecated: by default they read through the asynchronous content, and
+nothing in Gumdrop's own protocol handlers calls them any more</li>
+<li><b>TOP command</b> - <code>getMessageTopEndOffset(int, lines)</code> says
+where the header and the requested body lines end, so a handler can stream just
+that much of the content</li>
 <li><b>Deletion</b> - <code>deleteMessage(int)</code>, <code>isDeleted(int)</code>,
 <code>undeleteAll()</code>, <code>expunge()</code></li>
 <li><b>Unique IDs</b> - <code>getUniqueId(int)</code> for persistent message
@@ -217,8 +224,12 @@ IMAP-specific operations:
 <ul>
 <li><b>Flags</b> - <code>getFlags()</code>, <code>setFlags()</code>,
 <code>replaceFlags()</code> for \Seen, \Answered, \Flagged, \Deleted, \Draft</li>
-<li><b>Append</b> - streaming message append via <code>startAppendMessage()</code>,
-<code>appendMessageContent()</code>, <code>endAppendMessage()</code></li>
+<li><b>Append</b> - <code>openAsyncAppend(flags, date)</code> returns an
+<code>AsyncMessageWriter</code> that takes the message a chunk at a time. Every
+mailbox must implement it, and it never returns <code>null</code>; it throws
+<code>IOException</code> if the message cannot be taken.
+<code>startAppendMessage()</code>, <code>appendMessageContent()</code> and
+<code>endAppendMessage()</code> are deprecated</li>
 <li><b>Copy/Move</b> - <code>copyMessages()</code>, <code>moveMessages()</code></li>
 <li><b>Search</b> - <code>search(SearchCriteria)</code> with extensible criteria</li>
 <li><b>UIDVALIDITY</b> - <code>getUidValidity()</code>, <code>getUidNext()</code></li>

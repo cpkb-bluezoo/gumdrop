@@ -201,7 +201,7 @@ public class SmtpServerEdgeBranchesTest {
     }
 
     @Test
-    public void testSecondMessageInSameSessionStartsFreshBuffer() {
+    public void testSecondMessageInSameSessionStartsFresh() {
         begin("alice");
         handler.startMessage(states);
         handler.messageContent(bytes("first"));
@@ -218,7 +218,6 @@ public class SmtpServerEdgeBranchesTest {
 
     @Test
     public void testSeveralFailingWritersReportOnlyTheFirstError() {
-        factory.async = true;
         factory.failFinish = true;
         begin("alice", "bob");
         handler.startMessage(states);
@@ -232,7 +231,6 @@ public class SmtpServerEdgeBranchesTest {
 
     @Test
     public void testInterruptDuringSeveralTargetsKeepsFirstReport() {
-        factory.async = true;
         begin("alice", "bob");
         handler.startMessage(states);
         handler.messageContent(bytes("x"));

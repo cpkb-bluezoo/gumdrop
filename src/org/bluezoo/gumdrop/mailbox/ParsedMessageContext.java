@@ -152,7 +152,13 @@ public class ParsedMessageContext implements MessageContext {
 
     /**
      * Ensures the message has been parsed.
+     *
+     * <p>This is a search over messages one after another, on a storage
+     * thread, so it reads with the mailbox's own blocking channel, which a
+     * file-based mailbox serves straight from the file, and not through
+     * the asynchronous reader with a wait for each chunk.
      */
+    @SuppressWarnings("deprecation")
     private synchronized void ensureParsed() throws IOException {
         if (parsed) {
             return;

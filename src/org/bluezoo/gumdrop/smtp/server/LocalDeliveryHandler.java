@@ -112,12 +112,13 @@ public class LocalDeliveryHandler
     // disk I/O (store scan + file lock / temp-file create), so it is offloaded
     // to the StorageExecutor while the DATA state transition (354) is sent
     // synchronously. Content that arrives before the writers are ready is
-    // accumulated in messageBuffer and flushed once they open; if async append
-    // is unavailable (e.g. mbox) the whole message is buffered and delivered
-    // at messageComplete.
+    // accumulated in messageBuffer and flushed once they open. If they cannot
+    // be opened the message is refused at its end, and what arrives is dropped.
     private List<AsyncAppendTarget> asyncTargets;
     // True while the async writers are being opened off-loop.
     private boolean targetsOpening;
+    // True if they could not be opened: the message cannot be delivered.
+    private boolean openFailed;
     // Moves on when a message is finished with or abandoned, so that writers
     // that open late are known to belong to nobody.
     private int generation;
@@ -298,12 +299,11 @@ public class LocalDeliveryHandler
         // Opening each recipient's store/mailbox and async writer is blocking
         // disk I/O, so it is offloaded WITHOUT pausing reads. Content that
         // arrives before the writers are ready is accumulated in messageBuffer
-        // and flushed to the writers once they open (streaming thereafter); if
-        // async append is unavailable, the whole message stays buffered and is
-        // delivered at messageComplete.
+        // and flushed to the writers once they open (streaming thereafter).
         resultsFilter = new AuthenticationResultsFilter(hostname);
         asyncTargets = null;
         targetsOpening = true;
+        openFailed = false;
         deferredEndState = null;
         if (messageBuffer == null) {
             messageBuffer = new ByteArrayOutputStream();
@@ -345,7 +345,8 @@ public class LocalDeliveryHandler
      * Invoked on the loop thread when the async writers have finished opening
      * (or failed). Switches to streaming mode if writers are available,
      * flushing any content buffered while they were opening, and runs a
-     * deferred end-of-message if one arrived in the meantime.
+     * deferred end-of-message if one arrived in the meantime. If they could
+     * not be opened, drops what was buffered: the message will be refused.
      */
     private void onTargetsOpened(List<AsyncAppendTarget> targets) {
         targetsOpening = false;
@@ -354,9 +355,10 @@ public class LocalDeliveryHandler
             if (messageBuffer != null && messageBuffer.size() > 0) {
                 writeToTargets(messageBuffer.toByteArray());
             }
-            messageBuffer = null;
+        } else {
+            openFailed = true;
         }
-        // else: buffered fallback — messageBuffer keeps accumulating content.
+        messageBuffer = null;
 
         if (deferredEndState != null) {
             MessageEndState s = deferredEndState;
@@ -367,32 +369,34 @@ public class LocalDeliveryHandler
 
     /**
      * Opens async-append writers for every recipient. Returns the list of
-     * targets, or {@code null} if async append is unavailable for any
-     * recipient (in which case all partially-opened targets are aborted and
-     * the caller falls back to buffered delivery). Runs off the loop thread.
+     * targets, or {@code null} if one of them cannot be opened (in which
+     * case all those opened are aborted and the message is refused). Runs
+     * off the loop thread.
      */
     private List<AsyncAppendTarget> openAsyncTargets(List<String> recips) {
         List<AsyncAppendTarget> targets = new ArrayList<AsyncAppendTarget>();
         for (String username : recips) {
             MailboxStore store = null;
+            Mailbox mailbox = null;
             try {
                 store = mailboxFactory.createStore();
                 store.open(username);
-                Mailbox mailbox = store.openMailbox("INBOX", false);
+                mailbox = store.openMailbox("INBOX", false);
                 AsyncMessageWriter writer =
                         mailbox.openAsyncAppend(null, null);
-                if (writer != null) {
-                    targets.add(new AsyncAppendTarget(
-                            username, store, mailbox, writer));
-                } else {
-                    mailbox.close(false);
-                    store.close();
-                    abortAll(targets);
-                    return null;
-                }
+                targets.add(new AsyncAppendTarget(
+                        username, store, mailbox, writer));
             } catch (IOException e) {
                 LOGGER.log(Level.FINE,
                         MessageFormat.format(L10N.getString("debug.async_append_unavailable_user"), username), e);
+                if (mailbox != null) {
+                    try {
+                        mailbox.close(false);
+                    } catch (IOException ce) {
+                        LOGGER.log(Level.FINE,
+                                L10N.getString("debug.error_closing_mailbox"), ce);
+                    }
+                }
                 if (store != null) {
                     try {
                         store.close();
@@ -430,12 +434,15 @@ public class LocalDeliveryHandler
     }
 
     private void store(byte[] bytes) {
+        if (openFailed) {
+            // the message will be refused at its end: keep none of it
+            return;
+        }
         if (asyncTargets != null && !asyncTargets.isEmpty()) {
             // Streaming mode: writers are open.
             writeToTargets(bytes);
         } else {
-            // Buffering: writers are still opening, or the buffered fallback
-            // is in effect (async append unavailable).
+            // Buffering: the writers are still opening.
             if (messageBuffer == null) {
                 messageBuffer = new ByteArrayOutputStream();
             }
@@ -480,8 +487,8 @@ public class LocalDeliveryHandler
         }
         if (targetsOpening) {
             // Writers are still being opened off-loop; run the completion
-            // once they are ready (or the buffered fallback is chosen). No
-            // reply is sent until then — the client is waiting for the 250.
+            // once they are ready (or have failed). No reply is sent until
+            // then — the client is waiting for the 250.
             deferredEndState = state;
             return;
         }
@@ -490,8 +497,9 @@ public class LocalDeliveryHandler
 
     /**
      * Finalizes the message once the writers' open state is known: either
-     * finishing the open async writers or delivering the buffered fallback.
-     * All blocking work is offloaded; the 250/4xx reply is sent on the loop.
+     * finishing the open async writers or, if they could not be opened,
+     * refusing the message. All blocking work is offloaded; the 250/4xx reply
+     * is sent on the loop.
      */
     private void finishMessage(final MessageEndState state) {
         if (asyncTargets != null && !asyncTargets.isEmpty()) {
@@ -525,59 +533,11 @@ public class LocalDeliveryHandler
             return;
         }
 
-        // Buffered path (fallback): delivering to each mailbox is blocking
-        // disk I/O (store scan + file lock + append), so offload it.
-        final byte[] messageData = messageBuffer != null
-                ? messageBuffer.toByteArray() : new byte[0];
-        final List<String> recips = new ArrayList<String>(recipients);
-        offload(new Callable<String>() {
-            @Override
-            public String call() {
-                return deliverBuffered(recips, messageData);
-            }
-        }, new StorageExecutor.Callback<String>() {
-            @Override
-            public void completed(String errorMessage) {
-                resetMessageState();
-                if (errorMessage == null) {
-                    state.acceptMessageDelivery(null, LocalDeliveryHandler.this);
-                } else {
-                    state.rejectMessageTemporary(errorMessage,
-                            LocalDeliveryHandler.this);
-                }
-            }
-
-            @Override
-            public void failed(Throwable error) {
-                resetMessageState();
-                state.rejectMessageTemporary(
-                        error.getMessage(), LocalDeliveryHandler.this);
-            }
-        });
-    }
-
-    /**
-     * Delivers buffered message data to every recipient's mailbox. Returns
-     * {@code null} if all deliveries succeeded, or the first error message if
-     * any failed (other recipients are still attempted). Runs off the loop.
-     */
-    private String deliverBuffered(List<String> recips, byte[] messageData) {
-        String errorMessage = null;
-        for (String username : recips) {
-            try {
-                deliverToMailbox(username, messageData);
-                LOGGER.log(Level.FINE, L10N.getString("debug.delivered_message"),
-                        new Object[] { username, localDomain });
-            } catch (IOException e) {
-                events().warn("warn.deliver_to_mailbox_failed")
-                        .attr("username", username)
-                        .thrown(e).emit();
-                if (errorMessage == null) {
-                    errorMessage = e.getMessage();
-                }
-            }
-        }
-        return errorMessage;
+        // The writers could not be opened (a mailbox that cannot be locked,
+        // a store that fails): there is nowhere to put the message
+        resetMessageState();
+        state.rejectMessageTemporary("Local delivery is not available",
+                LocalDeliveryHandler.this);
     }
 
     /**
@@ -698,45 +658,6 @@ public class LocalDeliveryHandler
         this.resumeCallback = callback;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // Delivery
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * Delivers message data to a user's mailbox.
-     */
-    private void deliverToMailbox(String username, byte[] messageData) throws IOException {
-        MailboxStore store = null;
-        Mailbox mailbox = null;
-
-        try {
-            store = mailboxFactory.createStore();
-            store.open(username);
-            mailbox = store.openMailbox("INBOX", false);
-
-            // Append message
-            mailbox.startAppendMessage(null, null);
-            mailbox.appendMessageContent(ByteBuffer.wrap(messageData));
-            mailbox.endAppendMessage();
-
-        } finally {
-            if (mailbox != null) {
-                try {
-                    mailbox.close(true);
-                } catch (IOException e) {
-                    LOGGER.log(Level.FINE, L10N.getString("debug.error_closing_mailbox"), e);
-                }
-            }
-            if (store != null) {
-                try {
-                    store.close();
-                } catch (IOException e) {
-                    LOGGER.log(Level.FINE, L10N.getString("debug.error_closing_store"), e);
-                }
-            }
-        }
-    }
-
     /**
      * Resets per-message state.
      */
@@ -747,6 +668,7 @@ public class LocalDeliveryHandler
         resumeCallback = null;
         asyncTargets = null;
         targetsOpening = false;
+        openFailed = false;
         deferredEndState = null;
     }
 

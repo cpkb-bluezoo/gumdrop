@@ -25,7 +25,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.AsynchronousFileChannel;
 import java.nio.channels.CompletionHandler;
-import java.nio.channels.FileChannel;
 
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 
@@ -47,7 +46,6 @@ import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 final class MboxAsyncContent implements AsyncMessageContent {
 
     private final AsynchronousFileChannel file;
-    private final FileChannel sync;
     private final long start;
     private final long end;
     private final long size;
@@ -62,20 +60,16 @@ final class MboxAsyncContent implements AsyncMessageContent {
     private boolean finished;
 
     /**
-     * @param file the mbox file, open for reading, or null if the file system has
-     *        no asynchronous channels
-     * @param sync the mbox file for plain reads, used when there is no {@code file};
-     *        it is the mailbox's, and is not closed here
+     * @param file the mbox file, open for reading; closed with this reader
      * @param start where the message starts in it
      * @param end where it ends
      * @param size the size of the message once unescaped
      * @param bodyOffset where the body starts in the unescaped message, or -1
      * @param chunk how much to read from the file at once
      */
-    MboxAsyncContent(AsynchronousFileChannel file, FileChannel sync, long start, long end,
+    MboxAsyncContent(AsynchronousFileChannel file, long start, long end,
             long size, long bodyOffset, int chunk) {
         this.file = file;
-        this.sync = sync;
         this.start = start;
         this.end = end;
         this.size = size;
@@ -156,26 +150,6 @@ final class MboxAsyncContent implements AsyncMessageContent {
                 handler.completed(Integer.valueOf(-1), dst);
                 return;
             }
-            if (file == null) {
-                // no asynchronous channels here: a plain read, in the loop so that a
-                // long skip does not nest
-                raw.clear();
-                raw.limit((int) Math.min(raw.capacity(), end - next));
-                try {
-                    int got = sync.read(raw, next);
-                    if (got <= 0) {
-                        raw.limit(0);
-                        next = end;
-                    } else {
-                        next += got;
-                        raw.flip();
-                    }
-                } catch (IOException | RuntimeException e) {
-                    handler.failed(e, dst);
-                    return;
-                }
-                continue;
-            }
             refill(dst, skip, handler);
             return;
         }
@@ -214,8 +188,6 @@ final class MboxAsyncContent implements AsyncMessageContent {
 
     @Override
     public void close() throws IOException {
-        if (file != null) {
-            file.close();
-        }
+        file.close();
     }
 }

@@ -53,6 +53,15 @@ public interface AppendState {
      * <p>Convenience method that accepts the literal and associates
      * it with the target mailbox.
      * 
+     * <p>The server begins an append on the mailbox with
+     * {@link Mailbox#startAppendMessage}, and the handler adds the data and
+     * ends it with {@link Mailbox#appendMessageContent} and
+     * {@link Mailbox#endAppendMessage}. Those methods are deprecated, since
+     * they hold the message in memory in most mailboxes and run on the
+     * handler's thread. To have the server store the message a chunk at a
+     * time, use {@link #proceed}, which streams through
+     * {@link Mailbox#openAsyncAppend}.
+     * 
      * @param mailbox the target mailbox
      * @param handler receives the message data
      */

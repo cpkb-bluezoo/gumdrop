@@ -114,7 +114,6 @@ import org.bluezoo.gumdrop.imap.server.StoreState;
 import org.bluezoo.gumdrop.imap.server.SubscribeState;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
-import org.bluezoo.gumdrop.mailbox.BufferedAsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.ImapMessageDescriptor;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
@@ -377,11 +376,6 @@ public final class ImapProtocolHandler
     private ByteArrayOutputStream appendPendingData = null;
     /** Maildir async append writer; writes are AFC, finish/move is offloaded. */
     private AsyncMessageWriter appendWriter = null;
-    /**
-     * mbox (and other sync-only) append: buffer the entire literal on the loop,
-     * then {@code startAppend}/{@code append}/{@code endAppend} on StorageExecutor.
-     */
-    private boolean appendBufferedFallback = false;
     private Set<Flag> appendFlags = null;
     private OffsetDateTime appendInternalDate = null;
 
@@ -1053,9 +1047,9 @@ public final class ImapProtocolHandler
                 if (appendDiscarding) {
                     // The mailbox open (or a buffered write) failed; drain
                     // the client's literal into the void to stay in sync.
-                } else if (appendMailboxOpening || appendBufferedFallback) {
-                    // Opening off-loop, or mbox buffered-fallback: keep
-                    // literal bytes in memory — never FileChannel.write here.
+                } else if (appendMailboxOpening) {
+                    // Opening off-loop: keep the literal bytes that arrive
+                    // meanwhile, and write them when the writer is open.
                     byte[] tmp = new byte[toConsume];
                     slice.get(tmp);
                     if (appendPendingData == null) {
@@ -1107,7 +1101,6 @@ public final class ImapProtocolHandler
                 appendLiteralRemaining -= toConsume;
 
                 if (!appendMailboxOpening && !appendDiscarding
-                        && !appendBufferedFallback
                         && appendWriter == null
                         && appendDataHandler != null
                         && appendDataHandler.wantsPause()
@@ -3933,7 +3926,6 @@ public final class ImapProtocolHandler
         appendMessageSize = literalSize;
         appendMailbox = null;
         appendWriter = null;
-        appendBufferedFallback = false;
         appendFlags = flags;
         appendInternalDate = internalDate;
         appendMailboxOpening = true;
@@ -3969,14 +3961,15 @@ public final class ImapProtocolHandler
             public AppendOpenResult call() throws IOException {
                 Mailbox m = (borrowed != null) ? borrowed
                         : currentStore.openMailbox(mbxName, false);
-                AsyncMessageWriter writer =
-                        m.openAsyncAppend(appendFlagsCopy, date);
-                if (writer != null) {
-                    return new AppendOpenResult(m, writer);
+                try {
+                    return new AppendOpenResult(m,
+                            m.openAsyncAppend(appendFlagsCopy, date));
+                } catch (IOException | RuntimeException e) {
+                    if (borrowed == null) {
+                        m.close(false);
+                    }
+                    throw e;
                 }
-                // mbox: no async writer — buffer literal on the loop and
-                // write entirely on StorageExecutor at finish.
-                return new AppendOpenResult(m, null);
             }
         }, new StorageExecutor.Callback<AppendOpenResult>() {
             @Override
@@ -3995,22 +3988,14 @@ public final class ImapProtocolHandler
                 appendMailbox = opened.mailbox;
                 appendOpened = opened.mailbox;
                 appendMailboxOpening = false;
-                if (opened.writer != null) {
-                    appendWriter = opened.writer;
-                    if (appendLiteralRemaining == 0) {
-                        // Literal already fully buffered — write + finish
-                        // off-loop in finishAppend (no AFC race on the loop).
-                        finishAppend();
-                        return;
-                    }
-                    flushPendingAppendDataToWriter();
-                } else {
-                    appendBufferedFallback = true;
-                    // Keep appendPendingData; finishAppend writes off-loop.
-                    if (appendLiteralRemaining == 0) {
-                        finishAppend();
-                    }
+                appendWriter = opened.writer;
+                if (appendLiteralRemaining == 0) {
+                    // Literal already fully buffered — write + finish
+                    // off-loop in finishAppend (no AFC race on the loop).
+                    finishAppend();
+                    return;
                 }
+                flushPendingAppendDataToWriter();
             }
 
             @Override
@@ -4090,11 +4075,8 @@ public final class ImapProtocolHandler
         final long messageSize = appendMessageSize;
         final Mailbox mb = appendMailbox;
         final AsyncMessageWriter writer = appendWriter;
-        final boolean buffered = appendBufferedFallback;
         final byte[] bufferedData = (appendPendingData != null)
                 ? appendPendingData.toByteArray() : new byte[0];
-        final Set<Flag> flags = appendFlags;
-        final OffsetDateTime date = appendInternalDate;
         final AppendDataHandler dataHandler = appendDataHandler;
 
         // Clear wire state before offloading so a late literal cannot race.
@@ -4104,7 +4086,6 @@ public final class ImapProtocolHandler
         appendWriter = null;
         appendMailbox = null;
         appendOpened = null;
-        appendBufferedFallback = false;
         appendMailboxOpening = false;
         appendDiscarding = false;
         appendFlags = null;
@@ -4119,12 +4100,23 @@ public final class ImapProtocolHandler
             return;
         }
 
-        if (mb == null) {
+        if (mb == null || writer == null) {
+            // the open failed, or never gave a writer (an append owned by an
+            // application handler has returned above)
             try {
                 sendTaggedNo(tag, "[TRYCREATE] "
                         + L10N.getString("imap.err.append_failed"));
             } catch (IOException e) {
                 events().warn("warn.failed_send_append_error").thrown(e).emit();
+            }
+            if (mb != null) {
+                submitStorage(new Callable<Void>() {
+                    @Override
+                    public Void call() {
+                        abandon(null, mb);
+                        return null;
+                    }
+                }, ignoringResult(), false);
             }
             return;
         }
@@ -4137,48 +4129,16 @@ public final class ImapProtocolHandler
         }
         final long expectedUidValidity = uidValidity;
 
-        if (writer != null) {
-            // writer.write() is genuinely asynchronous (backed by
-            // AsynchronousFileChannel under Maildir, completed on the JDK's
-            // own async I/O threads, not ours) - chain off its own
-            // completion handler here on the loop thread rather than
-            // blocking a StorageExecutor thread waiting on a different
-            // thread pool to finish work it isn't doing. Only the actual
-            // blocking file I/O in finish()/mb.close() is submitted to
-            // StorageExecutor, matching this method's doc comment.
-            finishAppendViaWriter(tag, messageSize, mb, writer, bufferedData,
-                    expectedUidValidity);
-            return;
-        }
-
-        submitStorage(new Callable<Long>() {
-            @Override
-            public Long call() throws Exception {
-                try {
-                    long uid;
-                    if (buffered) {
-                        mb.startAppendMessage(flags, date);
-                        if (bufferedData.length > 0) {
-                            mb.appendMessageContent(
-                                    ByteBuffer.wrap(bufferedData));
-                        }
-                        uid = mb.endAppendMessage();
-                    } else {
-                        uid = mb.endAppendMessage();
-                    }
-                    closeAppendTarget(mb);
-                    return Long.valueOf(uid);
-                } catch (Exception e) {
-                    try {
-                        closeAppendTarget(mb);
-                    } catch (IOException ce) {
-                        LOGGER.log(Level.FINE,
-                                L10N.getString("debug.error_closing_append_mailbox"), ce);
-                    }
-                    throw e;
-                }
-            }
-        }, appendCompletionCallback(tag, messageSize, expectedUidValidity));
+        // writer.write() is genuinely asynchronous (backed by
+        // AsynchronousFileChannel under Maildir, completed on the JDK's
+        // own async I/O threads, not ours) - chain off its own
+        // completion handler here on the loop thread rather than
+        // blocking a StorageExecutor thread waiting on a different
+        // thread pool to finish work it isn't doing. Only the actual
+        // blocking file I/O in finish()/mb.close() is submitted to
+        // StorageExecutor, matching this method's doc comment.
+        finishAppendViaWriter(tag, messageSize, mb, writer, bufferedData,
+                expectedUidValidity);
     }
 
     /**
@@ -4382,7 +4342,6 @@ public final class ImapProtocolHandler
         appendMessageSize = 0;
         appendMailboxOpening = false;
         appendDiscarding = false;
-        appendBufferedFallback = false;
         appendPendingData = null;
         appendFlags = null;
         appendInternalDate = null;
@@ -5960,47 +5919,30 @@ public final class ImapProtocolHandler
      */
     private PreparedFetch prepareFetchContent(Mailbox mailbox, int msgNum,
             Set<String> fetchItems) throws IOException {
-        AsyncMessageContent async = null;
+        AsyncMessageContent async = mailbox.openAsyncContent(msgNum);
         try {
-            async = mailbox.openAsyncContent(msgNum);
-        } catch (IOException e) {
-            LOGGER.log(Level.FINE, L10N.getString("debug.async_content_unavailable"), e);
-        }
-
-        boolean needBytes = fetchNeedsLoadedBytes(fetchItems, mailbox, msgNum);
-        if (async == null && !needBytes
-                && findStreamableLiteralItem(fetchItems) != null) {
-            // No asynchronous channels: read the message from its pull
-            // channel a chunk at a time, off the loop, as it is sent
-            async = PullAsyncMessageContent.open(mailbox, msgNum,
-                    new PullAsyncMessageContent.Submitter() {
-                        @Override
-                        public <T> void submit(Callable<T> operation,
-                                StorageExecutor.Callback<T> callback) {
-                            submitStorage(operation, callback, false);
-                        }
-                    });
-        }
-        if (async != null && !needBytes && async.bodyOffset() < 0
-                && findStreamableLiteralItem(fetchItems) != null) {
-            // HEADER/TEXT streaming needs bodyOffset; fall back to full load.
-            needBytes = true;
-        }
-        byte[] bytes = null;
-        if (needBytes) {
-            bytes = loadMessageContentBytes(mailbox, msgNum);
-            if (async == null && bytes != null) {
-                async = new BufferedAsyncMessageContent(bytes);
+            boolean needBytes = fetchNeedsLoadedBytes(fetchItems, mailbox, msgNum);
+            if (!needBytes && async.bodyOffset() < 0
+                    && findStreamableLiteralItem(fetchItems) != null) {
+                // HEADER/TEXT streaming needs bodyOffset; fall back to full load.
+                needBytes = true;
             }
-        } else if (containsIgnoreCase(fetchItems, "RFC822.HEADER")) {
-            // Only the header is asked for; do not read the body to give it
-            bytes = loadMessageHeaderBytes(mailbox, msgNum);
+            byte[] bytes = null;
+            if (needBytes) {
+                bytes = loadMessageContentBytes(mailbox, msgNum);
+            } else if (containsIgnoreCase(fetchItems, "RFC822.HEADER")) {
+                // Only the header is asked for; do not read the body to give it
+                bytes = loadMessageHeaderBytes(mailbox, msgNum);
+            }
+            Map<String, MimeSectionExtractor.Result> sections =
+                    extractSections(mailbox, msgNum, fetchItems);
+            MimeSectionExtractor.Structure structure =
+                    computeStructure(mailbox, msgNum, fetchItems);
+            return new PreparedFetch(async, bytes, sections, structure);
+        } catch (IOException | RuntimeException e) {
+            async.close();
+            throw e;
         }
-        Map<String, MimeSectionExtractor.Result> sections =
-                extractSections(mailbox, msgNum, fetchItems);
-        MimeSectionExtractor.Structure structure =
-                computeStructure(mailbox, msgNum, fetchItems);
-        return new PreparedFetch(async, bytes, sections, structure);
     }
 
     /**
@@ -6032,7 +5974,7 @@ public final class ImapProtocolHandler
         if (!wantEnvelope && !wantStructure) {
             return null;
         }
-        ReadableByteChannel channel = mailbox.getMessageContent(msgNum);
+        ReadableByteChannel channel = pullChannel(mailbox, msgNum);
         try {
             return MimeSectionExtractor.structure(channel, !wantStructure);
         } finally {
@@ -6151,7 +6093,7 @@ public final class ImapProtocolHandler
     private MimeSectionExtractor.Result runExtraction(Mailbox mailbox,
             int msgNum, MimeSectionSpec spec, MimeSectionExtractor.Form form,
             long offset, long count) throws IOException {
-        ReadableByteChannel channel = mailbox.getMessageContent(msgNum);
+        ReadableByteChannel channel = pullChannel(mailbox, msgNum);
         try {
             return MimeSectionExtractor.extract(channel, spec, form, offset,
                     count);
@@ -7522,7 +7464,7 @@ public final class ImapProtocolHandler
         MessageDescriptor desc = mailbox.getMessage(msgNum);
         long size = (desc != null) ? desc.getSize() : -1;
 
-        try (ReadableByteChannel channel = mailbox.getMessageContent(msgNum)) {
+        try (ReadableByteChannel channel = pullChannel(mailbox, msgNum)) {
             if (size >= 0 && size <= Integer.MAX_VALUE) {
                 byte[] data = new byte[(int) size];
                 ByteBuffer buf = ByteBufferPool.acquire(8192);
@@ -7573,10 +7515,60 @@ public final class ImapProtocolHandler
      */
     private byte[] loadMessageHeaderBytes(Mailbox mailbox, int msgNum)
             throws IOException {
-        try (ReadableByteChannel channel = mailbox.getMessageContent(msgNum)) {
-            return PullAsyncMessageContent.readHeader(channel,
-                    PullAsyncMessageContent.MAX_HEADER_BYTES);
+        try (ReadableByteChannel channel = pullChannel(mailbox, msgNum)) {
+            return readHeader(channel, MAX_HEADER_BYTES);
         }
+    }
+
+    /** The most header read to find where the body starts. */
+    private static final int MAX_HEADER_BYTES = 4 * 1024 * 1024;
+
+    /**
+     * Opens a message for a reader that pulls its input, such as the MIME
+     * parser. It waits for each read, so call it only from a storage thread.
+     */
+    private static ReadableByteChannel pullChannel(Mailbox mailbox, int msgNum)
+            throws IOException {
+        return mailbox.openAsyncContent(msgNum).asChannel();
+    }
+
+    /**
+     * Reads a message up to and including the blank line that ends its
+     * header, or to its end if it has none, and no further.
+     *
+     * @param channel the message content
+     * @param cap the most header to read
+     * @return the header bytes
+     * @throws IOException on a read failure, or when the header is longer
+     *         than the cap
+     */
+    static byte[] readHeader(ReadableByteChannel channel, int cap)
+            throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(8192);
+        ByteBuffer buf = ByteBuffer.allocate(8192);
+        int state = 1; // 1 at the start of a line, 2 after a CR there
+        while (channel.read(buf) != -1) {
+            buf.flip();
+            while (buf.hasRemaining()) {
+                byte b = buf.get();
+                out.write(b);
+                if (b == '\n') {
+                    if (state == 1 || state == 2) {
+                        return out.toByteArray();
+                    }
+                    state = 1;
+                } else if (b == '\r' && state == 1) {
+                    state = 2;
+                } else {
+                    state = 0;
+                }
+                if (out.size() > cap) {
+                    throw new IOException("message header too large");
+                }
+            }
+            buf.clear();
+        }
+        return out.toByteArray();
     }
 
     private static boolean containsIgnoreCase(Set<String> items, String name) {
@@ -9515,12 +9507,18 @@ public final class ImapProtocolHandler
         }
 
         @Override
+        @SuppressWarnings("deprecation")
         public void readyForData(Mailbox mailbox,
                 AppendDataHandler handler) {
             try {
                 if (mailbox != null) {
                     // acceptLiteral() has no mailbox: the data handler
-                    // owns the storage of the message.
+                    // owns the storage of the message. Where it has one,
+                    // the handler is given the mailbox with an append
+                    // begun and finishes it itself, with the mailbox's
+                    // blocking methods: that is the contract of this
+                    // handler (see AppendState#readyForData), and the
+                    // server's own append, through proceed(), streams.
                     mailbox.startAppendMessage(flags, internalDate);
                 }
                 appendMailbox = mailbox;

@@ -71,6 +71,11 @@ import org.bluezoo.gumdrop.pop3.server.UidlState;
 import org.bluezoo.gumdrop.pop3.server.UpdateState;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.Trace;
+import java.time.OffsetDateTime;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.testsupport.StubMailboxes;
 
 import static org.junit.Assert.*;
 
@@ -1913,6 +1918,17 @@ public class POP3ProtocolHandlerTest {
                 }
             }
             return null;
+        }
+
+        @Override
+        public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
+            return StubMailboxes.contentOf(getMessageContent(messageNumber));
+        }
+
+        @Override
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            return StubMailboxes.noAppend();
         }
 
         @Override

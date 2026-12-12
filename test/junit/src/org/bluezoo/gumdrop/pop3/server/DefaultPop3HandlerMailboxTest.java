@@ -31,6 +31,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.time.OffsetDateTime;
+import java.util.Set;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
+import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
+import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.testsupport.StubMailboxes;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -137,6 +143,17 @@ public class DefaultPop3HandlerMailboxTest {
                 return new StubDescriptor(2, 50L);
             }
             return null;
+        }
+
+        @Override
+        public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
+            return StubMailboxes.contentOf(getMessageContent(messageNumber));
+        }
+
+        @Override
+        public AsyncMessageWriter openAsyncAppend(Set<Flag> flags, OffsetDateTime internalDate)
+                throws IOException {
+            return StubMailboxes.noAppend();
         }
 
         @Override
