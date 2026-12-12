@@ -192,4 +192,49 @@ public class MboxAsyncAppendIntegrationTest {
         String all = expected.toString();
         assertEquals(all, content(1));
     }
+
+    /** An abort takes effect at once, even with a write not yet accounted for. */
+    @Test(timeout = 30000)
+    public void anotherAppendCanStartAsSoonAsOneIsAborted() throws Exception {
+        final AsyncMessageWriter first = mailbox.openAsyncAppend(null, null);
+        final AsyncMessageWriter[] second = new AsyncMessageWriter[1];
+        final Throwable[] refused = new Throwable[1];
+        final CountDownLatch done = new CountDownLatch(1);
+        // the writer counts a write as finished only after telling its caller,
+        // so from here it is still pending
+        first.write(ByteBuffer.wrap("Subject: lost\r\n".getBytes(StandardCharsets.US_ASCII)),
+                new CompletionHandler<Integer, ByteBuffer>() {
+            @Override
+            public void completed(Integer r, ByteBuffer a) {
+                first.abort();
+                try {
+                    second[0] = mailbox.openAsyncAppend(null, null);
+                } catch (Exception e) {
+                    refused[0] = e;
+                }
+                done.countDown();
+            }
+
+            @Override
+            public void failed(Throwable t, ByteBuffer a) {
+                refused[0] = t;
+                done.countDown();
+            }
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertEquals(null, refused[0]);
+
+        write(second[0], "Subject: next\r\n\r\nbody\r\n");
+        // the aborted writer tidying up must not free the second one's place
+        boolean onlyOne = false;
+        try {
+            mailbox.openAsyncAppend(null, null);
+        } catch (IllegalStateException expected) {
+            onlyOne = true;
+        }
+        assertTrue("two appends open at once", onlyOne);
+        assertEquals(1L, finish(second[0]));
+        assertEquals("Subject: next\r\n\r\nbody\r\n", content(1));
+    }
+
 }

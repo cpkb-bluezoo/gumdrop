@@ -1247,6 +1247,9 @@ public final class MboxMailbox implements Mailbox {
                     return;
                 }
                 aborted = true;
+                // the append is over for the mailbox now, though the spool
+                // file may have to wait for its writes
+                release();
                 if (pendingWrites > 0 || finishWaiting != null) {
                     return; // the last write to end cuts the file back
                 }
@@ -1273,7 +1276,14 @@ public final class MboxMailbox implements Mailbox {
             } catch (IOException e) {
                 LOGGER.log(Level.WARNING, L10N.getString("warn.failed_truncate_after_aborted_append"), e);
             }
-            asyncWriter = null;
+            release();
+        }
+
+        /** Lets another append start, unless one already has. */
+        private void release() {
+            if (asyncWriter == this) {
+                asyncWriter = null;
+            }
         }
     }
 

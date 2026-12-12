@@ -239,6 +239,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Starting an `mbox` append straight after aborting one could fail with
+  "Append already in progress".
 - SOCKS GSSAPI authentication skipped the protection level exchange of RFC
   1961 and checked the server's own message instead. The exchange is now made,
   and the server chooses level 0 (no encapsulation), as `curl` accepts.
