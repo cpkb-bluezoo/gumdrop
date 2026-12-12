@@ -432,4 +432,26 @@ public class UpstreamRelayHandlerDeliveryTest {
         }
     }
 
+
+    // -- The AD flag is ours to give, not the upstream's --
+
+    private DnsMessage upstreamClaimsAuthentic() throws Exception {
+        DnsQuestion q = question("www.example.com.", DnsType.A);
+        List<DnsResourceRecord> rrset = list(DnsResourceRecord.a("www.example.com.", 300,
+                InetAddress.getByName("192.0.2.1")));
+        return deliver(DnsMessage.createQuery(1, "www.example.com.", DnsType.A), q,
+                response(q, DnsMessage.FLAG_AD, rrset, none())).response;
+    }
+
+    @Test
+    public void anUnverifiedAnswerLosesTheUpstreamsAdFlag() throws Exception {
+        enableDnssec();
+        assertFalse(upstreamClaimsAuthentic().isAuthenticatedData());
+    }
+
+    @Test
+    public void withoutValidationTheUpstreamsAdFlagIsNotPassedOn() throws Exception {
+        assertFalse(upstreamClaimsAuthentic().isAuthenticatedData());
+    }
+
 }

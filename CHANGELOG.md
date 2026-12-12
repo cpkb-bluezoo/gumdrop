@@ -250,6 +250,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The DNS relay passed on the upstream's AD (authenticated data) flag for
+  answers it had not verified itself, including when its own validation could
+  not be completed. AD is now set only when the relay's validation succeeds.
 - The DNS relay asked for signatures only when a client sent no EDNS options,
   so with DNSSEC on, signed names failed for most clients. Its cache now also
   keeps the proof records, without which a validating client rejects cached

@@ -1161,10 +1161,10 @@ DnsServer service = DnsServer.compose()
 </pre>
 
 <p>
-When <code>UpstreamRelayHandler</code> has DNSSEC enabled, it sets DO on
-upstream queries and strips DNSSEC records from responses to clients that did
-not request them (no DO bit). The AD (Authenticated Data) flag is preserved from
-validated upstream responses.
+The relay sets DO on upstream queries when DNSSEC validation or caching is
+enabled, and strips DNSSEC records from responses to clients that did not
+request them (no DO bit). It sets the AD (Authenticated Data) flag only when
+its own validation succeeds; the upstream's flag is never passed on.
 </p>
 
 

@@ -546,7 +546,8 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
                                          final SelectorLoop loop,
                                          final DnsMessage received,
                                          final DnsQueryCallback callback) {
-        final DnsMessage upstreamResponse = relevant(question, received);
+        // AD says who verified the answer: only our own validation may set it
+        final DnsMessage upstreamResponse = withoutAuthenticatedData(relevant(question, received));
         if (!dnssecEnabled || chainValidator == null) {
             cacheFromUpstream(question, upstreamResponse, null);
             callback.onResponse(upstreamResponse);
@@ -624,6 +625,15 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         List<DnsResourceRecord> nsec3 =
                 DnssecValidator.filterByType(authorities, DnsType.NSEC3);
         return !nsec.isEmpty() || !nsec3.isEmpty();
+    }
+
+    private static DnsMessage withoutAuthenticatedData(DnsMessage response) {
+        if (!response.isAuthenticatedData()) {
+            return response;
+        }
+        return new DnsMessage(response.getId(), response.getFlags() & ~DnsMessage.FLAG_AD,
+                response.getQuestions(), response.getAnswers(), response.getAuthorities(),
+                response.getAdditionals());
     }
 
     private static DnsMessage withAuthenticatedData(DnsMessage response) {
