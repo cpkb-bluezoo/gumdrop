@@ -172,10 +172,14 @@ public final class ImapMetadataFileStore {
     }
 
     static String encodeMailboxName(String mailboxName) {
+        // "." and ".." name directories, not mailboxes: used as they are they
+        // would reach the directory above, and so every other mailbox's data
+        boolean dots = mailboxName.equals(".") || mailboxName.equals("..");
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < mailboxName.length(); i++) {
             char c = mailboxName.charAt(i);
-            if (c == '/' || c == '\\' || c == '%' || c == ':') {
+            if (c == '/' || c == '\\' || c == '%' || c == ':'
+                    || c < 0x20 || c == 0x7f || dots) {
                 sb.append('%');
                 sb.append(String.format("%02x", (int) c));
             } else {

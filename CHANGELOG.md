@@ -184,6 +184,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP metadata: a mailbox named `.` or `..` used as it was in a path, so `..`
+  reached the directory above the mailboxes, and `DELETE` or `RENAME` of it would
+  have deleted or moved the metadata of every mailbox of the user. Those names, and
+  control characters, are now percent-encoded like `/` and `:` already were.
+- IMAP `STATUS (UNSEEN)` always answered 0. It now counts the messages without
+  `\Seen`. `RECENT` is still 0, as it is at `SELECT`, since it is not tracked.
 - IMAP `FETCH`:
   - A second literal in one `FETCH` was answered empty (`BODY[TEXT] {0}`) when the
     mailbox could stream its content, as the Maildir and `mbox` stores do on a real

@@ -3681,9 +3681,19 @@ public final class ImapProtocolHandler
                                 response.append(uidValidity);
                                 break;
                             case "UNSEEN":
-                                response.append("UNSEEN 0");
+                                int unseen = 0;
+                                int total = mailbox.getMessageCount();
+                                for (int n = 1; n <= total; n++) {
+                                    Set<Flag> seen = mailbox.getFlags(n);
+                                    if (seen == null || !seen.contains(Flag.SEEN)) {
+                                        unseen++;
+                                    }
+                                }
+                                response.append("UNSEEN ");
+                                response.append(unseen);
                                 break;
                             case "RECENT":
+                                // Not tracked, as in the 0 RECENT of SELECT
                                 response.append("RECENT 0");
                                 break;
                             case "SIZE":

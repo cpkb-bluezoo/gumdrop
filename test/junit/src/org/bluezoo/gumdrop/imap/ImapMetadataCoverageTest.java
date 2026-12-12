@@ -62,6 +62,37 @@ public class ImapMetadataCoverageTest {
         store = new ImapMetadataFileStore(userDir);
     }
 
+    // ---- names that are not mailboxes ----
+
+    @Test
+    public void testDotNamesStayInsideTheirOwnDirectory() throws Exception {
+        store.set("INBOX", "/private/comment", "mine");
+        store.set("..", "/shared/comment", "dots");
+        store.set(".", "/shared/comment", "dot");
+        assertEquals("dots", store.get("..", "/shared/comment"));
+        assertEquals("dot", store.get(".", "/shared/comment"));
+        Path root = userDir.resolve(".imap-metadata");
+        assertFalse("written over the directory above the mailboxes",
+                Files.exists(root.resolve("shared.properties")));
+        assertFalse(Files.exists(root.resolve("mailbox").resolve("shared.properties")));
+        // deleting or renaming such a name must not touch other mailboxes
+        store.deleteMailbox("..");
+        store.deleteMailbox(".");
+        assertEquals("mine", store.get("INBOX", "/private/comment"));
+        assertNull(store.get("..", "/shared/comment"));
+        store.set("..", "/shared/comment", "again");
+        store.renameMailbox("..", "moved");
+        assertEquals("mine", store.get("INBOX", "/private/comment"));
+        assertEquals("again", store.get("moved", "/shared/comment"));
+    }
+
+    @Test
+    public void testControlCharactersInANameAreEncoded() throws Exception {
+        assertEquals("a%00b%0a", ImapMetadataFileStore.encodeMailboxName("a\u0000b\n"));
+        store.set("x\u0000y", "/private/comment", "nul");
+        assertEquals("nul", store.get("x\u0000y", "/private/comment"));
+    }
+
     // ---- parser ----
 
     private static ImapMetadataGetRequest get(String args) throws Exception {
