@@ -336,20 +336,12 @@ public class MboxMailboxOperationsTest {
     }
 
     @Test
-    public void testFlagsAreUnsupported() throws IOException {
+    public void testFlagsAreStored() throws IOException {
         appendAll();
-        try {
-            inbox.setFlags(1, EnumSet.of(Flag.SEEN), true);
-            fail("flags are not supported by mbox");
-        } catch (UnsupportedOperationException expected) {
-            assertNotNull(expected.getMessage());
-        }
-        try {
-            inbox.replaceFlags(1, EnumSet.of(Flag.SEEN));
-            fail("flags are not supported by mbox");
-        } catch (UnsupportedOperationException expected) {
-            assertNotNull(expected.getMessage());
-        }
+        inbox.setFlags(1, EnumSet.of(Flag.SEEN), true);
+        assertEquals(EnumSet.of(Flag.SEEN), inbox.getFlags(1));
+        inbox.replaceFlags(1, EnumSet.of(Flag.DRAFT));
+        assertEquals(EnumSet.of(Flag.DRAFT), inbox.getFlags(1));
         assertNotNull(inbox.getPermanentFlags());
     }
 }

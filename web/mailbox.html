@@ -348,8 +348,9 @@ Lines in the message body beginning with "From " are escaped by prepending
 <h4>Implementation Details</h4>
 
 <ul>
-<li><b>IMAP UIDs</b> - kept in a <code>.uidlist</code> file beside each mailbox,
-since mbox cannot record them; move or back up the two together</li>
+<li><b>IMAP UIDs and flags</b> - kept in a <code>.uidlist</code> file beside
+each mailbox, since mbox cannot record them; move or back up the two together.
+The <code>Status:</code> headers some mail programs write are not used</li>
 <li><b>File locking</b> - the file is locked only while it is scanned, appended
 to or expunged, not for as long as it is open; an open view keeps its message
 numbers until it applies a change</li>
@@ -392,9 +393,10 @@ Subfolders follow the same pattern with folder names as subdirectories.
 
 <ul>
 <li><b>Scalability</b> - large mailboxes require scanning the entire file</li>
-<li><b>Concurrent access</b> - write operations require exclusive lock</li>
+<li><b>Concurrent access</b> - one write at a time per mailbox</li>
 <li><b>Deletion overhead</b> - expunge requires rewriting the entire file</li>
-<li><b>Flag storage</b> - IMAP flags require external metadata files</li>
+<li><b>Flag storage</b> - flags are in the <code>.uidlist</code> file, which is
+rewritten on each change; custom keywords are not stored</li>
 </ul>
 
 <h4>Use Cases</h4>

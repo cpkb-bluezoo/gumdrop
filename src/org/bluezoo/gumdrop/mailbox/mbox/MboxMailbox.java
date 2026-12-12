@@ -160,6 +160,11 @@ public final class MboxMailbox implements Mailbox {
     /** The messages' IMAP UIDs, in message number order. */
     private long[] uids = new long[0];
     private MboxUidList uidList;
+    /**
+     * Each message's flags as this view knows them, by UID. Changes made
+     * through other views arrive through {@link #apply}.
+     */
+    private final Map<Long, Set<Flag>> viewFlags = new HashMap<Long, Set<Flag>>();
     /** The file's messages as last scanned, which may run ahead of the view. */
     private List<MboxMessageDescriptor> onDisk = new ArrayList<MboxMessageDescriptor>();
     private long[] onDiskUids = new long[0];
@@ -317,6 +322,9 @@ public final class MboxMailbox implements Mailbox {
             onDisk = new ArrayList<MboxMessageDescriptor>(messages);
             onDiskUids = uids;
             noteFile();
+            for (long uid : uids) {
+                viewFlags.put(Long.valueOf(uid), uidList.getFlags(uid));
+            }
 
             // Load or create RFC 8474 MAILBOXID
             mailboxId = loadOrCreateMailboxId();
@@ -390,6 +398,14 @@ public final class MboxMailbox implements Mailbox {
             }
             sync();
             drop(at);
+            return true;
+        }
+        if (change.getType() == MailboxChange.Type.FLAGS_CHANGED) {
+            if (Arrays.binarySearch(uids, uid) < 0
+                    || change.getFlags().equals(viewFlags.get(Long.valueOf(uid)))) {
+                return false;
+            }
+            viewFlags.put(Long.valueOf(uid), change.getFlags());
             return true;
         }
         if (change.getType() != MailboxChange.Type.MESSAGE_ADDED) {
@@ -530,6 +546,7 @@ public final class MboxMailbox implements Mailbox {
                 messages.add(renumbered(onDisk.get(i), messages.size() + 1));
                 uids = Arrays.copyOf(uids, uids.length + 1);
                 uids[uids.length - 1] = onDiskUids[i];
+                viewFlags.put(Long.valueOf(onDiskUids[i]), uidList.getFlags(onDiskUids[i]));
                 indexStale = true;
             }
         }
@@ -537,6 +554,7 @@ public final class MboxMailbox implements Mailbox {
 
     /** Drops a message from the view, moving those after it down. */
     private void drop(int index) {
+        viewFlags.remove(Long.valueOf(uids[index]));
         messages.remove(index);
         for (int i = index; i < messages.size(); i++) {
             messages.set(i, renumbered(messages.get(i), i + 1));
@@ -574,8 +592,11 @@ public final class MboxMailbox implements Mailbox {
             unfinished.abort();
         }
         try {
-            if (expunge && !readOnly && !deletedMessages.isEmpty()) {
-                remove(new HashSet<Integer>(deletedMessages));
+            if (expunge && !readOnly) {
+                Set<Integer> going = deleted();
+                if (!going.isEmpty()) {
+                    remove(going);
+                }
             }
             
             // Save search index if modified
@@ -757,14 +778,94 @@ public final class MboxMailbox implements Mailbox {
             throw new IOException("Mailbox is read-only");
         }
         
-        List<Integer> expunged = new ArrayList<>(deletedMessages);
+        Set<Integer> going = deleted();
+        List<Integer> expunged = new ArrayList<Integer>(going);
         Collections.sort(expunged);
         
         if (!expunged.isEmpty()) {
-            remove(new HashSet<Integer>(deletedMessages));
+            remove(going);
         }
         
         return expunged;
+    }
+
+    /** The messages marked for deletion, or flagged \Deleted. */
+    private Set<Integer> deleted() {
+        Set<Integer> numbers = new HashSet<Integer>(deletedMessages);
+        for (int i = 0; i < uids.length; i++) {
+            Set<Flag> set = viewFlags.get(Long.valueOf(uids[i]));
+            if (set != null && set.contains(Flag.DELETED)) {
+                numbers.add(Integer.valueOf(i + 1));
+            }
+        }
+        return numbers;
+    }
+
+    @Override
+    public Set<Flag> getFlags(int messageNumber) throws IOException {
+        Set<Flag> copy = EnumSet.noneOf(Flag.class);
+        if (messageNumber >= 1 && messageNumber <= uids.length) {
+            Set<Flag> set = viewFlags.get(Long.valueOf(uids[messageNumber - 1]));
+            if (set != null) {
+                copy.addAll(set);
+            }
+        }
+        return copy;
+    }
+
+    @Override
+    public void setFlags(int messageNumber, Set<Flag> flags, boolean add) throws IOException {
+        storeFlags(messageNumber, flags, add, false);
+    }
+
+    @Override
+    public void replaceFlags(int messageNumber, Set<Flag> flags) throws IOException {
+        storeFlags(messageNumber, flags, true, true);
+    }
+
+    /**
+     * Changes a message's flags, working from what is recorded now so that a
+     * change made through another view is kept.
+     */
+    private void storeFlags(int messageNumber, Set<Flag> flags, boolean add, boolean replace)
+            throws IOException {
+        if (readOnly) {
+            throw new IOException("Mailbox is read-only");
+        }
+        if (messageNumber < 1 || messageNumber > uids.length) {
+            throw new IOException("Invalid message number: " + messageNumber);
+        }
+        long uid = uids[messageNumber - 1];
+        Set<Flag> now;
+        boolean changed;
+        enter(true);
+        try {
+            uidList.load();
+            if (!uidList.contains(uid)) {
+                return; // removed meanwhile; apply will say so
+            }
+            Set<Flag> before = uidList.getFlags(uid);
+            Set<Flag> wanted = uidList.getFlags(uid);
+            if (replace) {
+                wanted.clear();
+                wanted.addAll(flags);
+            } else if (add) {
+                wanted.addAll(flags);
+            } else {
+                wanted.removeAll(flags);
+            }
+            uidList.setFlags(uid, wanted);
+            now = uidList.getFlags(uid);
+            changed = !now.equals(before);
+            uidList.save();
+        } finally {
+            leave();
+        }
+        viewFlags.put(Long.valueOf(uid), now);
+        if (changed) {
+            publish(MailboxChange.Type.FLAGS_CHANGED,
+                    messages.get(messageNumber - 1).getUniqueId(), uid, now);
+        }
     }
 
     @Override
@@ -1211,6 +1312,11 @@ public final class MboxMailbox implements Mailbox {
             rescan();
             takeArrivals();
             uid = uids[uids.length - 1];
+            if (flags != null) {
+                uidList.setFlags(uid, flags);
+                uidList.save();
+                viewFlags.put(Long.valueOf(uid), uidList.getFlags(uid));
+            }
             uniqueId = messages.get(messages.size() - 1).getUniqueId();
         } finally {
             leave();
@@ -1548,7 +1654,8 @@ public final class MboxMailbox implements Mailbox {
         enter(true);
         try {
             // rewrite the file as it is now, so that nothing delivered since
-            // this view last looked is lost
+            // this view last looked is lost, nor any flag set since
+            uidList.load();
             if (fileChanged()) {
                 rescan();
             }
@@ -1654,6 +1761,13 @@ public final class MboxMailbox implements Mailbox {
         // BODY) cannot be narrowed this way; every message is still a
         // candidate then, exactly as before this narrowing existed.
         Set<Integer> candidateMessageNumbers = null;
+        for (long uid : uids) {
+            MessageIndexEntry entry = searchIndex.getEntryByUid(uid);
+            Set<Flag> current = viewFlags.get(Long.valueOf(uid));
+            if (entry != null && current != null && !current.equals(entry.getFlags())) {
+                searchIndex.updateFlags(uid, current);
+            }
+        }
         BitSet candidateIndices = searchIndex.computeCandidateIndices(criteria);
         if (candidateIndices != null) {
             candidateMessageNumbers = new HashSet<>();

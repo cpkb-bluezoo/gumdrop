@@ -31,13 +31,17 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
+import org.bluezoo.gumdrop.mailbox.Flag;
 
 /**
- * The IMAP UIDs of an mbox file's messages, kept in a file beside it since
- * mbox has nowhere to record them. A message is known again by the hash of
+ * The IMAP UIDs and flags of an mbox file's messages, kept in a file beside it
+ * since mbox has nowhere to record them. A message is known again by the hash of
  * its content; of identical messages the earlier takes the lower UID.
  *
  * <p>UIDs must ascend through the mailbox, so a message found after one with
@@ -48,13 +52,20 @@ import java.util.Map;
  */
 final class MboxUidList {
 
-    private static final String HEADER = "# gumdrop-mbox-uidlist v1";
+    private static final String HEADER = "# gumdrop-mbox-uidlist v2";
+    /** The first version, without flags, which is still read. */
+    private static final String HEADER_1 = "# gumdrop-mbox-uidlist v1";
+    /** How each permanent flag is written. */
+    private static final Flag[] FLAGS =
+        { Flag.DRAFT, Flag.FLAGGED, Flag.ANSWERED, Flag.SEEN, Flag.DELETED };
+    private static final String LETTERS = "DFRST";
 
     private final Path path;
     private long uidValidity;
     private long uidNext = 1;
     private List<Long> uids = new ArrayList<Long>();
     private List<String> hashes = new ArrayList<String>();
+    private Map<Long, Set<Flag>> flags = new HashMap<Long, Set<Flag>>();
     private boolean dirty;
 
     MboxUidList(Path mboxFile) {
@@ -73,12 +84,14 @@ final class MboxUidList {
     void load() throws IOException {
         uids.clear();
         hashes.clear();
+        flags.clear();
         uidNext = 1;
         uidValidity = 0;
         if (Files.exists(path)) {
             BufferedReader in = Files.newBufferedReader(path, StandardCharsets.US_ASCII);
             try {
-                if (HEADER.equals(in.readLine())) {
+                String header = in.readLine();
+                if (HEADER.equals(header) || HEADER_1.equals(header)) {
                     for (String line = in.readLine(); line != null; line = in.readLine()) {
                         int space = line.indexOf(' ');
                         String first = line.substring(0, Math.max(space, 0));
@@ -88,7 +101,13 @@ final class MboxUidList {
                         } else if ("uidnext".equals(first)) {
                             uidNext = Long.parseLong(rest);
                         } else {
-                            uids.add(Long.valueOf(first));
+                            Long uid = Long.valueOf(first);
+                            int end = rest.indexOf(' ');
+                            if (end >= 0) {
+                                flags.put(uid, parseFlags(rest.substring(end + 1)));
+                                rest = rest.substring(0, end);
+                            }
+                            uids.add(uid);
                             hashes.add(rest);
                         }
                     }
@@ -102,6 +121,7 @@ final class MboxUidList {
         if (uidValidity <= 0) {
             uids.clear();
             hashes.clear();
+            flags.clear();
             uidNext = 1;
             uidValidity = System.currentTimeMillis() / 1000L;
             dirty = true;
@@ -147,6 +167,7 @@ final class MboxUidList {
         if (!assigned.equals(uids) || !content.equals(hashes)) {
             uids = assigned;
             hashes = new ArrayList<String>(content);
+            flags.keySet().retainAll(assigned);
             dirty = true;
         }
         return result;
@@ -158,6 +179,7 @@ final class MboxUidList {
         if (i >= 0) {
             uids.remove(i);
             hashes.remove(i);
+            flags.remove(Long.valueOf(uid));
             dirty = true;
         }
     }
@@ -174,13 +196,65 @@ final class MboxUidList {
             out.write("uidvalidity " + uidValidity + "\n");
             out.write("uidnext " + uidNext + "\n");
             for (int i = 0; i < uids.size(); i++) {
-                out.write(uids.get(i) + " " + hashes.get(i) + "\n");
+                out.write(uids.get(i) + " " + hashes.get(i));
+                Set<Flag> set = flags.get(uids.get(i));
+                if (set != null) {
+                    out.write(' ');
+                    for (int f = 0; f < FLAGS.length; f++) {
+                        if (set.contains(FLAGS[f])) {
+                            out.write(LETTERS.charAt(f));
+                        }
+                    }
+                }
+                out.write('\n');
             }
         } finally {
             out.close();
         }
         Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
         dirty = false;
+    }
+
+    private static Set<Flag> parseFlags(String letters) {
+        Set<Flag> set = EnumSet.noneOf(Flag.class);
+        for (int i = 0; i < letters.length(); i++) {
+            int at = LETTERS.indexOf(letters.charAt(i));
+            if (at >= 0) {
+                set.add(FLAGS[at]);
+            }
+        }
+        return set;
+    }
+
+    /** A copy of the permanent flags of a message. */
+    Set<Flag> getFlags(long uid) {
+        Set<Flag> copy = EnumSet.noneOf(Flag.class);
+        Set<Flag> set = flags.get(Long.valueOf(uid));
+        if (set != null) {
+            copy.addAll(set);
+        }
+        return copy;
+    }
+
+    /** Whether the message is listed. */
+    boolean contains(long uid) {
+        return uids.contains(Long.valueOf(uid));
+    }
+
+    /** Records the flags of a listed message; only permanent ones are kept. */
+    void setFlags(long uid, Set<Flag> set) {
+        Set<Flag> kept = EnumSet.noneOf(Flag.class);
+        kept.addAll(set);
+        kept.retainAll(Flag.permanentFlags());
+        if (kept.equals(getFlags(uid))) {
+            return;
+        }
+        if (kept.isEmpty()) {
+            flags.remove(Long.valueOf(uid));
+        } else {
+            flags.put(Long.valueOf(uid), kept);
+        }
+        dirty = true;
     }
 
     long getUidValidity() {

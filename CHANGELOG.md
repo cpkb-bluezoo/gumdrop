@@ -145,6 +145,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- **mbox mailboxes store flags.** `\Seen`, `\Answered`, `\Flagged`,
+  `\Deleted` and `\Draft` are kept in the `.uidlist` file, so IMAP clients can
+  mark and delete mail; before, `STORE` failed and `APPEND` flags were lost. A
+  POP3 `QUIT` also removes messages flagged `\Deleted`, as with Maildir.
+  Keywords are not stored, and other programs' `Status:` headers are not read.
+  An older Gumdrop reading the new `.uidlist` assigns new UIDs.
 - `ArcAuthenticationResults.formatAuthenticationResultsLine()` builds the plain
   `Authentication-Results` header (RFC 8601) for a message handler to prepend.
 - `SimpleRelayHandler` passes the sender's DSN parameters (`RET`, `ENVID`,
@@ -234,8 +240,7 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   succeed. The file is now found under its new name.
 - Renaming an mbox mailbox changed its `MAILBOXID` (RFC 8474), and deleting one
   left the id to be taken by a new mailbox of the same name.
-- `MboxMailbox` now implements `expungeMessages`. IMAP clients cannot reach it,
-  as mbox stores no flags.
+- `MboxMailbox` now implements `expungeMessages`.
 - An mbox mailbox is no longer locked for as long as a session has it open. It
   is locked only while it is read through, appended to or expunged, so mail can
   be delivered to an `INBOX` that a client has selected; before, delivery waited

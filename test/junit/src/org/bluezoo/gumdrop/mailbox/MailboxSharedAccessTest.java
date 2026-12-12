@@ -31,6 +31,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -322,6 +325,109 @@ public class MailboxSharedAccessTest {
         box = store.openMailbox("Old", false);
         assertFalse("a new mailbox under the old name", id.equals(box.getMailboxId()));
         box.close(false);
+    }
+
+
+    @Test(timeout = 30000)
+    public void mboxFlagsAreKeptAndSearched() throws IOException {
+        use(true);
+        deliver("one");
+        deliver("two");
+        Mailbox box = inbox();
+        assertTrue(box.getFlags(1).isEmpty());
+        box.setFlags(1, EnumSet.of(Flag.SEEN, Flag.FLAGGED), true);
+        box.setFlags(1, EnumSet.of(Flag.FLAGGED), false);
+        box.replaceFlags(2, EnumSet.of(Flag.ANSWERED, Flag.DRAFT, Flag.RECENT));
+        assertEquals("[1]", box.search(new FlagCriteria(Flag.SEEN)).toString());
+        box.close(false);
+        Mailbox again = inbox();
+        assertEquals(EnumSet.of(Flag.SEEN), again.getFlags(1));
+        assertEquals(EnumSet.of(Flag.ANSWERED, Flag.DRAFT), again.getFlags(2));
+        assertEquals("[2]", again.search(new FlagCriteria(Flag.DRAFT)).toString());
+        again.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxFlagsSetElsewhereArriveWhenApplied() throws IOException {
+        use(true);
+        deliver("one");
+        Mailbox view = inbox();
+        Mailbox other = inbox();
+        other.setFlags(1, EnumSet.of(Flag.SEEN), true);
+        assertTrue(view.getFlags(1).isEmpty());
+        read(view, 1);
+        assertTrue("not before it is applied", view.getFlags(1).isEmpty());
+        MailboxChange change = heard.get(heard.size() - 1);
+        assertEquals(MailboxChange.Type.FLAGS_CHANGED, change.getType());
+        assertTrue(view.apply(change));
+        assertEquals(EnumSet.of(Flag.SEEN), view.getFlags(1));
+        assertFalse(view.apply(change));
+        assertFalse("its own change", other.apply(change));
+        view.setFlags(1, EnumSet.of(Flag.FLAGGED), true);
+        assertEquals(EnumSet.of(Flag.SEEN, Flag.FLAGGED), view.getFlags(1));
+        view.close(false);
+        other.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxExpungeRemovesMessagesFlaggedDeleted() throws IOException {
+        use(true);
+        deliver("one");
+        deliver("two");
+        deliver("three");
+        Mailbox box = inbox();
+        box.setFlags(2, EnumSet.of(Flag.DELETED), true);
+        box.setFlags(3, EnumSet.of(Flag.SEEN), true);
+        assertEquals("[2]", box.expunge().toString());
+        assertEquals(EnumSet.of(Flag.SEEN), box.getFlags(2));
+        box.close(false);
+        Mailbox again = inbox();
+        assertEquals(2, again.getMessageCount());
+        assertEquals(EnumSet.of(Flag.SEEN), again.getFlags(2));
+        again.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxAppendKeepsItsFlags() throws IOException {
+        use(true);
+        Mailbox box = inbox();
+        box.startAppendMessage(EnumSet.of(Flag.SEEN), null);
+        box.appendMessageContent(ByteBuffer.wrap(
+                "Subject: x\r\n\r\nbody\r\n".getBytes(StandardCharsets.US_ASCII)));
+        box.endAppendMessage();
+        assertEquals(EnumSet.of(Flag.SEEN), box.getFlags(1));
+        box.close(false);
+        Mailbox again = inbox();
+        assertEquals(EnumSet.of(Flag.SEEN), again.getFlags(1));
+        again.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxUidListWithoutFlagsKeepsItsUids() throws IOException {
+        use(true);
+        deliver("one");
+        deliver("two");
+        Mailbox box = inbox();
+        long validity = box.getUidValidity();
+        box.expungeMessages(Collections.singletonList(1));
+        long uid = box.getUid(1);
+        box.close(false);
+        Path list = null;
+        DirectoryStream<Path> users = Files.newDirectoryStream(folder.getRoot().toPath()
+                .resolve("mbox"));
+        for (Path user : users) {
+            if (Files.exists(user.resolve("INBOX.mbox.uidlist"))) {
+                list = user.resolve("INBOX.mbox.uidlist");
+            }
+        }
+        users.close();
+        String text = new String(Files.readAllBytes(list), StandardCharsets.US_ASCII);
+        Files.write(list, text.replace("uidlist v2", "uidlist v1")
+                .getBytes(StandardCharsets.US_ASCII));
+        Mailbox again = inbox();
+        assertEquals(validity, again.getUidValidity());
+        assertEquals(uid, again.getUid(1));
+        again.close(false);
     }
 
 }
