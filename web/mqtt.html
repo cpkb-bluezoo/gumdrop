@@ -535,6 +535,12 @@ The server limits what clients can make it hold:
 <td><code>SubscriptionManager.setMaxOfflineSessions</code></td><td>10,000</td></tr>
 </table>
 
+<p>
+An MQTT 5 client's Receive Maximum is honoured: further QoS 1 and 2 messages
+wait for it to acknowledge earlier ones, and count towards
+<code>maxUnacknowledgedMessages</code>. They are lost if it disconnects.
+</p>
+
 <h4>QoSManager</h4>
 
 <p>

@@ -937,4 +937,104 @@ public class MqttProtocolHandlerTest {
         assertEquals(2, subs.getSubscriptions("c1").size());
     }
 
+
+    // -- MQTT 5 Receive Maximum --
+
+    private MqttProtocolHandler window;
+    private BinaryRecordingEndpoint windowEndpoint;
+
+    private void connectWithReceiveMaximum(int max) {
+        window = newHandler(listener);
+        windowEndpoint = new BinaryRecordingEndpoint();
+        window.connected(windowEndpoint);
+        ConnectPacket p = connectPacket("narrow", true, 0);
+        p.setVersion(MqttVersion.V5_0);
+        MqttProperties properties = new MqttProperties();
+        properties.setIntegerProperty(MqttProperties.RECEIVE_MAXIMUM, max);
+        p.setProperties(properties);
+        window.receive(MqttPacketEncoder.encodeConnect(p));
+        windowEndpoint.clearWrites();
+    }
+
+    /** The payload of each PUBLISH sent to the narrow client, in order. */
+    private String delivered() {
+        StringBuilder b = new StringBuilder();
+        for (byte[] w : windowEndpoint.getWrites()) {
+            if ((w[0] & 0xf0) == 0x30) {
+                b.append((char) w[w.length - 1]);
+            }
+        }
+        return b.toString();
+    }
+
+    private void publishEach(int qos, String payloads) {
+        connect("c1");
+        for (int i = 0; i < payloads.length(); i++) {
+            publish("t", qos, false, i + 1, payloads.substring(i, i + 1));
+            if (qos == 2) {
+                send(MqttPacketEncoder.encodePubRel(i + 1, 0, MqttProperties.EMPTY,
+                        MqttVersion.V3_1_1));
+            }
+        }
+    }
+
+    private int idOfDelivery(int n) {
+        byte[] w = windowEndpoint.getWrites().get(n);
+        int at = 2 + 2 + w[3]; // fixed header, then the topic
+        return (w[at] & 0xff) << 8 | w[at + 1] & 0xff;
+    }
+
+    @Test
+    public void messagesWaitForTheClientsReceiveMaximum() {
+        connectWithReceiveMaximum(2);
+        subs.subscribe("narrow", "t", QoS.AT_LEAST_ONCE);
+        publishEach(1, "abcd");
+        assertEquals("ab", delivered());
+        window.receive(MqttPacketEncoder.encodePubAck(idOfDelivery(0), 0,
+                MqttProperties.EMPTY, MqttVersion.V5_0));
+        assertEquals("abc", delivered());
+        window.receive(MqttPacketEncoder.encodePubAck(idOfDelivery(1), 0,
+                MqttProperties.EMPTY, MqttVersion.V5_0));
+        assertEquals("abcd", delivered());
+    }
+
+    @Test
+    public void aQos2SlotIsFreedOnCompletionOrRefusal() {
+        connectWithReceiveMaximum(1);
+        subs.subscribe("narrow", "t", QoS.EXACTLY_ONCE);
+        publishEach(2, "abc");
+        assertEquals("a", delivered());
+        int first = idOfDelivery(0);
+        window.receive(MqttPacketEncoder.encodePubRec(first, 0,
+                MqttProperties.EMPTY, MqttVersion.V5_0));
+        assertEquals("received is not complete", "a", delivered());
+        window.receive(MqttPacketEncoder.encodePubComp(first, 0,
+                MqttProperties.EMPTY, MqttVersion.V5_0));
+        assertEquals("ab", delivered());
+        int second = idOfDelivery(windowEndpoint.getWrites().size() - 1);
+        window.receive(MqttPacketEncoder.encodePubRec(second, 0x87,
+                MqttProperties.EMPTY, MqttVersion.V5_0));
+        assertEquals("abc", delivered());
+    }
+
+    @Test
+    public void waitingMessagesCountTowardsTheLimit() {
+        listener.maxUnacknowledgedMessages(3);
+        connectWithReceiveMaximum(1);
+        subs.subscribe("narrow", "t", QoS.AT_LEAST_ONCE);
+        publishEach(1, "abcde");
+        for (int i = 0; i < 4; i++) {
+            List<byte[]> w = windowEndpoint.getWrites();
+            window.receive(MqttPacketEncoder.encodePubAck(idOfDelivery(w.size() - 1), 0,
+                    MqttProperties.EMPTY, MqttVersion.V5_0));
+        }
+        assertEquals("abc", delivered());
+    }
+
+    @Test
+    public void aReceiveMaximumOfZeroIsRefused() {
+        connectWithReceiveMaximum(0);
+        assertFalse(windowEndpoint.isOpen());
+    }
+
 }

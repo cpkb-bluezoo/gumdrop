@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.mqtt.server;
 
+import org.bluezoo.gumdrop.mqtt.store.InMemoryMessageStore;
+import java.util.Deque;
+import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -86,6 +89,100 @@ public class QoSManager {
     /** Sentinel returned by {@link #nextPacketId()} when the entire
      * 1-65535 packet identifier space is currently in use. */
     public static final int NO_PACKET_ID_AVAILABLE = -1;
+
+    /** Returned by {@link #admit} for a message held until there is room. */
+    public static final int WAITING = 0;
+
+    // MQTT 5 section 3.3.4: how many the client will take unacknowledged
+    private int receiveMaximum = 65535;
+    private final Deque<PendingMessage> waiting = new ArrayDeque<PendingMessage>();
+
+    /** A message held back until the client has room for it. */
+    public static class PendingMessage {
+        private final String topic;
+        private final byte[] payload;
+        private final QoS qos;
+        private final boolean retain;
+        private int packetId;
+
+        PendingMessage(String topic, byte[] payload, QoS qos, boolean retain) {
+            this.topic = topic;
+            this.payload = payload;
+            this.qos = qos;
+            this.retain = retain;
+        }
+
+        public String getTopic() { return topic; }
+        public byte[] getPayload() { return payload; }
+        public QoS getQoS() { return qos; }
+        public boolean isRetain() { return retain; }
+        /** The identifier it was given when its turn came. */
+        public int getPacketId() { return packetId; }
+    }
+
+    /**
+     * Sets how many QoS 1 and 2 messages the client takes before acknowledging
+     * one.
+     *
+     * @param max the client's Receive Maximum
+     */
+    public synchronized void setReceiveMaximum(int max) {
+        this.receiveMaximum = max;
+    }
+
+    /**
+     * Takes a QoS 1 or 2 message for this client. If there is room it is
+     * tracked as in flight and the caller sends it under the identifier
+     * returned; otherwise it is held until {@link #nextPending} releases it.
+     * A message whose payload is not in memory cannot be held.
+     *
+     * @param topic the topic
+     * @param content the content, tracked while in flight
+     * @param qos the QoS it will be delivered with
+     * @param retain the retain flag to send
+     * @return the packet identifier, {@link #WAITING}, or
+     *         {@link #NO_PACKET_ID_AVAILABLE} if the message is lost
+     */
+    public synchronized int admit(String topic, MqttMessageContent content,
+                                  QoS qos, boolean retain) {
+        if (!waiting.isEmpty() || outbound.size() >= receiveMaximum) {
+            if (!content.isBuffered()) {
+                return NO_PACKET_ID_AVAILABLE;
+            }
+            waiting.add(new PendingMessage(topic, content.asByteArray(), qos, retain));
+            return WAITING;
+        }
+        int packetId = nextPacketId();
+        if (packetId != NO_PACKET_ID_AVAILABLE) {
+            trackOutbound(new InFlightMessage(packetId, topic, content, qos));
+        }
+        return packetId;
+    }
+
+    /**
+     * Releases the oldest held message if the client now has room, tracking it
+     * as in flight.
+     *
+     * @return the message to send, or null
+     */
+    public synchronized PendingMessage nextPending() {
+        if (waiting.isEmpty() || outbound.size() >= receiveMaximum) {
+            return null;
+        }
+        int packetId = nextPacketId();
+        if (packetId == NO_PACKET_ID_AVAILABLE) {
+            return null;
+        }
+        PendingMessage message = waiting.poll();
+        message.packetId = packetId;
+        trackOutbound(new InFlightMessage(packetId, message.topic,
+                new InMemoryMessageStore.InMemoryContent(message.payload), message.qos));
+        return message;
+    }
+
+    public synchronized int pendingCount() {
+        return waiting.size();
+    }
 
     /**
      * Allocates the next packet identifier (1-65535, wrapping).
@@ -208,6 +305,9 @@ public class QoSManager {
      */
     public void clear() {
         outbound.clear();
+        synchronized (this) {
+            waiting.clear();
+        }
         inbound.clear();
     }
 }

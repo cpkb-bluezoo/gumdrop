@@ -288,6 +288,15 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             return;
         }
 
+        MqttProperties offered = packet.getProperties();
+        if (version == MqttVersion.V5_0 && offered != null) {
+            Integer receiveMax = offered.getIntegerProperty(MqttProperties.RECEIVE_MAXIMUM);
+            if (receiveMax != null && receiveMax.intValue() == 0) {
+                protocolViolation(L10N.getString("err.receive_maximum_zero"));
+                return;
+            }
+        }
+
         String clientId = packet.getClientId();
         if (clientId == null || clientId.isEmpty()) {
             if (packet.isCleanSession()) {
@@ -416,6 +425,13 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
         session.setKeepAlive(keepAlive);
         session.setUsername(packet.getUsername());
+        MqttProperties offered = packet.getProperties();
+        if (version == MqttVersion.V5_0 && offered != null) {
+            Integer receiveMax = offered.getIntegerProperty(MqttProperties.RECEIVE_MAXIMUM);
+            if (receiveMax != null) {
+                session.getQoSManager().setReceiveMaximum(receiveMax.intValue());
+            }
+        }
         subscriptionManager.registerSession(session);
 
         if (packet.isWillFlag()) {
@@ -662,6 +678,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
         if (session != null) {
             session.getQoSManager().completeQoS1Outbound(packetId);
+            sendPending();
         }
     }
 
@@ -672,6 +689,12 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             return;
         }
         if (session != null) {
+            if (reasonCode >= 0x80) {
+                // MQTT 5 section 4.3.3: refused, so the exchange ends here
+                session.getQoSManager().completePubComp(packetId);
+                sendPending();
+                return;
+            }
             session.getQoSManager().receivedPubRec(packetId);
             sendPacket(MqttPacketEncoder.encodePubRel(
                     packetId, 0, MqttProperties.EMPTY, version));
@@ -704,6 +727,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
         if (session != null) {
             session.getQoSManager().completePubComp(packetId);
+            sendPending();
         }
     }
 
@@ -1089,7 +1113,8 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
     private boolean unacknowledged(MqttSession target, QoS qos, String topic) {
         int max = listener.getMaxUnacknowledgedMessages();
         if (qos == QoS.AT_MOST_ONCE || max <= 0
-                || target.getQoSManager().outboundCount() < max) {
+                || target.getQoSManager().outboundCount()
+                        + target.getQoSManager().pendingCount() < max) {
             return false;
         }
         events().warn("warn.mqtt_unacknowledged_drop").attr("topic", topic).emit();
@@ -1103,6 +1128,18 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         return max <= 0 || held.size() < max || held.contains(topicFilter);
     }
 
+    /** Sends what was waiting for the client to have room. */
+    private void sendPending() {
+        QoSManager qosManager = session.getQoSManager();
+        QoSManager.PendingMessage next = qosManager.nextPending();
+        while (next != null) {
+            sendPacket(MqttPacketEncoder.encodePublish(next.getTopic(),
+                    next.getQoS().getValue(), false, next.isRetain(),
+                    next.getPacketId(), next.getPayload(), MqttProperties.EMPTY, version));
+            next = qosManager.nextPending();
+        }
+    }
+
     private void deliverBuffered(MqttSession targetSession, String topic,
                                  byte[] payload, QoS qos) {
         if (backedUp(targetSession.getEndpoint(), topic)
@@ -1111,17 +1148,17 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
         int packetId = 0;
         if (qos != QoS.AT_MOST_ONCE) {
-            packetId = targetSession.getQoSManager().nextPacketId();
+            packetId = targetSession.getQoSManager().admit(topic,
+                    new org.bluezoo.gumdrop.mqtt.store.InMemoryMessageStore
+                            .InMemoryContent(payload),
+                    qos, false);
             if (packetId == QoSManager.NO_PACKET_ID_AVAILABLE) {
                 events().warn("warn.mqtt_no_packet_id_drop").attr("topic", topic).emit();
                 return;
             }
-            QoSManager.InFlightMessage inFlight = new QoSManager.InFlightMessage(
-                    packetId, topic,
-                    new org.bluezoo.gumdrop.mqtt.store.InMemoryMessageStore
-                            .InMemoryContent(payload),
-                    qos);
-            targetSession.getQoSManager().trackOutbound(inFlight);
+            if (packetId == QoSManager.WAITING) {
+                return;
+            }
         }
 
         ByteBuffer wire = MqttPacketEncoder.encodePublish(
@@ -1173,15 +1210,15 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             }
             int packetId = 0;
             if (effectiveQoS != QoS.AT_MOST_ONCE) {
-                packetId = targetSession.getQoSManager().nextPacketId();
+                packetId = targetSession.getQoSManager().admit(topic, content,
+                        effectiveQoS, false);
                 if (packetId == QoSManager.NO_PACKET_ID_AVAILABLE) {
                     events().warn("warn.mqtt_no_packet_id_skip").attr("topic", topic).emit();
                     continue;
                 }
-                QoSManager.InFlightMessage inFlight =
-                        new QoSManager.InFlightMessage(
-                                packetId, topic, content, effectiveQoS);
-                targetSession.getQoSManager().trackOutbound(inFlight);
+                if (packetId == QoSManager.WAITING) {
+                    continue;
+                }
             }
 
             ByteBuffer header = MqttPacketEncoder.encodePublishHeader(
@@ -1232,14 +1269,14 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
         int packetId = 0;
         if (qos != QoS.AT_MOST_ONCE && session != null) {
-            packetId = session.getQoSManager().nextPacketId();
+            packetId = session.getQoSManager().admit(topic, content, qos, retain);
             if (packetId == QoSManager.NO_PACKET_ID_AVAILABLE) {
                 events().warn("warn.mqtt_no_packet_id_drop").attr("topic", topic).emit();
                 return;
             }
-            QoSManager.InFlightMessage inFlight = new QoSManager.InFlightMessage(
-                    packetId, topic, content, qos);
-            session.getQoSManager().trackOutbound(inFlight);
+            if (packetId == QoSManager.WAITING) {
+                return;
+            }
         }
 
         if (content.isBuffered()) {

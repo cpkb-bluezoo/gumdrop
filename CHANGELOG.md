@@ -239,6 +239,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The MQTT server ignored an MQTT 5 client's Receive Maximum. Messages beyond
+  it now wait until the client acknowledges earlier ones.
 - **Security:** an MQTT client could still use memory without limit by not
   acknowledging messages, by subscribing to ever more topics, or by reading
   slowly over WebSocket. Unacknowledged messages and subscriptions are now
