@@ -1533,6 +1533,7 @@
           <include name='**/http/h3/Http3ListenerStopIntegrationTest.java'/>
           <include name='**/dns/DoQListenerStopIntegrationTest.java'/>
           <include name='**/dns/client/DoQClientTransportCloseIntegrationTest.java'/>
+          <include name='**/dns/client/DnsQuerySourcePortIntegrationTest.java'/>
           <include name='**/quic/packet/PacketProtectionKeysReentrancyIntegrationTest.java'/>
           <include name='**/quic/QuicConnectionDirectIntegrationTest.java'/>
           <include name='**/socks/SocksLiveLoopIntegrationTest.java'/>

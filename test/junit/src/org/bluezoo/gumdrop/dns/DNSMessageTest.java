@@ -418,5 +418,64 @@ public class DNSMessageTest {
         assertEquals(DnsClass.IN, parsedRr.getDNSClass());
         assertTrue(parsedRr.isCacheFlush());
     }
+
+    // -- Malformed names and counts --
+
+    /** A query header claiming so many questions and answers, then the body. */
+    private static ByteBuffer raw(int questions, int answers, byte[] body) {
+        ByteBuffer b = ByteBuffer.allocate(12 + body.length);
+        b.putShort((short) 1).putShort((short) 0).putShort((short) questions)
+                .putShort((short) answers).putShort((short) 0).putShort((short) 0);
+        b.put(body).flip();
+        return b;
+    }
+
+    private static void assertRefused(ByteBuffer message) {
+        try {
+            DnsMessage.parse(message);
+            org.junit.Assert.fail("accepted");
+        } catch (DnsFormatException expected) {
+            // refused
+        }
+    }
+
+    /** A question for a name of the given labels, then whatever ends it. */
+    private static byte[] question(int labels, int size, byte... end) {
+        ByteBuffer b = ByteBuffer.allocate(labels * (size + 1) + end.length + 4);
+        for (int i = 0; i < labels; i++) {
+            b.put((byte) size);
+            for (int j = 0; j < size; j++) {
+                b.put((byte) 'a');
+            }
+        }
+        b.put(end).putShort((short) 1).putShort((short) 1);
+        return b.array();
+    }
+
+    @Test
+    public void theNameLimitHoldsAcrossCompressionPointers() {
+        byte[] first = question(3, 63, (byte) 0);
+        // a second name of one more long label in front of the first
+        ByteBuffer b = ByteBuffer.allocate(first.length + 64 + 2 + 4);
+        b.put(first).put((byte) 63);
+        for (int i = 0; i < 63; i++) {
+            b.put((byte) 'b');
+        }
+        b.put((byte) 0xC0).put((byte) 12).putShort((short) 1).putShort((short) 1);
+        assertRefused(raw(2, 0, b.array()));
+    }
+
+    @Test
+    public void truncatedNamesAndReservedLabelTypesAreRefused() {
+        assertRefused(raw(1, 0, new byte[] {5, 'a', 'b', 0, 1, 0, 1}));
+        assertRefused(raw(1, 0, question(1, 3, (byte) 0x40)));
+        assertRefused(raw(1, 0, question(1, 64, (byte) 0)));
+    }
+
+    @Test
+    public void countsTheMessageCannotHoldAreRefused() {
+        assertRefused(raw(0, 65535, new byte[0]));
+    }
+
 }
 

@@ -1588,8 +1588,9 @@ public class DnsResolver {
     // RFC 1035 section 7.3: match response to query by Message ID
     private void handleResponse(DnsMessage response, int answeredBy) {
         int queryId = response.getId();
-        PendingQuery pending = pendingQueries.remove(queryId);
-        if (pending == null) {
+        PendingQuery pending = pendingQueries.get(queryId);
+        // RFC 5452 section 9.1: the ID alone does not make it our answer
+        if (pending == null || !answers(response, pending)) {
             if (LOGGER.isLoggable(Level.FINE)) {
                 String msg = MessageFormat.format(
                         L10N.getString("debug.received_response_unknown"),
@@ -1598,6 +1599,7 @@ public class DnsResolver {
             }
             return;
         }
+        pendingQueries.remove(queryId);
         if (pending.headStartHandle != null) {
             pending.headStartHandle.cancel();
         }
@@ -1617,6 +1619,22 @@ public class DnsResolver {
             return;
         }
         deliverResponse(pending, response);
+    }
+
+    /** Whether a message is a reply to the question that was asked. */
+    private static boolean answers(DnsMessage response, PendingQuery pending) {
+        if (!response.isResponse()) {
+            return false;
+        }
+        List<DnsQuestion> questions = response.getQuestions();
+        if (questions.isEmpty()) {
+            // a server that could not read the query cannot repeat it
+            return response.getRcode() == DnsMessage.RCODE_FORMERR;
+        }
+        DnsQuestion question = questions.get(0);
+        return question.getType() == pending.type
+                && question.getDNSClass() == DnsClass.IN
+                && DnsBailiwick.namesEqual(question.getName(), pending.name);
     }
 
     /**
@@ -1804,6 +1822,10 @@ public class DnsResolver {
             }
             try {
                 DnsMessage tcpResponse = DnsMessage.parse(data);
+                if (tcpResponse.getId() != pending.queryId || !answers(tcpResponse, pending)) {
+                    deliverResponse(pending, truncatedResponse);
+                    return;
+                }
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(MessageFormat.format(
                             L10N.getString("fine.tcp_retry_succeeded"),

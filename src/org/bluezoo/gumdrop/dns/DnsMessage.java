@@ -377,6 +377,12 @@ public final class DnsMessage {
         int nsCount = data.getShort() & 0xFFFF;
         int arCount = data.getShort() & 0xFFFF;
 
+        // no room is made for more than the message could hold: a question
+        // takes at least 5 octets and a record at least 11
+        if (qdCount * 5L + (anCount + nsCount + (long) arCount) * 11L > data.remaining()) {
+            throw new DnsFormatException(L10N.getString("err.truncated_resource_record"));
+        }
+
         // Parse questions
         List<DnsQuestion> questions = new ArrayList<>(qdCount);
         for (int i = 0; i < qdCount; i++) {
@@ -569,25 +575,23 @@ public final class DnsMessage {
      * @return the decoded domain name
      */
     static String decodeName(ByteBuffer data, ByteBuffer original) {
-        return decodeName(data, original, new int[1]);
+        return decodeName(data, original, new int[2]);
     }
 
     /**
-     * @param jumps a single-element array holding the total number of
-     * compression pointers followed so far across the whole chain of
-     * recursive calls for this name. It must be shared (not
-     * reinitialized) across recursion: otherwise two pointers that
-     * refer to each other form a cycle that recurses forever, since
-     * each individual stack frame only ever follows one pointer before
-     * delegating to the next frame.
+     * @param state the compression pointers followed and the octets of name
+     * collected so far, for the whole name. Both are shared across the
+     * recursion: a chain of pointers is one name, and two pointers referring
+     * to each other would otherwise never end.
      */
-    private static String decodeName(ByteBuffer data, ByteBuffer original, int[] jumps) {
+    private static String decodeName(ByteBuffer data, ByteBuffer original, int[] state) {
         StringBuilder name = new StringBuilder();
         int maxJumps = 10;
-        // RFC 1035 section 2.3.4: track total wire-format length
-        int totalLength = 0;
 
-        while (data.hasRemaining()) {
+        while (true) {
+            if (!data.hasRemaining()) {
+                throw malformedName();
+            }
             int len = data.get() & 0xFF;
 
             if (len == 0) {
@@ -597,46 +601,51 @@ public final class DnsMessage {
             if ((len & COMPRESSION_MASK) == COMPRESSION_POINTER) {
                 // Compression pointer (2 bytes, terminates this name)
                 if (!data.hasRemaining()) {
-                    break;
+                    throw malformedName();
                 }
                 int offset = ((len & 0x3F) << 8) | (data.get() & 0xFF);
 
-                if (++jumps[0] > maxJumps) {
+                if (++state[0] > maxJumps) {
                     throw new IllegalStateException(L10N.getString("err.too_many_compression_pointers"));
                 }
-                if (offset < 0 || offset >= original.limit()) {
+                if (offset >= original.limit()) {
                     throw new IllegalStateException(L10N.getString("err.compression_pointer_out_of_range"));
                 }
 
                 // Follow pointer in original message
                 ByteBuffer pointer = original.duplicate();
                 pointer.position(offset);
-                String rest = decodeName(pointer, original, jumps);
-                if (name.length() > 0) {
+                String rest = decodeName(pointer, original, state);
+                if (name.length() > 0 && !rest.isEmpty()) {
                     name.append('.');
                 }
                 name.append(rest);
                 break;
-            } else {
-                // Regular label
-                if (data.remaining() < len) {
-                    break;
-                }
-                totalLength += 1 + len; // length octet + label data
-                if (totalLength > MAX_NAME_LENGTH) {
-                    throw new IllegalStateException(
-                            L10N.getString("err.name_too_long_decode"));
-                }
-                byte[] label = new byte[len];
-                data.get(label);
-                if (name.length() > 0) {
-                    name.append('.');
-                }
-                name.append(new String(label, StandardCharsets.US_ASCII));
             }
+
+            // RFC 1035 section 2.3.4: the other top bits are reserved, so a
+            // label is at most 63 octets
+            if (len > MAX_LABEL_LENGTH || data.remaining() < len) {
+                throw malformedName();
+            }
+            state[1] += 1 + len; // length octet + label data
+            if (state[1] + 1 > MAX_NAME_LENGTH) { // and the root label
+                throw new IllegalStateException(
+                        L10N.getString("err.name_too_long_decode"));
+            }
+            byte[] label = new byte[len];
+            data.get(label);
+            if (name.length() > 0) {
+                name.append('.');
+            }
+            name.append(new String(label, StandardCharsets.US_ASCII));
         }
 
         return name.toString();
+    }
+
+    private static IllegalStateException malformedName() {
+        return new IllegalStateException(L10N.getString("err.malformed_name"));
     }
 
     /**

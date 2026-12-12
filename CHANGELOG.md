@@ -244,6 +244,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Security:** the DNS resolver was easy to spoof: it used one source port
+  for its lifetime and accepted a reply without checking the question. Each
+  UDP query now has its own port, and the question must match.
+- The DNS parser accepted truncated and reserved-type names, allowed names
+  over 255 octets through compression pointers, and allocated space for any
+  record count a message claimed.
 - **Security:** DNSSEC validation accepted forged answers as secure. A
   signature from any signed zone was accepted for any name, only the first
   record set in an answer was checked, and a proof of non-existence was not

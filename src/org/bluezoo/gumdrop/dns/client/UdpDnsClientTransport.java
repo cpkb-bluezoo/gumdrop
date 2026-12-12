@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.dns.client;
 
+import org.bluezoo.gumdrop.Gumdrop;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
@@ -51,7 +54,18 @@ import org.bluezoo.gumdrop.UdpTransportFactory;
  */
 public class UdpDnsClientTransport implements DnsClientTransport {
 
+    // longer than any query is waited for
+    private static final long SOCKET_LIFETIME_MS = 30000;
+
+    // timers, and finding out at open time that the server can be reached
     private UdpEndpoint endpoint;
+    private Gumdrop gumdrop;
+    private SelectorLoop loop;
+    private InetAddress server;
+    private int port;
+    private DnsClientTransportHandler handler;
+    private final Map<Integer, UdpEndpoint> queries =
+            new ConcurrentHashMap<Integer, UdpEndpoint>();
 
     @Override
     public void open(InetAddress server, int port, SelectorLoop loop,
@@ -60,15 +74,71 @@ public class UdpDnsClientTransport implements DnsClientTransport {
             throw new IOException(
                     "UdpDnsClientTransport requires a SelectorLoop owned by a running Gumdrop");
         }
-        UdpTransportFactory factory = new UdpTransportFactory();
-        factory.start();
-        this.endpoint = factory.connect(loop.getGumdrop(), server, port,
-                new UdpProtocolHandler(handler), loop);
+        this.gumdrop = loop.getGumdrop();
+        this.loop = loop;
+        this.server = server;
+        this.port = port;
+        this.handler = handler;
+        this.endpoint = connect(new UdpProtocolHandler(handler));
     }
 
+    private UdpEndpoint connect(ProtocolHandler protocolHandler) throws IOException {
+        UdpTransportFactory factory = new UdpTransportFactory();
+        factory.start();
+        return factory.connect(gumdrop, server, port, protocolHandler, loop);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>RFC 5452 section 9.2: each query is sent from a socket of its own, so
+     * that forging a reply means guessing the source port as well as the ID.
+     */
     @Override
     public void send(ByteBuffer data) {
-        endpoint.send(data);
+        final Integer id = Integer.valueOf(data.getShort(data.position()) & 0xFFFF);
+        final UdpEndpoint socket;
+        try {
+            socket = connect(new QueryHandler(id.intValue()));
+        } catch (IOException e) {
+            handler.onError(e);
+            return;
+        }
+        UdpEndpoint previous = queries.put(id, socket);
+        if (previous != null) {
+            previous.close();
+        }
+        socket.scheduleTimer(SOCKET_LIFETIME_MS, new Runnable() {
+            @Override
+            public void run() {
+                queries.remove(id, socket);
+                socket.close();
+            }
+        });
+        socket.send(data);
+    }
+
+    /** Receives on one query's socket, which closes once it is answered. */
+    private class QueryHandler extends UdpProtocolHandler {
+
+        private final int id;
+
+        QueryHandler(int id) {
+            super(UdpDnsClientTransport.this.handler);
+            this.id = id;
+        }
+
+        @Override
+        public void receive(ByteBuffer data) {
+            if (data.remaining() < 2 || (data.getShort(data.position()) & 0xFFFF) != id) {
+                return;
+            }
+            super.receive(data);
+            UdpEndpoint socket = queries.remove(Integer.valueOf(id));
+            if (socket != null) {
+                socket.close();
+            }
+        }
     }
 
     @Override
@@ -78,6 +148,10 @@ public class UdpDnsClientTransport implements DnsClientTransport {
 
     @Override
     public void close() {
+        for (UdpEndpoint socket : queries.values()) {
+            socket.close();
+        }
+        queries.clear();
         if (endpoint != null) {
             endpoint.close();
         }

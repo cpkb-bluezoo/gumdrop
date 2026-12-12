@@ -866,6 +866,41 @@ public class DNSResolverTest {
                 Collections.<DnsResourceRecord>emptyList());
     }
 
+    // -- RFC 5452: a reply has to be to the question asked --
+
+    @Test
+    public void aReplyToAnotherQuestionIsIgnored() throws Exception {
+        MockTransport mock = new MockTransport();
+        DnsResolver resolver = new DnsResolver();
+        resolver.transport(mock);
+        resolver.addServer("127.0.0.1");
+        resolver.open();
+        final AtomicReference<DnsMessage> result = new AtomicReference<>();
+        resolver.queryA("right.example.com", new DnsQueryCallback() {
+            @Override
+            public void onResponse(DnsMessage response) {
+                result.set(response);
+            }
+
+            @Override
+            public void onError(String err) {
+                fail("Should not get error: " + err);
+            }
+        });
+        int id = extractId(mock.lastSentData);
+        byte[] address = {1, 2, 3, 4};
+        mock.handler.onReceive(buildResponse(id, "wrong.example.com", false, address).serialize());
+        assertNull("another name", result.get());
+        DnsMessage query = buildResponse(id, "right.example.com", false, address);
+        DnsMessage notAReply = new DnsMessage(id, DnsMessage.FLAG_RD, query.getQuestions(),
+                query.getAnswers(), query.getAuthorities(), query.getAdditionals());
+        mock.handler.onReceive(notAReply.serialize());
+        assertNull("not a reply", result.get());
+        mock.handler.onReceive(buildResponse(id, "RIGHT.example.com", false, address).serialize());
+        assertNotNull("the real one still counts", result.get());
+        resolver.close();
+    }
+
     // -- Mock classes --
 
     /**
