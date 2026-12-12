@@ -824,4 +824,86 @@ public class MqttProtocolHandlerTest {
         assertEquals(1, slow.getWrites().size());
     }
 
+
+    // -- Malformed names --
+
+    private void assertPublishRefused(String topic, int qos) {
+        BinaryRecordingEndpoint watcher = otherClient("watch");
+        subs.subscribe("watch", "#", QoS.AT_MOST_ONCE);
+        connect("c1");
+        publish(topic, qos, false, 1, "x");
+        assertFalse("connection kept", endpoint.isOpen());
+        assertTrue("delivered", watcher.getWrites().isEmpty());
+    }
+
+    @Test
+    public void aPublishTopicMayNotHoldAWildcard() {
+        assertPublishRefused("a/#", 0);
+    }
+
+    @Test
+    public void aPublishTopicMayNotBeEmpty() {
+        assertPublishRefused("", 0);
+    }
+
+    @Test
+    public void aPublishTopicMayNotHoldNul() {
+        assertPublishRefused("a\0b", 0);
+    }
+
+    @Test
+    public void qosThreeIsMalformed() {
+        assertPublishRefused("a", 3);
+    }
+
+    @Test
+    public void clientsCannotPublishToSys() {
+        BinaryRecordingEndpoint watcher = otherClient("watch");
+        subs.subscribe("watch", "$SYS/#", QoS.AT_MOST_ONCE);
+        connect("c1");
+        publish("$SYS/broker/uptime", 1, true, 1, "x");
+        assertTrue(watcher.getWrites().isEmpty());
+        assertNull(subs.getRetainedStore().get("$SYS/broker/uptime"));
+        assertTrue(endpoint.isOpen());
+    }
+
+    @Test
+    public void malformedTopicFiltersAreRefused() {
+        connect("c1");
+        send(MqttPacketEncoder.encodeSubscribe(7,
+                new String[] {"a/#/b", "a+", "", "ok/+/#"}, new int[] {0, 0, 0, 0},
+                MqttProperties.EMPTY, MqttVersion.V3_1_1));
+        byte[] ack = endpoint.getWrites().get(0);
+        int n = ack.length;
+        assertEquals(0x80, ack[n - 4] & 0xff);
+        assertEquals(0x80, ack[n - 3] & 0xff);
+        assertEquals(0x80, ack[n - 2] & 0xff);
+        assertEquals(0, ack[n - 1]);
+        assertEquals(1, subs.getSubscriptions("c1").size());
+    }
+
+    @Test
+    public void aWillTopicMayNotHoldAWildcard() {
+        send(MqttPacketEncoder.encodeConnect(willPacket("w", "a/+")));
+        assertFalse(endpoint.isOpen());
+        assertFalse(wills.has("w"));
+    }
+
+    // -- Nothing after a close --
+
+    @Test
+    public void packetsBehindAFatalOneAreIgnored() {
+        BinaryRecordingEndpoint watcher = otherClient("watch");
+        subs.subscribe("watch", "t", QoS.AT_MOST_ONCE);
+        connect("c1");
+        // a second CONNECT is a violation that closes the connection
+        ByteBuffer violation = MqttPacketEncoder.encodeConnect(connectPacket("c1", true, 0));
+        ByteBuffer publish = MqttPacketEncoder.encodePublish("t", 0, false, false, 0,
+                bytes("late"), MqttProperties.EMPTY, MqttVersion.V3_1_1);
+        ByteBuffer both = ByteBuffer.allocate(violation.remaining() + publish.remaining());
+        both.put(violation).put(publish).flip();
+        send(both);
+        assertTrue(watcher.getWrites().isEmpty());
+    }
+
 }

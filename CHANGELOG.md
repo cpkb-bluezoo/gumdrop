@@ -239,6 +239,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The MQTT server accepted QoS 3, wildcards or nothing as a topic to publish
+  to, malformed topic filters and strings that were not well-formed UTF-8, and
+  let clients publish to `$SYS`. It also went on reading packets after deciding
+  to close a connection.
 - **Security:** the MQTT server let clients use memory without limit. It now
   limits unreleased QoS 2 messages (100 per client), retained messages (10,000),
   sessions of disconnected clients (10,000), topic filters per `SUBSCRIBE` (100)

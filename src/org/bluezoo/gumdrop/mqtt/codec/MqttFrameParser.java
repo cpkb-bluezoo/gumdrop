@@ -23,6 +23,7 @@ package org.bluezoo.gumdrop.mqtt.codec;
 
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
@@ -72,6 +73,7 @@ public class MqttFrameParser {
     public static final int DEFAULT_MAX_PACKET_SIZE = 1_048_576;
 
     private final MqttEventHandler handler;
+    private boolean stopped;
     private int maxPacketSize = DEFAULT_MAX_PACKET_SIZE;
     private MqttVersion version = MqttVersion.V3_1_1;
 
@@ -91,6 +93,14 @@ public class MqttFrameParser {
             throw new IllegalArgumentException("handler must not be null");
         }
         this.handler = handler;
+    }
+
+    /**
+     * Stops parsing for good: nothing further is delivered, from this data or
+     * any that follows. For a handler closing its connection.
+     */
+    public void stop() {
+        stopped = true;
     }
 
     public int getMaxPacketSize() {
@@ -120,7 +130,7 @@ public class MqttFrameParser {
      * @param buf the buffer containing packet data (in read mode)
      */
     public void receive(ByteBuffer buf) {
-        while (buf.hasRemaining()) {
+        while (buf.hasRemaining() && !stopped) {
             switch (state) {
                 case IDLE:
                     if (!processIdle(buf)) {
@@ -352,13 +362,23 @@ public class MqttFrameParser {
             }
         }
 
+        String topic;
+        try {
+            topic = decodeUTF8(topicBytes);
+        } catch (IllegalArgumentException e) {
+            handler.parseError(L10N.getString("err.malformed_topic"));
+            state = State.IDLE;
+            pubHeaderBuf = null;
+            return -1;
+        }
+
         int headerSize = buf.position();
         boolean dup = (pubFlags & 0x08) != 0;
         boolean retain = (pubFlags & 0x01) != 0;
         int payloadLength = pubRemainingLength - headerSize;
 
         handler.startPublish(dup, qos, retain,
-                new String(topicBytes, StandardCharsets.UTF_8),
+                topic,
                 packetId, props, payloadLength);
 
         return headerSize;
@@ -486,7 +506,11 @@ public class MqttFrameParser {
 
         if (willFlag) {
             packet.setWillFlag(true);
-            packet.setWillQoS(QoS.fromValue(willQoSValue));
+            QoS willQoS = QoS.fromValue(willQoSValue);
+            if (willQoS == null) {
+                throw new IllegalArgumentException("Will QoS 3");
+            }
+            packet.setWillQoS(willQoS);
             packet.setWillRetain(willRetain);
 
             if (ver == MqttVersion.V5_0) {
@@ -625,7 +649,25 @@ public class MqttFrameParser {
         int len = buf.getShort() & 0xFFFF;
         byte[] bytes = new byte[len];
         buf.get(bytes);
-        return new String(bytes, StandardCharsets.UTF_8);
+        return decodeUTF8(bytes);
+    }
+
+    /**
+     * MQTT 3.1.1 section 1.5.3: a string must be well-formed UTF-8 without a
+     * null character, and a receiver of one that is not closes the connection.
+     */
+    private static String decodeUTF8(byte[] bytes) {
+        String s;
+        try {
+            s = StandardCharsets.UTF_8.newDecoder()
+                    .decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException(e);
+        }
+        if (s.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("U+0000");
+        }
+        return s;
     }
 
     private static byte[] readBinaryData(ByteBuffer buf) {

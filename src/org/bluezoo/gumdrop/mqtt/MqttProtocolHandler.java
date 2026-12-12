@@ -196,7 +196,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                 if (state == State.AWAITING_CONNECT ||
                         state == State.AWAITING_CONNECT_AUTH) {
                     LOGGER.fine(L10N.getString("log.connect_timeout"));
-                    endpoint.close();
+                    closeConnection();
                 }
             }
         });
@@ -261,7 +261,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (trace != null) {
             trace.recordException(cause);
         }
-        endpoint.close();
+        closeConnection();
     }
 
     // ===================================================================
@@ -282,13 +282,18 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         version = packet.getVersion();
         parser.setVersion(version);
 
+        if (packet.isWillFlag() && !isTopicName(packet.getWillTopic())) {
+            protocolViolation(L10N.getString("err.malformed_topic"));
+            return;
+        }
+
         String clientId = packet.getClientId();
         if (clientId == null || clientId.isEmpty()) {
             if (packet.isCleanSession()) {
                 clientId = UUID.randomUUID().toString();
             } else {
                 sendConnAck(false, CONNACK_IDENTIFIER_REJECTED);
-                endpoint.close();
+                closeConnection();
                 return;
             }
         }
@@ -301,7 +306,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             }
             if (listener.isAuthLockedOut(endpoint.getRemoteAddress())) {
                 sendConnAck(false, CONNACK_NOT_AUTHORIZED);
-                endpoint.close();
+                closeConnection();
                 return;
             }
             String username = packet.getUsername();
@@ -351,7 +356,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             metrics.authFailure();
         }
         sendConnAck(false, CONNACK_BAD_USERNAME_PASSWORD);
-        endpoint.close();
+        closeConnection();
     }
 
     /** Authentication (if any) is done: offers the connection to the ConnectHandler. */
@@ -377,7 +382,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             if (!Objects.equals(existing.getUsername(), packet.getUsername())) {
                 state = State.DISCONNECTING;
                 sendConnAck(false, CONNACK_NOT_AUTHORIZED);
-                endpoint.close();
+                closeConnection();
                 return;
             }
             // MQTT 3.1.1 section 3.1.4: the older connection is disconnected,
@@ -535,6 +540,11 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         if (state != State.CONNECTED) {
             protocolViolation(MessageFormat.format(
                     L10N.getString("err.publish_wrong_state"), state));
+            return;
+        }
+
+        if (qos > 2 || !isTopicName(topicName)) {
+            protocolViolation(L10N.getString("err.malformed_topic"));
             return;
         }
 
@@ -798,7 +808,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                 subscriptionManager.removeClient(session.getClientId());
             }
         }
-        endpoint.close();
+        closeConnection();
     }
 
     @Override
@@ -811,7 +821,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
     @Override
     public void parseError(String message) {
         events().warn("log.parse_error").attr("message", message).emit();
-        endpoint.close();
+        closeConnection();
     }
 
     // ===================================================================
@@ -868,7 +878,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             connectTimer = null;
             state = State.DISCONNECTING;
             sendConnAck(false, returnCode);
-            endpoint.close();
+            closeConnection();
         }
     }
 
@@ -932,7 +942,8 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             topicFilters.add(topicFilter);
             returnCodes.add(0);
             int maxFilters = listener.getMaxSubscribeFilters();
-            if (maxFilters > 0 && index >= maxFilters) {
+            if (!isTopicFilter(topicFilter)
+                    || maxFilters > 0 && index >= maxFilters) {
                 returnCodes.set(index, SUBACK_FAILURE);
                 return;
             }
@@ -1009,6 +1020,10 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
 
     private void routePublish(String topic, MqttMessageContent content,
                               QoS qos, boolean retain) {
+        if (topic.equals("$SYS") || topic.startsWith("$SYS/")) {
+            content.release(); // the server's own; a client's is dropped
+            return;
+        }
         if (retain && !subscriptionManager.getRetainedStore().set(topic, content, qos)) {
             events().warn("warn.mqtt_retained_full").attr("topic", topic).emit();
             retain = false; // still delivered now, and released like any other
@@ -1220,6 +1235,32 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
+    /** Whether a message may be published to this: one topic, not a pattern. */
+    private static boolean isTopicName(String topic) {
+        return topic != null && !topic.isEmpty()
+                && topic.indexOf('+') < 0 && topic.indexOf('#') < 0;
+    }
+
+    /**
+     * MQTT 3.1.1 section 4.7.1: a wildcard fills a whole level, and {@code #}
+     * only the last one.
+     */
+    private static boolean isTopicFilter(String filter) {
+        int length = filter.length();
+        for (int i = 0; i < length; i++) {
+            char c = filter.charAt(i);
+            if (c != '+' && c != '#') {
+                continue;
+            }
+            boolean startsLevel = i == 0 || filter.charAt(i - 1) == '/';
+            boolean endsLevel = i == length - 1 || filter.charAt(i + 1) == '/';
+            if (!startsLevel || !endsLevel || c == '#' && i != length - 1) {
+                return false;
+            }
+        }
+        return length > 0;
+    }
+
     private void deliverRetained(String topicFilter, QoS grantedQoS) {
         RetainedMessageStore retainedStore =
                 subscriptionManager.getRetainedStore();
@@ -1334,6 +1375,12 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
     // Helpers
     // ===================================================================
 
+    /** Closes, taking nothing more from what the client has sent. */
+    private void closeConnection() {
+        parser.stop();
+        endpoint.close();
+    }
+
     private void sendConnAck(boolean sessionPresent, int returnCode) {
         sendPacket(MqttPacketEncoder.encodeConnAck(
                 sessionPresent, returnCode, MqttProperties.EMPTY, version));
@@ -1347,7 +1394,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
 
     private void protocolViolation(String message) {
         events().warn("log.protocol_violation").attr("message", message).emit();
-        endpoint.close();
+        closeConnection();
     }
 
     private void keepAliveExpired() {
@@ -1355,7 +1402,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             LOGGER.fine(MessageFormat.format(
                     L10N.getString("log.keepalive_expired"),
                     session != null ? session.getClientId() : "unknown"));
-            endpoint.close();
+            closeConnection();
         }
     }
 
