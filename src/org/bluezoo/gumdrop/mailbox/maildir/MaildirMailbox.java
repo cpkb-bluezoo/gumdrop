@@ -1071,7 +1071,7 @@ public final class MaildirMailbox implements Mailbox {
         appendTempPath = Files.createTempFile(tmpPath, "mail", ".tmp");
         appendChannel = FileChannel.open(appendTempPath,
             StandardOpenOption.WRITE);
-        appendFlags = flags != null ? EnumSet.copyOf(flags) : EnumSet.noneOf(Flag.class);
+        appendFlags = MaildirFilename.copyOfFlags(flags);
         appendDate = internalDate;
         appendKeywords = new HashSet<>();
     }
@@ -1443,9 +1443,7 @@ public final class MaildirMailbox implements Mailbox {
             Files.deleteIfExists(tempFile);
             throw e;
         }
-        Set<Flag> flagsCopy = flags != null
-                ? EnumSet.copyOf(flags)
-                : EnumSet.noneOf(Flag.class);
+        Set<Flag> flagsCopy = MaildirFilename.copyOfFlags(flags);
         return new MaildirAsyncMessageWriter(channel, tempFile,
                 flagsCopy, internalDate);
     }

@@ -215,8 +215,21 @@ public class MaildirFilename {
         this.timestamp = timestamp;
         this.uniquePart = uniquePart;
         this.size = size;
-        this.flags = flags != null ? EnumSet.copyOf(flags) : EnumSet.noneOf(Flag.class);
+        this.flags = copyOfFlags(flags);
         this.keywordIndices = keywordIndices != null ? new HashSet<>(keywordIndices) : new HashSet<>();
+    }
+
+    /**
+     * A copy of a set of flags, which may be null or an empty set of any
+     * kind: {@code EnumSet.copyOf} refuses an empty one that is not an
+     * {@code EnumSet}.
+     */
+    static Set<Flag> copyOfFlags(Set<Flag> flags) {
+        Set<Flag> copy = EnumSet.noneOf(Flag.class);
+        if (flags != null) {
+            copy.addAll(flags);
+        }
+        return copy;
     }
 
     /**

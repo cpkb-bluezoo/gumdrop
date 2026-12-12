@@ -223,6 +223,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Maildir threw `IllegalArgumentException` when an append or `replaceFlags` was
+  given an empty set of flags that was not an `EnumSet`.
 - A Maildir message whose flags another session changed could no longer be read
   by sessions that already had the mailbox open, and their expunge reported it
   removed while leaving it in place; a POP3 `DELE` and `QUIT` then appeared to

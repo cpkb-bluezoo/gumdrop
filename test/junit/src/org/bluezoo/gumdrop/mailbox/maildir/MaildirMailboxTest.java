@@ -38,6 +38,7 @@ import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
+import java.util.Collections;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -247,4 +248,26 @@ public class MaildirMailboxTest {
             tmp.close();
         }
     }
+
+    @Test(timeout = 30000)
+    public void appendTakesAnEmptySetOfAnyKind() throws IOException {
+        inbox.startAppendMessage(Collections.<Flag>emptySet(), null);
+        inbox.appendMessageContent(ByteBuffer.wrap(MESSAGE.getBytes(StandardCharsets.US_ASCII)));
+        inbox.endAppendMessage();
+        assertEquals(1, inbox.getMessageCount());
+    }
+
+    @Test(timeout = 30000)
+    public void asyncAppendTakesAnEmptySetOfAnyKind() throws IOException {
+        inbox.openAsyncAppend(Collections.<Flag>emptySet(), null).abort();
+    }
+
+    @Test(timeout = 30000)
+    public void replaceFlagsTakesAnEmptySetOfAnyKind() throws IOException {
+        append(MESSAGE);
+        inbox.setFlags(1, EnumSet.of(Flag.SEEN), true);
+        inbox.replaceFlags(1, Collections.<Flag>emptySet());
+        assertTrue(inbox.getFlags(1).isEmpty());
+    }
+
 }
