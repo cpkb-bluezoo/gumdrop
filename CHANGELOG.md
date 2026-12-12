@@ -223,6 +223,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A Maildir message whose flags another session changed could no longer be read
+  by sessions that already had the mailbox open, and their expunge reported it
+  removed while leaving it in place; a POP3 `DELE` and `QUIT` then appeared to
+  succeed. The file is now found under its new name.
+- Renaming an mbox mailbox changed its `MAILBOXID` (RFC 8474), and deleting one
+  left the id to be taken by a new mailbox of the same name.
+- `MboxMailbox` now implements `expungeMessages`. IMAP clients cannot reach it,
+  as mbox stores no flags.
 - An mbox mailbox is no longer locked for as long as a session has it open. It
   is locked only while it is read through, appended to or expunged, so mail can
   be delivered to an `INBOX` that a client has selected; before, delivery waited

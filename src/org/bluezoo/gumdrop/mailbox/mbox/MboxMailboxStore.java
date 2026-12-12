@@ -497,6 +497,7 @@ public class MboxMailboxStore implements MailboxStore {
         // Delete the file, and the UIDs given out under its name
         Files.delete(mailboxPath);
         Files.deleteIfExists(MboxUidList.pathFor(mailboxPath));
+        Files.deleteIfExists(MboxMailbox.mailboxIdPathFor(mailboxPath));
         
         // Remove from subscriptions
         subscriptions.remove(normalized);
@@ -595,6 +596,12 @@ public class MboxMailboxStore implements MailboxStore {
         Path oldUids = MboxUidList.pathFor(oldPath);
         if (Files.exists(oldUids)) {
             moves.add(new Path[] { oldUids, MboxUidList.pathFor(newPath) });
+        }
+        // RFC 8474 section 4: a rename keeps the MAILBOXID. INBOX stays the
+        // same mailbox when renamed, and its messages move to a new one.
+        Path oldId = MboxMailbox.mailboxIdPathFor(oldPath);
+        if (!isInboxRename && Files.exists(oldId)) {
+            moves.add(new Path[] { oldId, MboxMailbox.mailboxIdPathFor(newPath) });
         }
         moves.add(new Path[] { oldPath, newPath });
 

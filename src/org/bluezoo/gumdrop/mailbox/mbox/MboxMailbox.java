@@ -575,7 +575,7 @@ public final class MboxMailbox implements Mailbox {
         }
         try {
             if (expunge && !readOnly && !deletedMessages.isEmpty()) {
-                expungeDeletedMessages();
+                remove(new HashSet<Integer>(deletedMessages));
             }
             
             // Save search index if modified
@@ -761,9 +761,28 @@ public final class MboxMailbox implements Mailbox {
         Collections.sort(expunged);
         
         if (!expunged.isEmpty()) {
-            expungeDeletedMessages();
+            remove(new HashSet<Integer>(deletedMessages));
         }
         
+        return expunged;
+    }
+
+    @Override
+    public List<Integer> expungeMessages(List<Integer> messageNumbers) throws IOException {
+        if (readOnly) {
+            throw new IOException("Mailbox is read-only");
+        }
+        Set<Integer> named = new HashSet<Integer>();
+        for (Integer number : messageNumbers) {
+            if (number.intValue() >= 1 && number.intValue() <= messages.size()) {
+                named.add(number);
+            }
+        }
+        List<Integer> expunged = new ArrayList<Integer>(named);
+        Collections.sort(expunged);
+        if (!expunged.isEmpty()) {
+            remove(named);
+        }
         return expunged;
     }
 
@@ -1514,18 +1533,18 @@ public final class MboxMailbox implements Mailbox {
         return last.get(0) == LF;
     }
 
-    private void expungeDeletedMessages() throws IOException {
-        if (deletedMessages.isEmpty()) {
-            return;
-        }
-        
+    /**
+     * Rewrites the file without the given messages of this view, keeping the
+     * marks of any marked for deletion but not among them.
+     */
+    private void remove(Set<Integer> numbers) throws IOException {        
         synchronized (MboxMailbox.class) {
             if (gate.remover != null && gate.remover != this) {
                 throw new MailboxInUseException("Removal is reserved: " + name);
             }
         }
-        List<String> removed = new ArrayList<String>(deletedMessages.size());
-        List<Long> removedUids = new ArrayList<Long>(deletedMessages.size());
+        List<String> removed = new ArrayList<String>(numbers.size());
+        List<Long> removedUids = new ArrayList<Long>(numbers.size());
         enter(true);
         try {
             // rewrite the file as it is now, so that nothing delivered since
@@ -1535,7 +1554,7 @@ public final class MboxMailbox implements Mailbox {
             }
             Set<Long> going = new HashSet<Long>();
             for (int i = 0; i < messages.size(); i++) {
-                if (deletedMessages.contains(i + 1)) {
+                if (numbers.contains(i + 1)) {
                     going.add(Long.valueOf(uids[i]));
                     removed.add(messages.get(i).getUniqueId());
                     removedUids.add(Long.valueOf(uids[i]));
@@ -1593,7 +1612,6 @@ public final class MboxMailbox implements Mailbox {
                     drop(i);
                 }
             }
-            deletedMessages.clear();
             rescan();
         } finally {
             leave();
@@ -1790,8 +1808,12 @@ public final class MboxMailbox implements Mailbox {
      * with sibling mailboxes rather than each having their own.
      */
     private Path getMailboxIdPath() {
-        String idFileName = mboxFile.getFileName().toString() + ".mailboxid";
-        return mboxFile.resolveSibling(idFileName);
+        return mailboxIdPathFor(mboxFile);
+    }
+
+    /** Where the MAILBOXID for an mbox file is kept. */
+    static Path mailboxIdPathFor(Path file) {
+        return file.resolveSibling(file.getFileName() + ".mailboxid");
     }
 
     /**

@@ -667,6 +667,7 @@ public final class MaildirMailbox implements Mailbox {
         if (msg == null) {
             throw new IOException("Message not found: " + messageNumber);
         }
+        msg = locate(msg);
         
         return FileChannel.open(msg.getFilePath(), StandardOpenOption.READ);
     }
@@ -678,6 +679,7 @@ public final class MaildirMailbox implements Mailbox {
         if (msg == null) {
             throw new IOException("Message not found: " + messageNumber);
         }
+        msg = locate(msg);
         try (FileChannel fc = FileChannel.open(msg.getFilePath(), StandardOpenOption.READ)) {
             return scanTopEnd(fc, bodyLines);
         }
@@ -690,6 +692,7 @@ public final class MaildirMailbox implements Mailbox {
         if (msg == null) {
             throw new IOException("Message not found: " + messageNumber);
         }
+        msg = locate(msg);
 
         try (FileChannel fc = FileChannel.open(msg.getFilePath(), StandardOpenOption.READ)) {
             long endPos = scanTopEnd(fc, bodyLines);
@@ -825,6 +828,7 @@ public final class MaildirMailbox implements Mailbox {
         MaildirFilename newFilename = msg.getParsedFilename().withFlags(newFlags, keywordIndices);
         String newName = newFilename.toString();
         
+        msg = locate(msg);
         Path oldPath = msg.getFilePath();
         Path newPath = oldPath.getParent().resolve(newName);
         
@@ -889,6 +893,37 @@ public final class MaildirMailbox implements Mailbox {
      * @param only the message numbers to remove, or null to remove every
      *        message marked or flagged as deleted
      */
+    /**
+     * The message where its file is now. Another view changing flags renames
+     * the file, keeping the part of the name that identifies the message.
+     */
+    private MaildirMessageDescriptor locate(MaildirMessageDescriptor msg) throws IOException {
+        if (Files.exists(msg.getFilePath())) {
+            return msg;
+        }
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(curPath)) {
+            for (Path file : files) {
+                String filename = file.getFileName().toString();
+                if (!filename.startsWith(msg.getBaseFilename())) {
+                    continue;
+                }
+                MaildirFilename parsed = new MaildirFilename(filename);
+                if (!parsed.getBaseFilename().equals(msg.getBaseFilename())) {
+                    continue;
+                }
+                MaildirMessageDescriptor moved = msg.withPath(file, parsed);
+                int index = msg.getMessageNumber() - 1;
+                if (index >= 0 && index < messages.size()
+                        && messages.get(index).getUid() == msg.getUid()) {
+                    messages.set(index, moved);
+                    uidToMessage.put(moved.getUid(), moved);
+                }
+                return moved;
+            }
+        }
+        return msg; // gone: whoever uses it finds that out
+    }
+
     /** Throws if another view holds the removal reservation. */
     void checkRemovable() throws MailboxInUseException {
         synchronized (MaildirMailbox.class) {
@@ -929,7 +964,7 @@ public final class MaildirMailbox implements Mailbox {
                         || msg.getFlags().contains(Flag.DELETED);
             }
             if (remove) {
-                Files.deleteIfExists(msg.getFilePath());
+                Files.deleteIfExists(locate(msg).getFilePath());
                 deletedMessages.remove(msg.getUid());
                 uidList.removeUid(msg.getBaseFilename());
                 expunged.add(msg.getMessageNumber());
@@ -1315,6 +1350,7 @@ public final class MaildirMailbox implements Mailbox {
         if (msg == null) {
             throw new IOException("Message not found: " + messageNumber);
         }
+        msg = locate(msg);
         // Resolve body offset on this StorageExecutor/open path if an
         // older descriptor never had it scanned — never by waiting on async-file I/O.
         msg = ensureBodyOffset(msg);

@@ -32,6 +32,8 @@ import java.nio.ByteBuffer;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 
 import org.bluezoo.gumdrop.mailbox.maildir.MaildirMailboxFactory;
@@ -256,4 +258,70 @@ public class MailboxSharedAccessTest {
         use(false);
         reservedMailboxIsNotMovedAway();
     }
+
+    private Mailbox flaggedElsewhere() throws IOException {
+        use(false);
+        deliver("one");
+        deliver("two");
+        Mailbox view = inbox();
+        Mailbox other = inbox();
+        other.setFlags(1, EnumSet.of(Flag.FLAGGED), true);
+        other.close(false);
+        return view;
+    }
+
+    @Test(timeout = 30000)
+    public void maildirMessageRenamedByAnotherViewIsStillRead() throws IOException {
+        Mailbox view = flaggedElsewhere();
+        assertTrue(read(view, 1).contains("body one"));
+        view.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void maildirMessageRenamedByAnotherViewIsStillRemoved() throws IOException {
+        Mailbox view = flaggedElsewhere();
+        view.deleteMessage(1);
+        view.close(true);
+        Mailbox after = inbox();
+        assertEquals(1, after.getMessageCount());
+        assertTrue(read(after, 1).contains("body two"));
+        after.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxRemovesJustTheMessagesNamed() throws IOException {
+        use(true);
+        deliver("one");
+        deliver("two");
+        deliver("three");
+        Mailbox view = inbox();
+        view.deleteMessage(1);
+        assertEquals("[2]", view.expungeMessages(Collections.singletonList(2)).toString());
+        assertTrue("marked, not named, so kept", view.isDeleted(1));
+        view.close(false);
+        Mailbox after = inbox();
+        assertEquals(2, after.getMessageCount());
+        assertTrue(read(after, 1).contains("body one"));
+        assertTrue(read(after, 2).contains("body three"));
+        after.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxMailboxIdFollowsARename() throws IOException {
+        use(true);
+        MailboxStore store = store();
+        store.createMailbox("Old");
+        Mailbox box = store.openMailbox("Old", false);
+        String id = box.getMailboxId();
+        box.close(false);
+        store.renameMailbox("Old", "New");
+        box = store.openMailbox("New", false);
+        assertEquals(id, box.getMailboxId());
+        box.close(false);
+        store.createMailbox("Old");
+        box = store.openMailbox("Old", false);
+        assertFalse("a new mailbox under the old name", id.equals(box.getMailboxId()));
+        box.close(false);
+    }
+
 }
