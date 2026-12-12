@@ -38,6 +38,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
+import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.auth.SaslClientMechanism;
 import org.bluezoo.gumdrop.auth.SaslUtils;
 import org.bluezoo.gumdrop.imap.ImapDeflateLayer;
@@ -118,8 +119,20 @@ public final class ImapClientProtocolHandler
     // Pop3ClientLexer/SmtpClientLexer) and no tag/args split is needed at
     // this layer at all — KEYWORD and TEXT are just concatenated back into
     // one reconstructed line for the existing ImapResponse.parse(String).
-    private final ImapClientLexer lexer = new ImapClientLexer(this, Integer.MAX_VALUE);
+    private static final long DEFAULT_COMMAND_TIMEOUT_MS = 5 * 60 * 1000L;
+    // A response line, and the capabilities a server lists, are bounded so a
+    // hostile server cannot make the client buffer for ever. The line limit
+    // is large because a SEARCH result for a big mailbox is one long line.
+    private static final int MAX_LINE_LENGTH = 16 * 1024 * 1024;
+    private static final int MAX_CAPABILITIES = 1000;
+    // The lexer's cap is on the first word of a line (a tag or *); the rest
+    // of a line is text, bounded by MAX_LINE_LENGTH as it is collected
+    private static final int MAX_WORD_LENGTH = 8192;
+    private final ImapClientLexer lexer = new ImapClientLexer(this, MAX_WORD_LENGTH);
+    private TimerHandle timer;
     private final StringBuilder lineBuilder = new StringBuilder();
+    private boolean allowCleartextAuth;
+    private long commandTimeoutMs = DEFAULT_COMMAND_TIMEOUT_MS;
 
     // Whether we were in SELECTED state before issuing a command
     private boolean wasSelected;
@@ -208,6 +221,30 @@ public final class ImapClientProtocolHandler
     }
 
     /**
+     * Allows a password, or a SASL mechanism that sends one, to go over a
+     * connection that is not encrypted. By default it is refused, since
+     * anyone able to hide STARTTLS from the server's capabilities could read
+     * it. A mechanism that does not send the password, such as SCRAM, is
+     * allowed either way.
+     *
+     * @param allow true to allow it
+     */
+    public void allowCleartextAuth(boolean allow) {
+        this.allowCleartextAuth = allow;
+    }
+
+    /**
+     * Sets how long a command may go without any reply from the server
+     * before the connection is given up. Waiting in IDLE, or for the
+     * application to send the data of an APPEND, is not timed.
+     *
+     * @param millis the time in milliseconds; 0 or less for no limit
+     */
+    public void setCommandTimeoutMs(long millis) {
+        this.commandTimeoutMs = millis;
+    }
+
+    /**
      * Sets whether this connection started in secure mode.
      *
      * @param secure true for implicit TLS (IMAPS port 993)
@@ -244,6 +281,9 @@ public final class ImapClientProtocolHandler
             return;
         }
         try {
+            if (timer != null) {
+                armTimer();
+            }
             deflateLayer.inflate(data, inflatedSink);
         } catch (DataFormatException e) {
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
@@ -260,6 +300,7 @@ public final class ImapClientProtocolHandler
             deflateLayer = null;
         }
         state = ImapState.CLOSED;
+        cancelTimer();
         handler.onDisconnected();
     }
 
@@ -269,6 +310,9 @@ public final class ImapClientProtocolHandler
             LOGGER.fine(MessageFormat.format(L10N.getString("debug.tls_established"), info.getCipherSuite()));
         }
 
+        // What the server said it could do before TLS was said in the clear,
+        // where it could have been changed; ask again over TLS
+        capabilities.clear();
         handler.onSecurityEstablished(info);
 
         if (currentCallback instanceof StarttlsReplyHandler) {
@@ -299,6 +343,13 @@ public final class ImapClientProtocolHandler
         switch (type) {
             case KEYWORD:
             case TEXT:
+                if (state == ImapState.CLOSED || state == ImapState.ERROR) {
+                    return false;
+                }
+                if (lineBuilder.length() + window.remaining() > MAX_LINE_LENGTH) {
+                    tokenTooLong();
+                    return false;
+                }
                 byte[] bytes = new byte[window.remaining()];
                 window.get(bytes);
                 lineBuilder.append(new String(bytes, StandardCharsets.US_ASCII));
@@ -321,11 +372,40 @@ public final class ImapClientProtocolHandler
 
     @Override
     public void tokenTooLong() {
-        // ImapClientLexer is constructed with an unbounded per-token cap
-        // (Integer.MAX_VALUE) — this client trusts the remote server, same
-        // as Pop3ClientLexer/SmtpClientLexer — so this is structurally
-        // unreachable.
+        // The server sent a line no real server would; give up on it
         events().warn("warn.imap_unexpected_token_too_long").emit();
+        failServer("Line from server too long");
+    }
+
+    /** Gives up on the connection because of what the server sent. */
+    private void failServer(String reason) {
+        lineBuilder.setLength(0);
+        cancelTimer();
+        state = ImapState.ERROR;
+        handler.onError(new IOException(reason));
+        close();
+    }
+
+    private void armTimer() {
+        cancelTimer();
+        if (commandTimeoutMs <= 0 || endpoint == null) {
+            return;
+        }
+        final long limit = commandTimeoutMs;
+        timer = endpoint.scheduleTimer(limit, new Runnable() {
+            @Override
+            public void run() {
+                timer = null;
+                failServer("no reply within " + limit + " ms");
+            }
+        });
+    }
+
+    private void cancelTimer() {
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
     }
 
     private void dispatchLine() {
@@ -409,6 +489,7 @@ public final class ImapClientProtocolHandler
             return;
         }
         state = ImapState.CLOSED;
+        cancelTimer();
         literalTracker = null;
         if (endpoint != null) {
             endpoint.close();
@@ -429,6 +510,9 @@ public final class ImapClientProtocolHandler
     @Override
     public void login(String username, String password,
                       LoginReplyHandler callback) {
+        if (!mayAuthenticate(null)) {
+            return;
+        }
         this.currentCallback = callback;
         sendTaggedCommand("LOGIN " + quoteString(username) + " "
                 + quoteString(password), ImapState.LOGIN_SENT);
@@ -438,6 +522,9 @@ public final class ImapClientProtocolHandler
     @Override
     public void authenticate(String mechanism, byte[] initialResponse,
                              AuthReplyHandler callback) {
+        if (!mayAuthenticate(mechanism)) {
+            return;
+        }
         this.currentCallback = callback;
         StringBuilder cmd = new StringBuilder("AUTHENTICATE ");
         cmd.append(mechanism);
@@ -447,6 +534,22 @@ public final class ImapClientProtocolHandler
                     .encodeToString(initialResponse));
         }
         sendTaggedCommand(cmd.toString(), ImapState.AUTHENTICATE_SENT);
+    }
+
+    /**
+     * Returns whether a password, or a mechanism that sends one, may be sent
+     * now: only over TLS, unless the application has said otherwise. SCRAM
+     * proves knowledge of the password without sending it. Reports the
+     * refusal to the handler if not.
+     */
+    private boolean mayAuthenticate(String mechanism) {
+        boolean scram = mechanism != null
+                && mechanism.toUpperCase(java.util.Locale.ROOT).startsWith("SCRAM-");
+        if (scram || allowCleartextAuth || (endpoint != null && endpoint.isSecure())) {
+            return true;
+        }
+        handler.onError(new IOException("refusing to send credentials without TLS"));
+        return false;
     }
 
     // RFC 7628 OAUTHBEARER / Google XOAUTH2 over AUTHENTICATE
@@ -1031,6 +1134,7 @@ public final class ImapClientProtocolHandler
             return;
         }
         sendWireBytes(CRLF.getBytes(StandardCharsets.US_ASCII));
+        armTimer();
     }
 
     // ── Command sending ──
@@ -1042,6 +1146,11 @@ public final class ImapClientProtocolHandler
             return;
         }
 
+        if (hasLineBreak(command)) {
+            handler.onError(new IOException("line break in command"));
+            return;
+        }
+
         // Track whether we were in SELECTED before sending
         wasSelected = (state == ImapState.SELECTED);
 
@@ -1050,6 +1159,7 @@ public final class ImapClientProtocolHandler
 
         String line = currentTag + " " + command + CRLF;
         sendWireBytes(line.getBytes(wireCharset()));
+        armTimer();
 
         if (LOGGER.isLoggable(Level.FINE)) {
             if (command.startsWith("LOGIN ")
@@ -1062,15 +1172,37 @@ public final class ImapClientProtocolHandler
         }
     }
 
+    /**
+     * Returns whether a command holds a CR, LF or NUL. A command is sent as
+     * one line, so one that did would send commands of its own, and what is
+     * put in a command is the application's own text: a user name, a
+     * mailbox name.
+     */
+    private static boolean hasLineBreak(String command) {
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+            if (c == '\r' || c == '\n' || c == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void sendRawLine(String line, ImapState newState) {
         if (!isOpen()) {
             handler.onError(new IOException("Not connected"));
             return;
         }
 
+        if (hasLineBreak(line)) {
+            handler.onError(new IOException("line break in command"));
+            return;
+        }
+
         state = newState;
 
         sendWireBytes((line + CRLF).getBytes(wireCharset()));
+        armTimer();
 
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(L10N.getString("debug.sent_imap_raw_line_redacted"));
@@ -1125,6 +1257,7 @@ public final class ImapClientProtocolHandler
                 break;
             }
             case APPEND_SENT: {
+                cancelTimer(); // now waiting for the application's data
                 state = ImapState.APPEND_DATA;
                 AppendReplyHandler callback =
                         (AppendReplyHandler) currentCallback;
@@ -1132,6 +1265,7 @@ public final class ImapClientProtocolHandler
                 break;
             }
             case IDLE_SENT: {
+                cancelTimer(); // idling may last as long as the server likes
                 state = ImapState.IDLE_ACTIVE;
                 IdleEventHandler callback =
                         (IdleEventHandler) currentCallback;
@@ -1280,6 +1414,12 @@ public final class ImapClientProtocolHandler
         } else if (response.getStatus() == null
                 && msg != null
                 && msg.toUpperCase().startsWith("PREAUTH ")) {
+            if (!allowCleartextAuth && !endpoint.isSecure()) {
+                // Anyone able to alter the stream could say PREAUTH and have
+                // the application act as if it were logged in to this server
+                failServer("refusing a PREAUTH greeting without TLS");
+                return;
+            }
             state = ImapState.AUTHENTICATED;
             handler.onConnected(endpoint);
             handler.handlePreAuthenticated(this,
@@ -1819,6 +1959,7 @@ public final class ImapClientProtocolHandler
             return;
         }
 
+        cancelTimer();
         if (state == ImapState.CLOSED
                 || state == ImapState.DISCONNECTED) {
             return;
@@ -2466,6 +2607,10 @@ public final class ImapClientProtocolHandler
         capabilities.clear();
         String[] tokens = Tokens.split(data);
         for (String token : tokens) {
+            if (capabilities.size() >= MAX_CAPABILITIES) {
+                failServer("Too many capabilities from server");
+                return;
+            }
             capabilities.add(token);
         }
     }

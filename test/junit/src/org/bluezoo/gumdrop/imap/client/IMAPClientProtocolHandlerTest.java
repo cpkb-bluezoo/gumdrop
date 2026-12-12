@@ -92,6 +92,7 @@ public class IMAPClientProtocolHandlerTest {
     public void setUp() {
         greetingHandler = new RecordingGreetingHandler();
         handler = new ImapClientProtocolHandler(greetingHandler);
+        handler.allowCleartextAuth(true);
         endpoint = new StubEndpoint();
         handler.connected(endpoint);
     }

@@ -12,6 +12,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The IMAP client does not send credentials in the clear.** `LOGIN` and
+  `AUTHENTICATE` now fail with an error unless the connection is encrypted, and so
+  does a `PREAUTH` greeting, so a server (or anyone on the path) that hides
+  `STARTTLS` can no longer make a client log in, or take a forged greeting for a
+  login, over plain TCP. `SCRAM` sends no password and is still allowed. Use
+  `secure(true)` or `STARTTLS`, or call `allowCleartextAuth(true)` on `ImapClient`
+  to keep the old behaviour.
 - **An IMAP connection is closed after 5 failed logins.** `LOGIN` and `AUTHENTICATE`
   failures are counted per connection, and the fifth is answered with `* BYE` before
   the connection closes, so guessing has to pay for a new connection each time. Set
@@ -170,6 +177,16 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The IMAP client no longer trusts the server not to misbehave:
+  - A response line of more than 16 MiB, a first word of more than 8192 bytes, or
+    more than 1000 capabilities closes the connection. Before, there was no limit.
+  - A command with a CR, LF or NUL in text that goes in as it is (an `AUTHENTICATE`
+    mechanism, search criteria, fetch items) is not sent; the handler gets `onError`.
+  - A command that gets no reply in five minutes, set with `commandTimeout` on
+    `ImapClient`, closes the connection. Waiting in `IDLE` and for the data of an
+    `APPEND` is not timed.
+  - What a server offered in `CAPABILITY` before `STARTTLS` is forgotten once TLS is
+    up, since it was said where it could have been changed.
 - IMAP no longer logs passwords. The most detailed log level wrote every command as
   received, so `LOGIN` passwords and the responses of an `AUTHENTICATE` exchange
   (a `PLAIN` initial response, the base64 of a user name and password, a token)

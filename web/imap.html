@@ -660,7 +660,18 @@ in <code>handleGreeting</code>; on success the reply handler receives a
 <code>handleFetchLiteralEnd</code> methods of <code>FetchReplyHandler</code>, so a
 large message is never held in memory, and <code>wantsPause()</code> lets the
 handler apply back-pressure. <code>ImapClient.tls(TlsConfig)</code> configures
-the outbound TLS, including trust and certificate pinning.
+the outbound TLS, including trust and certificate pinning.</p>
+
+<p>
+The client refuses to send a password, or to believe a <code>PREAUTH</code>
+greeting, on a connection that is not encrypted, so a server that hides
+<code>STARTTLS</code> cannot make it log in in the clear. Use
+<code>secure(true)</code> or <code>starttls</code>, or call
+<code>ImapClient.allowCleartextAuth(true)</code> to allow it; <code>SCRAM</code>
+sends no password and is always allowed. A response line of more than 16 MiB, or
+more than 1000 capabilities, closes the connection, and a command with no reply
+in five minutes does too (<code>ImapClient.commandTimeout(long)</code>; waiting
+in <code>IDLE</code> is not timed).
 </p>
 
 <h4>Client QUOTA Support (RFC 9208)</h4>

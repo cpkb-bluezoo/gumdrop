@@ -53,6 +53,7 @@ public class IMAPClientCommandsTest {
     public void setUp() {
         rec = new Rec();
         handler = new ImapClientProtocolHandler(rec);
+        handler.allowCleartextAuth(true);
         endpoint = new PausingEndpoint();
         handler.connected(endpoint);
     }
@@ -257,6 +258,220 @@ public class IMAPClientCommandsTest {
         handler.securityEstablished(new IMAPClientProtocolHandlerTest.StubSecurityInfo());
         assertTrue(saw("secured"));
         assertFalse(saw("tlsEstablished"));
+    }
+
+    // ── Hardening against the server and the application's strings ──
+
+    /** A fresh handler that has not been told to send credentials in the clear. */
+    private ImapClientProtocolHandler strictHandler(PausingEndpoint ep) {
+        ImapClientProtocolHandler h = new ImapClientProtocolHandler(rec);
+        h.connected(ep);
+        return h;
+    }
+
+    private void lineTo(ImapClientProtocolHandler h, String text) {
+        h.receive(ByteBuffer.wrap((text + "\r\n").getBytes(StandardCharsets.US_ASCII)));
+    }
+
+    @Test
+    public void testLineBreaksInCommandsAreNotSent() {
+        greet();
+        // a quoted string has its control characters dropped
+        handler.login("alice\r\nX LOGOUT", "pw", rec);
+        String sent = lastSent();
+        assertEquals(sent, -1, sent.indexOf('\n'));
+        rec.events.clear();
+        // text that goes into a command as it is must be refused
+        int before = endpoint.getSentCommands().size();
+        handler.authenticate("PLAIN\nX LOGOUT", null, rec);
+        assertEquals(before, endpoint.getSentCommands().size());
+        assertTrue(rec.events.toString(), lastEvent().startsWith("error:"));
+        rec.events.clear();
+        handler.select("INBOX", rec);
+        done("OK [READ-WRITE] selected");
+        rec.events.clear();
+        before = endpoint.getSentCommands().size();
+        handler.search("ALL\r\nX LOGOUT", rec);
+        assertEquals(before, endpoint.getSentCommands().size());
+        assertTrue(rec.events.toString(), lastEvent().startsWith("error:"));
+        rec.events.clear();
+        handler.search("ALL", rec);
+        assertEquals(before + 1, endpoint.getSentCommands().size());
+    }
+
+    @Test
+    public void testAServerLineOverTheLimitClosesTheConnection() {
+        greet();
+        rec.events.clear();
+        byte[] chunk = new byte[1 << 20];
+        java.util.Arrays.fill(chunk, (byte) 'x');
+        handler.receive(ByteBuffer.wrap("* NO ".getBytes(StandardCharsets.US_ASCII)));
+        for (int i = 0; i < 20 && handler.isOpen(); i++) {
+            handler.receive(ByteBuffer.wrap(chunk.clone()));
+        }
+        assertFalse("still open after 20 MiB without a line end", handler.isOpen());
+        assertTrue(rec.events.toString(), saw("error:Line from server too long"));
+    }
+
+    @Test
+    public void testALongButReasonableSearchResponseIsAccepted() {
+        greet();
+        handler.select("INBOX", rec);
+        done("OK [READ-WRITE] selected");
+        rec.events.clear();
+        handler.search("ALL", rec);
+        StringBuilder sb = new StringBuilder("* SEARCH");
+        for (int i = 1; i <= 300000; i++) {
+            sb.append(' ').append(i);
+        }
+        line(sb.toString());
+        done("OK done");
+        assertTrue(rec.events.toString(), handler.isOpen());
+        assertFalse(rec.events.toString(), lastEvent().startsWith("error:"));
+    }
+
+    @Test
+    public void testTooManyCapabilitiesClosesTheConnection() {
+        greet();
+        handler.capability(rec);
+        StringBuilder sb = new StringBuilder("* CAPABILITY IMAP4rev2");
+        for (int i = 0; i < 2000; i++) {
+            sb.append(" X").append(i);
+        }
+        line(sb.toString());
+        assertFalse(handler.isOpen());
+        assertTrue(rec.events.toString(), saw("error:Too many capabilities from server"));
+    }
+
+    @Test
+    public void testCredentialsAreNotSentWithoutTls() {
+        PausingEndpoint ep = new PausingEndpoint();
+        ImapClientProtocolHandler h = strictHandler(ep);
+        lineTo(h, "* OK ready");
+        int before = ep.getSentCommands().size();
+        h.login("alice", "pw", rec);
+        assertEquals(before, ep.getSentCommands().size());
+        assertTrue(rec.events.toString(), saw("error:refusing to send credentials without TLS"));
+        rec.events.clear();
+        h.authenticate("PLAIN", new byte[] {1}, rec);
+        assertEquals(before, ep.getSentCommands().size());
+        assertTrue(rec.events.toString(), saw("error:refusing to send credentials without TLS"));
+        rec.events.clear();
+        h.authenticate("SCRAM-SHA-256", new byte[] {1}, rec);
+        assertEquals("SCRAM sends no password", before + 1, ep.getSentCommands().size());
+    }
+
+    @Test
+    public void testCredentialsAreSentOverTls() {
+        PausingEndpoint ep = new SecureEndpoint();
+        ImapClientProtocolHandler h = strictHandler(ep);
+        lineTo(h, "* OK ready");
+        int before = ep.getSentCommands().size();
+        h.login("alice", "pw", rec);
+        assertEquals(before + 1, ep.getSentCommands().size());
+    }
+
+    @Test
+    public void testPreauthIsNotTrustedWithoutTls() {
+        PausingEndpoint ep = new PausingEndpoint();
+        ImapClientProtocolHandler h = strictHandler(ep);
+        lineTo(h, "* PREAUTH logged in as alice");
+        assertFalse(rec.events.toString(), saw("preauth:logged in as alice"));
+        assertTrue(rec.events.toString(), saw("error:refusing a PREAUTH greeting without TLS"));
+        assertFalse(h.isOpen());
+        rec.events.clear();
+        PausingEndpoint secure = new SecureEndpoint();
+        ImapClientProtocolHandler s = strictHandler(secure);
+        lineTo(s, "* PREAUTH logged in as alice");
+        assertTrue(rec.events.toString(), saw("preauth:logged in as alice"));
+    }
+
+    @Test
+    public void testCapabilitiesAreForgottenWhenTlsIsEstablished() {
+        greet();
+        handler.capability(rec);
+        line("* CAPABILITY IMAP4rev1 STARTTLS AUTH=XOAUTH2");
+        done("OK done");
+        handler.starttls(rec);
+        done("OK begin TLS");
+        handler.securityEstablished(new IMAPClientProtocolHandlerTest.StubSecurityInfo());
+        assertTrue(rec.events.toString(), saw("tlsEstablished"));
+        rec.events.clear();
+        // what the server offered before TLS may have been tampered with, so
+        // the client must ask again and not act on it
+        int before = endpoint.getSentCommands().size();
+        handler.authenticateWithAccessToken(null, "u@example.com", "tok", rec);
+        assertEquals("no mechanism is known until CAPABILITY is asked again",
+                before, endpoint.getSentCommands().size());
+    }
+
+    @Test
+    public void testACommandThatIsNeverAnsweredTimesOut() {
+        TimerEndpoint ep = new TimerEndpoint();
+        ImapClientProtocolHandler h = strictHandler(ep);
+        h.allowCleartextAuth(true);
+        h.setCommandTimeoutMs(1234);
+        lineTo(h, "* OK ready");
+        assertEquals(0, ep.scheduled.size());
+        h.login("alice", "pw", rec);
+        assertEquals(1, ep.scheduled.size());
+        assertEquals(1234L, ep.delays.get(0).longValue());
+        rec.events.clear();
+        ep.fire(0);
+        assertTrue(rec.events.toString(), saw("error:no reply within 1234 ms"));
+        assertFalse(h.isOpen());
+    }
+
+    @Test
+    public void testTheTimeoutIsCancelledWhenTheCommandIsAnswered() {
+        TimerEndpoint ep = new TimerEndpoint();
+        ImapClientProtocolHandler h = strictHandler(ep);
+        h.allowCleartextAuth(true);
+        lineTo(h, "* OK ready");
+        h.login("alice", "pw", rec);
+        lineTo(h, h.getPendingTag() + " OK done");
+        assertTrue("answered, so no timer is left", ep.cancelled.get(0));
+    }
+
+    @Test
+    public void testIdleIsNotTimedOut() {
+        TimerEndpoint ep = new TimerEndpoint();
+        ImapClientProtocolHandler h = strictHandler(ep);
+        h.allowCleartextAuth(true);
+        lineTo(h, "* OK ready");
+        h.select("INBOX", rec);
+        lineTo(h, h.getPendingTag() + " OK [READ-WRITE] selected");
+        h.idle(rec);
+        lineTo(h, "+ idling");
+        assertTrue("waiting in IDLE is not a stalled command",
+                ep.cancelled.get(ep.cancelled.size() - 1));
+    }
+
+    static class SecureEndpoint extends PausingEndpoint {
+        @Override public boolean isSecure() { return true; }
+    }
+
+    /** Records the timers asked for, and lets a test fire or cancel them. */
+    static class TimerEndpoint extends PausingEndpoint {
+        final List<Runnable> scheduled = new ArrayList<Runnable>();
+        final List<Long> delays = new ArrayList<Long>();
+        final List<Boolean> cancelled = new ArrayList<Boolean>();
+
+        @Override
+        public org.bluezoo.gumdrop.TimerHandle scheduleTimer(long delayMs, Runnable cb) {
+            final int index = scheduled.size();
+            scheduled.add(cb);
+            delays.add(Long.valueOf(delayMs));
+            cancelled.add(Boolean.FALSE);
+            return new org.bluezoo.gumdrop.TimerHandle() {
+                @Override public void cancel() { cancelled.set(index, Boolean.TRUE); }
+                @Override public boolean isCancelled() { return cancelled.get(index).booleanValue(); }
+            };
+        }
+
+        void fire(int index) {
+            scheduled.get(index).run();
+        }
     }
 
     // ── Mailbox management ──
@@ -982,10 +1197,11 @@ public class IMAPClientCommandsTest {
     }
 
     @Test
-    public void testTokenTooLongIsLoggedOnly() {
+    public void testTokenTooLongClosesTheConnection() {
         greet();
         handler.tokenTooLong();
-        assertTrue(handler.isOpen());
+        assertFalse(handler.isOpen());
+        assertTrue(rec.events.toString(), saw("error:Line from server too long"));
     }
 
     // ── Endpoint and handler fixtures ──

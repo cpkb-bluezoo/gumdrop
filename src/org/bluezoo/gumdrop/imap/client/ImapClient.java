@@ -86,6 +86,8 @@ public class ImapClient {
     private final ClientDial dial = ClientDial.withDefaultPort(993);
     private final TlsConfig tls = new TlsConfig();
     private boolean secure;
+    private boolean allowCleartextAuth;
+    private long commandTimeoutMs = -1;
 
     private MailboxEventListener mailboxEventListener;
 
@@ -195,6 +197,34 @@ public class ImapClient {
     }
 
 
+    /**
+     * Allows a password to be sent, and a server's PREAUTH greeting to be
+     * trusted, on a connection that is not encrypted. By default both are
+     * refused, since anyone able to hide STARTTLS from the server's
+     * capabilities could otherwise read the password or pose as the server.
+     * SCRAM does not send the password, and is allowed either way.
+     *
+     * @param allow true to allow it
+     * @return this client
+     */
+    public ImapClient allowCleartextAuth(boolean allow) {
+        this.allowCleartextAuth = allow;
+        return this;
+    }
+
+    /**
+     * Sets how long a command may go without any reply before the
+     * connection is given up (the default is five minutes). IDLE, and the
+     * wait for the application's data in an APPEND, are not timed.
+     *
+     * @param millis the time in milliseconds; 0 or less for no limit
+     * @return this client
+     */
+    public ImapClient commandTimeout(long millis) {
+        this.commandTimeoutMs = millis;
+        return this;
+    }
+
     /** @return this client */
     public ImapClient secure(boolean secure) {
         this.secure = secure;
@@ -266,6 +296,10 @@ public class ImapClient {
         endpointHandler = new ImapClientProtocolHandler(handler);
         if (mailboxEventListener != null) {
             endpointHandler.setMailboxEventListener(mailboxEventListener);
+        }
+        endpointHandler.allowCleartextAuth(allowCleartextAuth);
+        if (commandTimeoutMs != -1) {
+            endpointHandler.setCommandTimeoutMs(commandTimeoutMs);
         }
         ClientConnect.discoverEch(gumdrop, secure, dial, tls, new ClientConnect.EchDiscoveryCallback() {
             @Override

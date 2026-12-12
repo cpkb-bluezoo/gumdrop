@@ -61,6 +61,7 @@ public class IMAPClientServerCompressTest {
         RecordingGreetingHandler greeting = new RecordingGreetingHandler();
         ImapClientProtocolHandler client =
                 new ImapClientProtocolHandler(greeting);
+        client.allowCleartextAuth(true);
 
         ImapListener listener = new ImapListener();
         listener.realm(new AcceptingRealm("alice", "secret"));

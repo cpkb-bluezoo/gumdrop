@@ -107,7 +107,7 @@ public class ImapClientEndToEndTest {
      * Runs a scripted session and waits for it to finish.
      */
     private Script run(Script script) throws Exception {
-        ImapClient client = new ImapClient(HOST, PORT);
+        ImapClient client = new ImapClient(HOST, PORT).allowCleartextAuth(true);
         client.connect(gumdrop, script);
         boolean finished = script.done.await(30, TimeUnit.SECONDS);
         client.close();
