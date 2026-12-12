@@ -34,6 +34,7 @@ import org.bluezoo.gumdrop.dns.DnsResourceRecord;
 import org.bluezoo.gumdrop.dns.DnsServerMetrics;
 import org.bluezoo.gumdrop.dns.DnsType;
 import org.bluezoo.gumdrop.dns.DnssecStatus;
+import org.bluezoo.gumdrop.dns.client.DnsBailiwick;
 import org.bluezoo.gumdrop.dns.client.DnsClientTransport;
 import org.bluezoo.gumdrop.dns.client.DnsResolver;
 import org.bluezoo.gumdrop.dns.client.DoQClientTransport;
@@ -481,11 +482,23 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         }
     }
 
+    /** Drops what an upstream adds about other names: not passed on, not cached. */
+    private static DnsMessage relevant(DnsQuestion question, DnsMessage received) {
+        List<DnsResourceRecord> answers =
+                DnsBailiwick.filterAnswerChain(question.getName(), received.getAnswers());
+        if (answers.size() == received.getAnswers().size()) {
+            return received;
+        }
+        return new DnsMessage(received.getId(), received.getFlags(), received.getQuestions(),
+                answers, received.getAuthorities(), received.getAdditionals());
+    }
+
     private void deliverUpstreamResponse(final DnsMessage query,
                                          final DnsQuestion question,
                                          final SelectorLoop loop,
-                                         final DnsMessage upstreamResponse,
+                                         final DnsMessage received,
                                          final DnsQueryCallback callback) {
+        final DnsMessage upstreamResponse = relevant(question, received);
         if (!dnssecEnabled || chainValidator == null) {
             cacheFromUpstream(question, upstreamResponse, null);
             callback.onResponse(upstreamResponse);

@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.dns.client;
 
+import org.bluezoo.gumdrop.dns.DnsType;
+import java.util.Set;
+import java.util.HashSet;
 import org.bluezoo.gumdrop.dns.DnsResourceRecord;
 
 import java.util.ArrayList;
@@ -35,6 +38,8 @@ import java.util.List;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class DnsBailiwick {
+
+    private static final int TYPE_DNAME = 39;
 
     private DnsBailiwick() {
     }
@@ -109,4 +114,52 @@ public final class DnsBailiwick {
         }
         return filtered;
     }
+
+    /**
+     * Returns the answer records that have to do with a question: those for
+     * the name asked about, those for the names its CNAMEs lead to, and the
+     * DNAMEs above any of these, each with its signatures.
+     *
+     * @param qname the name asked about
+     * @param answers the answer section
+     * @return the records that belong to the answer, in their order
+     */
+    public static List<DnsResourceRecord> filterAnswerChain(
+            String qname, List<DnsResourceRecord> answers) {
+        if (answers == null || answers.isEmpty()) {
+            return answers;
+        }
+        Set<String> names = new HashSet<String>();
+        String name = normalize(qname);
+        // a name already seen ends a loop
+        while (name != null && names.add(name)) {
+            String next = null;
+            for (DnsResourceRecord rr : answers) {
+                if (rr.getType() == DnsType.CNAME && name.equals(normalize(rr.getName()))) {
+                    next = normalize(rr.getTargetName());
+                }
+            }
+            name = next;
+        }
+        List<DnsResourceRecord> filtered = new ArrayList<>();
+        for (DnsResourceRecord rr : answers) {
+            String owner = normalize(rr.getName());
+            boolean dname = rr.getRawType() == TYPE_DNAME || rr.getType() == DnsType.RRSIG
+                    && rr.getRRSIGTypeCovered() == TYPE_DNAME;
+            if (names.contains(owner) || dname && isAbove(owner, names)) {
+                filtered.add(rr);
+            }
+        }
+        return filtered;
+    }
+
+    private static boolean isAbove(String owner, Set<String> names) {
+        for (String name : names) {
+            if (name.endsWith("." + owner)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
 }

@@ -248,7 +248,7 @@ public class UpstreamRelayHandlerDeliveryTest {
         DnsResourceRecord sig = signCurrent(rrset, ksk, "example.com.");
         List<DnsResourceRecord> answers = new ArrayList<DnsResourceRecord>(rrset);
         answers.add(sig);
-        answers.add(ksk.dnskey);
+        resolver.put("example.com.", DnsType.DNSKEY, message(list(ksk.dnskey), none()));
         Capture c = deliver(DnsMessage.createQuery(1, "www.example.com.", DnsType.A), q,
                 response(q, 0, answers, none()));
         assertTrue(c.response.isAuthenticatedData());
@@ -302,4 +302,20 @@ public class UpstreamRelayHandlerDeliveryTest {
         Capture c2 = deliver(DnsMessage.createQuery(1, "b.example.com.", DnsType.A), q, emptyNoerror);
         assertEquals(1, c2.calls);
     }
+
+    @Test
+    public void unrelatedRecordsAreNeitherForwardedNorCached() throws Exception {
+        DnsQuestion q = question("www.example.com.", DnsType.A);
+        InetAddress address = InetAddress.getByName("192.0.2.1");
+        List<DnsResourceRecord> answers = list(
+                DnsResourceRecord.cname("www.example.com.", 300, "host.example.net."),
+                DnsResourceRecord.a("host.example.net.", 300, address),
+                DnsResourceRecord.a("bank.example.org.", 300, address),
+                DnsResourceRecord.a("evil.www.example.com.", 300, address));
+        Capture c = deliver(DnsMessage.createQuery(1, "www.example.com.", DnsType.A), q,
+                response(q, 0, answers, none()));
+        assertEquals("the CNAME and what it leads to", 2, c.response.getAnswers().size());
+        assertEquals(2, ((DnsCache) get(handler, "cache")).lookup(q).size());
+    }
+
 }

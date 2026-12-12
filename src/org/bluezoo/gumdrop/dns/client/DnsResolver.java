@@ -1355,7 +1355,7 @@ public class DnsResolver {
                     question.getName(), response.getAuthorities());
             cache.cacheNegative(question.getName(), authorities);
         } else if (response.getRcode() == DnsMessage.RCODE_NOERROR) {
-            List<DnsResourceRecord> answers = DnsBailiwick.filterAnswersInBailiwick(
+            List<DnsResourceRecord> answers = DnsBailiwick.filterAnswerChain(
                     question.getName(), response.getAnswers());
             if (!answers.isEmpty()) {
                 cache.cache(question, answers);

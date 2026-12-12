@@ -244,6 +244,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The DNS relay passed on and cached answer records that had nothing to do
+  with the question. The resolver's cache also dropped the records a CNAME
+  leads to outside the queried name.
 - **Security:** the DNS resolver was easy to spoof: it used one source port
   for its lifetime and accepted a reply without checking the question. Each
   UDP query now has its own port, and the question must match.
