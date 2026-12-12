@@ -239,6 +239,15 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SOCKS relay slots were released twice after a failed upstream connect or a
+  completed `BIND`, so a client could defeat `maxRelays`.
+- A SOCKS client that left while its destination was being resolved or
+  connected still got an upstream connection, which was then left open.
+- SOCKS destination filtering allowed `0.0.0.0` and `::`, which can reach the
+  local host past a block on the loopback ranges. They and the rest of
+  `0.0.0.0/8` are now always refused.
+- A SOCKS UDP datagram addressed by name could be forwarded with the contents
+  of a later one.
 - IMAP `SELECT` and `EXAMINE` advertised `\*` in `PERMANENTFLAGS`, inviting
   clients to create keywords, which were then silently dropped.
 - Resuming a paused IMAP `APPEND` or client `FETCH` from another thread

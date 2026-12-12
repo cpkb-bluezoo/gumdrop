@@ -248,6 +248,14 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
         }
     }
 
+    /**
+     * Passes the relay slot on to the relay of the accepted connection,
+     * which releases it from now on.
+     */
+    void handOver() {
+        closed = true;
+    }
+
     private void closeServerChannel() {
         if (listener != null) {
             listener.close();

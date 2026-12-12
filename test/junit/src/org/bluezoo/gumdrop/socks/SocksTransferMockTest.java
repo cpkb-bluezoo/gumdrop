@@ -26,6 +26,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -681,4 +682,91 @@ public class SocksTransferMockTest {
                 udpHeader((byte) 0, ip(192, 0, 2, 50), 9, payload), clientSource());
         assertEquals(300, transport.upstreamPort().sent.get(0).bytes.length);
     }
+
+    // -- Relay slots --
+
+    @Test
+    public void aRefusedUpstreamReleasesItsSlotOnce() throws Exception {
+        greet5();
+        feed(request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 1));
+        MockSocksTransport.Connect c = transport.lastConnect();
+        c.handler.error(new IOException("refused"));
+        handler.disconnected();
+        c.handler.disconnected();
+        assertEquals(0, server.getActiveRelayCount());
+    }
+
+    @Test
+    public void aConnectThatCannotStartReleasesItsSlotOnce() throws Exception {
+        transport.failConnect(new IOException("no route"));
+        greet5();
+        feed(request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 1));
+        handler.disconnected();
+        assertEquals(0, server.getActiveRelayCount());
+    }
+
+    @Test
+    public void aCompletedBindReleasesItsSlotOnce() throws Exception {
+        greet5();
+        feed(request5(SOCKS5_CMD_BIND, ip(192, 0, 2, 10), 0));
+        transport.lastListener().accept(peerChannel("192.0.2.10"));
+        assertEquals(1, server.getActiveRelayCount());
+        handler.disconnected();
+        assertEquals(0, server.getActiveRelayCount());
+    }
+
+    @Test
+    public void anUpstreamThatConnectsAfterTheClientLeftIsClosed() throws Exception {
+        greet5();
+        feed(request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 80));
+        handler.disconnected();
+        StubEndpoint upstream = new StubEndpoint();
+        transport.lastConnect().handler.connected(upstream);
+        assertFalse(upstream.isOpen());
+        assertEquals(0, server.getActiveRelayCount());
+    }
+
+    @Test
+    public void aNameResolvedAfterTheClientLeftIsNotConnected() throws Exception {
+        greet5();
+        feed(domain5(SOCKS5_CMD_CONNECT, "example.test", 80));
+        handler.disconnected();
+        transport.lastResolve().callback.onResolved(
+                Collections.singletonList(addr(192, 0, 2, 10)));
+        assertTrue(transport.connects.isEmpty());
+        assertEquals(0, server.getActiveRelayCount());
+    }
+
+    // -- Destination filtering --
+
+    @Test
+    public void theUnspecifiedAddressIsNeverADestination() throws Exception {
+        assertFalse(server.isDestinationAllowed(addr(0, 0, 0, 0)));
+        assertFalse(server.isDestinationAllowed(addr(0, 1, 2, 3)));
+        assertFalse(server.isDestinationAllowed(InetAddress.getByName("::")));
+        greet5();
+        feed(request5(SOCKS5_CMD_CONNECT, ip(0, 0, 0, 0), 22));
+        assertEquals(SOCKS5_REPLY_NOT_ALLOWED, lastReply()[1]);
+        assertTrue(transport.connects.isEmpty());
+    }
+
+    // -- UDP --
+
+    @Test
+    public void aPayloadWaitingForItsNameIsNotTiedToTheReadBuffer() throws Exception {
+        associate();
+        byte[] name = "example.test".getBytes(StandardCharsets.US_ASCII);
+        byte[] datagram = new byte[5 + name.length + 2 + 3];
+        datagram[3] = SOCKS5_ATYP_DOMAINNAME;
+        datagram[4] = (byte) name.length;
+        System.arraycopy(name, 0, datagram, 5, name.length);
+        datagram[5 + name.length + 1] = 9;
+        System.arraycopy(new byte[] {'o', 'n', 'e'}, 0, datagram, 7 + name.length, 3);
+        transport.clientPort().deliver(datagram, clientSource());
+        Arrays.fill(datagram, (byte) 'x'); // the next read
+        transport.lastResolve().callback.onResolved(
+                Collections.singletonList(addr(192, 0, 2, 50)));
+        assertEquals("one", text(transport.upstreamPort().sent.get(0).bytes));
+    }
+
 }

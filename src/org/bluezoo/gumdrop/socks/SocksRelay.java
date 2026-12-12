@@ -183,6 +183,17 @@ class SocksRelay {
     /**
      * Called when the client disconnects.
      */
+    /**
+     * Gives up a relay whose upstream never connected: releases its slot and
+     * leaves the client open, for the caller to send its reply.
+     */
+    void abandon() {
+        if (!closed) {
+            closed = true;
+            server.releaseRelay();
+        }
+    }
+
     void clientDisconnected() {
         clientDisconnected = true;
         closeRelay();

@@ -373,6 +373,9 @@ class SocksUdpRelay {
 
     private void resolveAndForward(final String hostname, final int port,
                                    final ByteBuffer payload) {
+        // the datagram is in the read buffer, which the next one overwrites
+        final ByteBuffer copy = ByteBuffer.allocate(payload.remaining());
+        copy.put(payload).flip();
         transport.resolve(selectorLoop, hostname, new ResolveCallback() {
             @Override
             public void onResolved(List<InetAddress> addresses) {
@@ -385,7 +388,7 @@ class SocksUdpRelay {
                 }
                 InetAddress resolved = addresses.get(0);
                 InetSocketAddress dest = new InetSocketAddress(resolved, port);
-                forwardUpstream(dest, payload);
+                forwardUpstream(dest, copy);
             }
 
             @Override

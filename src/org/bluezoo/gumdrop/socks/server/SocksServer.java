@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.socks.server;
 import org.bluezoo.gumdrop.socks.SocksListener;
 import org.bluezoo.gumdrop.socks.SocksProtocolHandler;
 
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -220,12 +221,20 @@ public class SocksServer implements Server, SocksServerSessionProvider {
 
     /**
      * Checks whether a connection to the given destination address is
-     * permitted by the service's destination filtering rules.
+     * permitted by the service's destination filtering rules. The unspecified
+     * address and 0.0.0.0/8 are never permitted.
      *
      * @param address the destination address
      * @return true if the destination is allowed
      */
     public boolean isDestinationAllowed(InetAddress address) {
+        // "this host" (RFC 1122 section 3.2.1.3): connecting to it can reach
+        // the local host, whatever loopback ranges are blocked
+        if (address.isAnyLocalAddress()
+                || (address instanceof Inet4Address && address.getAddress()[0] == 0)) {
+            return false;
+        }
+
         if (blockedDestinations != null) {
             for (Iterator<CidrNetwork> it = blockedDestinations.iterator();
                  it.hasNext(); ) {

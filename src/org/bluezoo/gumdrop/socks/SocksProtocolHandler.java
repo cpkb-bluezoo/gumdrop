@@ -815,6 +815,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         transport.resolve(loop, request.getHost(), new ResolveCallback() {
             @Override
             public void onResolved(List<InetAddress> addresses) {
+                if (state == State.CLOSED) {
+                    return; // the client has gone
+                }
                 // Validate every resolved address: if any would be blocked,
                 // reject the whole request to prevent filter bypass via
                 // multi-RR DNS responses.
@@ -856,6 +859,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
 
     private void connectToDestination(SocksRequest request,
                                       InetAddress resolved) {
+        if (state == State.CLOSED) {
+            return;
+        }
         if (!server.isDestinationAllowed(resolved)) {
             SocksServerMetrics metrics = getServerMetrics();
             if (metrics != null) {
@@ -897,9 +903,10 @@ public class SocksProtocolHandler implements ProtocolHandler {
         try {
             SelectorLoop loop = endpoint.getSelectorLoop();
 
-            relay = new SocksRelay(endpoint, server,
+            final SocksRelay outbound = new SocksRelay(endpoint, server,
                     getServerMetrics(),
                     server.getRelayIdleTimeoutMs());
+            relay = outbound;
 
             transport.connect(loop.getGumdrop(), loop, resolved,
                     request.getPort(), new ProtocolHandler() {
@@ -911,7 +918,11 @@ public class SocksProtocolHandler implements ProtocolHandler {
                                 resolved.getHostAddress(),
                                 request.getPort()));
                     }
-                    relay.upstreamConnected(upstream);
+                    if (state == State.CLOSED) {
+                        upstream.close(); // nobody left to relay to
+                        return;
+                    }
+                    outbound.upstreamConnected(upstream);
                     sendConnectSuccess(request, resolved);
                     state = State.RELAY;
                 }
@@ -937,7 +948,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                         LOGGER.log(Level.FINE,
                                 L10N.getString("log.upstream_connect_failed"),
                                 cause);
-                        server.releaseRelay();
+                        outbound.abandon();
                         if (request.getVersion() == SOCKS4_VERSION) {
                             sendSOCKS4Reply(SOCKS4_REPLY_REJECTED);
                         } else {
@@ -952,7 +963,11 @@ public class SocksProtocolHandler implements ProtocolHandler {
             });
         } catch (IOException e) {
             events().warn("log.upstream_connect_failed").thrown(e).emit();
-            server.releaseRelay();
+            if (relay != null) {
+                relay.abandon();
+            } else {
+                server.releaseRelay();
+            }
             if (request.getVersion() == SOCKS4_VERSION) {
                 sendSOCKS4Reply(SOCKS4_REPLY_REJECTED);
             } else {
@@ -1003,6 +1018,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void authorizeAndBind(SocksRequest request) {
+        if (state == State.CLOSED) {
+            return;
+        }
         // Apply destination policy to the DST.ADDR supplied in the BIND request.
         InetAddress dst = request.getAddress();
         if (dst != null && !dst.isAnyLocalAddress()
@@ -1139,9 +1157,19 @@ public class SocksProtocolHandler implements ProtocolHandler {
             Endpoint peerEndpoint =
                     transport.adoptBindPeer(loop, sc, upstreamHandler);
             upstreamHandler.connected(peerEndpoint);
+            bindRelay.handOver();
 
         } catch (IOException e) {
             events().warn("log.bind_failed").thrown(e).emit();
+            if (relay != null) {
+                relay.abandon(); // it takes the slot the BIND held
+                bindRelay.handOver();
+            }
+            try {
+                sc.close();
+            } catch (IOException closeFailure) {
+                LOGGER.log(Level.FINE, L10N.getString("log.bind_failed"), closeFailure);
+            }
             if (request.getVersion() == SOCKS4_VERSION) {
                 sendSOCKS4Reply(SOCKS4_REPLY_REJECTED);
             } else {

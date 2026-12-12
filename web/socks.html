@@ -150,6 +150,9 @@ SocksServer server = SocksServer.compose()
         .server();
 </pre>
 
+<p>The unspecified address (<code>0.0.0.0</code> and <code>::</code>) and the
+rest of <code>0.0.0.0/8</code> are always refused.</p>
+
 <p>
 Blocked destinations are evaluated first; then, if allowed destinations are
 set, the destination must match an allow rule. <code>maxRelays</code> caps
