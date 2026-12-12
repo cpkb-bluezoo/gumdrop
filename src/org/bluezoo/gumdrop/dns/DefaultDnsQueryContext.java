@@ -39,6 +39,19 @@ final class DefaultDnsQueryContext implements DnsQueryContext {
     private final SecurityInfo security;
     private final ConnectionAttributes attributes;
 
+    private boolean clientAllowListed;
+
+    /** Records that the listener admitted the client from its allowed networks. */
+    DefaultDnsQueryContext allowListed(boolean listed) {
+        this.clientAllowListed = listed;
+        return this;
+    }
+
+    @Override
+    public boolean isClientAllowListed() {
+        return clientAllowListed;
+    }
+
     DefaultDnsQueryContext(String transportName, DnsQueryTransport transport,
                            SocketAddress remote, SocketAddress local,
                            SecurityInfo security) {

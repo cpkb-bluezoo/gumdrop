@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.dns.server;
 
+import org.bluezoo.gumdrop.dns.DnsQueryContext;
+import java.net.SocketAddress;
+import java.net.Inet6Address;
 import org.bluezoo.gumdrop.dns.DnsCache;
 import org.bluezoo.gumdrop.dns.DnsFormatException;
 import org.bluezoo.gumdrop.dns.DnsMessage;
@@ -81,6 +84,15 @@ import org.bluezoo.gumdrop.tls.TlsConfig;
  *
  * @see DnsQueryHandlers
  * @see EmptyDnsQueryHandler
+ * <p><strong>Who may use it: set {@code allowedNetworks}.</strong> A relay
+ * that answers anyone can be used to amplify attacks on others, so by default
+ * only clients on loopback, link-local and private addresses are served and
+ * all others receive REFUSED. To serve anyone else, list them with
+ * {@link org.bluezoo.gumdrop.Listener#allowedNetworks} on every listener of
+ * the server; the listener then admits exactly those networks, private ones
+ * included only if listed. Set it even for local use, to name the networks
+ * you mean rather than every private address.
+ *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class UpstreamRelayHandler implements DnsQueryHandler {
@@ -361,6 +373,37 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         }
         upstreamUdpFactory = null;
         upstreamTcpFactory = null;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Refuses clients that are neither local nor admitted by the
+     * listener's {@code allowedNetworks}.
+     */
+    @Override
+    public void handleQuery(DnsMessage query, SelectorLoop loop,
+                            DnsQueryContext context, DnsQueryCallback callback) {
+        if (!context.isClientAllowListed() && !isLocal(context.getRemoteAddress())) {
+            callback.onResponse(query.createErrorResponse(DnsMessage.RCODE_REFUSED));
+            return;
+        }
+        handleQuery(query, loop, context.getTransport(), callback);
+    }
+
+    /**
+     * Loopback, link-local and private addresses (RFC 1918, RFC 4193). A query
+     * with no client address was not received from the network.
+     */
+    private static boolean isLocal(SocketAddress client) {
+        if (!(client instanceof InetSocketAddress)) {
+            return true;
+        }
+        InetAddress address = ((InetSocketAddress) client).getAddress();
+        return address.isLoopbackAddress() || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                // unique local IPv6, fc00::/7
+                || address instanceof Inet6Address && (address.getAddress()[0] & 0xfe) == 0xfc;
     }
 
     @Override

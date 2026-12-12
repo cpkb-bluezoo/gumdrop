@@ -429,7 +429,9 @@ public class DoQListener extends TcpListener
 
     @Override
     public ProtocolHandler acceptStream(Endpoint stream) {
-        return new DoQStreamHandler(server);
+        DoQStreamHandler handler = new DoQStreamHandler(server);
+        handler.allowListed(hasAllowedNetworks());
+        return handler;
     }
 
     /**

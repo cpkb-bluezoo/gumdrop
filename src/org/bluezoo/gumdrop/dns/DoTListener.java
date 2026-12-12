@@ -263,7 +263,9 @@ public class DoTListener extends TcpListener {
 
     @Override
     protected ProtocolHandler createHandler() {
-        return new DoTProtocolHandler(server, "dot", maxInFlightQueries);
+        DoTProtocolHandler handler = new DoTProtocolHandler(server, "dot", maxInFlightQueries);
+        handler.allowListed(hasAllowedNetworks());
+        return handler;
     }
 
 }

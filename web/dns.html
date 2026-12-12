@@ -282,6 +282,27 @@ never forwards by itself. Install with
 <code>DnsQueryHandlers.chain(...)</code>. Builder options:
 </p>
 
+<p>
+<strong>Important: set <code>allowedNetworks</code> on every listener of a
+relay.</strong> A relay that answers anyone can be used to amplify attacks on
+others. By default it serves only clients on loopback, link-local and private
+addresses, and sends REFUSED to everyone else. To serve other clients you must
+list their networks; list them even for local use, so that only the networks
+you mean are served rather than every private address. Once set, the list is
+exactly who may connect.
+</p>
+
+<pre>
+List&lt;CidrNetwork&gt; clients = Arrays.asList(
+        new CidrNetwork("127.0.0.0/8"),
+        new CidrNetwork("198.51.100.0/24"));
+
+DnsListener udp = new DnsListener().port(53);
+udp.allowedNetworks(clients);
+DnsTcpListener tcp = new DnsTcpListener().port(53);
+tcp.allowedNetworks(clients);
+</pre>
+
 <ul>
 <li><code>upstreamServers(String)</code> - space-separated list of upstream DNS servers</li>
 <li><code>useSystemResolvers(boolean)</code> - use <code>/etc/resolv.conf</code> nameservers

@@ -131,6 +131,8 @@ public class DnsTcpListener extends TcpListener {
 
     @Override
     protected ProtocolHandler createHandler() {
-        return new DoTProtocolHandler(server, "tcp", maxInFlightQueries);
+        DoTProtocolHandler handler = new DoTProtocolHandler(server, "tcp", maxInFlightQueries);
+        handler.allowListed(hasAllowedNetworks());
+        return handler;
     }
 }

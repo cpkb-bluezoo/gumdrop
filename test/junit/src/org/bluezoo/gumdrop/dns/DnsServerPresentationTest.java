@@ -128,7 +128,7 @@ public class DnsServerPresentationTest {
     public void setUp() throws Exception {
         listener = new MockListener();
         server = new DnsServer();
-        source = new InetSocketAddress(InetAddress.getByName("192.0.2.77"), 5300);
+        source = new InetSocketAddress(InetAddress.getByName("10.0.0.77"), 5300);
     }
 
     private DnsMessage lastResponse() throws Exception {

@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.dns.server;
 
+import org.bluezoo.gumdrop.util.CidrNetwork;
+import org.bluezoo.gumdrop.dns.DnsListener;
 import org.bluezoo.gumdrop.dns.DnsCache;
 import org.bluezoo.gumdrop.dns.DnsMessage;
 import org.bluezoo.gumdrop.dns.DnsNsecProofCache;
@@ -316,6 +318,37 @@ public class UpstreamRelayHandlerDeliveryTest {
                 response(q, 0, answers, none()));
         assertEquals("the CNAME and what it leads to", 2, c.response.getAnswers().size());
         assertEquals(2, ((DnsCache) get(handler, "cache")).lookup(q).size());
+    }
+
+
+    // -- Who the relay will resolve for --
+
+    /** The response code a client gets for a query the relay answers itself. */
+    private int asked(DnsListener listener, String client) throws Exception {
+        handler.setMinimalAnyPolicy(MinimalAnyPolicy.ENABLED);
+        Capture c = new Capture();
+        handler.handleQuery(DnsMessage.createQuery(1, "example.com.", DnsType.ANY), null,
+                listener.queryContext(new InetSocketAddress(InetAddress.getByName(client), 40000)),
+                c);
+        return c.response.getRcode();
+    }
+
+    @Test
+    public void onlyLocalClientsAreServedByDefault() throws Exception {
+        String[] local = {"127.0.0.1", "::1", "10.1.2.3", "172.16.0.1", "192.168.1.1",
+            "169.254.1.1", "fe80::1", "fd00::1"};
+        for (String client : local) {
+            assertEquals(client, DnsMessage.RCODE_NOERROR, asked(new DnsListener(), client));
+        }
+        assertEquals(DnsMessage.RCODE_REFUSED, asked(new DnsListener(), "192.0.2.1"));
+        assertEquals(DnsMessage.RCODE_REFUSED, asked(new DnsListener(), "2001:db8::1"));
+    }
+
+    @Test
+    public void aListenersAllowedNetworksSayWhoElseIsServed() throws Exception {
+        DnsListener listener = new DnsListener();
+        listener.allowedNetworks(Collections.singletonList(new CidrNetwork("192.0.2.0/24")));
+        assertEquals(DnsMessage.RCODE_NOERROR, asked(listener, "192.0.2.1"));
     }
 
 }

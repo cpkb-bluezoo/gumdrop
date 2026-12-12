@@ -81,6 +81,7 @@ final class DoQStreamHandler implements ProtocolHandler {
     // A DoQ query has a stream of its own, so what handlers keep lasts for
     // the query; it is released with this handler.
     private final ConnectionAttributes attributes = new ConnectionAttributes();
+    private boolean clientAllowListed;
     private Endpoint endpoint;
     private final ByteArrayOutputStream accumulator =
             new ByteArrayOutputStream(512);
@@ -292,10 +293,15 @@ final class DoQStreamHandler implements ProtocolHandler {
         endpoint.send(framed);
     }
 
+    /** Whether the listener has allowed networks, which admitted this client. */
+    void allowListed(boolean listed) {
+        this.clientAllowListed = listed;
+    }
+
     /** The context of the connection a message arrived on. */
     private DnsQueryContext queryContext() {
         return new DefaultDnsQueryContext("doq", DnsQueryTransport.FRAMED_TCP,
                 endpoint.getRemoteAddress(), endpoint.getLocalAddress(),
-                endpoint.getSecurityInfo(), attributes);
+                endpoint.getSecurityInfo(), attributes).allowListed(clientAllowListed);
     }
 }

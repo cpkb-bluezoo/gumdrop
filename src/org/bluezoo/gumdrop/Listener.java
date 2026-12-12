@@ -1087,6 +1087,15 @@ public abstract class Listener {
     }
 
     /**
+     * Returns whether {@link #allowedNetworks} restricts this listener.
+     *
+     * @return true if only listed networks are admitted
+     */
+    protected boolean hasAllowedNetworks() {
+        return allowedNetworks != null;
+    }
+
+    /**
      * Checks a remote address against the CIDR allow and block lists alone.
      * Unlike {@link #acceptConnection} it counts nothing, so it can be asked
      * again about a client that is already connected: a QUIC client that

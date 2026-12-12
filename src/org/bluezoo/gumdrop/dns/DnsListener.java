@@ -144,8 +144,8 @@ public class DnsListener extends UdpListener {
                 dtls = true;
             }
         }
-        return DnsQueryContext.of(dtls ? "dtls" : "udp", DnsQueryTransport.UDP,
-                source, local, security);
+        return new DefaultDnsQueryContext(dtls ? "dtls" : "udp", DnsQueryTransport.UDP,
+                source, local, security).allowListed(hasAllowedNetworks());
     }
 
     @Override
@@ -272,6 +272,14 @@ public class DnsListener extends UdpListener {
         return this;
     }
 
+    /**
+     * Sets the networks clients must be in. <strong>Set this on every listener
+     * of a relay</strong> ({@link org.bluezoo.gumdrop.dns.server.UpstreamRelayHandler}):
+     * without it the relay serves only local and private addresses.
+     *
+     * @param allowedNetworks the networks to admit, or null
+     * @return this listener
+     */
     @Override
     public DnsListener allowedNetworks(List<CidrNetwork> allowedNetworks) {
         super.allowedNetworks(allowedNetworks);

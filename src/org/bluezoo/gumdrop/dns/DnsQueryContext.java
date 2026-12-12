@@ -50,6 +50,15 @@ public interface DnsQueryContext {
     SocketAddress getRemoteAddress();
 
     /**
+     * Returns whether the listener the query arrived on has
+     * {@code allowedNetworks} configured, so that the client is one the
+     * operator listed.
+     */
+    default boolean isClientAllowListed() {
+        return false;
+    }
+
+    /**
      * Returns the local address the query arrived on, or {@code null} if it
      * is not known.
      */

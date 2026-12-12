@@ -176,6 +176,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Changed
 
+- **DNS relay: only local clients are served unless `allowedNetworks` is
+  set** (breaking). `UpstreamRelayHandler` answered anyone who could reach it,
+  making it usable for amplification attacks. Clients that are not on
+  loopback, link-local or private addresses now receive REFUSED. **If your
+  relay serves any other clients, set `allowedNetworks` on each of its
+  listeners.**
 - **DNS zone server: updates and transfers must be signed** (breaking).
   `AuthoritativeZoneHandler` accepted unsigned dynamic updates and zone
   transfers from anyone, even with a TSIG key set. `requireTsig` now defaults

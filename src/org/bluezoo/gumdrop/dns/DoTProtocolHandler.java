@@ -77,6 +77,7 @@ final class DoTProtocolHandler implements ProtocolHandler {
     private final org.bluezoo.gumdrop.dns.server.DnsServer server;
     private final String metricsTransport;
     private final int maxInFlight;
+    private boolean clientAllowListed;
     private Endpoint endpoint;
     private ByteBuffer accumulator;
 
@@ -295,11 +296,16 @@ final class DoTProtocolHandler implements ProtocolHandler {
         }
     }
 
+    /** Whether the listener has allowed networks, which admitted this client. */
+    void allowListed(boolean listed) {
+        this.clientAllowListed = listed;
+    }
+
     /** The context of the connection a message arrived on. */
     private DnsQueryContext queryContext() {
         return new DefaultDnsQueryContext(metricsTransport, DnsQueryTransport.FRAMED_TCP,
                 endpoint.getRemoteAddress(), endpoint.getLocalAddress(),
-                securityOf(endpoint), attributes);
+                securityOf(endpoint), attributes).allowListed(clientAllowListed);
     }
 
     /** Security parameters of a secure endpoint; null for plain TCP. */
