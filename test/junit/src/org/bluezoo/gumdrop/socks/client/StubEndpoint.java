@@ -45,6 +45,8 @@ class StubEndpoint implements Endpoint {
 
     private boolean open = true;
     private boolean closing;
+    // TLS to the peer, which here is the proxy
+    boolean secure;
     private final List<byte[]> sentBuffers = new ArrayList<>();
     private SocketAddress localAddress =
             new InetSocketAddress("127.0.0.1", 54321);
@@ -85,7 +87,7 @@ class StubEndpoint implements Endpoint {
 
     @Override
     public boolean isSecure() {
-        return false;
+        return secure;
     }
 
     @Override

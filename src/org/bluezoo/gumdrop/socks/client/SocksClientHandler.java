@@ -1068,7 +1068,10 @@ public class SocksClientHandler implements ProtocolHandler {
         if (endpoint instanceof TcpEndpoint) {
             ((TcpEndpoint) endpoint).setTlsPeerName(destHost);
         }
-        innerHandler.connected(endpoint);
+        // TLS to the proxy does not protect what goes on to the destination,
+        // and the inner handler decides by this what it may send
+        innerHandler.connected(endpoint.isSecure()
+                ? new SocksTunnelEndpoint(endpoint) : endpoint);
     }
 
     // ===================================================================

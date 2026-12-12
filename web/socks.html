@@ -319,8 +319,10 @@ client.connect(gumdrop, new SocksClientHandler(
 <p>
 TLS that the inner handler starts in the tunnel (<code>startTLS</code>) is
 verified against the destination's name. If instead the client factory is
-secure, TLS reaches only as far as the proxy: the endpoint reports itself
-secure, and a second layer cannot be started through it.
+secure, TLS reaches only as far as the proxy. The inner handler is then told
+the connection is not secure, so it holds back cleartext passwords unless
+allowed to send them, and <code>startTLS</code> fails: a second layer of TLS is
+not supported.
 </p>
 
 <p>

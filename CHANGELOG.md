@@ -239,6 +239,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Security:** through a SOCKS proxy reached over TLS, the tunnel reported
+  itself secure although the far end was reached in the clear, so clients could
+  send passwords unprotected. It now reports itself not secure; a client that
+  relied on this must allow cleartext authentication.
 - SOCKS UDP associations could be used to send replies to another host, took
   datagrams from any host, and started name lookups without limit. They now
   take datagrams only from the client's address and first port, relay back only

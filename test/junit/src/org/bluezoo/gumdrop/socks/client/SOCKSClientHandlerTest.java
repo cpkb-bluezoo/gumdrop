@@ -491,4 +491,34 @@ public class SOCKSClientHandlerTest {
         assertEquals("SOCKS4a sends 0.0.0.1", 1, request[7]);
     }
 
+
+    // -- TLS to the proxy is not TLS to the destination --
+
+    private Endpoint tunnelOver(boolean secureProxy) {
+        endpoint.secure = secureProxy;
+        SocksClientHandler handler = new SocksClientHandler(
+                "example.com", 25, new SocksClientConfig(), innerHandler);
+        handler.connected(endpoint);
+        handler.receive(methodSelection((byte) 0x00));
+        handler.receive(socks5Reply((byte) 0x00, "203.0.113.9", 40000));
+        return innerHandler.connectedEndpoint;
+    }
+
+    @Test
+    public void aTunnelThroughATlsProxyIsNotSecure() {
+        Endpoint tunnel = tunnelOver(true);
+        org.junit.Assert.assertFalse(tunnel.isSecure());
+        org.junit.Assert.assertSame(org.bluezoo.gumdrop.NullSecurityInfo.INSTANCE,
+                tunnel.getSecurityInfo());
+        tunnel.send(ByteBuffer.wrap(new byte[] {9}));
+        org.junit.Assert.assertArrayEquals(new byte[] {9}, endpoint.getLastSent());
+        tunnel.close();
+        org.junit.Assert.assertFalse(endpoint.isOpen());
+    }
+
+    @Test
+    public void aTunnelThroughAPlainProxyKeepsTheEndpoint() {
+        org.junit.Assert.assertSame(endpoint, tunnelOver(false));
+    }
+
 }
