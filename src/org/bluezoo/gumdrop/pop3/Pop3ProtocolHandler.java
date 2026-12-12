@@ -1349,10 +1349,14 @@ public final class Pop3ProtocolHandler
         try {
             byte[] decoded = SaslUtils.decodeBase64(data);
             String[] parts = SaslUtils.parsePlainCredentials(decoded);
-            String authzid = parts[0];
-            String authcid = parts[1];
             String password = parts[2];
-            String user = authzid.isEmpty() ? authcid : authzid;
+            String user = SaslUtils.plainAuthenticationId(parts);
+            if (user == null) {
+                // acting as another user is not supported
+                sendERR(L10N.getString("pop3.err.auth_failed"));
+                resetAuthState();
+                return;
+            }
 
             authenticateAndOpenMailbox(user, password, "PLAIN",
                     new Runnable() {

@@ -12,6 +12,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- SASL `PLAIN` with an authzid that differs from the authcid is refused (POP3, NNTP,
+  IMAP, SMTP). A client that sent an authzid naming a different user, expecting it
+  to be the login name or to be ignored, must send an empty authzid or the same name.
 - **The NNTP client does not send credentials in the clear.** `AUTHINFO USER`/
   `PASS` and `AUTHINFO SASL` now fail the connection unless it is encrypted, so a
   server (or anyone on the path) that hides `STARTTLS` can no longer make
@@ -161,6 +164,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SASL `PLAIN` handled the authorisation identity (authzid) of RFC 4616 differently
+  in each protocol: POP3 and NNTP logged in as the authzid and ignored the
+  authentication identity, while IMAP and SMTP did the opposite and ignored the
+  authzid. Failed-login counts and audit entries could therefore name someone other
+  than the user who presented the password. A login that names a different authzid
+  from its authentication identity is now refused in all four, and the login is
+  always for the authentication identity (`SaslUtils.plainAuthenticationId`).
+  Delegation (acting as another user) is not supported and is noted as a TODO there.
 - A connection could be left open for ever if it was closed, or given output to
   send, in the moment between a server endpoint being connected (when its handler
   first runs) and its loop registering it with the selector. The close found no

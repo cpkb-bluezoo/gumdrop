@@ -418,6 +418,19 @@ public class NntpPostAuthTest {
     }
 
     @Test
+    public void testSaslPlainDoesNotActForAnotherUser() {
+        listener.realm(new TestRealm());
+        connect();
+        endpoint.secure = true;
+        assertEquals("481 Authentication failed\r\n",
+                exchange("AUTHINFO SASL PLAIN " + b64("alice\0someone\0secret")));
+        assertEquals("481 Authentication failed\r\n",
+                exchange("AUTHINFO SASL PLAIN " + b64("someone\0alice\0secret")));
+        assertEquals("281 Authentication accepted\r\n",
+                exchange("AUTHINFO SASL PLAIN " + b64("alice\0alice\0secret")));
+    }
+
+    @Test
     public void testSaslPlainWithChallenge() {
         listener.realm(new TestRealm());
         connect();

@@ -1747,8 +1747,15 @@ public final class SmtpProtocolHandler
                 resetAuthState();
                 return;
             }
+            String authzid = authString.substring(0, firstNull);
             final String username = authString.substring(firstNull + 1, secondNull);
             String password = authString.substring(secondNull + 1);
+            // acting as another user is not supported
+            if (!authzid.isEmpty() && !authzid.equals(username)) {
+                rejectCredentials();
+                resetAuthState();
+                return;
+            }
             if (username.isEmpty() || password.isEmpty()) {
                 rejectCredentials();
                 resetAuthState();

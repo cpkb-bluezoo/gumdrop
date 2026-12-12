@@ -111,6 +111,19 @@ public class POP3AuthFlowsTest {
     }
 
     @Test
+    public void plainDoesNotActForAnotherUser() {
+        connect();
+        // the password is right for one of the two names, whichever way round they go
+        send("AUTH PLAIN " + b64("testuser\0someone\0testpass"));
+        assertTrue(last(), last().startsWith("-ERR"));
+        send("AUTH PLAIN " + b64("someone\0testuser\0testpass"));
+        assertTrue(last(), last().startsWith("-ERR"));
+        // the same name twice, or none, is the ordinary login
+        send("AUTH PLAIN " + b64("testuser\0testuser\0testpass"));
+        assertTrue(last(), last().startsWith("+OK"));
+    }
+
+    @Test
     public void loggingInIsAllowedAfterStls() {
         listener.starttlsAvailable = true;
         endpoint.secure = true;

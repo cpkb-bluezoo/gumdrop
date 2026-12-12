@@ -141,6 +141,14 @@ public class SASLUtilsTest {
     }
 
     @Test
+    public void testPlainAuthenticationIdIsTheAuthcidWhenThereIsNoDifferentAuthzid() {
+        assertEquals("alice", SaslUtils.plainAuthenticationId(new String[] {"", "alice", "pw"}));
+        assertEquals("alice", SaslUtils.plainAuthenticationId(new String[] {"alice", "alice", "pw"}));
+        assertNull(SaslUtils.plainAuthenticationId(new String[] {"admin", "alice", "pw"}));
+        assertNull(SaslUtils.plainAuthenticationId(new String[] {"Alice", "alice", "pw"}));
+    }
+
+    @Test
     public void testParsePlainCredentialsWithAuthzid() {
         byte[] creds = "admin\0alice\0password".getBytes(StandardCharsets.UTF_8);
         String[] parsed = SaslUtils.parsePlainCredentials(creds);

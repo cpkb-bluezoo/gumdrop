@@ -2006,7 +2006,12 @@ public final class ImapProtocolHandler
         try {
             byte[] decoded = SaslUtils.decodeBase64(credentials);
             String[] parts = SaslUtils.parsePlainCredentials(decoded);
-            final String username = parts[1];
+            final String username = SaslUtils.plainAuthenticationId(parts);
+            if (username == null) {
+                // acting as another user is not supported
+                authFailed();
+                return;
+            }
             String password = parts[2];
 
             authenticateUserAsync(username, password, new StorageExecutor.Callback<Boolean>() {

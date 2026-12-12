@@ -314,6 +314,31 @@ public final class SaslUtils {
         return new String[] { authzid, authcid, password };
     }
 
+    /**
+     * The identity a SASL PLAIN login is for. RFC 4616 lets a client name an
+     * authorisation identity (authzid) other than the one whose password it
+     * gives (authcid), to act on that user's behalf. Delegation is not
+     * supported, so an authzid is accepted only if it is empty or the same
+     * as the authcid; anything else is a login that must be refused, rather
+     * than carried out as one of the two names at random.
+     *
+     * <p>TODO: support delegation if shared mailboxes are wanted: after the
+     * password is checked, ask {@link Realm#authorizeAs} whether the authcid
+     * may act as the authzid, as the EXTERNAL mechanism already does, and
+     * log in as the authzid with the authcid kept in the audit record.
+     *
+     * @param parts the result of {@link #parsePlainCredentials}
+     * @return the authcid, or null if the authzid asks to act as another user
+     */
+    public static String plainAuthenticationId(String[] parts) {
+        String authzid = parts[0];
+        String authcid = parts[1];
+        if (authzid.isEmpty() || authzid.equals(authcid)) {
+            return authcid;
+        }
+        return null;
+    }
+
     // ========================================================================
     // OAUTHBEARER Support
     // ========================================================================

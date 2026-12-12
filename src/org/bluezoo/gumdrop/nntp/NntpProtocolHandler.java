@@ -1678,11 +1678,13 @@ public final class NntpProtocolHandler
                 } catch (RuntimeException e) {
                     parts = null; // not authzid NUL authcid NUL password
                 }
-                if (parts == null) {
+                String plainUser = parts != null ? SaslUtils.plainAuthenticationId(parts) : null;
+                if (plainUser == null) {
+                    // not authzid NUL authcid NUL password, or a request to act as another user
                     sendStatus(481, L10N.getString("nntp.err.auth_failed"));
                     return;
                 }
-                authenticate(parts[0].isEmpty() ? parts[1] : parts[0], parts[2]);
+                authenticate(plainUser, parts[2]);
                 break;
             case LOGIN_USER:
                 saslUser = new String(decoded, StandardCharsets.UTF_8);

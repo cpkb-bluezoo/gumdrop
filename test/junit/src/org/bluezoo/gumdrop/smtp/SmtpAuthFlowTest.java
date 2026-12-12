@@ -99,6 +99,14 @@ public class SmtpAuthFlowTest {
     }
 
     @Test
+    public void testPlainDoesNotActForAnotherUser() {
+        ehlo();
+        expect("AUTH PLAIN " + b64("someone\0" + USER + "\0" + PASSWORD), "535");
+        expect("AUTH PLAIN " + b64(USER + "\0someone\0" + PASSWORD), "535");
+        expect("AUTH PLAIN " + b64(USER + "\0" + USER + "\0" + PASSWORD), "235");
+    }
+
+    @Test
     public void testRepeatedFailuresLockTheClientOut() {
         listener.maxAuthFailures(2);
         ehlo();

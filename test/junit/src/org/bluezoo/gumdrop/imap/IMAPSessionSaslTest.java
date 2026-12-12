@@ -134,6 +134,17 @@ public class IMAPSessionSaslTest extends IMAPSessionCoverageTest {
     }
 
     @Test(timeout = 30000)
+    public void testPlainDoesNotActForAnotherUser() throws Exception {
+        endpoint.setSecure(true);
+        String tag = startAuth("PLAIN " + b64("someone\u0000editor\u0000editor"));
+        assertTrue(finish(tag).contains(" NO"));
+        tag = startAuth("PLAIN " + b64("editor\u0000someone\u0000editor"));
+        assertTrue(finish(tag).contains(" NO"));
+        tag = startAuth("PLAIN " + b64("editor\u0000editor\u0000editor"));
+        assertTrue(finish(tag).contains(" OK"));
+    }
+
+    @Test(timeout = 30000)
     public void testAuthenticateGeneralFailures() throws Exception {
         no("AUTHENTICATE BOGUS");
         no("AUTHENTICATE PLAIN " + b64("\u0000editor\u0000editor"));
