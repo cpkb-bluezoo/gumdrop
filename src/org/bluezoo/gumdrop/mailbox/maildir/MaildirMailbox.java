@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.mailbox.maildir;
 
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxChangeHub;
 import org.bluezoo.gumdrop.mailbox.BackgroundWarmSkippedException;
 import org.bluezoo.gumdrop.mailbox.AsyncFileChannels;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
@@ -409,6 +411,22 @@ public final class MaildirMailbox implements Mailbox {
         }
     }
 
+    private MailboxChangeHub changes;
+    private Object changesKey;
+
+    /** Has this mailbox's changes told to those listening under a key. */
+    void publishTo(MailboxChangeHub changes, Object key) {
+        this.changes = changes;
+        this.changesKey = key;
+    }
+
+    private void publish(MailboxChange.Type type, long uid, Set<Flag> flags) {
+        if (changes != null) {
+            changes.publish(changesKey,
+                    MailboxChange.message(type, getName(), String.valueOf(uid), flags));
+        }
+    }
+
     @Override
     public void close(boolean expunge) throws IOException {
         try {
@@ -675,6 +693,7 @@ public final class MaildirMailbox implements Mailbox {
             if (searchIndex != null) {
                 searchIndex.updateFlags(msg.getUid(), newFlags);
             }
+            publish(MailboxChange.Type.FLAGS_CHANGED, msg.getUid(), newFlags);
         }
     }
 
@@ -689,12 +708,16 @@ public final class MaildirMailbox implements Mailbox {
             return;
         }
 
+        boolean changed = !msg.getFlags().equals(flags);
         renameWithFlags(msg, flags, msg.getKeywordIndices());
         incrementModSeq(msg.getUid());
 
         // Update search index
         if (searchIndex != null) {
             searchIndex.updateFlags(msg.getUid(), flags);
+        }
+        if (changed) {
+            publish(MailboxChange.Type.FLAGS_CHANGED, msg.getUid(), flags);
         }
     }
 
@@ -837,6 +860,9 @@ public final class MaildirMailbox implements Mailbox {
         // Sort expunged list in ascending order
         Collections.sort(expunged);
 
+        for (Long uid : removedUids) {
+            publish(MailboxChange.Type.MESSAGE_EXPUNGED, uid.longValue(), null);
+        }
         return expunged;
     }
 
@@ -951,6 +977,7 @@ public final class MaildirMailbox implements Mailbox {
                 addMessageToSearchIndex(descriptor, flagsToUse, dateToUse);
             }
 
+            publish(MailboxChange.Type.MESSAGE_ADDED, uid, flagsToUse);
             return uid;
 
         } finally {
@@ -1445,6 +1472,7 @@ public final class MaildirMailbox implements Mailbox {
                     addMessageToSearchIndex(descriptor, flags, internalDate);
                 }
 
+                publish(MailboxChange.Type.MESSAGE_ADDED, uid, flags);
                 handler.completed(uid, null);
             } catch (IOException e) {
                 try {

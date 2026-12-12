@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.mailbox.mbox;
 
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxChangeHub;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxAttribute;
 import org.bluezoo.gumdrop.mailbox.MailboxNameCodec;
@@ -103,6 +106,15 @@ public class MboxMailboxStore implements MailboxStore {
     private String username;
     private Set<String> subscriptions;
     private boolean open;
+
+    private MailboxChangeHub changes = new MailboxChangeHub();
+    /** The listeners added through this store, removed when it closes. */
+    private final List<MailboxListener> listening = new ArrayList<MailboxListener>();
+
+    MboxMailboxStore(Path rootDirectory, String extension, MailboxChangeHub changes) {
+        this(rootDirectory, extension);
+        this.changes = changes;
+    }
 
     /**
      * Creates a new mbox mail store with default extension.
@@ -271,6 +283,9 @@ public class MboxMailboxStore implements MailboxStore {
         
         // Save subscriptions
         saveSubscriptions();
+        for (MailboxListener listener : new ArrayList<MailboxListener>(listening)) {
+            removeListener(listener);
+        }
         
         this.username = null;
         this.userDirectory = null;
@@ -365,11 +380,30 @@ public class MboxMailboxStore implements MailboxStore {
     }
 
     @Override
+    public void addListener(MailboxListener listener) throws IOException {
+        ensureOpen();
+        changes.add(userDirectory, listener);
+        listening.add(listener);
+    }
+
+    @Override
+    public void removeListener(MailboxListener listener) {
+        if (listening.remove(listener)) {
+            changes.remove(userDirectory, listener);
+        }
+    }
+
+    private void publish(MailboxChange.Type type, String mailboxName) {
+        changes.publish(userDirectory, MailboxChange.mailbox(type, mailboxName));
+    }
+
+    @Override
     public void subscribe(String mailboxName) throws IOException {
         ensureOpen();
         String normalized = normalizeMailboxName(mailboxName);
         subscriptions.add(normalized);
         saveSubscriptions();
+        publish(MailboxChange.Type.SUBSCRIBED, normalized);
     }
 
     @Override
@@ -378,6 +412,7 @@ public class MboxMailboxStore implements MailboxStore {
         String normalized = normalizeMailboxName(mailboxName);
         subscriptions.remove(normalized);
         saveSubscriptions();
+        publish(MailboxChange.Type.UNSUBSCRIBED, normalized);
     }
 
     @Override
@@ -395,7 +430,9 @@ public class MboxMailboxStore implements MailboxStore {
             throw new IOException("Mailbox path is not a file: " + mailboxName);
         }
         
-        return new MboxMailbox(mailboxPath, normalized, readOnly);
+        MboxMailbox mailbox = new MboxMailbox(mailboxPath, normalized, readOnly);
+        mailbox.publishTo(changes, userDirectory);
+        return mailbox;
     }
 
     @Override
@@ -423,6 +460,7 @@ public class MboxMailboxStore implements MailboxStore {
         
         // Create empty mbox file
         Files.createFile(mailboxPath);
+        publish(MailboxChange.Type.MAILBOX_CREATED, normalized);
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(
@@ -457,6 +495,7 @@ public class MboxMailboxStore implements MailboxStore {
         
         // Remove from subscriptions
         subscriptions.remove(normalized);
+        publish(MailboxChange.Type.MAILBOX_DELETED, normalized);
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(
@@ -524,6 +563,17 @@ public class MboxMailboxStore implements MailboxStore {
             Files.createDirectories(newParent);
         }
 
+        // The inferiors move with the directory: note them to tell of each.
+        List<String> inferiors = new ArrayList<String>();
+        if (moveInferiors) {
+            String prefix = normalizedOld + getHierarchyDelimiter();
+            for (String name : listMailboxes("", "*")) {
+                if (name.startsWith(prefix)) {
+                    inferiors.add(name);
+                }
+            }
+        }
+
         // Every move made, so that a failure part way can undo them.
         List<Path[]> moves = new ArrayList<Path[]>();
         if (moveInferiors) {
@@ -555,6 +605,14 @@ public class MboxMailboxStore implements MailboxStore {
         }
         
         renameSubscriptions(normalizedOld, normalizedNew, isInboxRename);
+        changes.publish(userDirectory, MailboxChange.renamed(normalizedOld, normalizedNew));
+        for (String name : inferiors) {
+            changes.publish(userDirectory, MailboxChange.renamed(name,
+                    normalizedNew + name.substring(normalizedOld.length())));
+        }
+        if (isInboxRename) {
+            publish(MailboxChange.Type.MAILBOX_CREATED, normalizedOld);
+        }
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(

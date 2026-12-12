@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.mailbox.maildir;
 
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxChangeHub;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxAttribute;
@@ -124,6 +127,15 @@ public class MaildirMailboxStore implements MailboxStore {
     private String username;
     private Set<String> subscriptions;
     private boolean open;
+
+    private MailboxChangeHub changes = new MailboxChangeHub();
+    /** The listeners added through this store, removed when it closes. */
+    private final List<MailboxListener> listening = new ArrayList<MailboxListener>();
+
+    MaildirMailboxStore(Path rootDirectory, MailboxChangeHub changes) {
+        this(rootDirectory);
+        this.changes = changes;
+    }
 
     /**
      * Creates a new Maildir mail store.
@@ -255,6 +267,9 @@ public class MaildirMailboxStore implements MailboxStore {
     public void close() throws IOException {
         if (open) {
             saveSubscriptions();
+            for (MailboxListener listener : new ArrayList<MailboxListener>(listening)) {
+                removeListener(listener);
+            }
             open = false;
             username = null;
             userDirectory = null;
@@ -503,17 +518,39 @@ public class MaildirMailboxStore implements MailboxStore {
     }
 
     @Override
+    public void addListener(MailboxListener listener) throws IOException {
+        ensureOpen();
+        changes.add(userDirectory, listener);
+        listening.add(listener);
+    }
+
+    @Override
+    public void removeListener(MailboxListener listener) {
+        if (listening.remove(listener)) {
+            changes.remove(userDirectory, listener);
+        }
+    }
+
+    private void publish(MailboxChange.Type type, String mailboxName) {
+        changes.publish(userDirectory, MailboxChange.mailbox(type, mailboxName));
+    }
+
+    @Override
     public void subscribe(String mailboxName) throws IOException {
         ensureOpen();
-        subscriptions.add(normalizeMailboxName(mailboxName));
+        String normalized = normalizeMailboxName(mailboxName);
+        subscriptions.add(normalized);
         saveSubscriptions();
+        publish(MailboxChange.Type.SUBSCRIBED, normalized);
     }
 
     @Override
     public void unsubscribe(String mailboxName) throws IOException {
         ensureOpen();
-        subscriptions.remove(normalizeMailboxName(mailboxName));
+        String normalized = normalizeMailboxName(mailboxName);
+        subscriptions.remove(normalized);
         saveSubscriptions();
+        publish(MailboxChange.Type.UNSUBSCRIBED, normalized);
     }
 
     /**
@@ -537,7 +574,9 @@ public class MaildirMailboxStore implements MailboxStore {
             throw new IOException("Mailbox does not exist: " + mailboxName);
         }
         
-        return new MaildirMailbox(mailboxPath, normalized, readOnly);
+        MaildirMailbox mailbox = new MaildirMailbox(mailboxPath, normalized, readOnly);
+        mailbox.publishTo(changes, userDirectory);
+        return mailbox;
     }
 
     /**
@@ -699,6 +738,7 @@ public class MaildirMailboxStore implements MailboxStore {
         Files.createDirectories(mailboxPath.resolve("cur"));
         Files.createDirectories(mailboxPath.resolve("new"));
         Files.createDirectories(mailboxPath.resolve("tmp"));
+        publish(MailboxChange.Type.MAILBOX_CREATED, normalized);
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(
@@ -734,6 +774,7 @@ public class MaildirMailboxStore implements MailboxStore {
         // Remove from subscriptions
         subscriptions.remove(normalized);
         saveSubscriptions();
+        publish(MailboxChange.Type.MAILBOX_DELETED, normalized);
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(
@@ -798,7 +839,6 @@ public class MaildirMailboxStore implements MailboxStore {
                 undoMoves(done);
             }
         }
-
         // Update subscriptions
         for (String[] rename : renames) {
             if (subscriptions.remove(rename[0])) {
@@ -806,6 +846,10 @@ public class MaildirMailboxStore implements MailboxStore {
             }
         }
         saveSubscriptions();
+
+        for (String[] rename : renames) {
+            changes.publish(userDirectory, MailboxChange.renamed(rename[0], rename[1]));
+        }
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(

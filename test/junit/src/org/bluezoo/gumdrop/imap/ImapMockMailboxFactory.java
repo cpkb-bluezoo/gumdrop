@@ -48,6 +48,7 @@ import org.bluezoo.gumdrop.mailbox.MailboxStore;
 import org.bluezoo.gumdrop.mailbox.MessageContext;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 import org.bluezoo.gumdrop.mailbox.SearchCriteria;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 
 /**
  * Hand-written mock mailbox factory for IMAP handler tests. It wraps a real
@@ -129,6 +130,17 @@ final class ImapMockMailboxFactory implements MailboxFactory {
 
     /** Mock store delegating to the real store. */
     final class Store implements MailboxStore {
+        @Override
+        public void addListener(MailboxListener listener) throws IOException {
+            delegate.addListener(listener);
+        }
+
+        @Override
+        public void removeListener(MailboxListener listener) {
+            delegate.removeListener(listener);
+        }
+
+
         final MailboxStore delegate;
 
         Store(MailboxStore delegate) {

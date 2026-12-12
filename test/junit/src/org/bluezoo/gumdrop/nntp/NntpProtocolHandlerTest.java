@@ -50,6 +50,7 @@ import org.bluezoo.gumdrop.mailbox.MailboxStore;
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.Trace;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -506,6 +507,15 @@ public class NntpProtocolHandlerTest {
     }
 
     static class StubStore implements MailboxStore {
+        @Override
+        public void addListener(MailboxListener listener) {
+        }
+
+        @Override
+        public void removeListener(MailboxListener listener) {
+        }
+
+
         final StubFactory factory;
         String user;
         boolean closed;

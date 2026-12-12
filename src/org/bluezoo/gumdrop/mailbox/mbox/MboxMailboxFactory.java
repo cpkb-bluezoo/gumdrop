@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.mailbox.mbox;
 
+import org.bluezoo.gumdrop.mailbox.MailboxChangeHub;
 import org.bluezoo.gumdrop.mailbox.MailboxFactory;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 
@@ -44,6 +45,8 @@ import java.nio.file.Paths;
 public class MboxMailboxFactory implements MailboxFactory {
 
     private Path basedir;
+    /** Shared by the stores, so that each hears of the others' changes. */
+    private final MailboxChangeHub changes = new MailboxChangeHub();
     private String extension = MboxMailboxStore.DEFAULT_EXTENSION;
 
     /**
@@ -141,7 +144,7 @@ public class MboxMailboxFactory implements MailboxFactory {
         if (basedir == null) {
             throw new IllegalStateException("Base directory not configured");
         }
-        return new MboxMailboxStore(basedir, extension);
+        return new MboxMailboxStore(basedir, extension, changes);
     }
 
 }

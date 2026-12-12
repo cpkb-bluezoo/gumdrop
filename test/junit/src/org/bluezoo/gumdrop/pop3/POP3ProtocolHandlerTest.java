@@ -76,6 +76,7 @@ import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
 import org.bluezoo.gumdrop.testsupport.StubMailboxes;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 
 import static org.junit.Assert.*;
 
@@ -1792,6 +1793,15 @@ public class POP3ProtocolHandlerTest {
     }
 
     static class StubMailboxStore implements MailboxStore {
+        @Override
+        public void addListener(MailboxListener listener) {
+        }
+
+        @Override
+        public void removeListener(MailboxListener listener) {
+        }
+
+
         final StubMailboxFactory factory;
         boolean closed;
 

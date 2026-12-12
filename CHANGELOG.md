@@ -12,6 +12,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **A `MailboxStore` publishes its changes.** `addListener(MailboxListener)` and
+  `removeListener(MailboxListener)` are new abstract methods: a listener is told,
+  as each change is made, of messages added and expunged, flags changed,
+  mailboxes created, deleted and renamed, and subscriptions, made through any
+  store of the same factory for the same user. Changes made by other programs are
+  not told. An implementation of `MailboxStore` outside Gumdrop has to add the two
+  methods; `MailboxChangeHub` does the bookkeeping. Maildir and mbox publish.
+  Nothing in Gumdrop listens yet.
 - **A `Mailbox` must stream, and the blocking way in is deprecated.**
   `openAsyncContent(int)` and `openAsyncAppend(Set, OffsetDateTime)` are now
   abstract, and neither may return `null` (an append that cannot be taken throws

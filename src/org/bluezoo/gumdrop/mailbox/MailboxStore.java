@@ -48,6 +48,25 @@ import java.util.Set;
 public interface MailboxStore {
 
     /**
+     * Has a listener told of every change to the mail of the user this store
+     * is open for, made through this store or any other from the same
+     * factory, until it is removed or this store is closed. Only changes made
+     * through a store are told: what another program does to the files is not.
+     *
+     * @param listener the listener; see {@link MailboxListener} for what it
+     *        may do
+     * @throws IOException if the store is not open
+     */
+    void addListener(MailboxListener listener) throws IOException;
+
+    /**
+     * Removes a listener added to this store; does nothing otherwise.
+     *
+     * @param listener the listener
+     */
+    void removeListener(MailboxListener listener);
+
+    /**
      * Opens the mail store for the specified user.
      * This should be called after successful authentication.
      * 

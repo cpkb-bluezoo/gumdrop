@@ -31,6 +31,7 @@ import org.junit.Test;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxAttribute;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
+import org.bluezoo.gumdrop.mailbox.MailboxListener;
 
 import static org.junit.Assert.*;
 
@@ -44,6 +45,15 @@ public class MailboxStoreNamespaceTest {
      * Minimal MailboxStore stub that relies on default methods.
      */
     private static class MinimalStore implements MailboxStore {
+        @Override
+        public void addListener(MailboxListener listener) {
+        }
+
+        @Override
+        public void removeListener(MailboxListener listener) {
+        }
+
+
         @Override
         public void open(String username) {}
 

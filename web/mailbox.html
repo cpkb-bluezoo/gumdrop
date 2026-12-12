@@ -235,6 +235,21 @@ mailbox must implement it, and it never returns <code>null</code>; it throws
 <li><b>UIDVALIDITY</b> - <code>getUidValidity()</code>, <code>getUidNext()</code></li>
 </ul>
 
+<h4>Change events</h4>
+
+<p>
+A store tells its listeners of each change as it makes it, so nothing has to look
+for changes. Register with <code>MailboxStore.addListener(MailboxListener)</code>
+on an open store; the listener hears of messages added and expunged, flag changes,
+mailboxes created, deleted and renamed, and subscriptions, made through any store
+of the same factory for the same user, until it is removed or the store is closed.
+Each <code>MailboxChange</code> names the mailbox and, for a message, its unique
+id and flags; it carries no content. Calls arrive on whichever thread made the
+change, so a listener must return at once, typically by handing the change to its
+connection's event loop. Changes another program makes to the files are not told.
+A store implementation can use <code>MailboxChangeHub</code> to keep its listeners.
+</p>
+
 <h4>MessageDescriptor</h4>
 
 <p>

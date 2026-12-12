@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.mailbox.mbox;
 
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxChangeHub;
 import org.bluezoo.gumdrop.mailbox.BackgroundWarmSkippedException;
 import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
@@ -317,6 +319,22 @@ public final class MboxMailbox implements Mailbox {
     @Override
     public boolean isReadOnly() {
         return readOnly;
+    }
+
+    private MailboxChangeHub changes;
+    private Object changesKey;
+
+    /** Has this mailbox's changes told to those listening under a key. */
+    void publishTo(MailboxChangeHub changes, Object key) {
+        this.changes = changes;
+        this.changesKey = key;
+    }
+
+    private void publish(MailboxChange.Type type, String uniqueId, Set<Flag> flags) {
+        if (changes != null) {
+            changes.publish(changesKey,
+                    MailboxChange.message(type, getName(), uniqueId, flags));
+        }
     }
 
     @Override
@@ -792,6 +810,8 @@ public final class MboxMailbox implements Mailbox {
                 done = true;
             }
             asyncWriter = null;
+            publish(MailboxChange.Type.MESSAGE_ADDED,
+                    messages.get(messages.size() - 1).getUniqueId(), flags);
             handler.completed(Long.valueOf(uid), null);
         }
 
@@ -899,6 +919,8 @@ public final class MboxMailbox implements Mailbox {
             }
             
             // Return the new message's UID (using message number as UID for simplicity)
+            publish(MailboxChange.Type.MESSAGE_ADDED,
+                    messages.get(messages.size() - 1).getUniqueId(), flagsToUse);
             return uid;
             
         } finally {
@@ -1198,6 +1220,13 @@ public final class MboxMailbox implements Mailbox {
             return;
         }
         
+        List<String> removed = new ArrayList<String>(deletedMessages.size());
+        for (int i = 0; i < messages.size(); i++) {
+            if (deletedMessages.contains(i + 1)) {
+                removed.add(messages.get(i).getUniqueId());
+            }
+        }
+
         // Create temporary file
         Path tempFile = Files.createTempFile(mboxFile.getParent(), "mbox", ".tmp");
         
@@ -1250,6 +1279,10 @@ public final class MboxMailbox implements Mailbox {
         
         // Rebuild search index after expunge
         rebuildSearchIndex();
+
+        for (String uniqueId : removed) {
+            publish(MailboxChange.Type.MESSAGE_EXPUNGED, uniqueId, null);
+        }
     }
 
     // ========================================================================
