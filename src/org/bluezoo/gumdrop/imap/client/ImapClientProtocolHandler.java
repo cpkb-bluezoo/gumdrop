@@ -133,6 +133,15 @@ public final class ImapClientProtocolHandler
     // RFC 4978 — DEFLATE on the wire (null until COMPRESS DEFLATE succeeds)
     private ImapDeflateLayer deflateLayer;
 
+    /** Feeds decompressed bytes to the lexer as the deflate layer produces them. */
+    private final ImapDeflateLayer.Sink inflatedSink = new ImapDeflateLayer.Sink() {
+        @Override
+        public boolean inflated(ByteBuffer plaintext) {
+            lexer.feed(plaintext);
+            return state != ImapState.CLOSED;
+        }
+    };
+
     // RFC 6855 — UTF8=ACCEPT
     private boolean utf8AcceptEnabled;
     private boolean notifyEnabled;
@@ -235,10 +244,7 @@ public final class ImapClientProtocolHandler
             return;
         }
         try {
-            byte[] plain = deflateLayer.inflate(data);
-            if (plain.length > 0) {
-                lexer.feed(ByteBuffer.wrap(plain));
-            }
+            deflateLayer.inflate(data, inflatedSink);
         } catch (DataFormatException e) {
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
             handler.onError(new IOException("DEFLATE decompression failed", e));

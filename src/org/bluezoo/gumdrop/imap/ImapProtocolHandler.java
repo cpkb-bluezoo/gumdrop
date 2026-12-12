@@ -314,6 +314,18 @@ public final class ImapProtocolHandler
     // RFC 4978 — COMPRESS=DEFLATE wire encoding (null until negotiated)
     private ImapDeflateLayer deflateLayer;
 
+    /**
+     * Feeds decompressed bytes to the lexer as the deflate layer produces
+     * them, and stops the stream once the connection has closed.
+     */
+    private final ImapDeflateLayer.Sink inflatedSink = new ImapDeflateLayer.Sink() {
+        @Override
+        public boolean inflated(ByteBuffer plaintext) {
+            lexer.feed(plaintext);
+            return endpoint.isOpen();
+        }
+    };
+
     // RFC 6855 — UTF8=ACCEPT (UTF-8 on the wire after ENABLE)
     private boolean utf8AcceptEnabled;
 
@@ -408,10 +420,7 @@ public final class ImapProtocolHandler
             return;
         }
         try {
-            byte[] plain = deflateLayer.inflate(buffer);
-            if (plain.length > 0) {
-                lexer.feed(ByteBuffer.wrap(plain));
-            }
+            deflateLayer.inflate(buffer, inflatedSink);
         } catch (DataFormatException e) {
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
             endpoint.close();
@@ -1528,7 +1537,7 @@ public final class ImapProtocolHandler
         }
         // RFC 4978 section 3.1 — OK must not be compressed
         sendTaggedOk(tag, L10N.getString("imap.compress_active"));
-        deflateLayer = new ImapDeflateLayer();
+        deflateLayer = new ImapDeflateLayer(server.getMaxLineLength());
     }
 
     private String getAdvertisedCapabilities() {

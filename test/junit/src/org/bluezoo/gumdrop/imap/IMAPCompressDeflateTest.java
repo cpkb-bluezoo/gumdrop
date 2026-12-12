@@ -68,7 +68,7 @@ public class IMAPCompressDeflateTest {
             @Override
             public byte[] filter(byte[] outbound) {
                 try {
-                    return clientDeflate.inflate(ByteBuffer.wrap(outbound));
+                    return InflatedBytes.of(clientDeflate, ByteBuffer.wrap(outbound));
                 } catch (DataFormatException e) {
                     fail("failed to inflate server response: " + e.getMessage());
                     return outbound;
@@ -88,6 +88,69 @@ public class IMAPCompressDeflateTest {
                 capLine.contains("COMPRESS=DEFLATE"));
 
         clientDeflate.close();
+    }
+
+    @Test(timeout = 10000)
+    public void aCommandSplitAcrossCompressedWritesIsOneCommand() throws Exception {
+        ImapListener listener = new ImapListener();
+        listener.realm(new AcceptingRealm());
+        listener.allowPlaintextLogin(true);
+        ImapProtocolHandler handler = new ImapProtocolHandler(listener);
+        RecordingStubEndpoint endpoint = new RecordingStubEndpoint(143);
+        handler.connected(endpoint);
+        sendPlain(handler, "a1 LOGIN user pass");
+        endpoint.awaitLineContaining("a1 OK");
+        sendPlain(handler, "c1 COMPRESS DEFLATE");
+        endpoint.awaitLineContaining("c1 OK");
+
+        final ImapDeflateLayer client = new ImapDeflateLayer();
+        endpoint.setSendFilter(new RecordingStubEndpoint.SendFilter() {
+            @Override
+            public byte[] filter(byte[] outbound) {
+                try {
+                    return InflatedBytes.of(client, ByteBuffer.wrap(outbound));
+                } catch (DataFormatException e) {
+                    fail("failed to inflate server response: " + e.getMessage());
+                    return outbound;
+                }
+            }
+        });
+
+        // Each half is a separate sync-flushed write, as when a client's
+        // packets break a line in two.
+        endpoint.clearResponses();
+        handler.receive(ByteBuffer.wrap(client.compressAndFlush(
+                "tag".getBytes(StandardCharsets.US_ASCII))));
+        handler.receive(ByteBuffer.wrap(client.compressAndFlush(
+                "9 NOOP\r\n".getBytes(StandardCharsets.US_ASCII))));
+        endpoint.awaitLineContaining("tag9 OK");
+        client.close();
+    }
+
+    @Test(timeout = 10000)
+    public void aFinishedDeflateStreamClosesTheConnection() throws Exception {
+        ImapListener listener = new ImapListener();
+        listener.realm(new AcceptingRealm());
+        listener.allowPlaintextLogin(true);
+        ImapProtocolHandler handler = new ImapProtocolHandler(listener);
+        RecordingStubEndpoint endpoint = new RecordingStubEndpoint(143);
+        handler.connected(endpoint);
+        sendPlain(handler, "a1 LOGIN user pass");
+        endpoint.awaitLineContaining("a1 OK");
+        sendPlain(handler, "c1 COMPRESS DEFLATE");
+        endpoint.awaitLineContaining("c1 OK");
+
+        java.util.zip.Deflater d = new java.util.zip.Deflater();
+        d.setInput("c2 NOOP\r\n".getBytes(StandardCharsets.US_ASCII));
+        d.finish();
+        byte[] buf = new byte[64];
+        int n = d.deflate(buf);
+        d.end();
+        byte[] wire = java.util.Arrays.copyOf(buf, n + 1);
+        wire[n] = 0x03;
+        handler.receive(ByteBuffer.wrap(wire));
+        assertFalse("the connection must be closed, not left spinning",
+                endpoint.isOpen());
     }
 
     private static void sendPlain(org.bluezoo.gumdrop.ProtocolHandler handler,

@@ -164,6 +164,17 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `COMPRESS DEFLATE` could be used to exhaust the server's memory and to
+  stall every connection on its event loop. Decompression collected all the output
+  of one read in a single array, so a client could send about 1 MB and have the
+  server allocate about 1 GB, and a deflate stream that ended and was followed by
+  one more byte made the decompression loop spin for ever. Decompression is now a
+  push codec: compressed bytes go in and fixed-size chunks of plaintext come out
+  as events, however far the data expands, and a stream that ends or asks for a
+  dictionary closes the connection. The same layer is used by the IMAP client, so a
+  hostile server could do the same to it. Bytes of an incomplete token left over at
+  the end of one decompressed chunk were also dropped, so a command split across two
+  compressed writes was lost; they are now kept for the next chunk.
 - SASL `PLAIN` handled the authorisation identity (authzid) of RFC 4616 differently
   in each protocol: POP3 and NNTP logged in as the authzid and ignored the
   authentication identity, while IMAP and SMTP did the opposite and ignored the

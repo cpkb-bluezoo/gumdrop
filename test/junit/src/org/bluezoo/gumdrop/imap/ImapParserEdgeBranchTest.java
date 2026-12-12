@@ -330,13 +330,13 @@ public class ImapParserEdgeBranchTest {
                 "a1 NOOP\r\n".getBytes(StandardCharsets.US_ASCII));
         byte[] second = sender.compressAndFlush(new byte[0]);
         assertEquals(0, second.length);
-        byte[] plain = receiver.inflate(ByteBuffer.wrap(first));
+        byte[] plain = InflatedBytes.of(receiver, ByteBuffer.wrap(first));
         assertEquals("a1 NOOP\r\n", new String(plain, StandardCharsets.US_ASCII));
-        assertEquals(0, receiver.inflate(null).length);
-        assertEquals(0, receiver.inflate(ByteBuffer.allocate(0)).length);
+        assertEquals(0, InflatedBytes.of(receiver, null).length);
+        assertEquals(0, InflatedBytes.of(receiver, ByteBuffer.allocate(0)).length);
         ImapDeflateLayer broken = new ImapDeflateLayer();
         try {
-            broken.inflate(ByteBuffer.wrap(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+            InflatedBytes.of(broken, ByteBuffer.wrap(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
             fail("expected DataFormatException");
         } catch (DataFormatException e) {
             assertNotNull(e.getMessage());

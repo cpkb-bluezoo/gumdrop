@@ -33,23 +33,86 @@ import java.util.zip.Inflater;
  * <p>Each transmitted command or response line is compressed independently
  * with {@link Deflater#SYNC_FLUSH} so peers can decode incrementally.
  *
+ * <h3>Decompression is a push codec</h3>
+ * <p>Compressed bytes are pushed in with {@link #inflate(ByteBuffer, Sink)}
+ * and come out as a sequence of {@link Sink#inflated(ByteBuffer)} events,
+ * each carrying at most one fixed-size buffer of plaintext. Nothing is
+ * accumulated: however far the data expands, memory stays at the one
+ * buffer, whose size is set when the layer is created. A few kilobytes of
+ * compressed zeros can stand for gigabytes of plaintext, and arrive as
+ * that many events, each the same size.
+ *
+ * <p>The sink follows the same contract as
+ * {@link org.bluezoo.gumdrop.ByteStreamLexer#feed(ByteBuffer)}: it takes
+ * what it can, and leaves the buffer's position at the start of any
+ * incomplete token. The layer keeps those unconsumed bytes at the front of
+ * the buffer for the next event. A token that fills the whole buffer
+ * without the sink being able to take any of it ends the stream with a
+ * {@link DataFormatException}, so the unconsumed tail is bounded too.
+ *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc4978">RFC 4978</a>
  */
 public final class ImapDeflateLayer {
 
+    /**
+     * Receives decompressed data as it is produced.
+     */
+    public interface Sink {
+
+        /**
+         * Offers decompressed bytes.
+         *
+         * <p>The buffer is in read mode and valid only for the duration of
+         * the call. The sink consumes what it can and leaves the position
+         * at the first byte it could not use yet, typically the start of
+         * an incomplete token; those bytes are offered again, followed by
+         * more, in the next event.
+         *
+         * @param plaintext the decompressed bytes
+         * @return true to carry on, false to stop (for example because the
+         *         connection has been closed); the rest of the compressed
+         *         input is then discarded
+         */
+        boolean inflated(ByteBuffer plaintext);
+    }
+
     private static final int SCRATCH_SIZE = 8192;
+
+    /** Bytes of plaintext handed over at a time, above the pending tail. */
+    private static final int CHUNK_SIZE = 8192;
 
     private final Deflater deflater;
     private final Inflater inflater;
     private final byte[] scratch = new byte[SCRATCH_SIZE];
 
     /**
-     * Creates a new DEFLATE layer for one IMAP connection.
+     * Holds plaintext on its way to the sink, in write mode between calls,
+     * with any bytes the sink has not yet consumed at the front.
+     */
+    private final ByteBuffer pending;
+
+    /**
+     * Creates a new DEFLATE layer for one IMAP connection, able to hold an
+     * incomplete token of up to {@value #CHUNK_SIZE} bytes.
      */
     public ImapDeflateLayer() {
+        this(CHUNK_SIZE);
+    }
+
+    /**
+     * Creates a new DEFLATE layer for one IMAP connection.
+     *
+     * @param maxPending the longest incomplete token, in bytes, that the
+     *        sink may leave unconsumed; the lexer's token limit
+     */
+    public ImapDeflateLayer(int maxPending) {
+        if (maxPending < 1) {
+            throw new IllegalArgumentException("maxPending " + maxPending);
+        }
         deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, false);
         inflater = new Inflater(false);
+        pending = ByteBuffer.allocate(maxPending + CHUNK_SIZE);
     }
 
     /**
@@ -76,35 +139,51 @@ public final class ImapDeflateLayer {
     }
 
     /**
-     * Decompresses bytes read from the connection.
+     * Decompresses bytes read from the connection, pushing the plaintext to
+     * {@code sink} as it is produced.
      *
-     * @param compressed incoming compressed data (may be partial)
-     * @return newly decompressed plaintext (empty if more input is needed)
-     * @throws DataFormatException if the stream is corrupt
+     * <p>All of {@code compressed} is consumed (or, if the sink stops the
+     * stream, discarded) before this returns, so the caller may reuse the
+     * buffer.
+     *
+     * @param compressed incoming compressed data (may be partial); may be
+     *        null or empty
+     * @param sink receives the decompressed data
+     * @throws DataFormatException if the stream is corrupt, ends (RFC 4978
+     *         streams are never finished), asks for a dictionary, or leaves
+     *         more unconsumed than the layer was created to hold
      */
-    public byte[] inflate(ByteBuffer compressed) throws DataFormatException {
-        if (compressed != null && compressed.hasRemaining()) {
-            byte[] chunk = new byte[compressed.remaining()];
-            compressed.get(chunk);
-            inflater.setInput(chunk);
+    public void inflate(ByteBuffer compressed, Sink sink)
+            throws DataFormatException {
+        if (compressed == null || !compressed.hasRemaining()) {
+            return;
         }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        inflater.setInput(compressed);
         while (true) {
-            int count;
-            try {
-                count = inflater.inflate(scratch);
-            } catch (DataFormatException e) {
-                throw e;
+            if (!pending.hasRemaining()) {
+                throw new DataFormatException(
+                        "inflated data left unconsumed exceeds "
+                        + pending.capacity() + " bytes");
             }
+            int count = inflater.inflate(pending);
             if (count > 0) {
-                out.write(scratch, 0, count);
+                pending.flip();
+                boolean more = sink.inflated(pending);
+                pending.compact();
+                if (!more) {
+                    compressed.position(compressed.limit());
+                    return;
+                }
+            } else if (inflater.finished()) {
+                throw new DataFormatException("deflate stream ended");
+            } else if (inflater.needsDictionary()) {
+                throw new DataFormatException("deflate stream needs a dictionary");
             } else if (inflater.needsInput()) {
-                break;
-            } else if (count < 0) {
-                throw new DataFormatException("Inflater error " + count);
+                return;
+            } else {
+                throw new DataFormatException("deflate stream stalled");
             }
         }
-        return out.toByteArray();
     }
 
     /**

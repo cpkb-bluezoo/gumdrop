@@ -140,7 +140,7 @@ public class ImapCommandEdgeBranchTest extends ImapSessionHarness {
             @Override
             public byte[] filter(byte[] outbound) {
                 try {
-                    return client.inflate(ByteBuffer.wrap(outbound));
+                    return InflatedBytes.of(client, ByteBuffer.wrap(outbound));
                 } catch (java.util.zip.DataFormatException e) {
                     throw new IllegalStateException(e);
                 }
