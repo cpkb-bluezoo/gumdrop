@@ -371,4 +371,18 @@ public class DnssecValidatorTest {
         assertEquals(0, DnssecValidator.findRRSIGs(mixed, DnsType.MX.getValue()).size());
         assertEquals(1, DnssecValidator.filterByType(mixed, DnsType.RRSIG).size());
     }
+
+    // RFC 4034 section 6.3: records are ordered by RDATA, not by its length
+    @Test
+    public void canonicalOrderIsByRdataNotLength() throws Exception {
+        DnsResourceRecord longer = DnsResourceRecord.mx("example.com.", 300, 5,
+                "a-long-exchange.example.");
+        DnsResourceRecord shorter = DnsResourceRecord.mx("example.com.", 300, 10, "b.example.");
+        List<DnsResourceRecord> rrset = java.util.Arrays.asList(shorter, longer);
+        DnsResourceRecord sig = DnssecTestFixtures.signCurrent(rrset,
+                DnssecTestFixtures.ecdsaP256("example.com.", 257), "example.com.");
+        List<byte[]> ordered = DnssecValidator.buildCanonicalRRset(rrset, sig);
+        assertTrue(ordered.get(0).length > ordered.get(1).length);
+    }
+
 }

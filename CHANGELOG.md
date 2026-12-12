@@ -243,6 +243,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   signature from any signed zone was accepted for any name, only the first
   record set in an answer was checked, and a proof of non-existence was not
   matched against the name asked about.
+- **Security:** DNSSEC validation treated a response with its signatures
+  removed as merely unsigned. It now requires proof that the zone is unsigned.
+  The relay also asks for signatures when fetching keys, so that signed
+  answers can validate.
+- DNSSEC validation reported some genuine record sets, such as several MX
+  records with names of different lengths, as bogus.
 - The MQTT server ignored an MQTT 5 client's Receive Maximum. Messages beyond
   it now wait until the client acknowledges earlier ones.
 - **Security:** an MQTT client could still use memory without limit by not

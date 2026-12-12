@@ -206,6 +206,10 @@ public class DNSResolverTest {
         resolver.transport(mockTransport);
         resolver.addServer("127.0.0.1");
         resolver.dnssecEnabled(true);
+        // no trust anchor, so that unsigned replies need no proof
+        DnssecTrustAnchor anchors = new DnssecTrustAnchor();
+        anchors.clear();
+        resolver.trustAnchor(anchors);
         resolver.open();
 
         final AtomicReference<DnsMessage> result = new AtomicReference<>();
@@ -251,6 +255,10 @@ public class DNSResolverTest {
         resolver.transport(mockTransport);
         resolver.addServer("127.0.0.1");
         resolver.dnssecEnabled(true);
+        // no trust anchor, so that unsigned replies need no proof
+        DnssecTrustAnchor anchors = new DnssecTrustAnchor();
+        anchors.clear();
+        resolver.trustAnchor(anchors);
         resolver.open();
 
         final AtomicReference<DnsMessage> result = new AtomicReference<>();

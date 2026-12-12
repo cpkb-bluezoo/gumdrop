@@ -55,6 +55,20 @@ final class DnssecDenial {
                 DnssecValidator.canonicalizeName(zone), proofs);
     }
 
+    /** Whether a proven NODATA for DS shows a zone cut: NS there, and no SOA. */
+    static boolean isDelegation(String name, String zone, List<DnsResourceRecord> proofs) {
+        DnsResourceRecord match = proofs.get(0).getType() == DnsType.NSEC
+                ? matchingNsec(name, proofs)
+                : matchingNsec3(name, DnssecValidator.canonicalizeName(zone), proofs);
+        if (match == null) {
+            return false;
+        }
+        List<Integer> types = match.getType() == DnsType.NSEC
+                ? match.getNSECTypeBitMaps() : match.getNSEC3TypeBitMaps();
+        return types.contains(Integer.valueOf(DnsType.NS.getValue()))
+                && !types.contains(Integer.valueOf(DnsType.SOA.getValue()));
+    }
+
     private static Result nsec(String name, DnsType type, boolean noSuchName,
                                List<DnsResourceRecord> proofs) {
         DnsResourceRecord match = matchingNsec(name, proofs);
@@ -190,7 +204,7 @@ final class DnssecDenial {
         return name.equals(suffix) || name.endsWith("." + suffix);
     }
 
-    private static String parent(String name) {
+    static String parent(String name) {
         int dot = name.indexOf('.');
         return dot < 0 ? "" : name.substring(dot + 1);
     }

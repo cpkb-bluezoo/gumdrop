@@ -10,7 +10,8 @@
 #          answer, root first: for www.ietf.org A use  . org ietf.org
 #
 # For every ZONE the DNSKEY RRset (with its RRSIGs) and, except for the root,
-# the DS RRset (with its RRSIGs) are recorded, plus the answer itself. The
+# the DS RRset (with its RRSIGs) are recorded, plus the answer itself. Where a
+# zone has no DS, the authority section proving so is recorded with it. The
 # output is dig's own zone-file text, each response preceded by a
 # ";; query NAME TYPE" line, and begins with ";; captured EPOCH" so a test
 # can validate as of the time the signatures were fresh (signatures expire
@@ -38,7 +39,7 @@ shift 2
 query() {
     attempt=1
     while :; do
-        out=$(dig "@$RESOLVER" +tcp +noall +answer +dnssec +time=10 +tries=1 "$1" "$2" 2>&1) || out=";; dig failed"
+        out=$(dig "@$RESOLVER" +tcp +noall +answer +authority +dnssec +time=10 +tries=1 "$1" "$2" 2>&1) || out=";; dig failed"
         if ! printf '%s\n' "$out" | grep -q '^;;'; then
             break
         fi

@@ -536,6 +536,47 @@ public class DnssecChainValidatorTest {
         assertEquals(DnssecStatus.BOGUS, status);
     }
 
+    // -- Unsigned data has to be shown to be allowed to be unsigned --
+
+    /** The DS answer from example.com for a child: none, and this is why. */
+    private void noDs(TestKey zsk, String child, int[] types) throws Exception {
+        DnsResourceRecord n3 = matching(child, "example.com.", types);
+        resolver.put(child, DnsType.DS, DnssecTestFixtures.reply(child, DnsType.DS, 0, none(),
+                list(n3, signCurrent(list(n3), zsk, "example.com."))));
+    }
+
+    @Test
+    public void strippedSignaturesInASignedZoneAreBogus() throws Exception {
+        TestKey zsk = zone("example.com.");
+        noDs(zsk, "www.example.com.", new int[] {1});
+        ask("www.example.com.", DnsType.A, 0, a("www.example.com."), none());
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void anUnsignedDelegationIsInsecure() throws Exception {
+        TestKey zsk = zone("example.com.");
+        noDs(zsk, "sub.example.com.", new int[] {2});
+        ask("www.sub.example.com.", DnsType.A, 0, a("www.sub.example.com."), none());
+        assertEquals(DnssecStatus.INSECURE, status);
+    }
+
+    @Test
+    public void aDenialWithoutProofInASignedZoneIsBogus() throws Exception {
+        TestKey zsk = zone("example.com.");
+        noDs(zsk, "www.example.com.", new int[] {1});
+        ask("www.example.com.", DnsType.AAAA, 0, none(), none());
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void anUnprovenMissingDsDoesNotMakeADelegationInsecure() throws Exception {
+        zone("example.com.");
+        resolver.put("sub.example.com.", DnsType.DS, message(none(), none()));
+        ask("sub.example.com.", DnsType.A, 0, a("sub.example.com."), none());
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
     @Test
     public void testParentZone() {
         assertEquals(".", DnssecChainValidator.parentZone(null));

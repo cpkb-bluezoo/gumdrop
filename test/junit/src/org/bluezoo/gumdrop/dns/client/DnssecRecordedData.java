@@ -123,7 +123,10 @@ final class DnssecRecordedData {
             if (line.startsWith(";")) {
                 continue;
             }
-            data.responses.get(currentKey).add(parseRecord(line));
+            // only the proofs matter from an authority section
+            if (!" SOA ".equals(" " + line.split("\\s+")[3] + " ")) {
+                data.responses.get(currentKey).add(parseRecord(line));
+            }
         }
         if (data == null) {
             throw new IllegalArgumentException("empty recording");
@@ -167,6 +170,17 @@ final class DnssecRecordedData {
                 System.arraycopy(digest, 0, rdata, 4, digest.length);
                 return new DnsResourceRecord(name, DnsType.DS, DnsClass.IN, ttl, rdata);
             }
+            case NSEC3: {
+                byte[] salt = "-".equals(t[7]) ? new byte[0] : hex(t[7]);
+                byte[] next = base32Hex(t[8]);
+                DnsType[] types = new DnsType[t.length - 9];
+                int[] values = new int[types.length];
+                for (int i = 0; i < values.length; i++) {
+                    values[i] = DnsType.valueOf(t[9 + i]).getValue();
+                }
+                return DnssecTestFixtures.nsec3(name, Integer.parseInt(t[4]),
+                        Integer.parseInt(t[6]), salt, next, values, Integer.parseInt(t[5]));
+            }
             case RRSIG: {
                 DnsType covered = DnsType.valueOf(t[4]);
                 int algorithm = Integer.parseInt(t[5]);
@@ -205,6 +219,22 @@ final class DnssecRecordedData {
         return out;
     }
 
+    private static byte[] base32Hex(String s) {
+        byte[] out = new byte[s.length() * 5 / 8];
+        int buffer = 0;
+        int bits = 0;
+        int at = 0;
+        for (int i = 0; i < s.length(); i++) {
+            buffer = buffer << 5 | Character.digit(s.charAt(i), 32);
+            bits += 5;
+            if (bits >= 8) {
+                bits -= 8;
+                out[at++] = (byte) (buffer >> bits);
+            }
+        }
+        return out;
+    }
+
     /** When the data was captured, in seconds since the epoch. */
     long getCapturedAt() {
         return capturedAt;
@@ -221,9 +251,17 @@ final class DnssecRecordedData {
             if (e.getKey().equals(answerKey)) {
                 continue;
             }
+            List<DnsResourceRecord> answers = new ArrayList<DnsResourceRecord>();
+            List<DnsResourceRecord> authorities = new ArrayList<DnsResourceRecord>();
+            for (DnsResourceRecord rr : e.getValue()) {
+                boolean proof = rr.getType() == DnsType.NSEC3
+                        || rr.getType() == DnsType.RRSIG
+                        && (rr.getRRSIGTypeCovered() == DnsType.NSEC3.getValue()
+                                || rr.getRRSIGTypeCovered() == DnsType.SOA.getValue());
+                (proof ? authorities : answers).add(rr);
+            }
             resolver.put(queryNames.get(e.getKey()), queryTypes.get(e.getKey()),
-                    DnssecTestFixtures.message(e.getValue(),
-                            Collections.<DnsResourceRecord>emptyList()));
+                    DnssecTestFixtures.message(answers, authorities));
         }
     }
 }

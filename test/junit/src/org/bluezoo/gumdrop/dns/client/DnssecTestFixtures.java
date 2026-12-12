@@ -335,6 +335,24 @@ public final class DnssecTestFixtures {
         return new DnsResourceRecord(owner, DnsType.NSEC3, DnsClass.IN, 300, rdata);
     }
 
+    public static DnsResourceRecord nsec3(String owner, int hashAlg, int iterations,
+                                   byte[] salt, byte[] nextHash, int[] types,
+                                          int flags) {
+        byte[] map = typeBitmap(types);
+        byte[] rdata = new byte[5 + salt.length + 1 + nextHash.length + map.length];
+        rdata[0] = (byte) hashAlg;
+        rdata[1] = (byte) flags;
+        rdata[2] = (byte) (iterations >> 8);
+        rdata[3] = (byte) iterations;
+        rdata[4] = (byte) salt.length;
+        System.arraycopy(salt, 0, rdata, 5, salt.length);
+        int pos = 5 + salt.length;
+        rdata[pos] = (byte) nextHash.length;
+        System.arraycopy(nextHash, 0, rdata, pos + 1, nextHash.length);
+        System.arraycopy(map, 0, rdata, pos + 1 + nextHash.length, map.length);
+        return new DnsResourceRecord(owner, DnsType.NSEC3, DnsClass.IN, 300, rdata);
+    }
+
     public static DnsMessage message(List<DnsResourceRecord> answers,
                               List<DnsResourceRecord> authorities) {
         return new DnsMessage(1, 0, Collections.<DnsQuestion>emptyList(),
@@ -378,6 +396,11 @@ public final class DnssecTestFixtures {
 
         public void putError(String name, DnsType type, String error) {
             errors.put(key(name, type), error);
+        }
+
+        @Override
+        void fetch(String name, DnsType type, DnsQueryCallback callback) {
+            query(name, type, callback);
         }
 
         @Override

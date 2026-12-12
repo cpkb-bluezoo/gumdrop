@@ -83,6 +83,8 @@ public final class DnssecChainValidator {
     private static final int MAX_CHAIN_DEPTH = 8;
     // bounds the verification work one response can ask for
     private static final int MAX_RECORD_SETS = 32;
+    // an IPv6 reverse name has 34 labels
+    private static final int MAX_DELEGATION_DEPTH = 40;
     private static final int TYPE_DNAME = 39;
 
     private final DnsResolver resolver;
@@ -125,6 +127,12 @@ public final class DnssecChainValidator {
      */
     public void validate(DnsMessage response,
                          DnssecValidationCallback callback) {
+        if (response.getRcode() != DnsMessage.RCODE_NOERROR
+                && response.getRcode() != DnsMessage.RCODE_NXDOMAIN) {
+            // an error report, with nothing in it to believe or not
+            callback.onValidated(DnssecStatus.INSECURE, response);
+            return;
+        }
         Map<String, List<DnsResourceRecord>> sets = recordSets(response.getAnswers(), null);
         if (sets.size() > MAX_RECORD_SETS) {
             callback.onValidated(DnssecStatus.INDETERMINATE, response);
@@ -179,8 +187,20 @@ public final class DnssecChainValidator {
                     callback.onValidated(status, response);
                     return;
                 }
-                validateAnswers(sets, index + 1,
-                        status == DnssecStatus.SECURE ? soFar : status, response, callback);
+                if (status == DnssecStatus.SECURE) {
+                    validateAnswers(sets, index + 1, soFar, response, callback);
+                    return;
+                }
+                confirmInsecure(rrset.get(0).getName(), response, new DnssecValidationCallback() {
+                    @Override
+                    public void onValidated(DnssecStatus confirmed, DnsMessage ignored) {
+                        if (confirmed != DnssecStatus.INSECURE) {
+                            callback.onValidated(confirmed, response);
+                            return;
+                        }
+                        validateAnswers(sets, index + 1, confirmed, response, callback);
+                    }
+                });
             }
         });
     }
@@ -361,12 +381,9 @@ public final class DnssecChainValidator {
         // RFC 9276 section 3.2: an NSEC3 proof above the iteration limit is
         // insecure; do not spend any further work on it
         if (proofs.isEmpty() || proofType == DnsType.NSEC3
-                && DnssecValidator.exceedsNsec3IterationLimit(proofs)) {
-            callback.onValidated(DnssecStatus.INSECURE, response);
-            return;
-        }
-        if (DnssecValidator.findRRSIGs(authorities, proofType.getValue()).isEmpty()) {
-            callback.onValidated(DnssecStatus.INSECURE, response);
+                && DnssecValidator.exceedsNsec3IterationLimit(proofs)
+                || DnssecValidator.findRRSIGs(authorities, proofType.getValue()).isEmpty()) {
+            unprovenDenial(name, response, callback);
             return;
         }
         Map<String, List<DnsResourceRecord>> sets = recordSets(authorities, proofType);
@@ -376,6 +393,185 @@ public final class DnssecChainValidator {
         }
         validateProofs(new ArrayList<List<DnsResourceRecord>>(sets.values()), 0, proofs,
                 name, soFar, response, callback);
+    }
+
+    /** A denial with nothing to verify it by, which only an unsigned zone may send. */
+    private void unprovenDenial(String name, DnsMessage response,
+                                DnssecValidationCallback callback) {
+        if (name == null) {
+            callback.onValidated(DnssecStatus.INSECURE, response);
+            return;
+        }
+        confirmInsecure(name, response, callback);
+    }
+
+    /**
+     * Decides whether data at a name may be unsigned (RFC 4035 section 5.2).
+     * Walking down from the closest trust anchor, each step must either be a
+     * signed delegation or come with proof of what is there instead. The
+     * outcome is INSECURE where an unsigned delegation is proven, BOGUS where
+     * the name turns out to be in signed space.
+     */
+    private void confirmInsecure(String name, DnsMessage response,
+                                 DnssecValidationCallback callback) {
+        String target = DnssecValidator.canonicalizeName(name);
+        String anchor = target;
+        while (!hasAnchor(anchor)) {
+            if (anchor.isEmpty()) {
+                callback.onValidated(DnssecStatus.INSECURE, response);
+                return;
+            }
+            anchor = DnssecDenial.parent(anchor);
+        }
+        List<String> below = new ArrayList<String>();
+        for (String n = target; !n.equals(anchor); n = DnssecDenial.parent(n)) {
+            below.add(0, n);
+        }
+        if (below.size() > MAX_DELEGATION_DEPTH) {
+            callback.onValidated(DnssecStatus.INDETERMINATE, response);
+            return;
+        }
+        walkDown(below, 0, response, callback);
+    }
+
+    private boolean hasAnchor(String zone) {
+        String name = zone.isEmpty() ? "." : zone;
+        return !trustAnchor.getAnchors(name).isEmpty()
+                || !trustAnchor.getDNSKEYAnchors(name).isEmpty();
+    }
+
+    private void walkDown(final List<String> names, final int index,
+                          final DnsMessage response,
+                          final DnssecValidationCallback callback) {
+        if (index == names.size()) {
+            callback.onValidated(DnssecStatus.BOGUS, response);
+            return;
+        }
+        final String child = names.get(index);
+        resolver.fetch(child, DnsType.DS, new DnsQueryCallback() {
+            @Override
+            public void onResponse(DnsMessage answer) {
+                delegationStep(names, index, child, answer, response, callback);
+            }
+
+            @Override
+            public void onError(String error) {
+                callback.onValidated(DnssecStatus.INDETERMINATE, response);
+            }
+        });
+    }
+
+    private void delegationStep(final List<String> names, final int index, final String child,
+                                final DnsMessage answer, final DnsMessage response,
+                                final DnssecValidationCallback callback) {
+        if (answer.getRcode() != DnsMessage.RCODE_NOERROR
+                && answer.getRcode() != DnsMessage.RCODE_NXDOMAIN) {
+            callback.onValidated(DnssecStatus.INDETERMINATE, response);
+            return;
+        }
+        final List<DnsResourceRecord> ds =
+                recordsOwnedBy(answer.getAnswers(), DnsType.DS, child);
+        List<DnsResourceRecord> cname =
+                recordsOwnedBy(answer.getAnswers(), DnsType.CNAME, child);
+        if (!ds.isEmpty() || !cname.isEmpty()) {
+            validateRecordSet(ds.isEmpty() ? cname : ds, answer.getAnswers(), answer,
+                    new DnssecValidationCallback() {
+                        @Override
+                        public void onValidated(DnssecStatus status, DnsMessage ignored) {
+                            if (status != DnssecStatus.SECURE) {
+                                callback.onValidated(status == DnssecStatus.INDETERMINATE
+                                        ? status : DnssecStatus.BOGUS, response);
+                            } else if (!ds.isEmpty() && !hasUsableDS(ds)) {
+                                callback.onValidated(DnssecStatus.INSECURE, response);
+                            } else {
+                                walkDown(names, index + 1, response, callback);
+                            }
+                        }
+                    });
+            return;
+        }
+        noDelegationSigner(names, index, child, answer, response, callback);
+    }
+
+    /** No DS: see what the parent proves is at the name instead. */
+    private void noDelegationSigner(final List<String> names, final int index,
+                                    final String child, final DnsMessage answer,
+                                    final DnsMessage response,
+                                    final DnssecValidationCallback callback) {
+        List<DnsResourceRecord> authorities = answer.getAuthorities();
+        DnsType type = DnsType.NSEC;
+        final List<DnsResourceRecord> proofs;
+        if (DnssecValidator.filterByType(authorities, type).isEmpty()) {
+            type = DnsType.NSEC3;
+        }
+        proofs = DnssecValidator.filterByType(authorities, type);
+        if (proofs.isEmpty()) {
+            callback.onValidated(DnssecStatus.BOGUS, response);
+            return;
+        }
+        if (type == DnsType.NSEC3 && DnssecValidator.exceedsNsec3IterationLimit(proofs)) {
+            callback.onValidated(DnssecStatus.INSECURE, response);
+            return;
+        }
+        Map<String, List<DnsResourceRecord>> sets = recordSets(authorities, type);
+        if (sets.size() > MAX_RECORD_SETS) {
+            callback.onValidated(DnssecStatus.INDETERMINATE, response);
+            return;
+        }
+        verifyParentProofs(new ArrayList<List<DnsResourceRecord>>(sets.values()), 0, child,
+                answer, new DnssecValidationCallback() {
+                    @Override
+                    public void onValidated(DnssecStatus status, DnsMessage ignored) {
+                        if (status != DnssecStatus.SECURE) {
+                            callback.onValidated(status, response);
+                            return;
+                        }
+                        String zone = signaturesFor(
+                                Collections.singletonList(proofs.get(0)),
+                                answer.getAuthorities()).get(0).getRRSIGSignerName();
+                        DnssecDenial.Result result = DnssecDenial.check(child, DnsType.DS,
+                                answer.getRcode() == DnsMessage.RCODE_NXDOMAIN, zone, proofs);
+                        if (result == DnssecDenial.Result.OPT_OUT) {
+                            callback.onValidated(DnssecStatus.INSECURE, response);
+                        } else if (result == DnssecDenial.Result.UNPROVEN) {
+                            callback.onValidated(DnssecStatus.BOGUS, response);
+                        } else if (DnssecDenial.isDelegation(child, zone, proofs)) {
+                            callback.onValidated(DnssecStatus.INSECURE, response);
+                        } else {
+                            walkDown(names, index + 1, response, callback);
+                        }
+                    }
+                });
+    }
+
+    /** Verifies the parent side's proof records; SECURE only if every one is. */
+    private void verifyParentProofs(final List<List<DnsResourceRecord>> sets, final int index,
+                                    final String child, final DnsMessage answer,
+                                    final DnssecValidationCallback callback) {
+        if (index == sets.size()) {
+            callback.onValidated(DnssecStatus.SECURE, answer);
+            return;
+        }
+        List<DnsResourceRecord> rrset = sets.get(index);
+        List<DnsResourceRecord> signatures = signaturesFor(rrset, answer.getAuthorities());
+        String signer = signatures.isEmpty() ? null : DnssecValidator.canonicalizeName(
+                signatures.get(0).getRRSIGSignerName());
+        // only the parent can say there is no DS
+        if (signer == null || signer.equals(child) || !isAtOrBelow(child, signer)) {
+            callback.onValidated(DnssecStatus.BOGUS, answer);
+            return;
+        }
+        validateRecordSet(rrset, answer.getAuthorities(), answer, new DnssecValidationCallback() {
+            @Override
+            public void onValidated(DnssecStatus status, DnsMessage ignored) {
+                if (status != DnssecStatus.SECURE) {
+                    callback.onValidated(status == DnssecStatus.INDETERMINATE
+                            ? status : DnssecStatus.BOGUS, answer);
+                    return;
+                }
+                verifyParentProofs(sets, index + 1, child, answer, callback);
+            }
+        });
     }
 
     private void validateProofs(final List<List<DnsResourceRecord>> sets, final int index,
@@ -402,8 +598,11 @@ public final class DnssecChainValidator {
                             callback.onValidated(status, response);
                             return;
                         }
-                        validateProofs(sets, index + 1, proofs, name,
-                                status == DnssecStatus.SECURE ? soFar : status,
+                        if (status != DnssecStatus.SECURE) {
+                            unprovenDenial(name, response, callback);
+                            return;
+                        }
+                        validateProofs(sets, index + 1, proofs, name, soFar,
                                 response, callback);
                     }
                 });
@@ -783,7 +982,7 @@ public final class DnssecChainValidator {
             final DnssecValidationCallback callback,
             final int depth) {
 
-        resolver.query(signerZone, DnsType.DNSKEY,
+        resolver.fetch(signerZone, DnsType.DNSKEY,
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dnskeyResponse) {
@@ -828,7 +1027,7 @@ public final class DnssecChainValidator {
             final DnssecValidationCallback callback,
             final int depth) {
 
-        resolver.query(zone, DnsType.DS,
+        resolver.fetch(zone, DnsType.DS,
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dsResponse) {
@@ -994,7 +1193,7 @@ public final class DnssecChainValidator {
             return;
         }
 
-        resolver.query(parentZone, DnsType.DNSKEY,
+        resolver.fetch(parentZone, DnsType.DNSKEY,
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dnskeyResponse) {

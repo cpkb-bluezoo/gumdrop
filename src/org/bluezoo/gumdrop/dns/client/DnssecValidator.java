@@ -581,8 +581,16 @@ public final class DnssecValidator {
             new Comparator<byte[]>() {
                 @Override
                 public int compare(byte[] a, byte[] b) {
+                    // RFC 4034 section 6.3: by RDATA alone. What precedes it
+                    // is the same in every record but for the RDATA length.
+                    int rdata = 0;
+                    while (a[rdata] != 0) {
+                        rdata += 1 + a[rdata];
+                    }
+                    // root label, type, class, TTL, RDLENGTH
+                    rdata += 1 + 2 + 2 + 4 + 2;
                     int len = Math.min(a.length, b.length);
-                    for (int i = 0; i < len; i++) {
+                    for (int i = rdata; i < len; i++) {
                         int diff = (a[i] & 0xFF) - (b[i] & 0xFF);
                         if (diff != 0) {
                             return diff;

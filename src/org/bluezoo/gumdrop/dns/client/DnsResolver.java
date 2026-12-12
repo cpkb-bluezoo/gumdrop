@@ -1174,6 +1174,14 @@ public class DnsResolver {
         }
     }
 
+    /**
+     * A query made while validating: it asks for the DNSSEC records, and the
+     * reply is handed back as it came, neither validated nor followed.
+     */
+    void fetch(String name, DnsType type, DnsQueryCallback callback) {
+        query(name, type, Collections.<DnsType>emptyList(), callback, 0, true);
+    }
+
     private void query(String name, DnsType type,
                        final DnsQueryCallback callback, int cnameDepth) {
         query(name, type, Collections.<DnsType>emptyList(), callback, cnameDepth);
@@ -1186,6 +1194,11 @@ public class DnsResolver {
     // deliverResponse's CNAME re-query.
     private void query(String name, DnsType type, List<DnsType> additionalTypes,
                        final DnsQueryCallback callback, int cnameDepth) {
+        query(name, type, additionalTypes, callback, cnameDepth, false);
+    }
+
+    private void query(String name, DnsType type, List<DnsType> additionalTypes,
+                       final DnsQueryCallback callback, int cnameDepth, boolean internal) {
         if (!opened) {
             if (!openOnFirstQuery) {
                 callback.onError(L10N.getString("err.resolver_not_opened"));
@@ -1206,7 +1219,7 @@ public class DnsResolver {
         final DnsQuestion question = new DnsQuestion(name, type, DnsClass.IN);
         DnsCache cache = sharedCache;
         if (cache != null) {
-            if (cache.isNegativelyCached(name)) {
+            if (!internal && cache.isNegativelyCached(name)) {
                 deliverCachedNxdomain(name, type, callback);
                 return;
             }
@@ -1250,7 +1263,7 @@ public class DnsResolver {
         } else {
             optionData = cookieOption;
         }
-        int ednsFlags = dnssecEnabled
+        int ednsFlags = dnssecEnabled || internal
                 ? DnsResourceRecord.EDNS_FLAG_DO : 0;
         additionals.add(DnsResourceRecord.opt(
                 DnsMessage.DEFAULT_EDNS_UDP_SIZE, ednsFlags,
@@ -1270,6 +1283,7 @@ public class DnsResolver {
         final PendingQuery pending =
                 new PendingQuery(queryId, name, type, additionalTypes, callback, expiry,
                         plan.length == 0 ? 0 : plan[0], serialized, cnameDepth);
+        pending.internal = internal;
         pending.plan = plan;
         pendingQueries.put(queryId, pending);
         sendToServer(pending);
@@ -1630,6 +1644,10 @@ public class DnsResolver {
 
     private void deliverResponse(PendingQuery pending, DnsMessage response) {
         cacheResponse(response);
+        if (pending.internal) {
+            pending.callback.onResponse(response);
+            return;
+        }
         if (shouldChaseCname(pending, response)) {
             String cname = extractCname(pending, response);
             if (cname != null && pending.cnameDepth < MAX_CNAME_DEPTH) {
@@ -2097,6 +2115,9 @@ public class DnsResolver {
         boolean triedIpv6(int index) {
             return ipv6Attempts != null && ipv6Attempts.contains(Integer.valueOf(index));
         }
+
+        /** Made by the validator: see {@link #fetch}. */
+        boolean internal;
 
         PendingQuery(int queryId, String name, DnsType type,
                      List<DnsType> additionalTypes,
