@@ -1979,6 +1979,8 @@ public final class Pop3ProtocolHandler
     public void markedDeleted(String message,
                                TransactionHandler handler) {
         this.transactionHandler = handler;
+        // the message is gone whatever the reply says
+        messageListingCache.removeMessage(pendingDeleteMsgNum);
         sendOK(message);
     }
 

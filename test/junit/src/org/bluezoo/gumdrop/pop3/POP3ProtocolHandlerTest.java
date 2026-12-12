@@ -65,6 +65,7 @@ import org.bluezoo.gumdrop.pop3.server.MarkDeletedState;
 import org.bluezoo.gumdrop.pop3.server.ResetState;
 import org.bluezoo.gumdrop.pop3.server.RetrieveState;
 import org.bluezoo.gumdrop.pop3.server.TopState;
+import org.bluezoo.gumdrop.pop3.server.DefaultPOP3Handler;
 import org.bluezoo.gumdrop.pop3.server.TransactionHandler;
 import org.bluezoo.gumdrop.pop3.server.UidlState;
 import org.bluezoo.gumdrop.pop3.server.UpdateState;
@@ -161,7 +162,7 @@ public class POP3ProtocolHandlerTest {
     }
 
     private void authenticateWithHandler(
-            RecordingTransactionHandler txHandler) {
+            TransactionHandler txHandler) {
         RecordingClientHandler clientHandler =
                 new RecordingClientHandler();
         clientHandler.action = RecordingClientHandler.Action.ACCEPT;
@@ -1155,6 +1156,46 @@ public class POP3ProtocolHandlerTest {
                 responses.contains("2 500"));
         assertEquals("DELE should adjust the cache without rebuilding the listing",
                 1, mbox.getMessageListCallCount);
+    }
+
+    @Test
+    public void aCustomDeleReplyStillDropsTheMessageFromTheCachedListing() {
+        mailboxFactory.stubMessageCount = 5;
+        authenticateWithHandler(new CustomDeleteHandler());
+        endpoint.sentData.clear();
+        sendCommand("LIST");
+        assertTrue(allResponses().contains("5 messages"));
+
+        endpoint.sentData.clear();
+        sendCommand("DELE 2");
+        assertTrue(allResponses(), allResponses().startsWith("+OK Gone"));
+
+        endpoint.sentData.clear();
+        sendCommand("LIST");
+        List<String> responses = endpoint.getResponses();
+        assertTrue(responses.get(0), responses.get(0).contains("4 messages"));
+        assertFalse("A deleted message must not be listed", responses.contains("2 500"));
+        endpoint.sentData.clear();
+        sendCommand("UIDL");
+        assertFalse(allResponses(), allResponses().contains("2 msg-uid-2"));
+    }
+
+    /** The stock handler, except that it answers DELE with its own text. */
+    static class CustomDeleteHandler extends DefaultPOP3Handler {
+        CustomDeleteHandler() {
+            super("ready");
+        }
+
+        @Override
+        public void markDeleted(MarkDeletedState state, Mailbox mailbox, int messageNumber) {
+            try {
+                mailbox.deleteMessage(messageNumber);
+            } catch (IOException e) {
+                state.error("Error", this);
+                return;
+            }
+            state.markedDeleted("Gone", this);
+        }
     }
 
     @Test

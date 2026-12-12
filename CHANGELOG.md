@@ -161,6 +161,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A POP3 `DELE` that a custom handler confirmed with its own text
+  (`MarkDeletedState.markedDeleted(String, TransactionHandler)`) left the message
+  in the session's cached `LIST` and `UIDL` listing, so the client was still
+  shown a message it had deleted. The cache now drops the message for both forms
+  of the reply.
 - Appending a message to an `mbox` mailbox (SMTP local delivery, IMAP `APPEND`)
   held the whole message in memory and copied it again to escape its `From `
   lines. `MboxMailbox` now has an asynchronous writer that escapes the message a
