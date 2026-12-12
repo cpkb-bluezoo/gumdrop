@@ -1250,8 +1250,13 @@ public final class ImapClientProtocolHandler
                         || challengeData.isEmpty()) {
                     challenge = new byte[0];
                 } else {
-                    challenge = Base64.getDecoder()
-                            .decode(challengeData);
+                    try {
+                        challenge = Base64.getDecoder()
+                                .decode(challengeData);
+                    } catch (IllegalArgumentException e) {
+                        cancelAuthentication(callback);
+                        break;
+                    }
                 }
                 callback.handleChallenge(challenge, this);
                 break;
@@ -1277,6 +1282,26 @@ public final class ImapClientProtocolHandler
                         .attr("state", String.valueOf(state))
                         .attr("response", String.valueOf(response)).emit();
         }
+    }
+
+    /**
+     * Cancels an exchange whose challenge cannot be read (RFC 9051 section
+     * 6.2.2) and reports the login as failed once the server has answered.
+     */
+    private void cancelAuthentication(final AuthReplyHandler callback) {
+        events().warn("warn.imap_bad_challenge").emit();
+        abort(new AuthAbortHandler() {
+            @Override
+            public void handleAborted(ClientNotAuthenticatedState auth) {
+                callback.handleAuthFailed(auth,
+                        L10N.getString("err.imap_bad_challenge"));
+            }
+
+            @Override
+            public void handleServiceClosing(String message) {
+                callback.handleServiceClosing(message);
+            }
+        });
     }
 
     // ── Untagged dispatch ──

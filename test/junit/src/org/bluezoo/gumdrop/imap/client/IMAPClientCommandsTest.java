@@ -1157,11 +1157,13 @@ public class IMAPClientCommandsTest {
     }
 
     @Test
-    public void testBadContinuationBase64ReportsError() {
+    public void testBadContinuationBase64CancelsAndFailsTheLogin() {
         greet();
         handler.authenticate("PLAIN", null, rec);
         line("+ !!!notbase64");
-        assertTrue(lastEvent().startsWith("error:"));
+        assertEquals("*", lastSent());
+        done("BAD AUTHENTICATE aborted");
+        assertTrue(lastEvent(), lastEvent().startsWith("authFailed:"));
     }
 
     @Test

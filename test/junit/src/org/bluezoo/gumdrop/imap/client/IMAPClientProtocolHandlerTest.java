@@ -368,6 +368,21 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(abortHandler.aborted);
     }
 
+    @Test(timeout = 30000)
+    public void testChallengeThatIsNotBase64CancelsTheExchange() {
+        receiveResponse("* OK IMAP ready");
+        RecordingAuthHandler authHandler = new RecordingAuthHandler();
+        greetingHandler.authState.authenticate("LOGIN", null, authHandler);
+        String tag = lastSentTag();
+
+        receiveResponse("+ !!!not base64!!!");
+
+        assertEquals("*", lastSentLine());
+        assertFalse(authHandler.challengeReceived);
+        receiveResponse(tag + " BAD AUTHENTICATE aborted");
+        assertTrue(authHandler.authFailed);
+    }
+
     // ── STARTTLS tests ──
 
     @Test

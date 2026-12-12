@@ -223,6 +223,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The IMAP client threw on an `AUTHENTICATE` challenge that was not base64 and
+  left the exchange open. It now cancels it with `*` and reports the login as
+  failed.
 - Maildir threw `IllegalArgumentException` when an append or `replaceFlags` was
   given an empty set of flags that was not an `EnumSet`.
 - A Maildir message whose flags another session changed could no longer be read
