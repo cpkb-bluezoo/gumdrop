@@ -29,6 +29,14 @@ Maildir has code to store them (`MaildirKeywords`) which nothing feeds, and
 
 Until then IMAP leaves `\*` out of `PERMANENTFLAGS`; put it back with this.
 
+## TLS inside TLS through a SOCKS proxy
+
+With TLS to the proxy, a client cannot start TLS to the destination:
+`startTLS` fails, so `STARTTLS` and the like are unusable, and the tunnel
+reports itself not secure. Supporting it means `TcpEndpoint` running a second
+TLS session through the first. It need not change the API, but is a large
+change to a class that every protocol uses.
+
 ## Remove deprecated methods
 
 Before the release, including the blocking append methods of `Mailbox`, and
