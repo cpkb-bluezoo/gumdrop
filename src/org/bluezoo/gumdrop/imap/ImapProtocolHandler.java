@@ -1218,7 +1218,7 @@ public final class ImapProtocolHandler
 
         if (LOGGER.isLoggable(Level.FINEST)) {
             String msg = L10N.getString("log.imap_command");
-            msg = MessageFormat.format(msg, line);
+            msg = MessageFormat.format(msg, loggableLine(line));
             LOGGER.finest(msg);
         }
 
@@ -7699,6 +7699,13 @@ public final class ImapProtocolHandler
         return null;
     }
 
+    /**
+     * Appends a string as NIL or an IMAP quoted string. A quoted string
+     * cannot hold CR, LF or NUL (RFC 9051 section 4.3), and what is quoted
+     * here comes from message headers and clients, so each is replaced by a
+     * space: left in, a header could end the line and begin another that
+     * the client would take for the server's own.
+     */
     private void appendNilOrQuoted(StringBuilder sb, String value) {
         if (value == null) {
             sb.append("NIL");
@@ -7706,13 +7713,44 @@ public final class ImapProtocolHandler
             sb.append('"');
             for (int i = 0; i < value.length(); i++) {
                 char c = value.charAt(i);
-                if (c == '"' || c == '\\') {
+                if (c == '\r' || c == '\n' || c == 0) {
+                    c = ' ';
+                } else if (c == '"' || c == '\\') {
                     sb.append('\\');
                 }
                 sb.append(c);
             }
             sb.append('"');
         }
+    }
+
+    /**
+     * The line as it may be logged: passwords and SASL responses are
+     * replaced by a marker, since the most detailed log level would
+     * otherwise write them in the clear.
+     */
+    private String loggableLine(String line) {
+        if (authState != AuthState.NONE) {
+            return "<hidden>";
+        }
+        int tagEnd = line.indexOf(' ');
+        if (tagEnd < 0) {
+            return line;
+        }
+        int commandEnd = line.indexOf(' ', tagEnd + 1);
+        String command = commandEnd < 0 ? line.substring(tagEnd + 1)
+                : line.substring(tagEnd + 1, commandEnd);
+        if (command.equalsIgnoreCase("LOGIN")) {
+            return commandEnd < 0 ? line : line.substring(0, commandEnd) + " <hidden>";
+        }
+        if (command.equalsIgnoreCase("AUTHENTICATE") && commandEnd >= 0) {
+            // keep the mechanism; the initial response that may follow it
+            // is a secret
+            int mechanismEnd = line.indexOf(' ', commandEnd + 1);
+            return mechanismEnd < 0 ? line
+                    : line.substring(0, mechanismEnd) + " <hidden>";
+        }
+        return line;
     }
 
     private void appendAddressList(StringBuilder sb,
@@ -8105,12 +8143,36 @@ public final class ImapProtocolHandler
     }
 
     private void sendLine(String line) throws IOException {
+        line = withoutLineBreaks(line);
         Charset wireCs = utf8AcceptEnabled ? UTF_8 : US_ASCII;
         byte[] bytes = (line + CRLF).getBytes(wireCs);
         if (deflateLayer != null) {
             bytes = deflateLayer.compressAndFlush(bytes);
         }
         endpoint.send(ByteBuffer.wrap(bytes));
+    }
+
+    /**
+     * Returns the line with any CR, LF or NUL in it replaced by a space. A
+     * line is sent whole and ended by this method, so none can belong in
+     * it; one that did get into a reply, as part of a command name or a
+     * value taken from a message, would end the line early and begin
+     * another that the client would take as the server's own.
+     */
+    private static String withoutLineBreaks(String line) {
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\r' || c == '\n' || c == 0) {
+                char[] chars = line.toCharArray();
+                for (int j = i; j < chars.length; j++) {
+                    if (chars[j] == '\r' || chars[j] == '\n' || chars[j] == 0) {
+                        chars[j] = ' ';
+                    }
+                }
+                return new String(chars);
+            }
+        }
+        return line;
     }
 
     // ── State inner classes ──

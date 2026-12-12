@@ -170,6 +170,18 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP no longer logs passwords. The most detailed log level wrote every command as
+  received, so `LOGIN` passwords and the responses of an `AUTHENTICATE` exchange
+  (a `PLAIN` initial response, the base64 of a user name and password, a token)
+  were in the log. They are now replaced by `<hidden>`; the tag, the command and the
+  mechanism are still logged.
+- IMAP replies cannot be split by what a message or a client put in them. A header
+  holding a line break, such as a subject using the encoded form of CR LF, put it
+  into an `ENVELOPE` or `BODYSTRUCTURE` string as it was, so it ended the line and
+  began another that a client would take as the server's own, such as an untagged
+  `EXPUNGE`. A command name with a bare line feed was echoed in the `BAD` reply the
+  same way. CR, LF and NUL are now replaced by a space in quoted strings, and in
+  every line sent.
 - IMAP `LIST` and `LSUB` patterns are matched without backtracking. Each name was
   tried against a pattern by splitting it between the wildcards in every possible
   way, so a pattern of a few dozen `*a` or `%a` pairs took exponential time and
