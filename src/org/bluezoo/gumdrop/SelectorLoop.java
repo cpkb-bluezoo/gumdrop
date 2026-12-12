@@ -643,6 +643,15 @@ public class SelectorLoop implements Runnable {
                     // on; flush them now.
                     key.interestOps(key.interestOps() | SelectionKey.OP_WRITE);
                 }
+                if (reg.handler instanceof TcpEndpoint
+                        && ((TcpEndpoint) reg.handler).hasPendingWrite()) {
+                    // Output was queued, or a close asked for, between the
+                    // endpoint being connected and this registration (a server
+                    // endpoint's handler runs first). Either found no selection
+                    // key to request a write on, so it is made now; otherwise a
+                    // close would never complete.
+                    key.interestOps(key.interestOps() | SelectionKey.OP_WRITE);
+                }
                 if (closeStarted) {
                     // Arrived after this loop began closing what it owns:
                     // it is closed too, not served.
@@ -673,6 +682,12 @@ public class SelectorLoop implements Runnable {
     private void processPendingTasks() {
         Runnable task;
         while ((task = pendingTasks.poll()) != null) {
+            // A registration queued before this task was must be done before
+            // it runs: the task may act on the registered handler (close it,
+            // write to it), and without a key that does nothing. The check is
+            // made after the task is taken, since one queued in between would
+            // be missed by the pass at the top of the loop.
+            processPendingRegistrations();
             try {
                 task.run();
             } catch (Exception e) {

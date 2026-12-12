@@ -161,6 +161,15 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A connection could be left open for ever if it was closed, or given output to
+  send, in the moment between a server endpoint being connected (when its handler
+  first runs) and its loop registering it with the selector. The close found no
+  selector key to ask for a write on, and nothing revisited it once the key
+  existed, so the peer never saw the connection end and the handler never heard
+  `disconnected()`. A registration now asks for a write at once if a close or
+  output is waiting, and the loop completes a registration before running any task
+  queued after it (the task may have been meant for the registered handler). This
+  was the cause of two integration tests that failed rarely under load.
 - NNTP `LIST ACTIVE`, `LIST NEWSGROUPS` and similar commands matched a wildmat with a
   backtracking matcher, so a pattern of a few hundred characters made each group
   name cost a hundred microseconds or more to check, which over a large list could

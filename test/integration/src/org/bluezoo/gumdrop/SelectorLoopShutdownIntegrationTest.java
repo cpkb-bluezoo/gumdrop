@@ -209,6 +209,40 @@ public class SelectorLoopShutdownIntegrationTest {
     }
 
     @Test
+    public void aTaskQueuedAfterARegistrationRunsAfterIt() throws Exception {
+        SelectorLoop loop = startedLoop();
+        final CountDownLatch inside = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        loop.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                inside.countDown();
+                try {
+                    release.await(HANG_GUARD_MS, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        await(inside);
+        // the loop is busy with the task above, so both of these wait for it
+        final MockHandler handler = new MockHandler(false, false);
+        loop.registerDatagram(openChannel(), handler);
+        final AtomicReference<SelectionKey> seen = new AtomicReference<SelectionKey>();
+        final CountDownLatch ran = new CountDownLatch(1);
+        loop.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                seen.set(handler.getSelectionKey());
+                ran.countDown();
+            }
+        });
+        release.countDown();
+        await(ran);
+        assertNotNull("the registration was queued first, so it is done first", seen.get());
+    }
+
+    @Test
     public void orderlyShutdownClosesOwnedHandlersOnTheLoopThread() throws Exception {
         SelectorLoop loop = startedLoop();
         MockHandler a = register(loop, false, false);

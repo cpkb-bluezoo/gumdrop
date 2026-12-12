@@ -210,6 +210,10 @@ public class GumdropLiveConnectionIntegrationTest {
         assertTrue("hang guard", l.await(HANG_GUARD_MS, TimeUnit.MILLISECONDS));
     }
 
+    private static void await(String what, CountDownLatch l) throws InterruptedException {
+        assertTrue("hang guard: " + what, l.await(HANG_GUARD_MS, TimeUnit.MILLISECONDS));
+    }
+
     private TestListener startListener(TestListener l) throws Exception {
         gumdrop = Gumdrop.boot(GumdropConfig.create().workerThreads(2));
         l.addresses(InetAddress.getLoopbackAddress());
@@ -563,7 +567,7 @@ public class GumdropLiveConnectionIntegrationTest {
         await(client.connected);
         Handler server = serverSide(l, 0);
         closeOnLoop(server.endpoint);
-        await(client.disconnected);
-        await(server.disconnected);
+        await("the client's disconnected", client.disconnected);
+        await("the server's disconnected", server.disconnected);
     }
 }

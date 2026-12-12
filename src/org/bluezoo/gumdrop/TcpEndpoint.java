@@ -123,7 +123,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
      * coordinated by {@link org.bluezoo.gumdrop.tls.HandshakeAsyncScheduler}.
      */
     final Object tlsEngineLock = new Object();
-    boolean closeRequested;
+    volatile boolean closeRequested;
 
     // Bytes written to the socket; updated by the loop under netOutLock
     private volatile long socketBytesWritten;
