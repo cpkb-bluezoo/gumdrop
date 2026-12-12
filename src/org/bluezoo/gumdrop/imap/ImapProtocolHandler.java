@@ -955,6 +955,19 @@ public final class ImapProtocolHandler
         return endpoint;
     }
 
+    /**
+     * Runs NOTIFY's look at the store on a storage thread. Input is held until
+     * it is done, so that no command uses the store at the same time.
+     */
+    <T> void offloadNotify(Callable<T> op, StorageExecutor.Callback<T> callback) {
+        submitStorage(op, callback);
+    }
+
+    /** Whether something is already using the store for this connection. */
+    boolean isStorageBusy() {
+        return holds > 0;
+    }
+
     boolean canDeliverUnsolicitedNotify() {
         return authState == AuthState.NONE
                 && appendLiteralRemaining <= 0

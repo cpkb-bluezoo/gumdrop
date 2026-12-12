@@ -22,10 +22,12 @@
 package org.bluezoo.gumdrop.imap;
 
 import org.bluezoo.gumdrop.Endpoint;
+import org.bluezoo.gumdrop.StorageExecutor;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 
 import java.io.IOException;
+import java.util.concurrent.Callable;
 
 /**
  * Adapts {@link ImapProtocolHandler} to {@link ImapNotifySupport.Host}.
@@ -108,6 +110,16 @@ final class ImapNotifyHandlerHost implements ImapNotifySupport.Host {
     @Override
     public void sendTaggedBad(String tag, String message) throws IOException {
         handler.notifySendTaggedBad(tag, message);
+    }
+
+    @Override
+    public <T> void offload(Callable<T> op, StorageExecutor.Callback<T> callback) {
+        handler.offloadNotify(op, callback);
+    }
+
+    @Override
+    public boolean isStorageBusy() {
+        return handler.isStorageBusy();
     }
 
     @Override

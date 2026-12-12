@@ -206,6 +206,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `NOTIFY` no longer does its work on the event loop. Once a second for each
+  subscribed connection, and again for each `NOTIFY` command, the mail store was
+  listed and up to 128 mailboxes opened on the loop that serves other connections,
+  and the store was listed once more for every mailbox looked at. This now happens
+  on a storage thread, each filter is resolved once, only one look is in progress
+  at a time, and mailboxes created after subscribing do not take it past 128. A
+  subscription that spells out more than 128 mailbox names, counting repeated and
+  missing ones, is answered `NOTIFICATIONOVERFLOW`.
 - IMAP keeps the client's message numbers right when the selected mailbox changes
   under it:
   - A message removed by another session was reported as expunged only when the
