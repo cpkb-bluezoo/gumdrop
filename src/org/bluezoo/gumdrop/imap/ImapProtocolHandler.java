@@ -245,7 +245,7 @@ public final class ImapProtocolHandler
 
     // Mailbox state
     private MailboxStore store = null;
-    private Mailbox selectedMailbox = null;
+    private volatile Mailbox selectedMailbox = null;
     private boolean selectedReadOnly = false;
     private int lastReportedExists = -1;
     private Mailbox uidIndexMailbox = null;
@@ -584,13 +584,41 @@ public final class ImapProtocolHandler
     }
 
     /**
+     * True if the name is the mailbox this session has selected. That mailbox
+     * is already open and held by this session, so it is used as it is: an
+     * mbox mailbox cannot be opened a second time, and the second open would
+     * wait for the first to be closed, holding a storage thread until it
+     * gave up.
+     */
+    private boolean isSelectedMailbox(String name) {
+        if (selectedMailbox == null || name == null
+                || selectedMailboxName == null) {
+            return false;
+        }
+        return name.equals(selectedMailboxName)
+                || ("INBOX".equalsIgnoreCase(name)
+                        && "INBOX".equalsIgnoreCase(selectedMailboxName));
+    }
+
+    /**
+     * Closes a mailbox opened for an APPEND, unless it is the session's
+     * selected mailbox, which the APPEND only borrowed.
+     */
+    private void closeAppendTarget(Mailbox mb) throws IOException {
+        if (mb != selectedMailbox) {
+            mb.close(false);
+        }
+    }
+
+    /**
      * Best-effort offload of mailbox/store close so disconnect never blocks
      * the SelectorLoop on lock release or sidecar flushes.
      */
     private void offloadCloseMailboxAndStore() {
         final Mailbox mb = selectedMailbox;
         final MailboxStore st = store;
-        final Mailbox am = appendOpened;
+        // An APPEND to the selected mailbox borrowed it: close it once
+        final Mailbox am = (appendOpened == selectedMailbox) ? null : appendOpened;
         final AsyncMessageWriter aw = appendWriter;
         selectedMailbox = null;
         selectedMailboxName = null;
@@ -648,7 +676,7 @@ public final class ImapProtocolHandler
                 LOGGER.log(Level.FINE, L10N.getString("debug.error_aborting_append_writer"), e);
             }
         }
-        if (mailbox != null) {
+        if (mailbox != null && mailbox != selectedMailbox) {
             try {
                 mailbox.close(false);
             } catch (IOException e) {
@@ -1197,6 +1225,7 @@ public final class ImapProtocolHandler
                             ? inProgressTag() : "*";
                     resetCommandState();
                     sendTaggedNo(tag, L10N.getString("imap.err.literal_too_large"));
+                    closeIfLiteralAlreadySent(literalSpec[1] != 0);
                     return;
                 }
                 int braceIdx = argsBuilder.lastIndexOf("{");
@@ -1959,6 +1988,19 @@ public final class ImapProtocolHandler
      * listener allows, says goodbye and closes it, so that guessing has to
      * pay for a new connection each time.
      */
+    private void closeIfLiteralAlreadySent(boolean nonSync) {
+        if (nonSync) {
+            // The client did not wait for a go-ahead, so its data is on the
+            // way and would be read as commands: end the connection
+            try {
+                sendUntagged("BYE " + L10N.getString("imap.err.literal_too_large"));
+            } catch (IOException e) {
+                events().warn("log.error_processing_data").thrown(e).emit();
+            }
+            closeEndpoint();
+        }
+    }
+
     private void closeIfTooManyFailures() throws IOException {
         failedAuthAttempts++;
         int limit = server.getMaxLoginAttempts();
@@ -3645,11 +3687,13 @@ public final class ImapProtocolHandler
         final String mbxName = mailboxName;
         final String[] statusAttrs = attrs;
         final String quotedName = quoteMailboxName(mailboxName);
+        final Mailbox inUse = isSelectedMailbox(mailboxName) ? selectedMailbox : null;
 
         submitStorage(new Callable<String>() {
             @Override
             public String call() throws IOException {
-                Mailbox mailbox = currentStore.openMailbox(mbxName, true);
+                Mailbox mailbox = (inUse != null) ? inUse
+                        : currentStore.openMailbox(mbxName, true);
                 try {
                     StringBuilder response = new StringBuilder();
                     response.append("STATUS ");
@@ -3722,7 +3766,9 @@ public final class ImapProtocolHandler
                     response.append(')');
                     return response.toString();
                 } finally {
-                    mailbox.close(false);
+                    if (inUse == null) {
+                        mailbox.close(false);
+                    }
                 }
             }
         }, new StorageExecutor.Callback<String>() {
@@ -3837,6 +3883,7 @@ public final class ImapProtocolHandler
 
         if (literalSize < 0 || literalSize > server.getMaxLiteralSize()) {
             sendTaggedNo(tag, L10N.getString("imap.err.literal_too_large"));
+            closeIfLiteralAlreadySent(nonSync);
             return;
         }
 
@@ -3914,11 +3961,14 @@ public final class ImapProtocolHandler
         final Set<Flag> appendFlagsCopy = flags;
         final OffsetDateTime date = internalDate;
         final MailboxStore currentStore = store;
+        final Mailbox borrowed = (!selectedReadOnly && isSelectedMailbox(mbxName))
+                ? selectedMailbox : null;
 
         submitStorage(new Callable<AppendOpenResult>() {
             @Override
             public AppendOpenResult call() throws IOException {
-                Mailbox m = currentStore.openMailbox(mbxName, false);
+                Mailbox m = (borrowed != null) ? borrowed
+                        : currentStore.openMailbox(mbxName, false);
                 AsyncMessageWriter writer =
                         m.openAsyncAppend(appendFlagsCopy, date);
                 if (writer != null) {
@@ -4116,11 +4166,11 @@ public final class ImapProtocolHandler
                     } else {
                         uid = mb.endAppendMessage();
                     }
-                    mb.close(false);
+                    closeAppendTarget(mb);
                     return Long.valueOf(uid);
                 } catch (Exception e) {
                     try {
-                        mb.close(false);
+                        closeAppendTarget(mb);
                     } catch (IOException ce) {
                         LOGGER.log(Level.FINE,
                                 L10N.getString("debug.error_closing_append_mailbox"), ce);
@@ -4151,7 +4201,7 @@ public final class ImapProtocolHandler
                     public Long call() throws Exception {
                         try {
                             long uid = finishAsyncWriter(writer);
-                            mb.close(false);
+                            closeAppendTarget(mb);
                             return Long.valueOf(uid);
                         } catch (Exception e) {
                             try {
@@ -4160,7 +4210,7 @@ public final class ImapProtocolHandler
                                 // Best-effort cleanup
                             }
                             try {
-                                mb.close(false);
+                                closeAppendTarget(mb);
                             } catch (IOException ce) {
                                 LOGGER.log(Level.FINE,
                                         L10N.getString("debug.error_closing_append_mailbox"), ce);
@@ -4186,7 +4236,7 @@ public final class ImapProtocolHandler
                             // Best-effort cleanup
                         }
                         try {
-                            mb.close(false);
+                            closeAppendTarget(mb);
                         } catch (IOException ce) {
                             LOGGER.log(Level.FINE,
                                     L10N.getString("debug.error_closing_append_mailbox"), ce);

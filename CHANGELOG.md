@@ -184,6 +184,16 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `STATUS` and `APPEND` on the mailbox the session itself has selected opened it
+  a second time. An `mbox` mailbox cannot be opened twice, so the second open waited
+  for the first (the session's own) until it gave up after 30 seconds, holding a
+  storage thread, and then failed. They now use the selected mailbox as it is. An
+  `APPEND` to it no longer closes it afterwards.
+- IMAP: a literal refused as too large, whether over the limit or past the share of
+  the command, is now followed by closing the connection when it was sent without
+  waiting for a go-ahead (`{n+}`). Its data was already on the way and was read as
+  commands. A literal the client waited for is refused as before and the connection
+  stays open.
 - IMAP metadata: a mailbox named `.` or `..` used as it was in a path, so `..`
   reached the directory above the mailboxes, and `DELETE` or `RENAME` of it would
   have deleted or moved the metadata of every mailbox of the user. Those names, and
