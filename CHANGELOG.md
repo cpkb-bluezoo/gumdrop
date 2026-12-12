@@ -161,6 +161,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Every NNTP command that named an article by message-id read the headers of every
+  article in the group until it found it, so a client could keep the storage
+  threads busy by asking for ids that were not there. The stock handler now
+  remembers the ids it has met in the selected group, reads each article's headers
+  at most once per session, and answers a repeated or absent id from memory.
 - A POP3 `DELE` that a custom handler confirmed with its own text
   (`MarkDeletedState.markedDeleted(String, TransactionHandler)`) left the message
   in the session's cached `LIST` and `UIDL` listing, so the client was still

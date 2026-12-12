@@ -463,6 +463,7 @@ public class NntpEdgeCasesTest {
         boolean failOpen;
         boolean failCount;
         boolean failTop;
+        int topReads;
         boolean failContent;
         boolean failAppend;
         boolean failRead;
@@ -499,6 +500,7 @@ public class NntpEdgeCasesTest {
 
                 @Override
                 public java.nio.channels.ReadableByteChannel getMessageTop(int n, int lines) throws IOException {
+                    topReads++;
                     if (failTop) {
                         throw new IOException("top");
                     }
@@ -601,6 +603,29 @@ public class NntpEdgeCasesTest {
         assertEquals("403 Unable to list articles\r\n", exchange("OVER 1"));
         assertEquals("403 Unable to list articles\r\n", exchange("HDR subject 1"));
         assertEquals("403 Unable to retrieve article\r\n", exchange("ARTICLE 1"));
+    }
+
+    @Test
+    public void aMessageIdIsFoundWithoutReadingEveryArticleEachTime() {
+        String[] articles = new String[40];
+        for (int i = 1; i <= 40; i++) {
+            articles[i - 1] = "Subject: s" + i + "\r\nMessage-ID: <m" + i + "@x>\r\n\r\nbody\r\n";
+        }
+        factory.add("many.group", articles);
+        Faulty f = faulty();
+        connect();
+        exchange("GROUP many.group");
+        assertTrue(exchange("STAT <m40@x>").startsWith("223 0 <m40@x>"));
+        int afterFirst = f.topReads;
+        assertTrue("the first lookup reads the group once: " + afterFirst, afterFirst <= 41);
+        for (int i = 0; i < 5; i++) {
+            assertTrue(exchange("STAT <m40@x>").startsWith("223 0 <m40@x>"));
+            assertTrue(exchange("STAT <m7@x>").startsWith("223 0 <m7@x>"));
+            assertTrue(exchange("STAT <nobody@x>").startsWith("430 "));
+        }
+        // each answer that is found reads its own article's headers, and no more
+        assertTrue("later lookups read only what they answer with: " + (f.topReads - afterFirst),
+                f.topReads - afterFirst <= 10);
     }
 
     @Test

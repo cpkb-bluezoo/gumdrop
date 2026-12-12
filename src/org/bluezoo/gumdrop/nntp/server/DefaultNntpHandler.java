@@ -783,15 +783,42 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
                 }
                 return 0;
             case MESSAGE_ID:
-                for (int n = 1; n <= count; n++) {
-                    if (exists(mailbox, count, n)
-                            && ref.getMessageId().equals(messageId(mailbox, n))) {
-                        return n;
-                    }
-                }
-                return 0;
+                return findMessageId(mailbox, count, ref.getMessageId());
             default:
                 return 0;
+        }
+    }
+
+    // The message-ids met so far in the selected group, by article number. Looking
+    // an id up reads the headers of the articles not yet met, a few at a time, and
+    // never one twice, so asking again (or for an id that is not there) does not
+    // read the group again. A connection has one handler, so this is per session.
+    private Mailbox idMailbox;
+    private Map<String, Integer> idNumbers = new HashMap<String, Integer>();
+    private int idScanned;
+
+    /** The number of the first article with the message-id, or 0 if there is none. */
+    private long findMessageId(Mailbox mailbox, int count, String id) throws IOException {
+        if (mailbox != idMailbox) {
+            idMailbox = mailbox;
+            idNumbers = new HashMap<String, Integer>();
+            idScanned = 0;
+        }
+        while (true) {
+            Integer found = idNumbers.get(id);
+            if (found != null && exists(mailbox, count, found.intValue())) {
+                return found.intValue();
+            }
+            if (idScanned >= count) {
+                return 0;
+            }
+            int n = ++idScanned;
+            if (!mailbox.isDeleted(n)) {
+                String own = messageId(mailbox, n);
+                if (!idNumbers.containsKey(own)) {
+                    idNumbers.put(own, Integer.valueOf(n));
+                }
+            }
         }
     }
 
