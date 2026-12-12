@@ -506,7 +506,7 @@ public class ReplyAdapterTest {
         assertNull(ReplyAdapter.forHandler(null, null, MAX_FIELD));
     }
 
-    // ── what some replies mean ──
+    // -- what some replies mean --
 
     private static void run(Script script, String reply) throws RespException {
         final ReplyAdapter adapter = ReplyAdapter.forHandler(script, null, MAX_FIELD);

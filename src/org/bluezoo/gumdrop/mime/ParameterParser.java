@@ -57,7 +57,7 @@ import org.bluezoo.gumdrop.mime.rfc2047.HeaderTextDecoder;
  * reported, and then nothing has been delivered.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc2045#section-5.1">RFC 2045 §5.1</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc2045#section-5.1">RFC 2045 section 5.1</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc2183">RFC 2183</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc2231">RFC 2231</a>
  */

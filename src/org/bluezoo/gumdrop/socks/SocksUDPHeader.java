@@ -34,7 +34,7 @@ import org.bluezoo.gumdrop.util.ByteBufferPool;
 import static org.bluezoo.gumdrop.socks.SocksConstants.*;
 
 /**
- * Codec for the SOCKS5 UDP request header defined in RFC 1928 §7.
+ * Codec for the SOCKS5 UDP request header defined in RFC 1928 section 7.
  *
  * <pre>
  * +----+------+------+----------+----------+----------+
@@ -46,7 +46,7 @@ import static org.bluezoo.gumdrop.socks.SocksConstants.*;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928#section-7">
- *      RFC 1928 §7</a>
+ *      RFC 1928 section 7</a>
  */
 public final class SocksUDPHeader {
 
@@ -54,7 +54,7 @@ public final class SocksUDPHeader {
     }
 
     /**
-     * Receives the semantic result of parsing one RFC 1928 §7 UDP
+     * Receives the semantic result of parsing one RFC 1928 section 7 UDP
      * request header -- a push-style callback, so a well-formed header
      * is delivered as an event rather than a materialized value object.
      */
@@ -65,7 +65,7 @@ public final class SocksUDPHeader {
          * {@link #parse(ByteBuffer, Handler) parse} call, synchronously,
          * before it returns.
          *
-         * @param frag the FRAG field (RFC 1928 §7: 0x00 for a standalone datagram)
+         * @param frag the FRAG field (RFC 1928 section 7: 0x00 for a standalone datagram)
          * @param address the destination address (ATYP IPv4/IPv6), or null if a hostname was given instead
          * @param hostname the destination hostname (ATYP DOMAINNAME), or null if an address was given instead
          * @param port the destination port
@@ -75,7 +75,7 @@ public final class SocksUDPHeader {
     }
 
     /**
-     * Parses the RFC 1928 §7 UDP request header from the given buffer
+     * Parses the RFC 1928 section 7 UDP request header from the given buffer
      * and, if well-formed, delivers it to {@code handler}.
      *
      * <p>A malformed or too-short datagram is silently dropped -- UDP
@@ -93,7 +93,7 @@ public final class SocksUDPHeader {
         }
         int startPos = data.position();
 
-        data.getShort(); // RSV — RFC 1928 §7: reserved, must be 0x0000
+        data.getShort(); // RSV - RFC 1928 section 7: reserved, must be 0x0000
         byte frag = data.get();
         byte atyp = data.get();
 
@@ -102,7 +102,7 @@ public final class SocksUDPHeader {
 
         switch (atyp) {
             case SOCKS5_ATYP_IPV4: {
-                // RFC 1928 §5: IPv4 — 4 octets
+                // RFC 1928 section 5: IPv4 - 4 octets
                 if (data.remaining() < 6) { // 4 addr + 2 port
                     data.position(startPos);
                     return;
@@ -117,7 +117,7 @@ public final class SocksUDPHeader {
                 break;
             }
             case SOCKS5_ATYP_DOMAINNAME: {
-                // RFC 1928 §5: DOMAINNAME — 1-octet length + FQDN
+                // RFC 1928 section 5: DOMAINNAME - 1-octet length + FQDN
                 if (data.remaining() < 1) {
                     data.position(startPos);
                     return;
@@ -133,7 +133,7 @@ public final class SocksUDPHeader {
                 break;
             }
             case SOCKS5_ATYP_IPV6: {
-                // RFC 1928 §5: IPv6 — 16 octets
+                // RFC 1928 section 5: IPv6 - 16 octets
                 if (data.remaining() < 18) { // 16 addr + 2 port
                     data.position(startPos);
                     return;
@@ -158,7 +158,7 @@ public final class SocksUDPHeader {
     }
 
     /**
-     * Encodes a UDP response datagram with the RFC 1928 §7 header
+     * Encodes a UDP response datagram with the RFC 1928 section 7 header
      * prepended.
      *
      * <p>The source address of the remote host is encoded as the

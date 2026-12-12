@@ -59,7 +59,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * mDNS IPv4 multicast group ({@code 224.0.0.251}) on every active,
  * multicast-capable, non-loopback network interface, rather than a
  * single unicast address. (IPv6 multicast, {@code ff02::fb}, is not
- * yet supported &mdash; see the RFC 6762 phase plan.)
+ * yet supported - see the RFC 6762 phase plan.)
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see MdnsServer
@@ -255,8 +255,8 @@ public class MdnsListener extends Listener {
      * endpoint. {@link #start()} logs and swallows bind failures
      * (matching {@link org.bluezoo.gumdrop.dns.DnsListener}'s
      * convention) rather than throwing, so callers that need to know
-     * whether starting actually worked &mdash; e.g. {@link MdnsServer}
-     * deciding whether it's safe to begin probing &mdash; must check
+     * whether starting actually worked - e.g. {@link MdnsServer}
+     * deciding whether it's safe to begin probing - must check
      * this explicitly instead of relying on {@code start()} throwing.
      *
      * @return true if bound
@@ -343,7 +343,7 @@ public class MdnsListener extends Listener {
      * (unlike e.g. {@code Cluster}'s single-interface join, which
      * serves a different purpose) every eligible interface is joined,
      * not just the first. The first interface joined is also set as
-     * {@code IP_MULTICAST_IF} &mdash; without it, outgoing sends on a
+     * {@code IP_MULTICAST_IF} - without it, outgoing sends on a
      * multi-homed host follow the OS's default multicast route, which
      * can land on an interface that was never joined at all (observed
      * in practice with an always-up VPN tunnel adapter, producing

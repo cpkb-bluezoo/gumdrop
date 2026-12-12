@@ -90,7 +90,7 @@ public final class SocksClientConfig {
 
     /**
      * Returns the authentication username.
-     * Used for SOCKS5 username/password authentication (RFC 1929 §2).
+     * Used for SOCKS5 username/password authentication (RFC 1929 section 2).
      *
      * @return the username, or null if no authentication
      */
@@ -100,7 +100,7 @@ public final class SocksClientConfig {
 
     /**
      * Sets the authentication username.
-     * Used for SOCKS5 username/password authentication (RFC 1929 §2).
+     * Used for SOCKS5 username/password authentication (RFC 1929 section 2).
      *
      * @param username the username
      * @return this config for chaining
@@ -112,7 +112,7 @@ public final class SocksClientConfig {
 
     /**
      * Returns the authentication password.
-     * Used for SOCKS5 username/password authentication (RFC 1929 §2).
+     * Used for SOCKS5 username/password authentication (RFC 1929 section 2).
      *
      * @return the password, or null if no authentication
      */
@@ -122,7 +122,7 @@ public final class SocksClientConfig {
 
     /**
      * Sets the authentication password.
-     * Used for SOCKS5 username/password authentication (RFC 1929 §2).
+     * Used for SOCKS5 username/password authentication (RFC 1929 section 2).
      *
      * @param password the password
      * @return this config for chaining

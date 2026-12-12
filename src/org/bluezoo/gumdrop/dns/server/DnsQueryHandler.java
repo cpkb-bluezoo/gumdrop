@@ -30,12 +30,12 @@ import org.bluezoo.gumdrop.dns.DnsServerMetrics;
 import org.bluezoo.gumdrop.dns.DnsQueryTransport;
 
 /**
- * Application logic for a {@link DnsServer} — resolves or declines DNS queries.
+ * Application logic for a {@link DnsServer} - resolves or declines DNS queries.
  *
  * <p>DNS is <strong>stateless</strong> at the application layer: each query is
  * handled independently. Compose {@link DnsServer} with a {@code DnsQueryHandler},
  * not {@link org.bluezoo.gumdrop.ServerSessionProvider}. Stateful protocols
- * (SMTP, FTP, …) use session providers instead — see {@code web/configuration.html}.
+ * (SMTP, FTP, ...) use session providers instead - see {@code web/configuration.html}.
  *
  * <p>The {@link DnsServer} protocol shell (listeners, validation, cookies,
  * MQTYPE merging) delegates to a handler after parsing each message. Standard

@@ -43,10 +43,10 @@ public class RFC2231DecoderTest {
 
 	@Test
 	public void testDecodeUtf8PercentEncoded() {
-		// UTF-8''na%C3%AFve → "naïve" (C3 AF is UTF-8 for ï)
+		// UTF-8''na%C3%AFve -> "naive" with U+00EF for the i (C3 AF is UTF-8 for U+00EF)
 		ByteBuffer buf = ByteBuffer.wrap("UTF-8''na%C3%AFve".getBytes(StandardCharsets.ISO_8859_1));
 		String out = Rfc2231Decoder.decodeParameterValue(buf, fallbackDecoder());
-		assertEquals("naïve", out);
+		assertEquals("na\u00efve", out);
 		assertFalse(buf.hasRemaining());
 	}
 
@@ -63,7 +63,7 @@ public class RFC2231DecoderTest {
 		ByteBuffer buf = ByteBuffer.wrap("\"UTF-8''%C3%A9\"".getBytes(StandardCharsets.ISO_8859_1));
 		String out = Rfc2231Decoder.decodeParameterValue(buf, fallbackDecoder());
 		assertNotNull(out);
-		assertEquals("é", out);
+		assertEquals("\u00e9", out);
 		assertFalse(buf.hasRemaining());
 	}
 

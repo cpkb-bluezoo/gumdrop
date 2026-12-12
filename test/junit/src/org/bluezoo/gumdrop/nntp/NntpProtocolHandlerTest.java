@@ -427,7 +427,7 @@ public class NntpProtocolHandlerTest {
         assertTrue(e.text(), e.text().startsWith("403 "));
     }
 
-    // ── stubs ──
+    // -- stubs --
 
     static class TestListener extends NntpListener {
     }

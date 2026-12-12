@@ -154,7 +154,7 @@ public class NntpPostAuthTest {
         return take();
     }
 
-    // ── POST ──
+    // -- POST --
 
     @Test
     public void testPostRefusedWhenNotAllowed() {
@@ -224,7 +224,7 @@ public class NntpPostAuthTest {
         assertTrue(exchange("CAPABILITIES").contains("\r\nPOST\r\n"));
     }
 
-    // ── STARTTLS ──
+    // -- STARTTLS --
 
     @Test
     public void testStartTlsIsOnlyAdvertisedWhenAvailable() {
@@ -282,7 +282,7 @@ public class NntpPostAuthTest {
         assertFalse(exchange("CAPABILITIES").contains("STARTTLS"));
     }
 
-    // ── AUTHINFO ──
+    // -- AUTHINFO --
 
     @Test
     public void testAuthinfoNeedsARealm() {
@@ -351,7 +351,7 @@ public class NntpPostAuthTest {
         assertEquals("211 1 1 1 test.group\r\n", exchange("GROUP test.group"));
     }
 
-    // ── AUTHINFO SASL ──
+    // -- AUTHINFO SASL --
 
     @Test
     public void testAnOverlongLineEndsASaslExchange() {
@@ -627,7 +627,7 @@ public class NntpPostAuthTest {
         assertEquals("483 Encryption required\r\n", exchange("AUTHINFO SASL EXTERNAL"));
     }
 
-    // ── edges of AUTHINFO ──
+    // -- edges of AUTHINFO --
 
     @Test
     public void testAuthinfoSyntax() {

@@ -413,7 +413,7 @@ public final class Decoder extends QpackConstants implements EncoderStreamHandle
         pendingInstructions.write(bytes, 0, bytes.length);
     }
 
-    // ── EncoderStreamHandler ──
+    // -- EncoderStreamHandler --
 
     @Override
     public void setDynamicTableCapacity(long capacity) {

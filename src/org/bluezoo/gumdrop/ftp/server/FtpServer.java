@@ -39,7 +39,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 /**
- * FTP protocol server — listeners, configuration, and session composition.
+ * FTP protocol server - listeners, configuration, and session composition.
  *
  * <p>Do not subclass for application logic. Use {@link #compose()} with an
  * {@link FtpServerSessionProvider} (typically {@link FileSystemFtpSessionProvider})
@@ -83,13 +83,13 @@ public class FtpServer implements Server, FtpServerSessionProvider {
     private final List<Listener> dynamicListeners = new ArrayList<Listener>();
     private FtpServerSessionProvider sessionProvider;
 
-    // ── Service-level configuration ──
+    // -- Service-level configuration --
 
     private Realm realm;
     private boolean requireTLSForData = false;
     private boolean requireTLSForLogin = false;
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds a static FTP control listener to this service.
@@ -139,7 +139,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
         }
     }
 
-    // ── Configuration accessors ──
+    // -- Configuration accessors --
 
     /**
      * Returns whether TLS is required before login.
@@ -204,7 +204,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
         return this;
     }
 
-    // ── Session pipeline ──
+    // -- Session pipeline --
 
     /**
      * Opens the staged handler pipeline for an incoming control connection.
@@ -236,7 +236,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
         return LegacyConnectionHandlerAdapter.unwrap(openSession(endpoint));
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Initialises service resources before listeners are started.
@@ -289,7 +289,7 @@ public class FtpServer implements Server, FtpServerSessionProvider {
         destroyService();
     }
 
-    // ── Internal wiring ──
+    // -- Internal wiring --
 
     /**
      * Pushes service-level configuration into a control listener.

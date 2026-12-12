@@ -119,7 +119,7 @@ public class NntpEdgeCasesTest {
         return take();
     }
 
-    // ── the connection ──
+    // -- the connection --
 
     @Test
     public void testTransportErrorClosesTheConnection() {
@@ -230,7 +230,7 @@ public class NntpEdgeCasesTest {
         assertEquals("400 Service temporarily unavailable\r\n", exchange("DATE"));
     }
 
-    // ── an application that takes its time ──
+    // -- an application that takes its time --
 
     /** Holds the state of the GROUP it was asked for until the test answers it. */
     private static final class Slow extends DefaultNntpHandler {
@@ -306,7 +306,7 @@ public class NntpEdgeCasesTest {
         assertEquals("441 Posting failed\r\n", exchange("POST"));
     }
 
-    // ── the store ──
+    // -- the store --
 
     private void useStore(final StubStore store) {
         listener.mailboxFactory(new MailboxFactory() {
@@ -341,7 +341,7 @@ public class NntpEdgeCasesTest {
         assertEquals("403 Newsgroup store not configured\r\n", exchange("GROUP test.group"));
     }
 
-    // ── command syntax ──
+    // -- command syntax --
 
     @Test
     public void testCurrentArticleNeeded() {
@@ -383,7 +383,7 @@ public class NntpEdgeCasesTest {
         assertFalse(NntpProtocolHandler.isMessageId("a@b"));
         assertFalse(NntpProtocolHandler.isMessageId("<a b>"));
         assertFalse(NntpProtocolHandler.isMessageId("<a>b>"));
-        assertFalse(NntpProtocolHandler.isMessageId("<aé>"));
+        assertFalse(NntpProtocolHandler.isMessageId("<a\u00e9>"));
         StringBuilder big = new StringBuilder("<");
         for (int i = 0; i < 250; i++) {
             big.append('x');
@@ -423,7 +423,7 @@ public class NntpEdgeCasesTest {
         assertNull(NntpProtocolHandler.parseDateTime("20240101", "250000"));
     }
 
-    // ── what is sent ──
+    // -- what is sent --
 
     @Test
     public void testLongListsAreSentInBlocksAndDotsAreStuffed() {
@@ -455,7 +455,7 @@ public class NntpEdgeCasesTest {
         assertTrue(r, r.contains("\r\n1\ta b\tx@y\t"));
     }
 
-    // ── a mailbox that cannot be read ──
+    // -- a mailbox that cannot be read --
 
     /** A store whose mailboxes fail where told to. */
     private static final class Faulty extends StubStore {
@@ -679,7 +679,7 @@ public class NntpEdgeCasesTest {
         assertTrue(exchange("STAT <nope@x>").startsWith("430 "));
     }
 
-    // ── posting ──
+    // -- posting --
 
     @Test
     public void testPostRefusedByTheApplication() {
@@ -815,7 +815,7 @@ public class NntpEdgeCasesTest {
         assertTrue(exchange("DATE").startsWith("111 "));
     }
 
-    // ── the stock handler called directly ──
+    // -- the stock handler called directly --
 
     private static final class Noted implements org.bluezoo.gumdrop.nntp.server.ArticleState,
             org.bluezoo.gumdrop.nntp.server.OverState, org.bluezoo.gumdrop.nntp.server.PostState {

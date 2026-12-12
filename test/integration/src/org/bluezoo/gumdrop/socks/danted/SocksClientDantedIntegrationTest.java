@@ -96,7 +96,7 @@ public class SocksClientDantedIntegrationTest {
         return DantedTestSupport.MAILBOX_USER + "@" + DantedTestSupport.MAIL_DOMAIN;
     }
 
-    // ── No-auth CONNECT tunnel, full SMTP transaction through it ──
+    // -- No-auth CONNECT tunnel, full SMTP transaction through it --
 
     @Test
     public void testNoAuthTunnelDeliversMailToDestination() throws Exception {
@@ -108,7 +108,7 @@ public class SocksClientDantedIntegrationTest {
                 mailbox.contains(subject));
     }
 
-    // ── RFC 1929 username/password CONNECT tunnel ──
+    // -- RFC 1929 username/password CONNECT tunnel --
 
     @Test
     public void testUsernamePasswordAuthTunnelDeliversMailToDestination() throws Exception {
@@ -122,7 +122,7 @@ public class SocksClientDantedIntegrationTest {
                 mailbox.contains(subject));
     }
 
-    // ── Negative: wrong password against the auth-required proxy ──
+    // -- Negative: wrong password against the auth-required proxy --
 
     @Test
     public void testWrongPasswordRejectedByAuthProxy() throws Exception {
@@ -168,7 +168,7 @@ public class SocksClientDantedIntegrationTest {
         }
     }
 
-    // ── Shared plumbing ──
+    // -- Shared plumbing --
 
     private void runTunneledDelivery(int proxyPort, SocksClientConfig config, String subject) throws Exception {
         CountDownLatch doneLatch = new CountDownLatch(1);

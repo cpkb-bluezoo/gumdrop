@@ -293,7 +293,7 @@ public class SlotMapTest {
         assertEquals(1, map.nodes().size());
     }
 
-    // ── malformed replies ──
+    // -- malformed replies --
 
     @Test(expected = IllegalArgumentException.class)
     public void aNonArrayReplyIsRejected() {

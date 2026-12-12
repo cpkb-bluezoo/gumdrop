@@ -118,7 +118,7 @@ public class RespDecoderChunkingTest {
         sb.append("=8\r\nmkd:abcd\r\n");
         sb.append("!21\r\nSYNTAX invalid syntax\r\n");
         sb.append("*2\r\n%1\r\n+k\r\n~2\r\n:1\r\n:2\r\n>1\r\n+p\r\n");
-        sb.append("$2\r\né\r\n");
+        sb.append("$2\r\n\u00e9\r\n");
         sb.append("*1000\r\n");
         for (int i = 0; i < 1000; i++) {
             sb.append(":").append(i).append("\r\n");

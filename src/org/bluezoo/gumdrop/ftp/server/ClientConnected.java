@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.ftp.server;
 import org.bluezoo.gumdrop.Endpoint;
 
 /**
- * Entry point handler for new FTP control connections (RFC 959 §4.2).
+ * Entry point handler for new FTP control connections (RFC 959 section 4.2).
  *
  * <p>Returned by {@link org.bluezoo.gumdrop.ftp.server.FtpServerSessionProvider}
  * for each accepted connection.

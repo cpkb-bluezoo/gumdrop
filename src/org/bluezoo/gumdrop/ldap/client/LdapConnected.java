@@ -33,10 +33,10 @@ import org.bluezoo.gumdrop.auth.SaslClientMechanism;
  * <p>Unlike SMTP which has a server greeting, LDAP clients initiate
  * the conversation. At this stage, the handler should typically:
  * <ul>
- * <li>Bind with credentials — RFC 4511 section 4.2</li>
- * <li>Bind anonymously — RFC 4511 section 4.2.1</li>
- * <li>Upgrade to TLS via STARTTLS — RFC 4511 section 4.14, RFC 4513 section 3</li>
- * <li>Disconnect via unbind — RFC 4511 section 4.3</li>
+ * <li>Bind with credentials - RFC 4511 section 4.2</li>
+ * <li>Bind anonymously - RFC 4511 section 4.2.1</li>
+ * <li>Upgrade to TLS via STARTTLS - RFC 4511 section 4.14, RFC 4513 section 3</li>
+ * <li>Disconnect via unbind - RFC 4511 section 4.3</li>
  * </ul>
  * 
  * <p>Most LDAP operations require a successful bind first. After binding,
@@ -46,7 +46,7 @@ import org.bluezoo.gumdrop.auth.SaslClientMechanism;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see LdapConnectionReady#handleReady
  * @see LdapSession
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.2">RFC 4511 §4.2 — Bind</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.2">RFC 4511 section 4.2 - Bind</a>
  */
 public interface LdapConnected {
 

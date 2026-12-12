@@ -32,16 +32,16 @@ import java.util.Base64;
  * to reduce fragmentation while maintaining compatibility with
  * native message-library behaviour.
  *
- * <p>RFC 2047 §2 requires that each encoded-word be no longer than
+ * <p>RFC 2047 section 2 requires that each encoded-word be no longer than
  * 75 characters. This encoder splits segments accordingly.
  *
- * @see <a href='https://www.rfc-editor.org/rfc/rfc2047#section-2'>RFC 2047 §2</a>
- * @see <a href='https://www.rfc-editor.org/rfc/rfc2047#section-5'>RFC 2047 §5</a>
+ * @see <a href='https://www.rfc-editor.org/rfc/rfc2047#section-2'>RFC 2047 section 2</a>
+ * @see <a href='https://www.rfc-editor.org/rfc/rfc2047#section-5'>RFC 2047 section 5</a>
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class Rfc2047Encoder {
 
-	/** RFC 2047 §2 — an encoded-word MUST NOT be more than 75 characters long. */
+	/** RFC 2047 section 2 - an encoded-word MUST NOT be more than 75 characters long. */
 	static final int MAX_ENCODED_WORD_LENGTH = 75;
 
 	private static final Charset ISO_8859_1 = StandardCharsets.ISO_8859_1;
@@ -151,7 +151,7 @@ public class Rfc2047Encoder {
 	/**
 	 * Encode using RFC 2047 Base64 format with specified charset.
 	 *
-	 * <p>RFC 2047 §2: each encoded-word is limited to 75 characters total.
+	 * <p>RFC 2047 section 2: each encoded-word is limited to 75 characters total.
 	 * The overhead is {@code =?charset?B?...?=}, so the maximum Base64
 	 * payload length per word is {@code 75 - overhead}. The raw byte
 	 * chunk size is derived from that via standard Base64 sizing.
@@ -163,7 +163,7 @@ public class Rfc2047Encoder {
 	 * @return RFC 2047 encoded string with selective encoding applied
 	 */
 	public static String encodeB(byte[] header, int start, int end, String charset) {
-		// RFC 2047 §2 overhead: =?charset?B?...?=
+		// RFC 2047 section 2 overhead: =?charset?B?...?=
 		int overhead = 2 + charset.length() + 3 + 2; // "=?" + charset + "?B?" + "?="
 		int maxBase64Chars = MAX_ENCODED_WORD_LENGTH - overhead;
 		int maxRawBytes = (maxBase64Chars / 4) * 3; // Base64: 4 chars per 3 bytes
@@ -219,10 +219,10 @@ public class Rfc2047Encoder {
 					while (chunkSize > 0 && offset + chunkSize < segmentBytes.length) {
 						byte b = segmentBytes[offset + chunkSize];
 						if ((b & 0x80) == 0) {
-							break; // ASCII — safe
+							break; // ASCII - safe
 						}
 						if ((b & 0xC0) == 0xC0) {
-							break; // UTF-8 lead byte — safe
+							break; // UTF-8 lead byte - safe
 						}
 						chunkSize--;
 					}
@@ -250,7 +250,7 @@ public class Rfc2047Encoder {
 	/**
 	 * Encode using RFC 2047 Q-encoding (Quoted-Printable) format with specified charset.
 	 *
-	 * <p>RFC 2047 §2: each encoded-word is limited to 75 characters total.
+	 * <p>RFC 2047 section 2: each encoded-word is limited to 75 characters total.
 	 * Each Q-encoded non-ASCII byte requires 3 characters ({@code =XX}),
 	 * so the maximum number of encoded bytes per word is
 	 * {@code (75 - overhead) / 3}.
@@ -260,7 +260,7 @@ public class Rfc2047Encoder {
 	 * @return RFC 2047 encoded string with Q-encoding applied
 	 */
 	public static String encodeQ(byte[] header, String charset) {
-		// RFC 2047 §2 overhead: =?charset?Q?...?=
+		// RFC 2047 section 2 overhead: =?charset?Q?...?=
 		int overhead = 2 + charset.length() + 3 + 2; // "=?" + charset + "?Q?" + "?="
 		int maxEncodedChars = MAX_ENCODED_WORD_LENGTH - overhead;
 

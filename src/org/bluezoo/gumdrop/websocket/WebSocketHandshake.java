@@ -35,10 +35,10 @@ import java.util.ResourceBundle;
 import java.util.logging.Logger;
 
 /**
- * WebSocket handshake utilities implementing RFC 6455 §4.
- * Handles the opening handshake for both server (§4.2) and client (§4.1)
+ * WebSocket handshake utilities implementing RFC 6455 section 4.
+ * Handles the opening handshake for both server (section 4.2) and client (section 4.1)
  * sides, including key validation, accept value calculation, response
- * validation, and extension negotiation (§9).
+ * validation, and extension negotiation (section 9).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://tools.ietf.org/html/rfc6455">RFC 6455: The WebSocket Protocol</a>
@@ -51,14 +51,14 @@ public class WebSocketHandshake {
     private static final ResourceBundle L10N = ResourceBundle.getBundle(
         "org.bluezoo.gumdrop.websocket.L10N");
 
-    /** RFC 6455 §1.3 — WebSocket Protocol GUID for accept value calculation. */
+    /** RFC 6455 section 1.3 - WebSocket Protocol GUID for accept value calculation. */
     private static final String WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-    /** RFC 6455 §4.1 — required WebSocket protocol version. */
+    /** RFC 6455 section 4.1 - required WebSocket protocol version. */
     private static final String WEBSOCKET_VERSION = "13";
 
     /**
-     * RFC 6455 §4.2.2 step 4 — calculates the Sec-WebSocket-Accept value:
+     * RFC 6455 section 4.2.2 step 4 - calculates the Sec-WebSocket-Accept value:
      * concatenate key with GUID, SHA-1 hash, Base64 encode.
      *
      * @param key the Sec-WebSocket-Key value from the client request
@@ -91,7 +91,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §4.2.1 — validates a server-side WebSocket upgrade request
+     * RFC 6455 section 4.2.1 - validates a server-side WebSocket upgrade request
      * from the values of its fields. Checks that the upgrade token list
      * contains {@code websocket}, the connection token list contains
      * {@code Upgrade}, the key is present and the version is {@code 13}.
@@ -144,7 +144,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §4.2.1 — validates that a Sec-WebSocket-Key is a
+     * RFC 6455 section 4.2.1 - validates that a Sec-WebSocket-Key is a
      * base64-encoded 16-byte nonce.
      *
      * @param key the Sec-WebSocket-Key value to validate
@@ -163,12 +163,12 @@ public class WebSocketHandshake {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Client-side handshake utilities
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
-     * RFC 6455 §4.1 step 7 — generates a 16-byte SecureRandom nonce,
+     * RFC 6455 section 4.1 step 7 - generates a 16-byte SecureRandom nonce,
      * Base64-encoded, for the Sec-WebSocket-Key header.
      *
      * @return a Base64-encoded 16-byte random key
@@ -180,7 +180,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §4.1 step 5 — client-side validation of the server's 101
+     * RFC 6455 section 4.1 step 5 - client-side validation of the server's 101
      * response from the values of its fields: checks Upgrade, Connection,
      * and Sec-WebSocket-Accept.
      *
@@ -217,12 +217,12 @@ public class WebSocketHandshake {
         return true;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Extension negotiation — RFC 6455 §9.1
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Extension negotiation - RFC 6455 section 9.1
+    // -------------------------------------------------------------------------
 
     /**
-     * RFC 6455 §9.1 — an extension offer parsed from the
+     * RFC 6455 section 9.1 - an extension offer parsed from the
      * {@code Sec-WebSocket-Extensions} header.
      */
     public static class ExtensionOffer {
@@ -239,7 +239,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §9.1 — parses the {@code Sec-WebSocket-Extensions} header
+     * RFC 6455 section 9.1 - parses the {@code Sec-WebSocket-Extensions} header
      * into a list of offers. Each offer contains an extension name and
      * its parameters.
      *
@@ -278,7 +278,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §9.1 — client-side extension reconciliation. Parses a
+     * RFC 6455 section 9.1 - client-side extension reconciliation. Parses a
      * server response's {@code Sec-WebSocket-Extensions} header and
      * matches each accepted offer, by name, against the extensions this
      * client requested, letting each matched extension confirm the
@@ -311,7 +311,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §9.1 — server-side extension negotiation. Evaluates
+     * RFC 6455 section 9.1 - server-side extension negotiation. Evaluates
      * each client offer against the list of supported extensions and
      * returns those that were accepted.
      *
@@ -341,7 +341,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §9.1 — formats a list of negotiated extensions for the
+     * RFC 6455 section 9.1 - formats a list of negotiated extensions for the
      * {@code Sec-WebSocket-Extensions} response header.
      *
      * @param extensions the negotiated extensions
@@ -362,7 +362,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §9.1 — formats a single extension with parameters.
+     * RFC 6455 section 9.1 - formats a single extension with parameters.
      *
      * @param name the extension name
      * @param params the extension parameters (values may be null for valueless params)
@@ -382,7 +382,7 @@ public class WebSocketHandshake {
     }
 
     /**
-     * RFC 6455 §9.1 — formats client extension offers for the request header.
+     * RFC 6455 section 9.1 - formats client extension offers for the request header.
      *
      * @param extensions the extensions to offer
      * @return the formatted header value, or null if none

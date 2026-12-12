@@ -122,7 +122,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         this.postingAllowed = postingAllowed;
     }
 
-    // ── ClientConnected ──
+    // -- ClientConnected --
 
     @Override
     public void connected(ConnectedState state, Endpoint endpoint) {
@@ -135,7 +135,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         // nothing to release
     }
 
-    // ── Posting (RFC 3977 section 6.3.1) ──
+    // -- Posting (RFC 3977 section 6.3.1) --
 
     @Override
     public void post(PostState state, MailboxStore store) {
@@ -223,7 +223,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
             this.store = store;
         }
 
-        // ── input, on the event loop ──
+        // -- input, on the event loop --
 
         @Override
         public void content(ByteBuffer chunk) {
@@ -396,7 +396,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
             finishIfReady();
         }
 
-        // ── writing ──
+        // -- writing --
 
         private void pump() {
             if (pumping) {
@@ -473,7 +473,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
             }
         }
 
-        // ── the end ──
+        // -- the end --
 
         @Override
         public void end(final PostState done) {
@@ -636,7 +636,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         }
     }
 
-    // ── Group names ──
+    // -- Group names --
 
     private static String toMailboxName(MailboxStore store, String group) {
         char delimiter = store.getHierarchyDelimiter();
@@ -648,7 +648,7 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
         return delimiter == '.' ? mailboxName : mailboxName.replace(delimiter, '.');
     }
 
-    // ── ReaderHandler ──
+    // -- ReaderHandler --
 
     @Override
     public void selectGroup(GroupState state, MailboxStore store, String group) {

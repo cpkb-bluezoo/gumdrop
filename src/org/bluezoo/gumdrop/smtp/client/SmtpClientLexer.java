@@ -24,11 +24,11 @@ package org.bluezoo.gumdrop.smtp.client;
 import org.bluezoo.gumdrop.ByteStreamLexer;
 
 /**
- * Streaming lexer for SMTP server replies (RFC 5321 §4.2):
+ * Streaming lexer for SMTP server replies (RFC 5321 section 4.2):
  * {@code CODE [SEP TEXT] CRLF}, where {@code CODE} is a fixed 3-digit
- * reply code and {@code SEP} is a single byte — {@code '-'} for a
+ * reply code and {@code SEP} is a single byte - {@code '-'} for a
  * multi-line continuation, or (leniently, matching the pre-conversion
- * behaviour) any other byte for a final line — that is consumed but not
+ * behaviour) any other byte for a final line - that is consumed but not
  * itself part of the message text.
  *
  * <p>Unlike the command grammar used by the server-side lexers (a
@@ -40,8 +40,8 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * #consume(byte)} is not re-entered for the rest of the line, since the
  * base class's text-mode handling takes over.
  *
- * <p>SMTP client responses never carry raw binary content — DATA/BDAT
- * content is written by the client, not received — so this lexer never
+ * <p>SMTP client responses never carry raw binary content - DATA/BDAT
+ * content is written by the client, not received - so this lexer never
  * enters a raw escape and {@link SmtpClientProtocolHandler} never needs
  * to call {@code requestStop()}.
  *
@@ -63,12 +63,12 @@ final class SmtpClientLexer extends ByteStreamLexer<SmtpClientLexer.Token> {
      * Resets the CODE-vs-separator tracking for the next line.
      *
      * <p>Once {@code SEP} latches text mode, {@link #consume(byte)} is not
-     * re-entered for the rest of that line — the base class's text-mode
+     * re-entered for the rest of that line - the base class's text-mode
      * handling (see {@code ByteStreamLexer.continueText}) emits the
      * terminating CRLF itself. So {@code sawCode} cannot be reset from
      * within {@link #consume(byte)} the way {@code lastWasCR} is, since
      * that reset would never run for any line with a separator/text
-     * portion — which, for SMTP replies, is nearly every line. The parser
+     * portion - which, for SMTP replies, is nearly every line. The parser
      * calls this once per line, from its own {@code Token.CRLF} handling,
      * which reliably fires exactly once per line regardless of which path
      * produced the CRLF.

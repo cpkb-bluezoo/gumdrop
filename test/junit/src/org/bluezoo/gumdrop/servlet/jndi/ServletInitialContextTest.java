@@ -48,7 +48,7 @@ public class ServletInitialContextTest {
         ctx = new ServletInitialContext(env);
     }
 
-    // ── lookup ──
+    // -- lookup --
 
     @Test
     public void testLookupEmptyStringReturnsSelf() throws NamingException {
@@ -83,7 +83,7 @@ public class ServletInitialContextTest {
         assertEquals(Integer.valueOf(42), ctx.lookup(name));
     }
 
-    // ── bind ──
+    // -- bind --
 
     @Test
     public void testBindAndLookup() throws NamingException {
@@ -114,7 +114,7 @@ public class ServletInitialContextTest {
         assertEquals("second", ctx.lookup("java:comp/env/x"));
     }
 
-    // ── rebind ──
+    // -- rebind --
 
     @Test
     public void testRebind() throws NamingException {
@@ -123,7 +123,7 @@ public class ServletInitialContextTest {
         assertEquals("new", ctx.lookup("java:comp/env/a"));
     }
 
-    // ── unbind ──
+    // -- unbind --
 
     @Test
     public void testUnbind() throws NamingException {
@@ -147,7 +147,7 @@ public class ServletInitialContextTest {
         ctx.unbind("badname");
     }
 
-    // ── rename ──
+    // -- rename --
 
     @Test
     public void testRename() throws NamingException {
@@ -178,7 +178,7 @@ public class ServletInitialContextTest {
         ctx.rename("java:comp/env/missing", "java:comp/env/new");
     }
 
-    // ── environment ──
+    // -- environment --
 
     @Test
     public void testGetEnvironment() throws NamingException {
@@ -206,7 +206,7 @@ public class ServletInitialContextTest {
         assertNull(ctx.getEnvironment().get("test.key"));
     }
 
-    // ── NameParser ──
+    // -- NameParser --
 
     @Test
     public void testGetNameParser() throws NamingException {
@@ -221,7 +221,7 @@ public class ServletInitialContextTest {
         assertEquals(1, name.size());
     }
 
-    // ── lookupLink ──
+    // -- lookupLink --
 
     @Test
     public void testLookupLink() throws NamingException {
@@ -229,7 +229,7 @@ public class ServletInitialContextTest {
         assertEquals("linkValue", ctx.lookupLink("java:comp/env/link"));
     }
 
-    // ── unsupported operations ──
+    // -- unsupported operations --
 
     @Test(expected = OperationNotSupportedException.class)
     public void testListNotSupported() throws NamingException {
@@ -261,7 +261,7 @@ public class ServletInitialContextTest {
         ctx.getNameInNamespace();
     }
 
-    // ── close ──
+    // -- close --
 
     @Test
     public void testCloseDoesNotThrow() throws NamingException {

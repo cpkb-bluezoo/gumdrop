@@ -61,11 +61,11 @@ import static org.junit.Assert.*;
  *       handling unconditionally reset connection state back to
  *       {@code REQUEST_LINE} after the upgrade callback returned,
  *       clobbering the {@code WEBSOCKET} state {@code switchToWebSocketMode()}
- *       had just set synchronously — see {@link #testTextMessagePipelinedWithUpgrade}.</li>
+ *       had just set synchronously - see {@link #testTextMessagePipelinedWithUpgrade}.</li>
  *   <li>{@code Stream.appendRequestBody}/{@code receiveRequestBody} copied
  *       WebSocket bytes into an ephemeral buffer each call and
  *       force-consumed it, discarding any bytes a partial trailing frame
- *       needed to survive to the next {@code receive()} call — see
+ *       needed to survive to the next {@code receive()} call - see
  *       {@link #testFrameSplitAcrossTwoWrites}.</li>
  * </ul>
  *
@@ -211,7 +211,7 @@ public class WebSocketServerIntegrationTest extends AbstractServerIntegrationTes
         }
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private Socket connect() throws Exception {
         Socket socket = new Socket();
@@ -279,7 +279,7 @@ public class WebSocketServerIntegrationTest extends AbstractServerIntegrationTes
         return maskedFrame(0x2, payload);
     }
 
-    /** RFC 6455 section 5.2 — builds a single-frame, client-masked message. */
+    /** RFC 6455 section 5.2 - builds a single-frame, client-masked message. */
     private byte[] maskedFrame(int opcode, byte[] payload) throws Exception {
         byte[] mask = new byte[4];
         new Random().nextBytes(mask);

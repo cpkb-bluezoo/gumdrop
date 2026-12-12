@@ -26,20 +26,20 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
 /**
  * Streaming lexer for IMAP server response lines (RFC 9051 section 7):
  * {@code KEYWORD [SP TEXT] CRLF}, structurally identical to {@code
- * ImapServerLexer} — this lexer, too, knows nothing about IMAP literals.
+ * ImapServerLexer} - this lexer, too, knows nothing about IMAP literals.
  *
  * <p>Unlike the server side, {@link ImapClientProtocolHandler} does not
  * need to distinguish {@code KEYWORD} from {@code TEXT} at all: a
  * response line's leading word (a tag, {@code "*"}, or {@code "+"}) and
  * everything after it are simply concatenated back into one string and
  * handed whole to the existing, unchanged, string-based {@code
- * ImapResponse.parse(String)} — exactly what the pre-conversion {@code
+ * ImapResponse.parse(String)} - exactly what the pre-conversion {@code
  * LineParser}-buffered line decode produced. A response line's literal
  * marker ({@code {nnn}}, RFC 9051 section 4.3) always appears at the very
  * end of a complete, self-contained line (never embedded mid-line the way
  * a command's literal can be on the server side), so once {@link
- * ImapClientProtocolHandler} has fully dispatched that line and — as a
- * side effect of doing so — set up a raw-content read (mirroring the
+ * ImapClientProtocolHandler} has fully dispatched that line and - as a
+ * side effect of doing so - set up a raw-content read (mirroring the
  * pre-existing {@link LiteralTracker}), it calls {@link #enterRaw(long)}
  * after the fact, the same "check state after dispatch" pattern used for
  * SMTP's DATA/BDAT transition. Once those octets are delivered, this
@@ -63,7 +63,7 @@ final class ImapClientLexer extends ByteStreamLexer<ImapClientLexer.Token> {
     }
 
     /**
-     * Switches to raw mode for exactly {@code n} bytes — a FETCH response
+     * Switches to raw mode for exactly {@code n} bytes - a FETCH response
      * literal's octets. Wraps the base class's {@code protected final
      * enterRaw(long)} for the parser to call from outside this package.
      *

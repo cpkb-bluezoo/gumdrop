@@ -32,7 +32,7 @@ package org.bluezoo.gumdrop.mime;
  */
 public final class ParserLimits {
 
-	/** The RFC 5322 §2.1.1 maximum line length, excluding the line ending. */
+	/** The RFC 5322 section 2.1.1 maximum line length, excluding the line ending. */
 	public static final int DEFAULT_MAX_HEADER_LINE_LENGTH = 998;
 
 	/** The default longest header name. */

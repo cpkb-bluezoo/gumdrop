@@ -191,7 +191,7 @@ public class AbstractXMLHandlerTest {
         }
     }
 
-    // ── Test double ──────────────────────────────────────────────────────
+    // -- Test double ------------------------------------------------------
 
     private static final class RecordingHandler extends AbstractXMLHandler {
         final List<String> starts = new ArrayList<String>();

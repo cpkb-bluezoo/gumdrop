@@ -114,7 +114,7 @@ public class PemCredentialsTest {
         }
     }
 
-    // ── SEC1 ("EC PRIVATE KEY") keys, as OpenSSL writes them by default ──
+    // -- SEC1 ("EC PRIVATE KEY") keys, as OpenSSL writes them by default --
 
     /** DER OBJECT IDENTIFIER prime256v1 (1.2.840.10045.3.1.7). */
     private static final byte[] P256_OID = {

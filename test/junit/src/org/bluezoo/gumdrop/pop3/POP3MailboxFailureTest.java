@@ -342,7 +342,7 @@ public class POP3MailboxFailureTest {
         }
     }
 
-    // ── Mocks ──
+    // -- Mocks --
 
     private final class MockFactory extends POP3ProtocolHandlerTest.StubMailboxFactory {
         @Override

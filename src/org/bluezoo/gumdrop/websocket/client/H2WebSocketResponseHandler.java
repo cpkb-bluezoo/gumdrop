@@ -39,19 +39,19 @@ import org.bluezoo.gumdrop.websocket.WebSocketHandshake;
 import org.bluezoo.gumdrop.websocket.WebSocketSession;
 
 /**
- * RFC 8441 — bridges a generic HTTP/2 Extended CONNECT response
+ * RFC 8441 - bridges a generic HTTP/2 Extended CONNECT response
  * ({@link org.bluezoo.gumdrop.http.client.HttpResponseHandler}) to a
  * {@link WebSocketConnection}.
  *
  * <p>Unlike the h3/RFC 9220 client (which has its own dedicated
  * {@code H3ClientStream}), h2 responses already route generically through
- * {@link org.bluezoo.gumdrop.http.client.HttpResponseHandler} — a {@code 200}
+ * {@link org.bluezoo.gumdrop.http.client.HttpResponseHandler} - a {@code 200}
  * to an Extended CONNECT is indistinguishable, at that layer, from a
  * {@code 200} to any other request. This class is what makes it WebSocket-
  * shaped: it collects {@code sec-websocket-extensions} from the header
  * callbacks (which arrive after {@link #ok}, before {@link #endHeaders}),
  * then builds the {@link WebSocketConnection} bridge once headers are
- * complete — {@link #endHeaders} fires as soon as the server's
+ * complete - {@link #endHeaders} fires as soon as the server's
  * HEADERS frame arrives without {@code END_STREAM} (i.e. exactly when the
  * upgrade is accepted), not lazily on the first WebSocket message.
  *

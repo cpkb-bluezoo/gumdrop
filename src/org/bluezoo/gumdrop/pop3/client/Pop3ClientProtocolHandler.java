@@ -52,26 +52,26 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  *
  * <p>Response line parsing uses a streaming {@link Pop3ClientLexer} (issue
  * #85): bytes are tokenised as they arrive rather than buffered into whole
- * lines — see {@link ByteStreamLexer}. Multi-line message content (RETR,
+ * lines - see {@link ByteStreamLexer}. Multi-line message content (RETR,
  * TOP) is dot-unstuffed transparently via {@link DotUnstuffer} (RFC 1939
  * section 3) and delivered as ByteBuffer chunks; {@link #receive} still
  * drives it directly from raw bytes exactly as before, since it already
  * processes dot-terminated, dot-stuffed content correctly in constant
- * memory across chunk boundaries — see {@link Pop3ClientLexer} for why
+ * memory across chunk boundaries - see {@link Pop3ClientLexer} for why
  * that is deliberately not reimplemented as a lexer escape.
  *
  * <p>Supported features:
  * <ul>
- *   <li>CAPA — RFC 2449 (capability discovery)</li>
- *   <li>STLS — RFC 2595 section 4 (STARTTLS upgrade)</li>
- *   <li>AUTH — RFC 5034 (SASL authentication)</li>
+ *   <li>CAPA - RFC 2449 (capability discovery)</li>
+ *   <li>STLS - RFC 2595 section 4 (STARTTLS upgrade)</li>
+ *   <li>AUTH - RFC 5034 (SASL authentication)</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ProtocolHandler
  * @see RemoteGreeting
  * @see Pop3ClientLexer
- * @see <a href="https://www.rfc-editor.org/rfc/rfc1939">RFC 1939 — POP3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc1939">RFC 1939 - POP3</a>
  */
 public final class Pop3ClientProtocolHandler
         implements ProtocolHandler, ByteStreamLexer.Handler<Pop3ClientLexer.Token>,
@@ -156,7 +156,7 @@ public final class Pop3ClientProtocolHandler
         this.secure = secure;
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint ep) {
@@ -220,14 +220,14 @@ public final class Pop3ClientProtocolHandler
         handler.onError(cause);
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
     // RFC 1939 section 3: WORD [SP TEXT] CRLF. In CAPA_DATA/LIST_DATA/
     // UIDL_DATA state, WORD is the first field of a data line (or the
     // lone "." terminator) and the whole line is reconstructed verbatim
     // for the existing handleXxxDataLine(String) methods, unchanged. In
     // any other state, WORD is matched directly against the known status
-    // markers — no String allocated, no decode — resolving to a
+    // markers - no String allocated, no decode - resolving to a
     // Pop3Response.Status enum at the token itself, the same pattern used
     // for command verbs on the server side.
     @Override
@@ -264,7 +264,7 @@ public final class Pop3ClientProtocolHandler
     @Override
     public void rawBytes(ByteBuffer slice) {
         // RETR/TOP content bypasses this lexer entirely (see
-        // Pop3ClientLexer's class Javadoc) — structurally unreachable.
+        // Pop3ClientLexer's class Javadoc) - structurally unreachable.
         events().warn("warn.unexpected_raw_bytes_client").emit();
     }
 
@@ -290,7 +290,7 @@ public final class Pop3ClientProtocolHandler
         return new String(bytes, StandardCharsets.US_ASCII);
     }
 
-    // RFC 1939 section 3 — status markers: "+OK", "-ERR", or the SASL
+    // RFC 1939 section 3 - status markers: "+OK", "-ERR", or the SASL
     // continuation prefix "+" (RFC 5034 section 4). Matched directly
     // against the WORD token's raw bytes, case-sensitively (real servers
     // never vary case here, and the pre-streaming Pop3Response.parse()
@@ -366,7 +366,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── DotUnstuffer.Callback ──
+    // -- DotUnstuffer.Callback --
 
     @Override
     public void content(ByteBuffer data) {
@@ -410,7 +410,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── Connection state ──
+    // -- Connection state --
 
     /**
      * Returns whether the connection is open.
@@ -438,9 +438,9 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── ClientAuthorizationState (RFC 1939 section 4) ──
+    // -- ClientAuthorizationState (RFC 1939 section 4) --
 
-    // RFC 2449 section 5 — CAPA command
+    // RFC 2449 section 5 - CAPA command
     @Override
     public void capa(CapaReplyHandler callback) {
         this.currentCallback = callback;
@@ -448,14 +448,14 @@ public final class Pop3ClientProtocolHandler
         sendCommand("CAPA", Pop3State.CAPA_SENT);
     }
 
-    // RFC 1939 section 7 — USER command
+    // RFC 1939 section 7 - USER command
     @Override
     public void user(String username, UserReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("USER " + username, Pop3State.USER_SENT);
     }
 
-    // RFC 5034 section 4 — AUTH command with optional initial response
+    // RFC 5034 section 4 - AUTH command with optional initial response
     @Override
     public void auth(String mechanism, byte[] initialResponse,
                      AuthReplyHandler callback) {
@@ -471,32 +471,32 @@ public final class Pop3ClientProtocolHandler
         sendCommand(cmd.toString(), Pop3State.AUTH_SENT);
     }
 
-    // RFC 2595 section 4 — STLS command
+    // RFC 2595 section 4 - STLS command
     @Override
     public void stls(StlsReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("STLS", Pop3State.STLS_SENT);
     }
 
-    // ── ClientPasswordState (RFC 1939 section 7 — PASS after USER) ──
+    // -- ClientPasswordState (RFC 1939 section 7 - PASS after USER) --
 
-    // RFC 1939 section 7 — PASS command
+    // RFC 1939 section 7 - PASS command
     @Override
     public void pass(String password, PassReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("PASS " + password, Pop3State.PASS_SENT);
     }
 
-    // ── ClientTransactionState (RFC 1939 section 5) ──
+    // -- ClientTransactionState (RFC 1939 section 5) --
 
-    // RFC 1939 section 5 — STAT command
+    // RFC 1939 section 5 - STAT command
     @Override
     public void stat(StatReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("STAT", Pop3State.STAT_SENT);
     }
 
-    // RFC 1939 section 5 — LIST command (all messages)
+    // RFC 1939 section 5 - LIST command (all messages)
     @Override
     public void list(ListReplyHandler callback) {
         this.currentCallback = callback;
@@ -504,7 +504,7 @@ public final class Pop3ClientProtocolHandler
         sendCommand("LIST", Pop3State.LIST_SENT);
     }
 
-    // RFC 1939 section 5 — LIST command (single message)
+    // RFC 1939 section 5 - LIST command (single message)
     @Override
     public void list(int messageNumber,
                      ListReplyHandler callback) {
@@ -513,7 +513,7 @@ public final class Pop3ClientProtocolHandler
         sendCommand("LIST " + messageNumber, Pop3State.LIST_SENT);
     }
 
-    // RFC 1939 section 5 — RETR command
+    // RFC 1939 section 5 - RETR command
     @Override
     public void retr(int messageNumber,
                      RetrReplyHandler callback) {
@@ -521,7 +521,7 @@ public final class Pop3ClientProtocolHandler
         sendCommand("RETR " + messageNumber, Pop3State.RETR_SENT);
     }
 
-    // RFC 1939 section 5 — DELE command
+    // RFC 1939 section 5 - DELE command
     @Override
     public void dele(int messageNumber,
                      DeleReplyHandler callback) {
@@ -529,14 +529,14 @@ public final class Pop3ClientProtocolHandler
         sendCommand("DELE " + messageNumber, Pop3State.DELE_SENT);
     }
 
-    // RFC 1939 section 5 — RSET command
+    // RFC 1939 section 5 - RSET command
     @Override
     public void rset(RsetReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("RSET", Pop3State.RSET_SENT);
     }
 
-    // RFC 1939 section 7 — TOP command
+    // RFC 1939 section 7 - TOP command
     @Override
     public void top(int messageNumber, int lines,
                     TopReplyHandler callback) {
@@ -545,7 +545,7 @@ public final class Pop3ClientProtocolHandler
                 Pop3State.TOP_SENT);
     }
 
-    // RFC 1939 section 7 — UIDL command (all messages)
+    // RFC 1939 section 7 - UIDL command (all messages)
     @Override
     public void uidl(UidlReplyHandler callback) {
         this.currentCallback = callback;
@@ -553,7 +553,7 @@ public final class Pop3ClientProtocolHandler
         sendCommand("UIDL", Pop3State.UIDL_SENT);
     }
 
-    // RFC 1939 section 7 — UIDL command (single message)
+    // RFC 1939 section 7 - UIDL command (single message)
     @Override
     public void uidl(int messageNumber,
                      UidlReplyHandler callback) {
@@ -562,22 +562,22 @@ public final class Pop3ClientProtocolHandler
         sendCommand("UIDL " + messageNumber, Pop3State.UIDL_SENT);
     }
 
-    // RFC 1939 section 5 — NOOP command
+    // RFC 1939 section 5 - NOOP command
     @Override
     public void noop(NoopReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("NOOP", Pop3State.NOOP_SENT);
     }
 
-    // RFC 1939 section 6 — QUIT command
+    // RFC 1939 section 6 - QUIT command
     @Override
     public void quit() {
         sendCommand("QUIT", Pop3State.QUIT_SENT);
     }
 
-    // ── ClientAuthExchange (RFC 5034 section 4 — SASL continuation) ──
+    // -- ClientAuthExchange (RFC 5034 section 4 - SASL continuation) --
 
-    // RFC 5034 section 4 — send SASL response to server challenge
+    // RFC 5034 section 4 - send SASL response to server challenge
     @Override
     public void respond(byte[] response,
                         AuthReplyHandler callback) {
@@ -586,14 +586,14 @@ public final class Pop3ClientProtocolHandler
         sendRawLine(encoded, Pop3State.AUTH_SENT);
     }
 
-    // RFC 5034 section 4 — abort SASL exchange with "*"
+    // RFC 5034 section 4 - abort SASL exchange with "*"
     @Override
     public void abort(AuthAbortHandler callback) {
         this.currentCallback = callback;
         sendRawLine("*", Pop3State.AUTH_ABORT_SENT);
     }
 
-    // ── Command sending ──
+    // -- Command sending --
 
     // A line break in text from the caller would add commands of its own
     private static boolean hasLineBreak(String text) {
@@ -646,7 +646,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── Response handling ──
+    // -- Response handling --
 
     private void dispatchResponse(Pop3Response response) {
         if (state == Pop3State.CLOSED
@@ -711,9 +711,9 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── Greeting ──
+    // -- Greeting --
 
-    // RFC 1939 section 4 — parse server greeting (+OK or -ERR)
+    // RFC 1939 section 4 - parse server greeting (+OK or -ERR)
     private void dispatchGreeting(Pop3Response response) {
         if (response.isOk()) {
             state = Pop3State.AUTHORIZATION;
@@ -728,7 +728,7 @@ public final class Pop3ClientProtocolHandler
     }
 
 
-    // ── CAPA ──
+    // -- CAPA --
 
     private void dispatchCapaReply(Pop3Response response) {
         if (response.isOk()) {
@@ -799,7 +799,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── USER ──
+    // -- USER --
 
     private void dispatchUserReply(Pop3Response response) {
         UserReplyHandler callback =
@@ -815,7 +815,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── PASS ──
+    // -- PASS --
 
     private void dispatchPassReply(Pop3Response response) {
         PassReplyHandler callback =
@@ -831,7 +831,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── STLS ──
+    // -- STLS --
 
     private void dispatchStlsReply(Pop3Response response) {
         if (response.isOk()) {
@@ -853,7 +853,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── AUTH ──
+    // -- AUTH --
 
     private void dispatchAuthReply(Pop3Response response) {
         AuthReplyHandler callback =
@@ -897,7 +897,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── AUTH abort ──
+    // -- AUTH abort --
 
     private void dispatchAuthAbortReply(Pop3Response response) {
         AuthAbortHandler callback =
@@ -907,7 +907,7 @@ public final class Pop3ClientProtocolHandler
         callback.handleAborted(this);
     }
 
-    // ── STAT ──
+    // -- STAT --
 
     private void dispatchStatReply(Pop3Response response) {
         StatReplyHandler callback =
@@ -938,7 +938,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── LIST ──
+    // -- LIST --
 
     private void dispatchListReply(Pop3Response response) {
         ListReplyHandler callback =
@@ -1014,7 +1014,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── UIDL ──
+    // -- UIDL --
 
     private void dispatchUidlReply(Pop3Response response) {
         UidlReplyHandler callback =
@@ -1090,7 +1090,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── RETR ──
+    // -- RETR --
 
     private void dispatchRetrReply(Pop3Response response) {
         RetrReplyHandler callback =
@@ -1115,7 +1115,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── TOP ──
+    // -- TOP --
 
     private void dispatchTopReply(Pop3Response response) {
         TopReplyHandler callback =
@@ -1140,7 +1140,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── DELE ──
+    // -- DELE --
 
     private void dispatchDeleReply(Pop3Response response) {
         DeleReplyHandler callback =
@@ -1163,7 +1163,7 @@ public final class Pop3ClientProtocolHandler
         }
     }
 
-    // ── RSET ──
+    // -- RSET --
 
     private void dispatchRsetReply(Pop3Response response) {
         RsetReplyHandler callback =
@@ -1173,7 +1173,7 @@ public final class Pop3ClientProtocolHandler
         callback.handleResetOk(this);
     }
 
-    // ── NOOP ──
+    // -- NOOP --
 
     private void dispatchNoopReply(Pop3Response response) {
         NoopReplyHandler callback =

@@ -101,7 +101,7 @@ public class ImapListener extends TcpListener {
     protected boolean enableNOTIFY = true;
     protected boolean enableMETADATA = true;
 
-    // RFC 2971 — ID command server fields
+    // RFC 2971 - ID command server fields
     protected Map<String, String> serverIdFields;
 
     // Limits
@@ -112,7 +112,7 @@ public class ImapListener extends TcpListener {
     protected boolean allowPlaintextLogin = false;
     protected int maxLoginAttempts = 5;
 
-    // RFC 4752 — GSSAPI/Kerberos authentication
+    // RFC 4752 - GSSAPI/Kerberos authentication
     protected GssapiServer gssapiServer;
 
     // Back-reference to the owning server (null when used standalone)
@@ -888,27 +888,27 @@ public class ImapListener extends TcpListener {
     /**
      * Returns the list of capabilities to advertise.
      *
-     * <p>RFC 9051 section 6.1.1 — CAPABILITY response.  Each token maps
+     * <p>RFC 9051 section 6.1.1 - CAPABILITY response.  Each token maps
      * to a specific RFC:
      * <ul>
-     *   <li>{@code IMAP4rev2} — RFC 9051</li>
-     *   <li>{@code STARTTLS} — RFC 9051 section 6.2.1</li>
-     *   <li>{@code AUTH=*} — RFC 9051 section 6.2.2, individual
+     *   <li>{@code IMAP4rev2} - RFC 9051</li>
+     *   <li>{@code STARTTLS} - RFC 9051 section 6.2.1</li>
+     *   <li>{@code AUTH=*} - RFC 9051 section 6.2.2, individual
      *       mechanisms per RFC 4616, 5802, 7628, etc.</li>
-     *   <li>{@code LOGINDISABLED} — RFC 9051 section 6.2.3</li>
-     *   <li>{@code IDLE} — RFC 2177</li>
-     *   <li>{@code NAMESPACE} — RFC 2342</li>
-     *   <li>{@code QUOTA} — RFC 9208</li>
-     *   <li>{@code MOVE} — RFC 6851</li>
-     *   <li>{@code UNSELECT} — RFC 9051 section 6.4.2</li>
-     *   <li>{@code UIDPLUS} — RFC 4315</li>
-     *   <li>{@code CHILDREN} — RFC 3348</li>
-     *   <li>{@code LIST-EXTENDED} — RFC 5258</li>
-     *   <li>{@code LIST-STATUS} — RFC 5819</li>
-     *   <li>{@code STATUS=SIZE} — RFC 8438 (SIZE status data item)</li>
-     *   <li>{@code COMPRESS=DEFLATE} — RFC 4978 (when authenticated and
+     *   <li>{@code LOGINDISABLED} - RFC 9051 section 6.2.3</li>
+     *   <li>{@code IDLE} - RFC 2177</li>
+     *   <li>{@code NAMESPACE} - RFC 2342</li>
+     *   <li>{@code QUOTA} - RFC 9208</li>
+     *   <li>{@code MOVE} - RFC 6851</li>
+     *   <li>{@code UNSELECT} - RFC 9051 section 6.4.2</li>
+     *   <li>{@code UIDPLUS} - RFC 4315</li>
+     *   <li>{@code CHILDREN} - RFC 3348</li>
+     *   <li>{@code LIST-EXTENDED} - RFC 5258</li>
+     *   <li>{@code LIST-STATUS} - RFC 5819</li>
+     *   <li>{@code STATUS=SIZE} - RFC 8438 (SIZE status data item)</li>
+     *   <li>{@code COMPRESS=DEFLATE} - RFC 4978 (when authenticated and
      *       compression is not yet active)</li>
-     *   <li>{@code OBJECTID} — RFC 8474 (MAILBOXID/EMAILID); unlike
+     *   <li>{@code OBJECTID} - RFC 8474 (MAILBOXID/EMAILID); unlike
      *       CONDSTORE/QRESYNC/UTF8=ACCEPT this needs no {@code ENABLE} --
      *       once advertised, the FETCH items and SEARCH criterion it adds
      *       are simply usable</li>
@@ -937,13 +937,13 @@ public class ImapListener extends TcpListener {
         // that look only for it will connect
         caps.append("IMAP4rev1 IMAP4rev2");
 
-        // RFC 9051 section 6.2.1 — advertise STARTTLS only pre-auth on cleartext
+        // RFC 9051 section 6.2.1 - advertise STARTTLS only pre-auth on cleartext
         if (!authenticated && !secure && isSTARTTLSAvailable()) {
             caps.append(" STARTTLS");
         }
 
         if (!authenticated) {
-            // RFC 9051 section 6.2.2 — SASL mechanism advertisement
+            // RFC 9051 section 6.2.2 - SASL mechanism advertisement
             if (realm != null) {
                 Set<SaslMechanism> supported =
                         realm.getSupportedSASLMechanisms();
@@ -955,11 +955,11 @@ public class ImapListener extends TcpListener {
                             .append(mech.getMechanismName());
                 }
             }
-            // RFC 4752 — advertise GSSAPI when configured
+            // RFC 4752 - advertise GSSAPI when configured
             if (gssapiServer != null) {
                 caps.append(" AUTH=GSSAPI");
             }
-            // RFC 9051 section 6.2.3 — LOGINDISABLED on cleartext
+            // RFC 9051 section 6.2.3 - LOGINDISABLED on cleartext
             if (!secure && !allowPlaintextLogin) {
                 caps.append(" LOGINDISABLED");
             }

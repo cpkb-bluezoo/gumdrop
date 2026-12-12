@@ -247,10 +247,10 @@ public class ImapSortKeysCoverageTest {
         assertTrue(ImapUnicodeCasemap.compare("a", "b") < 0);
         assertTrue(ImapUnicodeCasemap.compare("ab", "a") > 0);
         assertTrue(ImapUnicodeCasemap.compare("a", "ab") < 0);
-        assertEquals(0, ImapUnicodeCasemap.compare("İ", "i"));
-        assertEquals(0, ImapUnicodeCasemap.compare("K", "k"));
-        assertEquals(0, ImapUnicodeCasemap.compare("Å", "å"));
-        assertEquals(0, ImapUnicodeCasemap.compare("𝐀", "𝐀"));
+        assertEquals(0, ImapUnicodeCasemap.compare("\u0130", "i"));
+        assertEquals(0, ImapUnicodeCasemap.compare("\u212a", "k"));
+        assertEquals(0, ImapUnicodeCasemap.compare("\u212b", "\u00e5"));
+        assertEquals(0, ImapUnicodeCasemap.compare("\ud835\udc00", "\ud835\udc00"));
         assertTrue(ImapUnicodeCasemap.isEmpty(null));
         assertTrue(ImapUnicodeCasemap.isEmpty(""));
         assertFalse(ImapUnicodeCasemap.isEmpty("x"));
@@ -258,7 +258,7 @@ public class ImapSortKeysCoverageTest {
         assertEquals("", ImapUnicodeCasemap.normalizeSpaces(""));
         assertEquals("", ImapUnicodeCasemap.normalizeSpaces(" \t "));
         assertEquals("a b c", ImapUnicodeCasemap.normalizeSpaces("  a \r\n\t b  c "));
-        assertEquals("x𝐀", ImapUnicodeCasemap.normalizeSpaces("x𝐀"));
+        assertEquals("x\ud835\udc00", ImapUnicodeCasemap.normalizeSpaces("x\ud835\udc00"));
     }
 
     @Test

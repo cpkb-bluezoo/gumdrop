@@ -223,9 +223,9 @@ public class Gumdrop {
     private volatile long drainTimeoutMs =
             Long.getLong("gumdrop.drainTimeoutMs", DEFAULT_DRAIN_TIMEOUT_MS);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Construction
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Creates and starts a new {@code Gumdrop} instance with the given
@@ -236,7 +236,7 @@ public class Gumdrop {
      *
      * <p>Named {@code boot} rather than {@code start} because the latter
      * is already the instance lifecycle method ({@link #start()}) this
-     * factory calls internally — Java does not allow a static and
+     * factory calls internally - Java does not allow a static and
      * instance method to share a name and parameter list.
      *
      * @param config the configuration
@@ -323,9 +323,9 @@ public class Gumdrop {
         return gumdrop;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Construction (private)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Private constructor - use {@link #boot()} / {@link #boot(GumdropConfig)}
@@ -379,9 +379,9 @@ public class Gumdrop {
         this.cryptoExecutor = new CryptoExecutor(work);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server registry (application-tier protocol servers)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Adds a protocol server to be managed by Gumdrop.
@@ -511,9 +511,9 @@ public class Gumdrop {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Endpoint server management (direct, non-service endpoints)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Adds a standalone endpoint server to be managed by Gumdrop.
@@ -576,9 +576,9 @@ public class Gumdrop {
         return Collections.unmodifiableList(serverListeners);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Active handler tracking
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Registers an active channel handler.
@@ -614,9 +614,9 @@ public class Gumdrop {
         return Collections.unmodifiableSet(new HashSet<ChannelHandler>(activeHandlers));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Active client tracking
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Registers an active client connection.
@@ -734,9 +734,9 @@ public class Gumdrop {
                 new HashSet<ClientEndpoint>(activeClients));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Lifecycle
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Starts the Gumdrop infrastructure.
@@ -853,7 +853,7 @@ public class Gumdrop {
 
         // Standalone listeners that don't use the TCP accept loop (e.g.
         // Http3Listener's QUIC/UDP bind) can't complete their own start()
-        // if addListener() ran before workerLoops existed — their start()
+        // if addListener() ran before workerLoops existed - their start()
         // call at addListener() time deferred in that case. Give them a
         // second chance now that the worker-loop pool is ready (issue #106).
         for (TcpListener listener : standaloneListeners) {
@@ -1254,7 +1254,7 @@ public class Gumdrop {
         ready = false;
         draining = true;
 
-        // ── Step 1: stop accepting new connections ──
+        // -- Step 1: stop accepting new connections --
         stopAccepting();
         // Servers say their goodbyes, via their loops, before the drain.
         // An abort sends none.
@@ -1262,17 +1262,17 @@ public class Gumdrop {
             beginShutdownServers();
         }
 
-        // ── Step 2: drain in-flight connections (bounded) ──
+        // -- Step 2: drain in-flight connections (bounded) --
         if (drainTimeout > 0 && !isAbortRequested()) {
             awaitConnectionsDrained(drainTimeout);
         }
 
-        // ── Step 3: each loop closes everything it owns, on its own thread ──
+        // -- Step 3: each loop closes everything it owns, on its own thread --
         // Connections first, so disconnected() callbacks run against a live
         // application; only then is the application torn down.
         closeLoops();
 
-        // ── Step 4: application teardown (no network I/O) ──
+        // -- Step 4: application teardown (no network I/O) --
         stopServers();
 
         // Clear active clients and handlers
@@ -1677,9 +1677,9 @@ public class Gumdrop {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Infrastructure access
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns the least-loaded worker SelectorLoop, breaking ties
@@ -1807,9 +1807,9 @@ public class Gumdrop {
         return cryptoExecutor;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Shutdown hook
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** Timer handle of an embedded instance: never fires, can be cancelled. */
     private static final class InertTimerHandle implements TimerHandle {

@@ -40,25 +40,25 @@ import java.util.concurrent.atomic.AtomicInteger;
  * method arguments, message headers, and connection/queue/exchange
  * declaration arguments.
  *
- * <p>Supported value types (the common RabbitMQ-compatible subset — the
+ * <p>Supported value types (the common RabbitMQ-compatible subset - the
  * bare AMQP 0-9-1 spec leaves some type tags vendor-defined, and this is
  * the set every broker in practice understands): {@link Boolean},
  * {@link Byte}, {@link Short}, {@link Integer}, {@link Long},
  * {@link Float}, {@link Double}, {@link BigDecimal}, {@link String}
  * (encoded as AMQP long-string), {@code byte[]}, {@link Date} (as an
- * AMQP timestamp — seconds since the epoch), nested {@link FieldTable},
+ * AMQP timestamp - seconds since the epoch), nested {@link FieldTable},
  * {@link List} (AMQP field-array), and {@code null} (AMQP void).
  *
  * <p>Instances are mutable builders as well as the decoded representation
- * — construct with {@link #FieldTable()}, populate with {@code put*}, and
+ * - construct with {@link #FieldTable()}, populate with {@code put*}, and
  * either {@link #encode()} it or hand it to a method call.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rabbitmq.com/resources/specs/amqp0-9-1.pdf">AMQP 0-9-1 specification, §4.2.5.5</a>
+ * @see <a href="https://www.rabbitmq.com/resources/specs/amqp0-9-1.pdf">AMQP 0-9-1 specification, section 4.2.5.5</a>
  */
 public final class FieldTable {
 
-    // Field value type tags (RabbitMQ-compatible subset of AMQP 0-9-1 §4.2.5.5)
+    // Field value type tags (RabbitMQ-compatible subset of AMQP 0-9-1 section 4.2.5.5)
     private static final byte TAG_BOOLEAN = 't';
     private static final byte TAG_SHORT_SHORT_INT = 'b';
     private static final byte TAG_SHORT_SHORT_UINT = 'B';
@@ -137,7 +137,7 @@ public final class FieldTable {
                 "Unsupported field-table value type: " + value.getClass().getName());
     }
 
-    // ── Encoding ──
+    // -- Encoding --
 
     /**
      * Encodes this table's contents (without the leading 4-byte size
@@ -327,7 +327,7 @@ public final class FieldTable {
      */
     public static final AtomicInteger utf8EncodeCountForTesting = new AtomicInteger();
 
-    /** UTF-8 encodes {@code s} — package-visible so a caller (e.g. BasicProperties) can reuse the result for both sizing and writing. */
+    /** UTF-8 encodes {@code s} - package-visible so a caller (e.g. BasicProperties) can reuse the result for both sizing and writing. */
     public static byte[] utf8Bytes(String s) {
         utf8EncodeCountForTesting.incrementAndGet();
         try {
@@ -341,7 +341,7 @@ public final class FieldTable {
         return cachedUtf8Bytes(s, cache).length;
     }
 
-    // ── Decoding ──
+    // -- Decoding --
 
     /**
      * Decodes a field-table from {@code buf}, consuming exactly
@@ -501,14 +501,14 @@ public final class FieldTable {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    /** Writes a short-string (1-byte length + UTF-8 bytes) — used by callers outside a table too. */
+    /** Writes a short-string (1-byte length + UTF-8 bytes) - used by callers outside a table too. */
     public static void putShortString(ByteBuffer buf, String s) {
         writeShortString(buf, s, null);
     }
 
     /**
      * Writes a short-string from already-encoded UTF-8 bytes (e.g. from
-     * {@link #utf8Bytes}), without re-encoding — for a caller that needs
+     * {@link #utf8Bytes}), without re-encoding - for a caller that needs
      * the same string's bytes for both sizing and writing (issue #310).
      */
     public static void putShortString(ByteBuffer buf, byte[] utf8) {
@@ -530,12 +530,12 @@ public final class FieldTable {
         return 1 + utf8.length;
     }
 
-    /** Reads a short-string (1-byte length + UTF-8 bytes) — used by callers outside a table too. */
+    /** Reads a short-string (1-byte length + UTF-8 bytes) - used by callers outside a table too. */
     public static String getShortString(ByteBuffer buf) throws AmqpProtocolException {
         return readShortString(buf);
     }
 
-    /** Writes a long-string (4-byte length + UTF-8 bytes) — used by callers outside a table too. */
+    /** Writes a long-string (4-byte length + UTF-8 bytes) - used by callers outside a table too. */
     public static void putLongString(ByteBuffer buf, String s) {
         writeLongString(buf, s, null);
     }
@@ -546,7 +546,7 @@ public final class FieldTable {
     }
 
 
-    /** Reads a long-string (4-byte length + UTF-8 bytes) — used by callers outside a table too. */
+    /** Reads a long-string (4-byte length + UTF-8 bytes) - used by callers outside a table too. */
     public static String getLongString(ByteBuffer buf) throws AmqpProtocolException {
         return readLongString(buf);
     }

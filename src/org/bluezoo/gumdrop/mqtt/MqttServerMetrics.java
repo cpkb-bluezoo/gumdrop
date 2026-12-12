@@ -37,16 +37,16 @@ import org.bluezoo.gumdrop.telemetry.metrics.Meter;
  *
  * <p>Metrics provided:
  * <ul>
- *   <li>{@code mqtt.server.connections} — total MQTT connections</li>
- *   <li>{@code mqtt.server.active_connections} — active connections</li>
- *   <li>{@code mqtt.server.session.duration} — session duration in ms</li>
- *   <li>{@code mqtt.server.publishes} — messages published</li>
- *   <li>{@code mqtt.server.publish.size} — publish payload size in bytes</li>
- *   <li>{@code mqtt.server.subscribes} — subscribe operations</li>
- *   <li>{@code mqtt.server.unsubscribes} — unsubscribe operations</li>
- *   <li>{@code mqtt.server.authentications} — authentication attempts</li>
- *   <li>{@code mqtt.server.authentications.success} — successful auths</li>
- *   <li>{@code mqtt.server.authentications.failure} — failed auths</li>
+ *   <li>{@code mqtt.server.connections} - total MQTT connections</li>
+ *   <li>{@code mqtt.server.active_connections} - active connections</li>
+ *   <li>{@code mqtt.server.session.duration} - session duration in ms</li>
+ *   <li>{@code mqtt.server.publishes} - messages published</li>
+ *   <li>{@code mqtt.server.publish.size} - publish payload size in bytes</li>
+ *   <li>{@code mqtt.server.subscribes} - subscribe operations</li>
+ *   <li>{@code mqtt.server.unsubscribes} - unsubscribe operations</li>
+ *   <li>{@code mqtt.server.authentications} - authentication attempts</li>
+ *   <li>{@code mqtt.server.authentications.success} - successful auths</li>
+ *   <li>{@code mqtt.server.authentications.failure} - failed auths</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

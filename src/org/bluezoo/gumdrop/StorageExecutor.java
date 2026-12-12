@@ -40,7 +40,7 @@ import java.util.logging.Logger;
  * <p>Gumdrop's reactor pins each connection to a single {@code SelectorLoop}
  * thread, and protocol handlers must never block it (blocking stalls every
  * other connection multiplexed on that loop). Network waits have a
- * non-blocking answer — the selector readiness model — but many filesystem
+ * non-blocking answer - the selector readiness model - but many filesystem
  * operations do not: {@code stat}/{@code readdir}/{@code open}/{@code rename}/
  * {@code mkdir}/{@code delete}, mailbox scans, IMAP {@code SEARCH}, and expunge
  * have no non-blocking JDK API and regular files are not
@@ -257,7 +257,7 @@ public final class StorageExecutor {
      * <p>This is the transport-agnostic form of
      * {@link #submit(Endpoint, Callable, Callback)}. The {@code loopDispatcher}
      * must marshal the supplied {@link Runnable} onto the thread that owns the
-     * caller's connection state (its SelectorLoop thread) — for HTTP this is
+     * caller's connection state (its SelectorLoop thread) - for HTTP this is
      * {@link org.bluezoo.gumdrop.http.server.HttpResponse#execute
      * HttpResponse.execute}. The success/failure {@link Callback} is always
      * invoked through that dispatcher, so it may safely touch connection state.

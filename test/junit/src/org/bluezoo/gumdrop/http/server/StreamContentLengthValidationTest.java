@@ -43,8 +43,8 @@ import static org.junit.Assert.*;
 /**
  * Regression tests for issue #114: a malformed or conflicting duplicate
  * {@code Content-Length} must be rejected with 400 and the connection
- * closed (RFC 9112 §6.3), not silently stripped and the request processed
- * as if it had no body — the latter can desync a front-end proxy's view
+ * closed (RFC 9112 section 6.3), not silently stripped and the request processed
+ * as if it had no body - the latter can desync a front-end proxy's view
  * of the body boundary from gumdrop's, enabling HTTP request smuggling.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -172,7 +172,7 @@ public class StreamContentLengthValidationTest {
     @Test
     public void testDuplicateIdenticalContentLengthAllowed() throws Exception {
         // Two identical Content-Length values are unambiguous and must not
-        // be rejected — only genuinely conflicting or malformed values are
+        // be rejected - only genuinely conflicting or malformed values are
         // a smuggling risk. (The request still 404s past this point since
         // the stub has no handler factory/routing; what matters here is
         // that it is NOT rejected as a bad Content-Length.)

@@ -176,7 +176,7 @@ class H3ControlStream implements ProtocolHandler, H3FrameHandler {
         this.client = client;
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -343,7 +343,7 @@ class H3ControlStream implements ProtocolHandler, H3FrameHandler {
         return true;
     }
 
-    // ── H3FrameHandler ──
+    // -- H3FrameHandler --
 
     @Override
     public void dataFrameReceived(ByteBuffer data, boolean endOfFrame) {
@@ -504,7 +504,7 @@ class H3ControlStream implements ProtocolHandler, H3FrameHandler {
                     "PRIORITY_UPDATE is not valid from a server");
             return;
         }
-        // Gumdrop never pushes — any push PRIORITY_UPDATE is an ID error.
+        // Gumdrop never pushes - any push PRIORITY_UPDATE is an ID error.
         connectionError(H3ErrorCode.H3_ID_ERROR,
                 "PRIORITY_UPDATE for a push ID that was never permitted");
     }

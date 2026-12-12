@@ -37,7 +37,7 @@ import org.bluezoo.gumdrop.mime.rfc5322.ObsoleteStructureType;
 
 /**
  * A tee MessageHandler that intercepts the From header for DMARC validation.
- * RFC 7489 — extracts RFC 5322.From domain for alignment.
+ * RFC 7489 - extracts RFC 5322.From domain for alignment.
  *
  * <p>This handler:
  * <ul>
@@ -74,7 +74,7 @@ public class DmarcMessageHandler implements MessageHandler {
          * Called when the From domain is extracted from the message, or to
          * invalidate a previously-reported domain.
          * @param domain the domain of the From address, or {@code null} if
-         *      the message has more than one From field (RFC 5322 §3.6.2
+         *      the message has more than one From field (RFC 5322 section 3.6.2
          *      permits exactly one) or From addresses in different domains,
          *      so that no domain can be trusted for DMARC alignment
          */
@@ -84,7 +84,7 @@ public class DmarcMessageHandler implements MessageHandler {
     private final FromDomainCallback fromDomainCallback;
     private final MessageHandler delegate;
 
-    /** RFC 5322 §3.6.2 permits exactly one From field; tracks whether one has already been seen. */
+    /** RFC 5322 section 3.6.2 permits exactly one From field; tracks whether one has already been seen. */
     private boolean fromSeen;
 
     /** The mailboxes now being given are those of the From header. */
@@ -166,7 +166,7 @@ public class DmarcMessageHandler implements MessageHandler {
             return false;
         }
         if (fromSeen) {
-            // RFC 7489 §7.6 — a second From field is suspect: real MUAs
+            // RFC 7489 section 7.6 - a second From field is suspect: real MUAs
             // disagree on which occurrence they display, so the domain
             // already reported (if any) can no longer be trusted for
             // DMARC alignment. Invalidate it rather than silently

@@ -105,7 +105,7 @@ public class ScriptletElement implements JspElement {
             : code;
         
         // Replace newlines for cleaner display
-        preview = preview.replace('\n', '↵');
+        preview = preview.replace('\n', '\u21b5');
         
         return "ScriptletElement{" +
                 "code='" + preview + '\'' +

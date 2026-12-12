@@ -30,13 +30,13 @@ import org.bluezoo.gumdrop.amqp.BasicProperties;
 /**
  * Receives {@code basic.deliver} events for a consumer registered via
  * {@link ClientChannel#basicConsume}, for the lifetime of that consumer
- * (until it is cancelled or the channel/connection closes) — not a
+ * (until it is cancelled or the channel/connection closes) - not a
  * one-shot reply handler like the others in this package.
  *
  * <p>Callbacks fire in this fixed order for every delivery:
  * {@link #onDeliveryStart} once, then {@link #onDeliveryProperties}
  * once, then {@link #onDeliveryBodyChunk} zero or more times (as
- * content-body frames arrive off the wire — a message's body is
+ * content-body frames arrive off the wire - a message's body is
  * <strong>never</strong> buffered whole by this client; each chunk is
  * handed to the application as it arrives, exactly like
  * {@code bodyContent} on the HTTP server side), then
@@ -70,7 +70,7 @@ public interface DeliveryHandler {
 
     /**
      * A chunk of the message body. {@code chunk} is only valid for the
-     * duration of this call — copy it if it must outlive the callback.
+     * duration of this call - copy it if it must outlive the callback.
      */
     void onDeliveryBodyChunk(ByteBuffer chunk);
 

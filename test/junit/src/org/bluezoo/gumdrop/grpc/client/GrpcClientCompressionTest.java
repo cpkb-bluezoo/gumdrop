@@ -304,7 +304,7 @@ public class GrpcClientCompressionTest {
                 http.request.headers.contains("grpc-accept-encoding: identity,gzip,br"));
     }
 
-    // ── Compressing requests ──
+    // -- Compressing requests --
 
     private static ByteBuffer text(int size, char c) {
         byte[] data = new byte[size];

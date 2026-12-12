@@ -125,8 +125,8 @@ public class JSPCodeGeneratorExample {
         try {
             System.out.println("Converting JSP file to Java servlet...");
             convertJSPToJava(jspFile, javaFile, encoding);
-            System.out.println("✓ Conversion completed successfully!");
-            System.out.println("✓ Generated file: " + javaFile);
+            System.out.println("\u2713 Conversion completed successfully!");
+            System.out.println("\u2713 Generated file: " + javaFile);
             
             // Also demonstrate the string conversion method
             System.out.println();
@@ -146,11 +146,11 @@ public class JSPCodeGeneratorExample {
             }
             
         } catch (IOException e) {
-            System.err.println("✗ I/O error: " + e.getMessage());
+            System.err.println("\u2717 I/O error: " + e.getMessage());
             System.exit(1);
             
         } catch (JspParseException e) {
-            System.err.println("✗ JSP parsing error: " + e.getMessage());
+            System.err.println("\u2717 JSP parsing error: " + e.getMessage());
             System.exit(1);
         }
     }

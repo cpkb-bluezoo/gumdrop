@@ -58,7 +58,7 @@ public interface ConnectState {
     /**
      * Denies the CONNECT request with a SOCKS reply code.
      *
-     * <p>The reply code is from RFC 1928 §6 (for SOCKS5) or mapped to
+     * <p>The reply code is from RFC 1928 section 6 (for SOCKS5) or mapped to
      * SOCKS4 protocol Reply CD values. For SOCKS5 clients, the reply
      * code is sent directly. For SOCKS4 clients, it is mapped to the
      * appropriate SOCKS4 reply (0x5b rejected).

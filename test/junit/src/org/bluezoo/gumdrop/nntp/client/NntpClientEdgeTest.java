@@ -206,7 +206,7 @@ public class NntpClientEdgeTest {
         return Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8));
     }
 
-    // ── the facade ──
+    // -- the facade --
 
     @Test
     public void testFacadeSettersAndConstructors() {
@@ -251,7 +251,7 @@ public class NntpClientEdgeTest {
         new NntpClientProtocolHandler(null, null, null, StartTls.NEVER, 0, null, "h");
     }
 
-    // ── the connection ──
+    // -- the connection --
 
     @Test
     public void testTransportErrorFailsTheConnection() {
@@ -306,7 +306,7 @@ public class NntpClientEdgeTest {
         assertEquals("a.b", out.result.getName());
     }
 
-    // ── STARTTLS and login ──
+    // -- STARTTLS and login --
 
     @Test
     public void testStartTlsThatCannotBeStarted() {
@@ -494,7 +494,7 @@ public class NntpClientEdgeTest {
         assertTrue(events.greeting.isAuthenticated());
     }
 
-    // ── the application's own callbacks fail ──
+    // -- the application's own callbacks fail --
 
     @Test
     public void testApplicationThatThrowsOnConnectedIsSurvived() {
@@ -565,7 +565,7 @@ public class NntpClientEdgeTest {
         assertFalse(wire.open);
     }
 
-    // ── what is read ──
+    // -- what is read --
 
     @Test
     public void testLongAndOverlongListLines() {
@@ -682,7 +682,7 @@ public class NntpClientEdgeTest {
         assertEquals("", OverviewEntry.parse("1\ts").getFrom());
     }
 
-    // ── timeouts ──
+    // -- timeouts --
 
     @Test
     public void testNoReplyInTimeFailsTheConnection() {

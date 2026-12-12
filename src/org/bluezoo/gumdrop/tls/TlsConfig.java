@@ -29,14 +29,14 @@ import java.util.Map;
 import javax.net.ssl.X509TrustManager;
 
 /**
- * TLS identity and trust material — the same type for both a server-side
- * {@link org.bluezoo.gumdrop.Listener} (HTTPS, HTTP/3, SMTPS, DoT, …) and an outbound client
+ * TLS identity and trust material - the same type for both a server-side
+ * {@link org.bluezoo.gumdrop.Listener} (HTTPS, HTTP/3, SMTPS, DoT, ...) and an outbound client
  * facade.
  *
  * <p>A {@code TlsConfig} holds <strong>material only</strong>: the identity
  * a side presents (certificate/key or keystore, or {@link ServerCredentials})
  * and the trust it extends to its peer ({@link #verifyPeer}, {@link
- * #trustManager}). It says nothing about <em>when</em> TLS starts — that is
+ * #trustManager}). It says nothing about <em>when</em> TLS starts - that is
  * a property of the consumer, not this config: {@link org.bluezoo.gumdrop.Listener#secure(boolean)}
  * on the server side, and each client facade's own {@code secure(boolean)}
  * on the client side. Supplying material here only makes TLS (and, on a
@@ -47,12 +47,12 @@ import javax.net.ssl.X509TrustManager;
  * org.bluezoo.gumdrop.http.server.Http2Listener} and {@link
  * org.bluezoo.gumdrop.http.h3.Http3Listener}, or pass it to {@link
  * org.bluezoo.gumdrop.http.HttpServer.Composer#secureEndpoint(int, TlsConfig)}
- * to wire both HTTP transports on one port — exactly this kind of sharing
+ * to wire both HTTP transports on one port - exactly this kind of sharing
  * (one config, multiple consumers with different immediacy needs) is why
  * immediacy cannot live on this class. Build one with a static factory
  * ({@link #pem}, {@link #keystore}, {@link #credentials}) for identity
  * material up front, or construct it fluently and add trust/identity
- * incrementally — client facades hold one as a long-lived field and mutate
+ * incrementally - client facades hold one as a long-lived field and mutate
  * it before {@code connect()}.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -343,7 +343,7 @@ public final class TlsConfig {
     }
 
     /**
-     * Sets this side's own TLS identity — the certificate chain and key a
+     * Sets this side's own TLS identity - the certificate chain and key a
      * server presents to a client, or a client presents to a server that
      * requests mTLS.
      *
@@ -356,7 +356,7 @@ public final class TlsConfig {
     }
 
     /**
-     * Sets the trust manager used to verify the peer's certificate — the
+     * Sets the trust manager used to verify the peer's certificate - the
      * server's certificate on a client, or a client certificate under mTLS
      * on a server.
      *
@@ -595,7 +595,7 @@ public final class TlsConfig {
 
     /**
      * Replaces this config with a copy of {@code source} (for delegating facades
-     * such as {@link org.bluezoo.gumdrop.websocket.client.WebSocketClient} →
+     * such as {@link org.bluezoo.gumdrop.websocket.client.WebSocketClient} -&gt;
      * {@link org.bluezoo.gumdrop.http.HttpClient} on the HTTP/3 path).
      */
     public TlsConfig copyFrom(TlsConfig source) {

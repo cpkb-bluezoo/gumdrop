@@ -22,19 +22,19 @@
 package org.bluezoo.gumdrop.ldap.client;
 
 /**
- * The {@code mode} field of a syncRequestValue (RFC 4533 §2.2): whether
+ * The {@code mode} field of a syncRequestValue (RFC 4533 section 2.2): whether
  * the client wants a one-shot refresh, or a refresh followed by an
  * ongoing persistent search that keeps delivering changes.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.2">RFC 4533 §2.2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.2">RFC 4533 section 2.2</a>
  */
 public enum SyncRequestMode {
 
     /**
      * The server performs one refresh (delivering the current content
      * matching the search, relative to {@code cookie} if given) and then
-     * sends SearchResultDone — this is a single incremental sync, not an
+     * sends SearchResultDone - this is a single incremental sync, not an
      * ongoing subscription.
      */
     REFRESH_ONLY(1),
@@ -56,7 +56,7 @@ public enum SyncRequestMode {
     /**
      * Returns the protocol value for this mode.
      *
-     * @return the ENUMERATED value (1 or 3 — RFC 4533 §2.2 leaves 0 and 2 unused)
+     * @return the ENUMERATED value (1 or 3 - RFC 4533 section 2.2 leaves 0 and 2 unused)
      */
     public int getValue() {
         return value;

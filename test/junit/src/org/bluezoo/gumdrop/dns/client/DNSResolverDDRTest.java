@@ -346,7 +346,7 @@ public class DNSResolverDDRTest {
         assertTrue(resolver.createDdrTransport() instanceof UdpDnsClientTransport);
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static InetSocketAddress server(String address) throws Exception {
         return new InetSocketAddress(InetAddress.getByName(address), 53);
@@ -365,7 +365,7 @@ public class DNSResolverDDRTest {
                 Collections.<DnsResourceRecord>emptyList());
     }
 
-    // ── Test doubles ──
+    // -- Test doubles --
 
     private static class RecordingTransport implements DnsClientTransport {
         DnsClientTransportHandler handler;

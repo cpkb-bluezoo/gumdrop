@@ -112,8 +112,8 @@ public class QuotedPrintableDecoderTest {
 
 	@Test
 	public void testDecodeHighBytes() {
-		// UTF-8 encoded 'é'
-		assertEquals("é", decode("=C3=A9"));
+		// UTF-8 encoded 'U+00E9'
+		assertEquals("\u00e9", decode("=C3=A9"));
 	}
 
 	@Test
@@ -132,7 +132,7 @@ public class QuotedPrintableDecoderTest {
 
 	@Test
 	public void testDecodeMixedContent() {
-		assertEquals("Café au lait", decode("Caf=C3=A9 au lait"));
+		assertEquals("Caf\u00e9 au lait", decode("Caf=C3=A9 au lait"));
 	}
 
 	@Test
@@ -161,7 +161,7 @@ public class QuotedPrintableDecoderTest {
 
 	@Test
 	public void testDecodeJapaneseUTF8() {
-		assertEquals("日本", decode("=E6=97=A5=E6=9C=AC"));
+		assertEquals("\u65e5\u672c", decode("=E6=97=A5=E6=9C=AC"));
 	}
 
 	// ========== Incomplete input / underflow tests ==========

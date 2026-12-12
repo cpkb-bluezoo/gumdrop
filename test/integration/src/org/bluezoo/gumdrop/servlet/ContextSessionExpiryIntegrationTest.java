@@ -39,7 +39,7 @@ import static org.junit.Assert.*;
  * instead of {@code now - sessionsLastInvalidated < 1000}), so once more
  * than a second had passed since context init, every future call returned
  * early and {@code SessionManager.invalidateExpiredSessions()} never ran
- * again for the life of the process — sessions were never expired.
+ * again for the life of the process - sessions were never expired.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
@@ -74,7 +74,7 @@ public class ContextSessionExpiryIntegrationTest {
 
     @Test
     public void testSweepRunsAgainAfterThrottleWindowElapses() {
-        // Simulate "more than a second has passed since the last sweep" —
+        // Simulate "more than a second has passed since the last sweep" -
         // exactly the state every context reaches one second after init,
         // and which the inverted guard treated as "never sweep again".
         long staleTimestamp = System.currentTimeMillis() - 2000;

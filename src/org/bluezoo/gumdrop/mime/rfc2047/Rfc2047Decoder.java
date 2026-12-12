@@ -128,7 +128,7 @@ public class Rfc2047Decoder {
 	}
 
 	/**
-	 * Decode a header value that is already a string (e.g. after parser bytes→string).
+	 * Decode a header value that is already a string (e.g. after parser bytes-&gt;string).
 	 * Delegates to {@link #decodeHeaderValue(String, boolean)} with {@code smtpUtf8 = false}.
 	 * @param headerValue the header value string, possibly containing RFC 2047 encoded-words
 	 * @return decoded Unicode String
@@ -159,7 +159,7 @@ public class Rfc2047Decoder {
 
 	/**
 	 * Decodes an unstructured header value from a ByteBuffer: applies inline folding
-	 * (CRLF+LWSP, LF+LWSP → space), decodes each segment with the given decoder,
+	 * (CRLF+LWSP, LF+LWSP -&gt; space), decodes each segment with the given decoder,
 	 * expands RFC 2047 encoded-words, and consumes the buffer to its limit.
 	 *
 	 * @param value the header value bytes (position to limit); position is advanced to limit

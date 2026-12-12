@@ -46,12 +46,12 @@ import java.util.logging.Logger;
  *
  * <p>The parser maintains a three-state machine:
  * <ul>
- *   <li><b>IDLE</b> — parsing fixed headers; for non-PUBLISH packets,
+ *   <li><b>IDLE</b> - parsing fixed headers; for non-PUBLISH packets,
  *       the complete packet is buffered and dispatched as a single
  *       event call.</li>
- *   <li><b>PUBLISH_HEADER</b> — accumulating PUBLISH variable header
+ *   <li><b>PUBLISH_HEADER</b> - accumulating PUBLISH variable header
  *       bytes (topic name, packet ID, properties).</li>
- *   <li><b>STREAMING_PAYLOAD</b> — forwarding PUBLISH payload chunks
+ *   <li><b>STREAMING_PAYLOAD</b> - forwarding PUBLISH payload chunks
  *       directly from the network buffer.</li>
  * </ul>
  *
@@ -137,9 +137,9 @@ public class MqttFrameParser {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // IDLE state: parse fixed header, dispatch or enter PUBLISH streaming
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private boolean processIdle(ByteBuffer buf) {
         int startPos = buf.position();
@@ -219,9 +219,9 @@ public class MqttFrameParser {
         return true;
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // PUBLISH_HEADER state: accumulate variable header, call startPublish
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private void processPublishHeader(ByteBuffer buf) {
         while (buf.hasRemaining() && state == State.PUBLISH_HEADER) {
@@ -364,9 +364,9 @@ public class MqttFrameParser {
         return headerSize;
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // STREAMING_PAYLOAD state: forward payload chunks, call endPublish
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private void processStreamingPayload(ByteBuffer buf) {
         int toDeliver = Math.min(buf.remaining(), pubPayloadRemaining);
@@ -385,9 +385,9 @@ public class MqttFrameParser {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Non-PUBLISH event dispatch
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     // Unused: flags is part of the fixed header for every packet type (MQTT
     // v5 spec section 2.1.3) and kept in the dispatch signature for
@@ -446,9 +446,9 @@ public class MqttFrameParser {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Decoders (dispatch events directly — no packet objects)
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
+    // Decoders (dispatch events directly - no packet objects)
+    // ---------------------------------------------------------------------
 
     private ConnectPacket decodeConnect(ByteBuffer buf) {
         ConnectPacket packet = new ConnectPacket();
@@ -617,9 +617,9 @@ public class MqttFrameParser {
         handler.auth(reasonCode, props);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Wire format helpers
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private static String readUTF8String(ByteBuffer buf) {
         int len = buf.getShort() & 0xFFFF;

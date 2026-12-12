@@ -122,18 +122,18 @@ public class ImapStructureTest extends ImapSessionHarness {
     @Test(timeout = 30000)
     public void nonAsciiValuesUseLiterals() throws Exception {
         login();
-        appendRaw("INBOX", null, "Subject: café\r\n"
-                + "From: \"Zürich\" <z@example.com>\r\n"
+        appendRaw("INBOX", null, "Subject: caf\u00e9\r\n"
+                + "From: \"Z\u00fcrich\" <z@example.com>\r\n"
                 + "Content-Type: text/plain; charset=utf-8;"
                 + " name*=utf-8''r%C3%A9sum%C3%A9.txt\r\n"
-                + "Content-Description: déjà\r\n"
+                + "Content-Description: d\u00e9j\u00e0\r\n"
                 + "\r\nx\r\n");
         ok("SELECT INBOX");
         ok("FETCH 1 (ENVELOPE BODYSTRUCTURE)");
-        assertRaw("ENVELOPE (NIL {5}\r\ncafé ((");
-        assertRaw("{7}\r\nZürich NIL \"z\" \"example.com\"))");
-        assertRaw("(\"CHARSET\" \"utf-8\" \"NAME\" {12}\r\nrésumé.txt)");
-        assertRaw(" NIL {6}\r\ndéjà \"7BIT\" 3 1");
+        assertRaw("ENVELOPE (NIL {5}\r\ncaf\u00e9 ((");
+        assertRaw("{7}\r\nZ\u00fcrich NIL \"z\" \"example.com\"))");
+        assertRaw("(\"CHARSET\" \"utf-8\" \"NAME\" {12}\r\nr\u00e9sum\u00e9.txt)");
+        assertRaw(" NIL {6}\r\nd\u00e9j\u00e0 \"7BIT\" 3 1");
     }
 
     @Test(timeout = 30000)

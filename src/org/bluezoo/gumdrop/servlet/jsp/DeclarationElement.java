@@ -134,7 +134,7 @@ public class DeclarationElement implements JspElement {
             : declaration;
         
         // Replace newlines for cleaner display
-        preview = preview.replace('\n', '↵');
+        preview = preview.replace('\n', '\u21b5');
         
         return "DeclarationElement{" +
                 "declaration='" + preview + '\'' +

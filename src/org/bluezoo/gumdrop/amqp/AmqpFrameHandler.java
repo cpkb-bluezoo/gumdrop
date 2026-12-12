@@ -30,7 +30,7 @@ import java.nio.ByteBuffer;
  * <p>Implementations receive frame data directly from the parser without
  * intermediate frame-object allocation. {@code ByteBuffer} parameters are
  * slices of the parser's input buffer and are only valid for the
- * duration of the callback — copy anything that must outlive it.
+ * duration of the callback - copy anything that must outlive it.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see AmqpFrameParser
@@ -42,7 +42,7 @@ public interface AmqpFrameHandler {
      * followed by the method's arguments, not yet decoded.
      *
      * @param channel the channel number (0 for connection-level methods)
-     * @param payload the frame payload — class ID (2 bytes), method ID
+     * @param payload the frame payload - class ID (2 bytes), method ID
      *      (2 bytes), then the method arguments
      */
     void methodFrame(int channel, ByteBuffer payload);

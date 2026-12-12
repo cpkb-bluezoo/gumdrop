@@ -259,7 +259,7 @@ public class RedisClusterStreamingTest {
         r.handler.receive(ByteBuffer.wrap(wire.getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    // ── streamed reads ──
+    // -- streamed reads --
 
     @Test
     public void aStreamedGetMovedBeforeAnyPayloadIsStreamedFromTheNewOwner() {
@@ -292,7 +292,7 @@ public class RedisClusterStreamingTest {
         assertEquals("it was not sent anywhere else", 1, connector.requests.size());
     }
 
-    // ── streamed writes ──
+    // -- streamed writes --
 
     @Test
     public void aStreamedSetWaitsForItsConnectionBeforeItsSourceIsOpened() {

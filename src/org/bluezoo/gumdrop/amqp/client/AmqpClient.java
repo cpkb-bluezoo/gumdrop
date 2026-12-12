@@ -101,7 +101,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * every exchange/queue/binding and re-registers every consumer in the
  * order they were first issued, then the same {@link
  * org.bluezoo.gumdrop.amqp.client.ClientChannel} instances the
- * application is already holding become live again — no further action
+ * application is already holding become live again - no further action
  * needed from the application.
  *
  * <p>Reconnect delays are scheduled on a small dedicated daemon thread
@@ -109,7 +109,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * gumdrop's own {@link SelectorLoop} timer infrastructure that the rest
  * of this codebase prefers: {@link Gumdrop} auto-shuts-down every worker
  * loop (and any timers on them) once it has no active clients, services,
- * or listeners — which is exactly the state a reconnecting client is in
+ * or listeners - which is exactly the state a reconnecting client is in
  * for the whole span of its own backoff window. Once the delay elapses,
  * the actual reconnect attempt goes through the normal, gumdrop-managed
  * {@link ClientEndpoint#connect} path like any other connection.
@@ -134,7 +134,7 @@ public class AmqpClient {
      * elsewhere in this codebase. {@link Gumdrop#checkAutoShutdown} tears
      * down every worker loop (and any timers scheduled on them) the
      * moment {@code activeClients} is empty and there are no services or
-     * listeners — and a reconnecting client has, by definition, zero
+     * listeners - and a reconnecting client has, by definition, zero
      * active connections for the whole span of its own backoff window.
      * Anchoring the retry timer to a gumdrop worker loop was tried and
      * empirically fails exactly because of this: the loop (and the
@@ -142,7 +142,7 @@ public class AmqpClient {
      * before it fires, for any application that's a bare client with
      * nothing else keeping gumdrop alive. A small dedicated daemon
      * thread, independent of gumdrop's own lifecycle, is the correct
-     * fix here, not an oversight — the actual reconnect attempt once the
+     * fix here, not an oversight - the actual reconnect attempt once the
      * delay elapses still goes through the normal, gumdrop-managed
      * {@link ClientEndpoint#connect} path like any other connection.
      */
@@ -238,7 +238,7 @@ public class AmqpClient {
         this.socketPath = socketPath;
     }
 
-    // ── configuration (before connect) ──
+    // -- configuration (before connect) --
 
     public AmqpClient credentials(String username, String password) {
         this.username = username;
@@ -319,7 +319,7 @@ public class AmqpClient {
         return this;
     }
 
-    // ── lifecycle ──
+    // -- lifecycle --
 
     /**
      * Connects, calling {@code handler.onFirstConnect} once the
@@ -382,7 +382,7 @@ public class AmqpClient {
         }
     }
 
-    // ── test seams (package-private; production never sets them) ──
+    // -- test seams (package-private; production never sets them) --
 
     /** Replaces the endpoint's connect (the endpoint itself is still created). */
     interface Connector {
@@ -609,7 +609,7 @@ public class AmqpClient {
             }
         }
 
-        /** RFC 4422 §3.1 — {@code mechanisms} is a space-separated list. */
+        /** RFC 4422 section 3.1 - {@code mechanisms} is a space-separated list. */
         private boolean isMechanismOffered(String mechanisms, String wanted) {
             if (mechanisms == null || wanted == null) {
                 return false;

@@ -134,9 +134,9 @@ public class SMTPProtocolHandlerTest {
         endpoint.sentData.clear();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Greeting / basic dispatch
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testGreeting() {
@@ -210,9 +210,9 @@ public class SMTPProtocolHandlerTest {
         assertTrue(sawPipelining);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Streaming lexer: sliced-boundary and golden transcript coverage
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testCommandSlicedByteAtATime() {
@@ -289,11 +289,11 @@ public class SMTPProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("250"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // DATA (RFC 5321 §4.5.2 dot-unstuffing) — verifies the requestStop()
+    // ===================================================================
+    // DATA (RFC 5321 section 4.5.2 dot-unstuffing) - verifies the requestStop()
     // handoff from the lexer to the existing (unchanged) processDataBuffer
     // state machine at the right moment.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testDataAcceptsDotUnstuffedContent() {
@@ -327,12 +327,12 @@ public class SMTPProtocolHandlerTest {
         assertTrue(responses.get(2).startsWith("250")); // NOOP
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // BDAT (RFC 3030) — the requestStop()-timing edge case: a zero-size
+    // ===================================================================
+    // BDAT (RFC 3030) - the requestStop()-timing edge case: a zero-size
     // BDAT synchronously completes and reverts state back to RCPT within
     // dispatchCommand() itself, so the lexer must NOT stop, and a
     // pipelined next command in the same line must be processed normally.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testBdatWithContent() {
@@ -351,7 +351,7 @@ public class SMTPProtocolHandlerTest {
     public void testZeroChunkBdatDoesNotStopLexerAndPipelinedCommandRuns() {
         ehloMailRcptReady();
         // BDAT 0 synchronously completes (chunkSize == 0), reverting state
-        // to RCPT within dispatchCommand() itself — the lexer must not
+        // to RCPT within dispatchCommand() itself - the lexer must not
         // have been told to stop, so the pipelined NOOP on the same
         // receive() call is processed normally rather than being
         // misrouted as BDAT content.
@@ -366,9 +366,9 @@ public class SMTPProtocolHandlerTest {
         assertTrue(responses.get(1).startsWith("250"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub Endpoint
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubEndpoint implements Endpoint {
         final List<byte[]> sentData = new ArrayList<byte[]>();

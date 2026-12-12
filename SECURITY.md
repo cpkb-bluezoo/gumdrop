@@ -33,7 +33,7 @@ proof-of-concept exploit code.
 
 You should expect an initial response within a few days acknowledging
 receipt. Gumdrop is currently maintained by a single volunteer maintainer,
-so please be patient — a fix timeline will be communicated once the report
+so please be patient - a fix timeline will be communicated once the report
 has been triaged, and credit will be given in the release notes unless you
 ask to remain anonymous. Coordinated disclosure is appreciated: please give
 the maintainer a reasonable window to publish a fix before disclosing
@@ -64,5 +64,5 @@ Gumdrop depends on [gonzalez](https://github.com/cpkb-bluezoo/gonzalez) and
 [jsonparser](https://github.com/cpkb-bluezoo/jsonparser); vulnerabilities
 specific to XML or JSON parsing should be reported to those projects
 directly (see their own `SECURITY.md`), though a report here that turns out
-to originate in one of them is still welcome — it will be routed
+to originate in one of them is still welcome - it will be routed
 appropriately.

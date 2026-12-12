@@ -115,9 +115,9 @@ import org.bluezoo.gumdrop.websocket.WebSocketExtension;
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
 public interface HttpResponse {
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Connection Info
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns the remote (client) socket address.
@@ -250,9 +250,9 @@ public interface HttpResponse {
     default void setApplicationPrincipal(Principal principal) {
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Response Events
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sets the status of the response, starting a response message. A 1xx
@@ -361,9 +361,9 @@ public interface HttpResponse {
      */
     void endMessage();
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Thread Dispatch
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Dispatches a task to run on this stream's SelectorLoop thread.
@@ -379,9 +379,9 @@ public interface HttpResponse {
      */
     void execute(Runnable task);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Backpressure / Flow Control
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Registers a one-shot callback to be invoked when the transport is
@@ -410,7 +410,7 @@ public interface HttpResponse {
      * <p>Producers that write response body faster than the transport
      * can drain it (e.g. a servlet writing a large streaming response)
      * should check this before writing more and, if it's high, wait for
-     * {@link #onWritable(Runnable)} — otherwise buffered data can grow
+     * {@link #onWritable(Runnable)} - otherwise buffered data can grow
      * without bound while the peer is slow or unresponsive.
      *
      * @return the number of buffered, unsent response body bytes; 0 if
@@ -451,9 +451,9 @@ public interface HttpResponse {
      */
     void resumeRequestBody();
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server Push
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Starts an HTTP/2 server push: the promised request. Follow it with
@@ -482,9 +482,9 @@ public interface HttpResponse {
      */
     boolean endPushPromise();
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP Datagrams (RFC 9297)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sends an HTTP Datagram associated with this request (RFC 9297).
@@ -577,9 +577,9 @@ public interface HttpResponse {
         return false;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WebSocket Upgrade
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Upgrades this HTTP connection to WebSocket protocol.
@@ -612,7 +612,7 @@ public interface HttpResponse {
     void upgradeToWebSocket(String subprotocol, WebSocketEventHandler handler);
 
     /**
-     * RFC 6455 §4.2.2 / §9.1 — upgrades to WebSocket with negotiated
+     * RFC 6455 section 4.2.2 / section 9.1 - upgrades to WebSocket with negotiated
      * extensions. The extensions header is included in the 101 response
      * and the extension pipeline is configured on the connection.
      *
@@ -627,9 +627,9 @@ public interface HttpResponse {
         upgradeToWebSocket(subprotocol, handler);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Cancel
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Cancels the stream.

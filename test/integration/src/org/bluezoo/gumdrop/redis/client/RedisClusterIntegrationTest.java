@@ -130,7 +130,7 @@ public class RedisClusterIntegrationTest {
         }
     }
 
-    // ── blocking helpers: run on the loop, wait on the test thread ──
+    // -- blocking helpers: run on the loop, wait on the test thread --
 
     protected void onLoop(Runnable task) {
         loop.invokeLater(task);
@@ -227,7 +227,7 @@ public class RedisClusterIntegrationTest {
         return out.get();
     }
 
-    // ── tests ──
+    // -- tests --
 
     @Test
     public void keysSpreadAcrossTheNodesAndReadBackCorrectly() throws Exception {
@@ -451,7 +451,7 @@ public class RedisClusterIntegrationTest {
         assertEquals("first", get(key));
     }
 
-    // ── Pub/Sub ──
+    // -- Pub/Sub --
 
     private static final class Events extends WholeMessages {
         final LinkedBlockingQueue<String> queue = new LinkedBlockingQueue<String>();
@@ -589,7 +589,7 @@ public class RedisClusterIntegrationTest {
         }
     }
 
-    // ── keyspace notifications ──
+    // -- keyspace notifications --
 
     /** Addresses of the cluster's nodes, split by role, from CLUSTER NODES. */
     private List<String[]> clusterNodes() throws Exception {

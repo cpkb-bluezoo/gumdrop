@@ -187,7 +187,7 @@ public class QlogOtlpSizeTest {
         return bos.toByteArray();
     }
 
-    // ── the JSON-SEQ file ──
+    // -- the JSON-SEQ file --
 
     private static byte[] sqlog(List<LogRecord> records) throws IOException {
         Path dir = Files.createTempDirectory("qlog-size");
@@ -210,7 +210,7 @@ public class QlogOtlpSizeTest {
         return all.toByteArray();
     }
 
-    // ── OTLP, hand-written so the body and metadata placement can vary ──
+    // -- OTLP, hand-written so the body and metadata placement can vary --
 
     private static byte[] otlp(List<LogRecord> records, int body, int meta) throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -638,7 +638,7 @@ public class QlogOtlpSizeTest {
         return bos.toByteArray();
     }
 
-    // ── the measurement ──
+    // -- the measurement --
 
     private static final class Row {
         final String label;

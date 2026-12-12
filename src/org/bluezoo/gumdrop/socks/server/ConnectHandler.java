@@ -27,11 +27,11 @@ import org.bluezoo.gumdrop.socks.SocksRequest;
 /**
  * Handler for authorizing incoming SOCKS CONNECT requests.
  *
- * <p>Called after successful SOCKS method negotiation (RFC 1928 §3) and
+ * <p>Called after successful SOCKS method negotiation (RFC 1928 section 3) and
  * authentication (RFC 1929 or RFC 1961), when a CONNECT request
- * (RFC 1928 §4: CMD=0x01) is received.
+ * (RFC 1928 section 4: CMD=0x01) is received.
  *
- * <p>Implementations can perform custom authorization logic — for
+ * <p>Implementations can perform custom authorization logic - for
  * example, checking whether a user is allowed to connect to a
  * particular destination, applying rate limits, or logging access.
  *
@@ -43,7 +43,7 @@ import org.bluezoo.gumdrop.socks.SocksRequest;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ConnectState
  * @see org.bluezoo.gumdrop.socks.server.SocksServerSessionProvider
- * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928">RFC 1928 §4</a>
+ * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928">RFC 1928 section 4</a>
  */
 public interface ConnectHandler {
 

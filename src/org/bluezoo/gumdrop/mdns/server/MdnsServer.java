@@ -82,11 +82,11 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * pending timer, the record cache) is touched only from
  * {@link #handleDatagram} and timer callbacks, both of which are
  * always invoked on the owning {@link MdnsListener}'s single transport
- * thread &mdash; there is no separate synchronization.
+ * thread - there is no separate synchronization.
  *
  * <p>Do not subclass for application logic. Use {@link #compose()}, or the
  * public setters directly. Unlike the request/response protocols, {@code
- * MdnsServer} has no application handler SPI &mdash; probing, announcing,
+ * MdnsServer} has no application handler SPI - probing, announcing,
  * and query answering are self-contained protocol behaviour.
  *
  * <h2>Composition Example</h2>
@@ -169,7 +169,7 @@ public class MdnsServer implements Server {
     public MdnsServer() {
     }
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds an mDNS listener.
@@ -185,7 +185,7 @@ public class MdnsServer implements Server {
         return Collections.<Listener>unmodifiableList(listeners);
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     /**
      * Sets the hostname label to probe for and advertise as
@@ -262,14 +262,14 @@ public class MdnsServer implements Server {
         return state == State.ANNOUNCED;
     }
 
-    // ── Querying (RFC 6762 section 5) ──
+    // -- Querying (RFC 6762 section 5) --
 
     /**
      * Sends a one-shot mDNS query for the given name/type to the local
      * network. Answers arrive asynchronously as other hosts respond
      * and are cached (with RFC 6762 section 5.2 active refresh, so
      * they stay current without needing to be re-queried by the
-     * caller); poll {@link #lookup} afterwards to read them &mdash;
+     * caller); poll {@link #lookup} afterwards to read them -
      * e.g. after a short delay, or periodically.
      *
      * @param name the name to query for (e.g. {@code "foo.local"})
@@ -308,7 +308,7 @@ public class MdnsServer implements Server {
         primaryListener().sendToGroup(query.serialize());
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     @Override
     public void start(Gumdrop gumdrop) {
@@ -434,7 +434,7 @@ public class MdnsServer implements Server {
         return result;
     }
 
-    // ── Probing (RFC 6762 section 8.1/8.2) ──
+    // -- Probing (RFC 6762 section 8.1/8.2) --
 
     private void beginProbing() {
         state = State.PROBING;
@@ -479,7 +479,7 @@ public class MdnsServer implements Server {
         beginProbing();
     }
 
-    // ── Announcing (RFC 6762 section 8.3) ──
+    // -- Announcing (RFC 6762 section 8.3) --
 
     private void announce() {
         state = State.ANNOUNCED;
@@ -548,7 +548,7 @@ public class MdnsServer implements Server {
         return records;
     }
 
-    // ── Incoming datagram handling ──
+    // -- Incoming datagram handling --
 
     /**
      * Handles a datagram received on the mDNS multicast group.
@@ -738,7 +738,7 @@ public class MdnsServer implements Server {
         }
     }
 
-    // ── Timer plumbing ──
+    // -- Timer plumbing --
 
     private void scheduleNext(long delayMs, Runnable task) {
         cancelTimer();

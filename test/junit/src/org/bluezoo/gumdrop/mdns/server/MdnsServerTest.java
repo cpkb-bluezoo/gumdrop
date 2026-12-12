@@ -212,7 +212,7 @@ public class MdnsServerTest {
                 Collections.<DnsResourceRecord>emptyList()).serialize();
     }
 
-    // ── composition / configuration ──
+    // -- composition / configuration --
 
     @Test
     public void composerBuildsConfiguredServer() {
@@ -255,7 +255,7 @@ public class MdnsServerTest {
         }
     }
 
-    // ── lifecycle ──
+    // -- lifecycle --
 
     @Test
     public void startWithoutListenersDoesNothing() {
@@ -291,7 +291,7 @@ public class MdnsServerTest {
         assertFalse(server.isAnnounced());
     }
 
-    // ── probing and announcing ──
+    // -- probing and announcing --
 
     @Test
     public void probesThreeTimesThenAnnouncesTwice() throws Exception {
@@ -410,7 +410,7 @@ public class MdnsServerTest {
         assertEquals("box.local", server.getCurrentName());
     }
 
-    // ── answering queries ──
+    // -- answering queries --
 
     @Test
     public void queryForOurNameAnsweredViaMulticastAfterDelay()
@@ -494,7 +494,7 @@ public class MdnsServerTest {
         assertEquals(sent, listener.group.size());
     }
 
-    // ── goodbye and outbound queries ──
+    // -- goodbye and outbound queries --
 
     @Test
     public void goodbyeSendsZeroTtlRecordsOnce() throws Exception {

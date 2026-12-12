@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Operations available after receiving the server greeting.
- * RFC 5321 §4.1.1.1 (EHLO/HELO).
+ * RFC 5321 section 4.1.1.1 (EHLO/HELO).
  *
  * <p>This interface is provided to the handler in
  * {@link RemoteGreeting#handleGreeting} and allows the handler to initiate

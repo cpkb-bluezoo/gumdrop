@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.auth;
 
 /**
  * Combined verdict from email authentication checks.
- * Combined verdict per RFC 7489 §6.3 (DMARC policy evaluation).
+ * Combined verdict per RFC 7489 section 6.3 (DMARC policy evaluation).
  *
  * <p>This represents the final decision based on SPF, DKIM, and DMARC
  * results, taking into account DMARC policy and alignment.

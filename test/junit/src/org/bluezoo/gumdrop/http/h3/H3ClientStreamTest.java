@@ -86,7 +86,7 @@ public class H3ClientStreamTest {
 
     /**
      * RFC 9114 section 4.1: 1xx informational responses should not
-     * dispatch ok()/error() — the stream stays OPEN for the final
+     * dispatch ok()/error() - the stream stays OPEN for the final
      * response.
      */
     @Test
@@ -247,7 +247,7 @@ public class H3ClientStreamTest {
         assertTrue(handler.headerNames.contains("content-type"));
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static Object getField(H3ClientStream stream, String name) throws Exception {
         Field f = H3ClientStream.class.getDeclaredField(name);

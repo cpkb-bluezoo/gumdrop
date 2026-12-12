@@ -203,7 +203,7 @@ public class OAuthRealmJWTTest {
 		extra.setProperty("oauth.jwt.clock.skew", "60");
 		OAuthRealm realm = createRealm(extra);
 
-		// Token expired 30 seconds ago — within 60s clock skew
+		// Token expired 30 seconds ago - within 60s clock skew
 		long recentExp = System.currentTimeMillis() / 1000 - 30;
 		String payload = "{\"sub\":\"testuser\",\"exp\":" + recentExp + "}";
 		String token = createHS256JWT("{\"alg\":\"HS256\"}", payload, TEST_SECRET);
@@ -324,7 +324,7 @@ public class OAuthRealmJWTTest {
 	public void testTokenWithoutExpiration() throws Exception {
 		OAuthRealm realm = createRealm(null);
 
-		// RFC 7519 §4.1.4: exp is now required; tokens without it must be rejected.
+		// RFC 7519 section 4.1.4: exp is now required; tokens without it must be rejected.
 		String payload = "{\"sub\":\"testuser\",\"scope\":\"read\"}";
 		String token = createHS256JWT("{\"alg\":\"HS256\"}", payload, TEST_SECRET);
 
@@ -343,7 +343,7 @@ public class OAuthRealmJWTTest {
 		OAuthRealm realm = new OAuthRealm(config);
 
 		// When JWT is disabled, validateJWT should still work but won't be called by validateOAuthToken
-		// We test validateJWT directly — it should return null since no secret is configured
+		// We test validateJWT directly - it should return null since no secret is configured
 		Realm.TokenValidationResult result = realm.validateJWT("not.a.real-token");
 		assertNull(result);
 	}

@@ -680,7 +680,7 @@ public class BasicFTPFileSystem implements FtpFileSystem {
     // of doing blocking per-chunk FileChannel reads/writes on the loop.
     // Path resolution (including symlink containment via Files.exists /
     // toRealPath) and AsynchronousFileChannel.open must run on the storage
-    // pool — never on the SelectorLoop. If open fails, the transfer fails
+    // pool - never on the SelectorLoop. If open fails, the transfer fails
     // (there is no on-loop FileChannel sync fallback).
 
     @Override

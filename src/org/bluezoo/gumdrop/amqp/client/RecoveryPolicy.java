@@ -25,7 +25,7 @@ package org.bluezoo.gumdrop.amqp.client;
  * Reconnect backoff parameters for {@link AmqpClient}.
  *
  * <p>Defaults: 1s initial delay, doubling each attempt, capped at 30s,
- * unlimited attempts — a conventional exponential backoff that retries
+ * unlimited attempts - a conventional exponential backoff that retries
  * quickly at first and settles into a steady 30s cadence for a
  * broker/network outage that outlasts a few attempts, without ever
  * giving up on its own (an application that wants to give up after N

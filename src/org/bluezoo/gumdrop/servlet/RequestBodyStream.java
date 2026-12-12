@@ -33,7 +33,7 @@ import java.util.ArrayDeque;
  * <p>This replaces a {@code PipedOutputStream}/{@code PipedInputStream}
  * pair that was previously used for the same purpose. {@code
  * PipedOutputStream.write()} blocks once its buffer is full until the
- * reader drains it — since the write happened directly inside {@code
+ * reader drains it - since the write happened directly inside {@code
  * ServletHandler.bodyContent()}, called on the SelectorLoop thread,
  * a servlet that was slow to read (or never read) its request body stalled
  * that entire thread, freezing every other connection multiplexed on the
@@ -78,7 +78,7 @@ final class RequestBodyStream extends InputStream {
      * Sets the callback invoked when buffered bytes drop back to {@link
      * #LOW_WATERMARK} after having been paused. May be invoked from
      * whichever thread calls {@link #read(byte[], int, int)} (a worker
-     * thread) — the callback itself is responsible for marshalling back
+     * thread) - the callback itself is responsible for marshalling back
      * onto the SelectorLoop thread before calling {@code
      * resumeRequestBody()}.
      */

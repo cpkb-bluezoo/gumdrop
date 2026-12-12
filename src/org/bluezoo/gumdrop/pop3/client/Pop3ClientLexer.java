@@ -92,19 +92,19 @@ final class Pop3ClientLexer extends ByteStreamLexer<Pop3ClientLexer.Token> {
      * Requests that this lexer stop immediately after the CRLF token
      * currently being dispatched, leaving the buffer position right after
      * it. Thin package-visible wrapper around {@link ByteStreamLexer#requestStop()}
-     * so {@link Pop3ClientProtocolHandler} — a separate object from this
-     * lexer — can call it from within the CRLF token dispatch (the same
+     * so {@link Pop3ClientProtocolHandler} - a separate object from this
+     * lexer - can call it from within the CRLF token dispatch (the same
      * "nested call during token dispatch" pattern used elsewhere for
      * {@code enterRaw}/{@code enterRawUntil}) when the response just
      * completed hands control to something that reads the connection's
-     * raw bytes directly — currently only RETR/TOP transitioning to
-     * {@code DotUnstuffer} — so this lexer does not try to tokenise
+     * raw bytes directly - currently only RETR/TOP transitioning to
+     * {@code DotUnstuffer} - so this lexer does not try to tokenise
      * message content as if it were more response lines.
      *
      * <p><strong>Note:</strong> a line that latches text mode (any line
      * with a space, e.g. {@code "+OK 13 octets"}) has its CRLF emitted by
      * the base class's own text-mode handling, not by {@link
-     * #consume(byte)} above — {@link ByteStreamLexer#requestStop()}
+     * #consume(byte)} above - {@link ByteStreamLexer#requestStop()}
      * itself is what makes this work correctly regardless of which path
      * emitted the triggering CRLF; see its Javadoc.
      */

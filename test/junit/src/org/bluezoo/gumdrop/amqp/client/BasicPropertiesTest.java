@@ -109,11 +109,11 @@ public class BasicPropertiesTest {
         assertNull(decoded.getMessageId());
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Issue #310: encode() must UTF-8 encode each set property string
     // exactly once, not once to compute the property-list size and again
     // to write it.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testEncodeUtf8sEachSetPropertyStringExactlyOnce() {

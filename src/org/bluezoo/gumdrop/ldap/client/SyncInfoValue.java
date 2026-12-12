@@ -33,9 +33,9 @@ import org.bluezoo.gumdrop.asn1.Asn1Type;
 import org.bluezoo.gumdrop.asn1.BerDecoder;
 
 /**
- * The syncInfoValue carried by an IntermediateResponse (RFC 4533 §2.5,
+ * The syncInfoValue carried by an IntermediateResponse (RFC 4533 section 2.5,
  * OID {@link LdapConstants#OID_SYNC_INFO}) during a refreshAndPersist
- * content synchronization search — a CHOICE of four alternatives:
+ * content synchronization search - a CHOICE of four alternatives:
  *
  * <pre>
  * syncInfoValue ::= CHOICE {
@@ -57,19 +57,19 @@ import org.bluezoo.gumdrop.asn1.BerDecoder;
  * each accessor's own doc).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.5">RFC 4533 §2.5</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.5">RFC 4533 section 2.5</a>
  */
 public final class SyncInfoValue {
 
     /** Which syncInfoValue CHOICE alternative a {@link SyncInfoValue} holds. */
     public enum Kind {
-        /** {@code newcookie [0]} — a cookie update with no other content. */
+        /** {@code newcookie [0]} - a cookie update with no other content. */
         NEW_COOKIE,
-        /** {@code refreshDelete [1]} — the delete phase of a refresh has completed. */
+        /** {@code refreshDelete [1]} - the delete phase of a refresh has completed. */
         REFRESH_DELETE,
-        /** {@code refreshPresent [2]} — the present phase of a refresh has completed. */
+        /** {@code refreshPresent [2]} - the present phase of a refresh has completed. */
         REFRESH_PRESENT,
-        /** {@code syncIdSet [3]} — a set of entry UUIDs whose sync state the server is reporting in bulk. */
+        /** {@code syncIdSet [3]} - a set of entry UUIDs whose sync state the server is reporting in bulk. */
         SYNC_ID_SET
     }
 
@@ -188,7 +188,7 @@ public final class SyncInfoValue {
 
     private static SyncInfoValue parseRefresh(Kind kind, Asn1Element seq) {
         byte[] cookie = null;
-        boolean refreshDone = true; // RFC 4533 §2.5: BOOLEAN DEFAULT TRUE
+        boolean refreshDone = true; // RFC 4533 section 2.5: BOOLEAN DEFAULT TRUE
         List<Asn1Element> parts = seq.getChildren();
         if (parts != null) {
             for (Asn1Element part : parts) {
@@ -210,7 +210,7 @@ public final class SyncInfoValue {
 
     private static SyncInfoValue parseSyncIdSet(Asn1Element seq) {
         byte[] cookie = null;
-        boolean refreshDeletes = false; // RFC 4533 §2.5: BOOLEAN DEFAULT FALSE
+        boolean refreshDeletes = false; // RFC 4533 section 2.5: BOOLEAN DEFAULT FALSE
         List<byte[]> entryUUIDs = new ArrayList<byte[]>();
         List<Asn1Element> parts = seq.getChildren();
         if (parts != null) {

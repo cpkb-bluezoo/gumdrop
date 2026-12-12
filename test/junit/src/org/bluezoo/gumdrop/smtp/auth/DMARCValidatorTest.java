@@ -53,7 +53,7 @@ public class DMARCValidatorTest {
 
     @Test
     public void testVTagNotFirstIsRejected() throws Exception {
-        // RFC 9989 §4.1: v= MUST be the first tag, or the record is
+        // RFC 9989 section 4.1: v= MUST be the first tag, or the record is
         // discarded entirely. Tested directly against parseDMARCRecord()
         // (like DMARCRuaParsingTest) rather than through evaluate() end
         // to end: the caller's own raw-string "v=DMARC1" prefix filter
@@ -154,7 +154,7 @@ public class DMARCValidatorTest {
     @Test
     public void testPsdLookupIgnoredWithoutPsdYFlag() {
         // Same shape, but the record at "co.uk" doesn't declare psd=y -
-        // RFC 9989 §5 only applies np= when a record explicitly opts in.
+        // RFC 9989 section 5 only applies np= when a record explicitly opts in.
         resolver.addTxt("_dmarc.co.uk", "v=DMARC1; p=none; np=reject");
 
         Result result = evaluate("sub.example.co.uk", SpfResult.FAIL, null,

@@ -107,7 +107,7 @@ public class ClientEndpoint {
     /** Set once an attempt has connected; later errors are not retried. */
     private boolean established;
 
-    // ── Constructors with explicit SelectorLoop (server integration) ──
+    // -- Constructors with explicit SelectorLoop (server integration) --
 
     /**
      * Creates a client with a specific SelectorLoop for I/O.
@@ -200,7 +200,7 @@ public class ClientEndpoint {
         this.path = path;
     }
 
-    // ── Constructors without SelectorLoop (standalone usage) ──
+    // -- Constructors without SelectorLoop (standalone usage) --
 
     /**
      * Creates a client without a SelectorLoop.
@@ -277,7 +277,7 @@ public class ClientEndpoint {
         this.path = path;
     }
 
-    // ── Properties ──
+    // -- Properties --
 
     /**
      * Returns the transport factory.
@@ -359,7 +359,7 @@ public class ClientEndpoint {
         return dnsResolver;
     }
 
-    // ── Connection ──
+    // -- Connection --
 
     /**
      * Initiates an asynchronous connection to the remote host.

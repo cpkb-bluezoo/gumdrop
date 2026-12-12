@@ -523,14 +523,14 @@ public class TcpTransportFactory extends TransportFactory {
 
     /**
      * Creates a server-side TcpEndpoint for an accepted connection, with
-     * an explicit choice of whether TLS is active immediately —
+     * an explicit choice of whether TLS is active immediately -
      * independent of this factory's own {@link #setSecure(boolean)}
      * setting.
      *
      * <p>Used by protocols where a secondary connection must be
      * TLS-protected from its first byte even though the primary
      * connection this factory was configured for negotiates TLS in-band
-     * (e.g. FTP's data connection under RFC 4217 §7 PROT P, opened via a
+     * (e.g. FTP's data connection under RFC 4217 section 7 PROT P, opened via a
      * control connection whose own TLS was itself an explicit AUTH TLS
      * upgrade rather than implicit). The server identity is still built
      * from this factory's configured keystore/credentials.

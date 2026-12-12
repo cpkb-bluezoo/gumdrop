@@ -140,7 +140,7 @@ final class NntpClientProtocolHandler
         return alive;
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint ep) {
@@ -194,7 +194,7 @@ final class NntpClientProtocolHandler
         fail(cause);
     }
 
-    // ── Lexer handler ──
+    // -- Lexer handler --
 
     @Override
     public boolean token(NntpClientLexer.Token type, ByteBuffer window) {
@@ -270,7 +270,7 @@ final class NntpClientProtocolHandler
         return code;
     }
 
-    // ── Setting up the connection ──
+    // -- Setting up the connection --
 
     private void dispatch(NntpStatus s) {
         switch (phase) {
@@ -403,7 +403,7 @@ final class NntpClientProtocolHandler
         }
     }
 
-    // ── AUTHINFO SASL (RFC 4643 section 2.4) ──
+    // -- AUTHINFO SASL (RFC 4643 section 2.4) --
 
     private void startSasl() {
         saslClient = SaslUtils.createClient(saslMechanism, user, password, host);
@@ -498,7 +498,7 @@ final class NntpClientProtocolHandler
         pump();
     }
 
-    // ── Commands ──
+    // -- Commands --
 
     /** Queues a command; may be called from any thread. */
     void submit(final NntpCommand command) {
@@ -652,7 +652,7 @@ final class NntpClientProtocolHandler
         }
     }
 
-    // ── Blocks ──
+    // -- Blocks --
 
     private void startBlock(Block kind, NntpCommand command, boolean capabilitiesBlock) {
         block = kind;
@@ -757,7 +757,7 @@ final class NntpClientProtocolHandler
         }
     }
 
-    // ── Transport ──
+    // -- Transport --
 
     private void send(String line) {
         if (line.indexOf('\r') >= 0 || line.indexOf('\n') >= 0 || line.indexOf('\0') >= 0) {

@@ -53,7 +53,7 @@ import java.nio.ByteBuffer;
  * {@link #emit(Enum, int, int)} whose result is {@code true} tells this
  * class to <strong>latch text mode</strong>: from the next byte until the
  * terminating CRLF, this class itself scans for the line terminator and
- * emits the configured text token type in chunks — one token per
+ * emits the configured text token type in chunks - one token per
  * contiguous run available in the buffer at any given moment, flushing at
  * every buffer boundary rather than accumulating. A value spanning several
  * {@link #feed(ByteBuffer)} calls therefore arrives as multiple text
@@ -71,7 +71,7 @@ import java.nio.ByteBuffer;
  * are delivered to {@link Handler#rawBytes(ByteBuffer)} without
  * tokenising, until the byte count ({@link #enterRaw(long)}) or delimiter
  * ({@link #enterRawUntil(byte[])}) is satisfied, at which point structured
- * token scanning resumes automatically — within the same {@link
+ * token scanning resumes automatically - within the same {@link
  * #feed(ByteBuffer)} call if the buffer still has data, which is what lets
  * a mid-line binary escape (e.g. an IMAP {@code {nnn}} literal) resume
  * token scanning for the rest of the same command line.
@@ -81,7 +81,7 @@ import java.nio.ByteBuffer;
  * calls. Bytes that are only a <em>tentative</em> match for a prefix of
  * the delimiter are held in a small side buffer, sized exactly to the
  * delimiter length (a handful of bytes), until the match is confirmed or
- * refuted — this is the one bounded exception to "no copies" in this
+ * refuted - this is the one bounded exception to "no copies" in this
  * class, and it does not reintroduce the O(line) buffering problem this
  * design replaces, since its size is fixed by the delimiter, never by the
  * amount of raw content scanned.
@@ -107,7 +107,7 @@ import java.nio.ByteBuffer;
  * After {@link #feed(ByteBuffer)} returns, the buffer's position marks the
  * start of unconsumed data (a partial structured token still being
  * accumulated). The caller is responsible for compacting the buffer
- * before reading more data — see {@code TcpEndpoint.processInbound()} for
+ * before reading more data - see {@code TcpEndpoint.processInbound()} for
  * the transport-level contract this class relies on: unconsumed bytes are
  * preserved across reads via {@code compact()}, and the receive buffer
  * grows (bounded by {@code maxNetInSize}) if a single token does not yet
@@ -117,8 +117,8 @@ import java.nio.ByteBuffer;
  * <p>When a structured token is incomplete at the end of a {@link
  * #feed(ByteBuffer)} call, this class rewinds the buffer to the last
  * confirmed token boundary (exactly as the old {@code LineParser} rewound
- * to the start of an incomplete line). On the next call — after the caller has
- * compacted and refilled the buffer, which physically moves those bytes —
+ * to the start of an incomplete line). On the next call - after the caller has
+ * compacted and refilled the buffer, which physically moves those bytes -
  * every byte since that boundary, including ones already seen, is fed
  * through {@link #consume(byte)} again.
  *
@@ -137,7 +137,7 @@ import java.nio.ByteBuffer;
  * remembered absolute position.
  *
  * <p>Non-positional state (an enum-like sub-state, a running count) may
- * be persisted freely across calls — the hazard is specifically absolute
+ * be persisted freely across calls - the hazard is specifically absolute
  * positions. This is the same discipline the old {@code LineParser}
  * followed for CRLF detection, which did not persist its "last byte was
  * CR" flag across calls, instead re-deriving it by replaying the trailing
@@ -337,7 +337,7 @@ public abstract class ByteStreamLexer<T extends Enum<T>> {
      * @param b the next byte
      * @return {@code true} to continue lexing; {@code false} to abort
      *      immediately (e.g. an unrecoverable per-byte protocol
-     *      violation) — parsing stops with the buffer position left just
+     *      violation) - parsing stops with the buffer position left just
      *      past {@code b}, and {@link Handler#tokenTooLong()} is
      *      <em>not</em> called (this is a distinct, subclass-driven
      *      abort, not a cap violation)
@@ -364,7 +364,7 @@ public abstract class ByteStreamLexer<T extends Enum<T>> {
      * if none has been emitted yet.
      *
      * <p>This value is recomputed correctly on every re-entry into token
-     * scanning, including after a rewind for an incomplete token — see
+     * scanning, including after a rewind for an incomplete token - see
      * "Replay safety for subclasses" in the class Javadoc. Use this
      * instead of remembering an absolute buffer position across {@link
      * #feed(ByteBuffer)} calls.
@@ -412,7 +412,7 @@ public abstract class ByteStreamLexer<T extends Enum<T>> {
         // If the handler synchronously called enterRaw()/enterRawUntil()
         // during the callback above (e.g. accepting a binary phase right
         // after seeing this token), mode already correctly reflects that
-        // raw escape — do not override it. Only apply this token's own
+        // raw escape - do not override it. Only apply this token's own
         // mode effect (CRLF -> back to token mode; latched text -> text
         // mode) when the callback left the mode unchanged.
         if (mode == modeBeforeCallback) {
@@ -466,16 +466,16 @@ public abstract class ByteStreamLexer<T extends Enum<T>> {
     /**
      * Requests that this lexer stop tokenising immediately after the
      * current token finishes being dispatched, leaving the buffer
-     * position exactly where it is at that point — equivalent to
+     * position exactly where it is at that point - equivalent to
      * {@code LineParser.Callback.continueLineProcessing()} returning
      * {@code false}.
      *
      * <p>Call this from within a token callback (any token type, not just
-     * {@code CRLF} — the "nested call during token dispatch" pattern also
+     * {@code CRLF} - the "nested call during token dispatch" pattern also
      * used by {@link #enterRaw(long)}/{@link #enterRawUntil(byte[])} when
      * control needs to pass to something that will read the connection's
      * raw bytes directly, outside this lexer's own token/text/raw modes
-     * entirely — for example, a client handing off to a separate
+     * entirely - for example, a client handing off to a separate
      * dot-unstuffing state machine for message content whose length isn't
      * known up front and isn't a fixed delimiter search either (see
      * {@code Pop3ClientLexer}'s class Javadoc for why that case doesn't
@@ -484,7 +484,7 @@ public abstract class ByteStreamLexer<T extends Enum<T>> {
      * <p>{@link #feed(ByteBuffer)} returns as soon as this takes effect,
      * without processing any further bytes still in the buffer, and
      * resets automatically so the lexer is back in ordinary token mode
-     * the next time {@link #feed(ByteBuffer)} is called — the caller
+     * the next time {@link #feed(ByteBuffer)} is called - the caller
      * decides, externally, when (and whether) to call {@link
      * #feed(ByteBuffer)} again versus routing bytes elsewhere.
      */

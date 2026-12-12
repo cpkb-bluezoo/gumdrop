@@ -32,8 +32,8 @@ package org.bluezoo.gumdrop.smtp.server;
  * connection. The handler only deals with the policy decision of whether
  * to accept the authenticated identity.
  * 
- * <p>Methods map to reply codes: {@code accept} → 235, {@code reject} → 535,
- * {@code rejectAndClose} → 535.
+ * <p>Methods map to reply codes: {@code accept} -&gt; 235, {@code reject} -&gt; 535,
+ * {@code rejectAndClose} -&gt; 535.
  * 
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see HelloHandler#authenticated

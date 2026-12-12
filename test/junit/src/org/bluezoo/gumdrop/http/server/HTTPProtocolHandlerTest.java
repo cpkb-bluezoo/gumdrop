@@ -69,7 +69,7 @@ public class HTTPProtocolHandlerTest {
         assertTrue(HttpProtocolHandler.isBlockedH2CipherSuite(info));
     }
 
-    // TLS 1.3 only has AEAD suites — never blocked
+    // TLS 1.3 only has AEAD suites - never blocked
     @Test
     public void testTLS13NeverBlocked() {
         SecurityInfo info = new StubSecurityInfo("TLSv1.3",

@@ -400,9 +400,9 @@ class ServletWebConnection implements WebConnection {
         return closed;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WebSocket Event Handler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Event handler that bridges WebSocket events to the servlet WebConnection.

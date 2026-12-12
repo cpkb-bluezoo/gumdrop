@@ -29,7 +29,7 @@
     <packaging>jar</packaging>
 
     <name>Gumdrop Container</name>
-    <description>Servlet container distribution for running Gumdrop as a standalone server process — primarily a zip with bin/, lib/, webapps/, and conf/ (lib/ layout), plus an optional legacy self-contained fat jar.</description>
+    <description>Servlet container distribution for running Gumdrop as a standalone server process - primarily a zip with bin/, lib/, webapps/, and conf/ (lib/ layout), plus an optional legacy self-contained fat jar.</description>
     <url>https://github.com/cpkb-bluezoo/gumdrop</url>
 
     <licenses>

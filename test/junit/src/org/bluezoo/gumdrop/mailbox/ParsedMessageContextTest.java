@@ -249,9 +249,9 @@ public class ParsedMessageContextTest {
             + "MIME-Version: 1.0\r\n"
             + "Content-Type: text/plain; charset=UTF-8\r\n"
             + "\r\n"
-            + "cafÃ©\r\n";
+            + "caf\u00c3\u00a9\r\n";
         ParsedMessageContext c = context(message);
-        assertTrue(c.getBodyText().toString().contains("café"));
+        assertTrue(c.getBodyText().toString().contains("caf\u00e9"));
         assertTrue(c.getHeader("Content-Type").toLowerCase().contains("text/plain"));
         assertNotNull(c.getHeader("MIME-Version"));
     }

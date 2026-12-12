@@ -30,7 +30,7 @@ import java.nio.ByteBuffer;
  * <p>AMQP's content-header frame declares the total body size up front
  * (there is no chunked-transfer-style "size unknown" option in the
  * protocol, unlike HTTP), but that total does not need to be
- * materialised as one contiguous buffer in memory — write it in
+ * materialised as one contiguous buffer in memory - write it in
  * whatever chunks are convenient (as they're read off disk, generated,
  * relayed from another connection, etc.) via repeated {@link
  * #writeBody(ByteBuffer)} calls, mirroring
@@ -43,7 +43,7 @@ public interface PublishBody {
 
     /**
      * The sequence number this publish was assigned, for correlating
-     * {@link ConfirmListener} callbacks — 1-based counting from the most
+     * {@link ConfirmListener} callbacks - 1-based counting from the most
      * recent {@link ClientChannel#confirmSelect}. Meaningless (returns 0)
      * if the channel is not in confirm mode.
      */

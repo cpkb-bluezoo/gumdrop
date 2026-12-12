@@ -135,7 +135,7 @@ public class IMAPMaildirAppendTest {
                 listCurFiles(userDir.resolve("tmp")).isEmpty());
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static void sendLine(org.bluezoo.gumdrop.ProtocolHandler handler,
             String command) {

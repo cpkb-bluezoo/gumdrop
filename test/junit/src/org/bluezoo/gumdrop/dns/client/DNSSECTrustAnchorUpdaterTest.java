@@ -82,7 +82,7 @@ public class DNSSECTrustAnchorUpdaterTest {
     private static final String ZONE = "example";
     private static final int ALGORITHM = DnssecAlgorithm.RSASHA256.getNumber();
 
-    // ── Bootstrap ──
+    // -- Bootstrap --
 
     @Test
     public void testBootstrapPromotesStaticallyTrustedKeyImmediately() throws Exception {
@@ -103,7 +103,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         assertTrue(anchor.isDNSKEYTrusted(ZONE, ksk1Key));
     }
 
-    // ── AddPending -> Valid ──
+    // -- AddPending -> Valid --
 
     @Test
     public void testNewKeyAddedAsPendingThenPromotedAfterHoldDown() throws Exception {
@@ -141,7 +141,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         assertTrue(anchor.isDNSKEYTrusted(ZONE, ksk2Key));
     }
 
-    // ── Valid -> Missing -> Valid (reappears) ──
+    // -- Valid -> Missing -> Valid (reappears) --
 
     @Test
     public void testMissingKeyReturnsToValidWithoutNewHoldDown() throws Exception {
@@ -207,7 +207,7 @@ public class DNSSECTrustAnchorUpdaterTest {
                 updater.getTrackedKeys(ZONE).get(0).getState());
     }
 
-    // ── Revocation ──
+    // -- Revocation --
 
     @Test
     public void testRevokedKeyWithValidSelfSignatureIsRevokedImmediately() throws Exception {
@@ -274,7 +274,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         }
     }
 
-    // ── The "never zero Valid keys" safeguard ──
+    // -- The "never zero Valid keys" safeguard --
 
     @Test
     public void testSelfRevocationOfTheOnlyValidKeyIsRejected() throws Exception {
@@ -302,7 +302,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         assertTrue(anchor.isDNSKEYTrusted(ZONE, ksk1Key));
     }
 
-    // ── Fail-open ──
+    // -- Fail-open --
 
     @Test
     public void testNoTrustedSignatureLeavesStateUntouched() throws Exception {
@@ -320,7 +320,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         assertTrue(updater.getTrackedKeys(ZONE).isEmpty());
     }
 
-    // ── Persistence across restarts (RFC 5011 section 2.3) ──
+    // -- Persistence across restarts (RFC 5011 section 2.3) --
 
     @Test
     public void testStateSurvivesRestart() throws Exception {
@@ -349,7 +349,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         }
     }
 
-    // ── End-to-end: checkNow's query/response wiring ──
+    // -- End-to-end: checkNow's query/response wiring --
 
     @Test
     public void testCheckNowQueriesDNSKEYAndAppliesTheResponse() throws Exception {
@@ -382,7 +382,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         resolver.close();
     }
 
-    // ── Edge cases: fail-open paths, signature selection, persistence ──
+    // -- Edge cases: fail-open paths, signature selection, persistence --
 
     private static DnsResourceRecord keyWithFlags(KeyPair kp, int flags) {
         return DnsResourceRecord.dnskey(ZONE, 3600, flags, ALGORITHM, rsaWireFormat(kp.getPublic()));
@@ -590,7 +590,7 @@ public class DNSSECTrustAnchorUpdaterTest {
         assertTrue(updater.getTrackedKeys(ZONE).isEmpty());
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static void bootstrap(MockClockUpdater updater, KeyPair ksk, DnsResourceRecord kskRecord)
             throws Exception {

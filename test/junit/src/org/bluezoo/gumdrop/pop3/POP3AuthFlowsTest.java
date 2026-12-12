@@ -83,7 +83,7 @@ public class POP3AuthFlowsTest {
         return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.US_ASCII));
     }
 
-    // ── no cleartext authentication where TLS is available ──
+    // -- no cleartext authentication where TLS is available --
 
     private String capaText() {
         endpoint.getResponses().clear();
@@ -145,7 +145,7 @@ public class POP3AuthFlowsTest {
         assertTrue(capaText().contains("USER"));
     }
 
-    // ── throttling ──
+    // -- throttling --
 
     @Test
     public void pipelinedLoginsDoNotSlipThroughTheDelay() {
@@ -195,7 +195,7 @@ public class POP3AuthFlowsTest {
         assertFalse(endpoint.isOpen());
     }
 
-    // ── USER / PASS edge cases ──
+    // -- USER / PASS edge cases --
 
     @Test
     public void testPassWithoutMailboxFactory() {
@@ -266,7 +266,7 @@ public class POP3AuthFlowsTest {
         assertFalse(text.contains("EXTERNAL"));
     }
 
-    // ── OAUTHBEARER ──
+    // -- OAUTHBEARER --
 
     @Test
     public void testOAuthBearerSuccess() {
@@ -306,7 +306,7 @@ public class POP3AuthFlowsTest {
         assertTrue(last(), last().startsWith("+OK"));
     }
 
-    // ── SCRAM ──
+    // -- SCRAM --
 
     @Test
     public void testScramRejectsMalformedClientFirst() {
@@ -360,7 +360,7 @@ public class POP3AuthFlowsTest {
         assertTrue(last().startsWith("-ERR"));
     }
 
-    // ── EXTERNAL ──
+    // -- EXTERNAL --
 
     @Test
     public void testExternalFailsWithoutClientCertificate() {
@@ -373,7 +373,7 @@ public class POP3AuthFlowsTest {
         assertTrue(last().startsWith("-ERR"));
     }
 
-    // ── PLAIN / LOGIN invalid base64 ──
+    // -- PLAIN / LOGIN invalid base64 --
 
     @Test
     public void testPlainAndLoginInvalidBase64() {
@@ -391,7 +391,7 @@ public class POP3AuthFlowsTest {
         assertTrue(last().startsWith("-ERR"));
     }
 
-    // ── Fixtures ──
+    // -- Fixtures --
 
     static class TimerEndpoint extends POP3ProtocolHandlerTest.StubEndpoint {
         Runnable timerTask;

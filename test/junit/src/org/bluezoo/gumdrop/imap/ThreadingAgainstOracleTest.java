@@ -42,7 +42,7 @@ public class ThreadingAgainstOracleTest {
         "topic", "Re: topic", "RE: Re: topic", "Fwd: topic", "[list] topic",
         "[list] Re: topic", "other", "Re: other", "[Fwd: other]",
         "topic (fwd)", "Topic", "TOPIC (FWD) (fwd)", "", "Re:", "[x]",
-        "Re: [y] Re: Z", "tÖpic", "TÖPIC"
+        "Re: [y] Re: Z", "t\u00d6pic", "T\u00d6PIC"
     };
 
     private static String message(String subject, String id, String refs,

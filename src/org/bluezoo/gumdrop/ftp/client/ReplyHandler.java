@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.ftp.client;
 
 /**
  * Base interface for all server reply handlers.
- * RFC 959 §4.2 (421 service not available, closing control connection).
+ * RFC 959 section 4.2 (421 service not available, closing control connection).
  *
  * <p>This interface provides universal error handling for the 421 response,
  * which can occur at any point during an FTP session. When the server sends

@@ -103,7 +103,7 @@ public class IMAPClientCommandsTest {
         return rec.events.get(n - 1);
     }
 
-    // ── Greeting and authentication ──
+    // -- Greeting and authentication --
 
     @Test
     public void testPreauthGreeting() {
@@ -260,7 +260,7 @@ public class IMAPClientCommandsTest {
         assertFalse(saw("tlsEstablished"));
     }
 
-    // ── Hardening against the server and the application's strings ──
+    // -- Hardening against the server and the application's strings --
 
     /** A fresh handler that has not been told to send credentials in the clear. */
     private ImapClientProtocolHandler strictHandler(PausingEndpoint ep) {
@@ -474,7 +474,7 @@ public class IMAPClientCommandsTest {
         }
     }
 
-    // ── Mailbox management ──
+    // -- Mailbox management --
 
     @Test
     public void testExamineWithAllStatusCodes() {
@@ -643,7 +643,7 @@ public class IMAPClientCommandsTest {
         assertFalse(lastEvent().startsWith("quota"));
     }
 
-    // ── APPEND, IDLE, NOOP ──
+    // -- APPEND, IDLE, NOOP --
 
     @Test
     public void testAppendWithFlagsDateAndAppendUid() {
@@ -738,7 +738,7 @@ public class IMAPClientCommandsTest {
         assertTrue(saw("ok"));
     }
 
-    // ── COMPRESS, ENABLE, NOTIFY, METADATA ──
+    // -- COMPRESS, ENABLE, NOTIFY, METADATA --
 
     @Test
     public void testCompressRejectedAndAlreadyActive() {
@@ -848,7 +848,7 @@ public class IMAPClientCommandsTest {
         assertTrue(saw("metadataError:denied"));
     }
 
-    // ── Selected state ──
+    // -- Selected state --
 
     @Test
     public void testCloseAndUnselect() {
@@ -1061,7 +1061,7 @@ public class IMAPClientCommandsTest {
         assertTrue(saw("authError:nope"));
     }
 
-    // ── Lifecycle, errors and malformed input ──
+    // -- Lifecycle, errors and malformed input --
 
     @Test
     public void testByeWithCallbackFiresServiceClosing() {
@@ -1206,7 +1206,7 @@ public class IMAPClientCommandsTest {
         assertTrue(rec.events.toString(), saw("error:Line from server too long"));
     }
 
-    // ── Endpoint and handler fixtures ──
+    // -- Endpoint and handler fixtures --
 
     static class PlainNoop implements NoopReplyHandler {
         @Override

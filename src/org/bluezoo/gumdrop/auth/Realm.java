@@ -102,7 +102,7 @@ public interface Realm {
     Realm forSelectorLoop(SelectorLoop loop);
 
     /**
-     * RFC 4422 — returns the set of SASL mechanisms this realm supports.
+     * RFC 4422 - returns the set of SASL mechanisms this realm supports.
      *
      * <p>Servers should call this method when building their capability
      * response (e.g., IMAP CAPABILITY, SMTP EHLO AUTH, POP3 CAPA SASL)
@@ -125,7 +125,7 @@ public interface Realm {
     Set<SaslMechanism> getSupportedSASLMechanisms();
 
     /**
-     * RFC 4616 — verifies that the given password matches the stored credentials
+     * RFC 4616 - verifies that the given password matches the stored credentials
      * for the user (used by PLAIN and LOGIN mechanisms).
      *
      * @param username the username to authenticate
@@ -137,7 +137,7 @@ public interface Realm {
                        RealmCallback<Boolean> callback);
 
     /**
-     * RFC 7616 — computes the H(A1) hash for HTTP Digest authentication.
+     * RFC 7616 - computes the H(A1) hash for HTTP Digest authentication.
      * H(A1) = SHA-256(username:realm:password)
      *
      * <p>This allows realm implementations to either store plaintext
@@ -193,7 +193,7 @@ public interface Realm {
     }
 
     /**
-     * RFC 5802 / RFC 7677 — gets the SCRAM credentials for a user.
+     * RFC 5802 / RFC 7677 - gets the SCRAM credentials for a user.
      * SCRAM uses derived keys instead of storing plaintext passwords:
      * <ul>
      *   <li>SaltedPassword = PBKDF2(password, salt, iterations)</li>
@@ -280,7 +280,7 @@ public interface Realm {
     }
 
     /**
-     * RFC 6750 §2.1 / RFC 7628 — validates a Bearer token and returns the
+     * RFC 6750 section 2.1 / RFC 7628 - validates a Bearer token and returns the
      * associated principal information.
      *
      * @param token the bearer token to validate
@@ -294,7 +294,7 @@ public interface Realm {
     }
 
     /**
-     * RFC 6749 — validates an OAuth access token and returns the associated
+     * RFC 6749 - validates an OAuth access token and returns the associated
      * principal information.
      *
      * @param accessToken the OAuth access token to validate
@@ -308,7 +308,7 @@ public interface Realm {
     }
 
     /**
-     * RFC 4422 Appendix A — authenticates a client certificate and returns
+     * RFC 4422 Appendix A - authenticates a client certificate and returns
      * the associated principal identity (SASL EXTERNAL). The Realm implementation
      * determines how to map a certificate to a username -- for example,
      * {@link BasicRealm} matches by SHA-256 fingerprint, while an LDAP
@@ -329,7 +329,7 @@ public interface Realm {
     }
 
     /**
-     * RFC 4422 §4.2 — checks whether an authenticated user is authorized
+     * RFC 4422 section 4.2 - checks whether an authenticated user is authorized
      * to act as another identity (proxy authorization).
      *
      * <p>The default implementation only allows a user to act as
@@ -348,7 +348,7 @@ public interface Realm {
     }
 
     /**
-     * RFC 4752 §3.1 — maps a GSS-API principal name to a local username.
+     * RFC 4752 section 3.1 - maps a GSS-API principal name to a local username.
      *
      * <p>After GSSAPI authentication succeeds, the GSS context provides
      * the client's principal name (e.g. "user@EXAMPLE.COM"). This method
@@ -363,7 +363,7 @@ public interface Realm {
      * @param callback receives the local username, or null if the
      *        principal cannot be mapped
      * @see <a href="https://www.rfc-editor.org/rfc/rfc4752#section-3.1">
-     *      RFC 4752 §3.1</a>
+     *      RFC 4752 section 3.1</a>
      */
     default void mapKerberosPrincipal(String gssName,
                                       RealmCallback<String> callback) {

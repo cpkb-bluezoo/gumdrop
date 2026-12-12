@@ -283,7 +283,7 @@ public class DnsQueryContextTest {
         }
     }
 
-    // ── non-query opcodes ──
+    // -- non-query opcodes --
 
     private static DnsMessage notifyMessage() {
         return DnsMessage.createNotify(9, "example.com.");
@@ -397,7 +397,7 @@ public class DnsQueryContextTest {
         assertEquals(1, calls[0]);
     }
 
-    // ── synchronous handlers ──
+    // -- synchronous handlers --
 
     /** A synchronous handler that wants the context overrides the context overload. */
     private static final class ContextSync extends SyncDnsQueryHandler {

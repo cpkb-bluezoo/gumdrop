@@ -91,7 +91,7 @@ final class H3Qlog {
         return sink != null && sink.isQlogEnabled();
     }
 
-    // ── events ──
+    // -- events --
 
     static void streamTypeSet(QlogSink sink, String owner, long streamId, String type) {
         QlogJson data = QlogJson.object().put(F_INITIATOR, owner);
@@ -202,7 +202,7 @@ final class H3Qlog {
         sink.emitQlog(QlogAttributes.SCHEMA_HTTP, event, data.build());
     }
 
-    // ── frames, as the JSON the frame events carry ──
+    // -- frames, as the JSON the frame events carry --
 
     static String dataFrame(int length) {
         return QlogJson.object().put(F_FRAME_TYPE, "data")

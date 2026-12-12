@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.1.5 — remaining protocol renames (FTP, DNS, MQTT, AMQP, …)."""
+"""Workstream C.1.5 - remaining protocol renames (FTP, DNS, MQTT, AMQP, …)."""
 
 from __future__ import annotations
 

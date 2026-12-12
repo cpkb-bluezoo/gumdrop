@@ -46,12 +46,12 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 
 /**
- * Protocol handler for WebSocket client connections (RFC 6455 §4.1).
+ * Protocol handler for WebSocket client connections (RFC 6455 section 4.1).
  *
  * <p>Extends {@link HttpClientProtocolHandler} to add WebSocket upgrade
  * handling. Before the upgrade, HTTP parsing proceeds normally. Once a
- * 101 Switching Protocols response is received and validated (§4.1 step 5),
- * this handler switches to WebSocket mode (§5) and routes all subsequent
+ * 101 Switching Protocols response is received and validated (section 4.1 step 5),
+ * this handler switches to WebSocket mode (section 5) and routes all subsequent
  * data to the {@link WebSocketConnection}.
  *
  * <p>This class is not intended to be used directly. Use
@@ -115,7 +115,7 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
     }
 
     /**
-     * RFC 6455 §9 — sets the extensions that were offered in the request.
+     * RFC 6455 section 9 - sets the extensions that were offered in the request.
      * Used to match against the server's accepted extensions in the response.
      *
      * @param extensions the requested extensions
@@ -185,7 +185,7 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         return existing == null ? value : existing + ", " + value;
     }
 
-    /** RFC 6455 §4.1 — validates the server's 101 response and switches to WebSocket mode. */
+    /** RFC 6455 section 4.1 - validates the server's 101 response and switches to WebSocket mode. */
     @Override
     protected boolean handleProtocolSwitch(HttpStatus status) {
         if (websocketKey == null) {
@@ -201,7 +201,7 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
 
         LOGGER.fine(L10N.getString("fine.upgrade_accepted"));
 
-        // RFC 6455 §9 — negotiate extensions from server response
+        // RFC 6455 section 9 - negotiate extensions from server response
         List<WebSocketExtension> activeExtensions = negotiateResponseExtensions();
 
         webSocketConnection = new ClientWebSocketConnection(eventHandler);
@@ -237,7 +237,7 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         return webSocketMode;
     }
 
-    /** RFC 6455 §5 — routes data to WebSocket frame processing after upgrade. */
+    /** RFC 6455 section 5 - routes data to WebSocket frame processing after upgrade. */
     @Override
     public void receive(ByteBuffer data) {
         if (webSocketMode) {
@@ -262,16 +262,16 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
     }
 
     /**
-     * RFC 6455 §9.1 — processes the server's Sec-WebSocket-Extensions
+     * RFC 6455 section 9.1 - processes the server's Sec-WebSocket-Extensions
      * response and activates matching extensions from our offer list.
      */
     private List<WebSocketExtension> negotiateResponseExtensions() {
         return WebSocketHandshake.reconcileExtensions(switchExtensions, requestedExtensions);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WebSocket transport bridge
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Transport implementation that sends WebSocket frames through the
@@ -311,9 +311,9 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Inner WebSocket connection and session
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Concrete WebSocket connection that delegates events to a

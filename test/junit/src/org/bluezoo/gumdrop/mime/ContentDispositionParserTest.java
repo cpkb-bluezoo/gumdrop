@@ -169,7 +169,7 @@ public class ContentDispositionParserTest {
         ContentDisposition cd = ContentDispositionParser.parse("attachment; filename*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E.txt");
         
         assertNotNull(cd);
-        assertEquals("日本語.txt", cd.getParameter("filename"));
+        assertEquals("\u65e5\u672c\u8a9e.txt", cd.getParameter("filename"));
     }
 }
 

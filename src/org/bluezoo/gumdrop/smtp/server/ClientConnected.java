@@ -69,7 +69,7 @@ import org.bluezoo.gumdrop.Endpoint;
  * @see org.bluezoo.gumdrop.ServerSessionProvider
  * @see ConnectedState
  * @see HelloHandler
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-4.2">RFC 5321 §4.2</a> (initial connection)
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-4.2">RFC 5321 section 4.2</a> (initial connection)
  */
 public interface ClientConnected {
 

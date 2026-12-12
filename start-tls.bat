@@ -24,7 +24,7 @@ if not exist "%GUMDROP_HOME%\bin\gumdrop.bat" (
 	exit /b 1
 )
 if not exist "%GUMDROP_HOME%\conf\server-tls.xml" (
-	echo start-tls: missing conf\server-tls.xml — re-run ant assemble-container.
+	echo start-tls: missing conf\server-tls.xml - re-run ant assemble-container.
 	exit /b 1
 )
 if not exist "%GUMDROP_HOME%\conf\tls\cert.pem" (

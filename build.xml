@@ -101,7 +101,7 @@
   <property name='manager' location='manager'/>
   <property name='dist' location='dist'/>
   <!-- testdir: tree holding junit/ and integration/. Do not define a property
-       named "test" — Maven/Gradle users often pass -Dtest=SomeClass, which
+       named "test" - Maven/Gradle users often pass -Dtest=SomeClass, which
        would redirect every ${test}/… path into a junk directory at repo root. -->
   <property name='testdir' location='test'/>
   <property name='guard.classes.dir' location='${testdir}/guard/classes'/>

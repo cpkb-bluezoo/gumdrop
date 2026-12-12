@@ -75,7 +75,7 @@ public class ArcValidationResult {
     }
 
     /**
-     * Returns the parsed ARC instance sets in order ({@code i=1}, {@code i=2}, …).
+     * Returns the parsed ARC instance sets in order ({@code i=1}, {@code i=2}, ...).
      *
      * @return unmodifiable list of sets; empty if none were found
      */

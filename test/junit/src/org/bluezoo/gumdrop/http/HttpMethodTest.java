@@ -92,7 +92,7 @@ public class HttpMethodTest {
 
     @Test
     public void nonTokenIsRejected() {
-        String[] bad = {"", "GE T", "GET\r", "G(T", "GéT"};
+        String[] bad = {"", "GE T", "GET\r", "G(T", "G\u00e9T"};
         for (int i = 0; i < bad.length; i++) {
             try {
                 HttpMethod.of(bad[i]);

@@ -81,7 +81,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * </code></pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-2.3.10">RFC 5321 §2.3.10</a> (final delivery)
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-2.3.10">RFC 5321 section 2.3.10</a> (final delivery)
  * @see MailboxFactory
  */
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
@@ -175,9 +175,9 @@ public class LocalDeliveryHandler
         this.recipients = new ArrayList<String>();
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
     // ClientConnected
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
 
     @Override
     public void connected(ConnectedState state, Endpoint endpoint) {
@@ -193,9 +193,9 @@ public class LocalDeliveryHandler
         messageAborted();
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
     // HelloHandler
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
 
     @Override
     public void hello(HelloState state, boolean extended, String hostname) {
@@ -218,9 +218,9 @@ public class LocalDeliveryHandler
         // Connection will close
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
     // MailFromHandler
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
 
     @Override
     public SmtpPipeline getPipeline() {
@@ -242,9 +242,9 @@ public class LocalDeliveryHandler
         state.acceptReset(this);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
     // RecipientHandler
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
 
     @Override
     public void rcptTo(final RecipientState state, EmailAddress recipient,
@@ -418,9 +418,9 @@ public class LocalDeliveryHandler
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
     // MessageDataHandler
-    // ═══════════════════════════════════════════════════════════════════════
+    // =======================================================================
 
     @Override
     public void messageContent(ByteBuffer content) {
@@ -488,7 +488,7 @@ public class LocalDeliveryHandler
         if (targetsOpening) {
             // Writers are still being opened off-loop; run the completion
             // once they are ready (or have failed). No reply is sent until
-            // then — the client is waiting for the 250.
+            // then - the client is waiting for the 250.
             deferredEndState = state;
             return;
         }

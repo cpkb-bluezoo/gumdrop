@@ -190,7 +190,7 @@ public class RedisClusterTransactionTest {
         r.handler.receive(ByteBuffer.wrap(wire.getBytes(StandardCharsets.UTF_8)));
     }
 
-    // ── MULTI/EXEC ──
+    // -- MULTI/EXEC --
 
     @Test
     public void multiAnswersAtOnceAndOpensNoConnection() {
@@ -345,7 +345,7 @@ public class RedisClusterTransactionTest {
         assertTrue(second.events.get(0), second.events.get(0).startsWith("error:ERR MULTI calls can not be nested"));
     }
 
-    // ── WATCH ──
+    // -- WATCH --
 
     @Test
     public void watchPinsTheTransactionToTheWatchedNode() {

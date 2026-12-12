@@ -108,10 +108,10 @@ final class RabbitMQTestSupport {
         }
     }
 
-    // ── Management API (issue: needed to force-close a live connection
+    // -- Management API (issue: needed to force-close a live connection
     // from outside the client under test, to exercise real-broker
     // recovery -- MockAMQPBroker can just drop its socket, but there is
-    // no equivalent hook on a real, already-running RabbitMQ) ──
+    // no equivalent hook on a real, already-running RabbitMQ) --
 
     private static final Pattern CONNECTION_NAME_PATTERN =
             Pattern.compile("\"name\"\\s*:\\s*\"([^\"]+)\"");

@@ -40,8 +40,8 @@ import java.util.List;
  * 
  * <p>Performance characteristics:
  * <ul>
- * <li>IPv4 matching: ~0.1μs (single integer bitwise operation)</li>
- * <li>IPv6 matching: ~0.3μs (two long bitwise operations)</li>
+ * <li>IPv4 matching: ~0.1us (single integer bitwise operation)</li>
+ * <li>IPv6 matching: ~0.3us (two long bitwise operations)</li>
  * <li>Memory usage: ~32 bytes per IPv4 network, ~48 bytes per IPv6 network</li>
  * </ul>
  * 

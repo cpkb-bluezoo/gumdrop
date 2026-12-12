@@ -25,7 +25,7 @@ package org.bluezoo.gumdrop;
  * Composes a <strong>stateful</strong> protocol server: supplies a fresh
  * application handler pipeline for each accepted connection.
  *
- * <p>Stateful protocols (SMTP, FTP, IMAP, POP3, …) maintain session state
+ * <p>Stateful protocols (SMTP, FTP, IMAP, POP3, ...) maintain session state
  * across many command/response exchanges on one transport connection. The
  * server wires a {@code ServerSessionProvider} once at composition time; the
  * provider mints a new session-scoped handler set on every accept.

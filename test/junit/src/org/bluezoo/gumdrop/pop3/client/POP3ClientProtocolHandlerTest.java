@@ -106,7 +106,7 @@ public class POP3ClientProtocolHandlerTest {
         return commands.get(commands.size() - 1);
     }
 
-    // ── Greeting tests ──
+    // -- Greeting tests --
 
     @Test
     public void testGreetingOk() {
@@ -117,12 +117,12 @@ public class POP3ClientProtocolHandlerTest {
         assertNotNull(greetingHandler.authState);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // Streaming lexer tests (issue #85) — sliced-boundary and golden
+    // ===================================================================
+    // Streaming lexer tests (issue #85) - sliced-boundary and golden
     // transcript coverage, proving the Pop3ClientLexer conversion from
     // buffered-line parsing preserves identical semantic dispatch, and
     // that requestStop() correctly hands off to DotUnstuffer.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     // Mirrors the real transport contract (TcpEndpoint.processInbound()):
     // a single persistent buffer, compacted between receive() calls.
@@ -231,7 +231,7 @@ public class POP3ClientProtocolHandlerTest {
                 greetingHandler.unavailableMessage);
     }
 
-    // ── CAPA tests ──
+    // -- CAPA tests --
 
     @Test
     public void testCapaSuccess() {
@@ -296,7 +296,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(capaHandler.saslMechanisms.isEmpty());
     }
 
-    // ── USER/PASS tests ──
+    // -- USER/PASS tests --
 
     @Test
     public void testUserAccepted() {
@@ -360,7 +360,7 @@ public class POP3ClientProtocolHandlerTest {
         assertEquals("invalid password", passHandler.authFailedMessage);
     }
 
-    // ── AUTH (SASL) tests ──
+    // -- AUTH (SASL) tests --
 
     @Test
     public void testAuthPlainSuccess() {
@@ -459,7 +459,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(abortHandler.aborted);
     }
 
-    // ── STLS tests ──
+    // -- STLS tests --
 
     @Test
     public void testStlsSuccess() {
@@ -490,7 +490,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(stlsHandler.tlsUnavailable);
     }
 
-    // ── STAT tests ──
+    // -- STAT tests --
 
     @Test
     public void testStatSuccess() {
@@ -520,7 +520,7 @@ public class POP3ClientProtocolHandlerTest {
         assertEquals("unable to process", statHandler.errorMessage);
     }
 
-    // ── LIST tests ──
+    // -- LIST tests --
 
     @Test
     public void testListSingleMessage() {
@@ -569,7 +569,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(listHandler.noSuchMessage);
     }
 
-    // ── RETR tests ──
+    // -- RETR tests --
 
     @Test
     public void testRetrSuccess() {
@@ -634,7 +634,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(retrHandler.messageDeleted);
     }
 
-    // ── TOP tests ──
+    // -- TOP tests --
 
     @Test
     public void testTopSuccess() {
@@ -680,7 +680,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(topHandler.messageDeleted);
     }
 
-    // ── DELE tests ──
+    // -- DELE tests --
 
     @Test
     public void testDeleSuccess() {
@@ -719,7 +719,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(deleHandler.alreadyDeleted);
     }
 
-    // ── UIDL tests ──
+    // -- UIDL tests --
 
     @Test
     public void testUidlSingleMessage() {
@@ -766,7 +766,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(uidlHandler.noSuchMessage);
     }
 
-    // ── RSET tests ──
+    // -- RSET tests --
 
     @Test
     public void testRset() {
@@ -781,7 +781,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(rsetHandler.resetOk);
     }
 
-    // ── NOOP tests ──
+    // -- NOOP tests --
 
     @Test
     public void testNoop() {
@@ -796,7 +796,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(noopHandler.ok);
     }
 
-    // ── QUIT test ──
+    // -- QUIT test --
 
     @Test
     public void testQuit() {
@@ -812,7 +812,7 @@ public class POP3ClientProtocolHandlerTest {
         assertEquals("QUIT", lastSentCommand());
     }
 
-    // ── Disconnection test ──
+    // -- Disconnection test --
 
     @Test
     public void testDisconnected() {
@@ -821,7 +821,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(greetingHandler.disconnected);
     }
 
-    // ── Error propagation test ──
+    // -- Error propagation test --
 
     @Test
     public void testTransportError() {
@@ -830,7 +830,7 @@ public class POP3ClientProtocolHandlerTest {
         assertTrue(greetingHandler.errorReceived);
     }
 
-    // ── Full session flow test ──
+    // -- Full session flow test --
 
     @Test
     public void testFullSessionFlow() {
@@ -876,7 +876,7 @@ public class POP3ClientProtocolHandlerTest {
         assertEquals("QUIT", lastSentCommand());
     }
 
-    // ── Multiple commands in sequence ──
+    // -- Multiple commands in sequence --
 
     @Test
     public void testMultipleRetrInSequence() {
@@ -901,7 +901,7 @@ public class POP3ClientProtocolHandlerTest {
         assertEquals("Msg2\r\n", retrHandler2.collectedContent());
     }
 
-    // ── isOpen / close tests ──
+    // -- isOpen / close tests --
 
     @Test
     public void testIsOpenAfterConnect() {
@@ -926,7 +926,7 @@ public class POP3ClientProtocolHandlerTest {
         }
     }
 
-    // ── Helper to get handler into TRANSACTION state ──
+    // -- Helper to get handler into TRANSACTION state --
 
     private void enterTransactionState() {
         receiveResponse("+OK POP3 server ready");
@@ -942,9 +942,9 @@ public class POP3ClientProtocolHandlerTest {
         greetingHandler.transactionState = passHandler.transactionState;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub Endpoint
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubEndpoint implements Endpoint {
 
@@ -1008,9 +1008,9 @@ public class POP3ClientProtocolHandlerTest {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub SecurityInfo
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubSecurityInfo implements SecurityInfo {
         @Override public String getProtocol() { return "TLSv1.3"; }
@@ -1029,9 +1029,9 @@ public class POP3ClientProtocolHandlerTest {
         @Override public boolean isSessionResumed() { return false; }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Recording handler implementations
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class RecordingGreetingHandler implements RemoteGreeting {
         boolean greetingReceived;

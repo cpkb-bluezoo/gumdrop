@@ -232,7 +232,7 @@ public class MIMEParserTest {
     @Test
     public void testDecodeTokenHeaderValueWithFolding() {
         MIMEParserForDecodeTest parser = new MIMEParserForDecodeTest();
-        // CRLF + LWSP → space
+        // CRLF + LWSP -> space
         ByteBuffer buf = ByteBuffer.wrap("quoted-printable\r\n\t".getBytes(StandardCharsets.US_ASCII));
         assertEquals("quoted-printable", parser.decodeToken(buf, asciiDecoder()));
     }
@@ -343,7 +343,7 @@ public class MIMEParserTest {
 
     @Test(expected = HeaderLineTooLongException.class)
     public void testHeaderLineTooLong() throws MimeParseException {
-        // RFC 5322 §2.1.1: lines MUST be no more than 998 characters excluding CRLF
+        // RFC 5322 section 2.1.1: lines MUST be no more than 998 characters excluding CRLF
         StringBuilder sb = new StringBuilder();
         sb.append("X: ");
         while (sb.length() < 999) {
@@ -422,16 +422,16 @@ public class MIMEParserTest {
         assertEquals("Hello, World!\r\n", handler.body.toString());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Split Token Tests - verifying buffer compact() contract
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Helper to parse content with proper buffer management.
      * Simulates a channel read loop with compact() calls.
      * 
      * <p>Follows the standard non-blocking I/O pattern:
-     * read → flip → receive → compact → repeat
+     * read -&gt; flip -&gt; receive -&gt; compact -&gt; repeat
      */
     private void parseWithCompact(MimeParser parser, byte[][] chunks) throws MimeParseException {
         ByteBuffer buffer = ByteBuffer.allocate(256);
@@ -465,7 +465,7 @@ public class MIMEParserTest {
         return result;
     }
 
-    // ── Header Line CRLF Split Tests ──
+    // -- Header Line CRLF Split Tests --
 
     @Test
     public void testSplitCRLF() throws MimeParseException {
@@ -564,7 +564,7 @@ public class MIMEParserTest {
         assertEquals("utf-8", handler.contentType.getParameter("charset"));
     }
 
-    // ── Multipart Boundary Split Tests ──
+    // -- Multipart Boundary Split Tests --
 
     @Test
     public void testSplitBoundaryDashes() throws MimeParseException {
@@ -642,7 +642,7 @@ public class MIMEParserTest {
         assertEquals(2, handler.entityCount);
     }
 
-    // ── BASE64 Encoded Content Split Tests ──
+    // -- BASE64 Encoded Content Split Tests --
 
     @Test
     public void testSplitBase64Character() throws MimeParseException {
@@ -693,7 +693,7 @@ public class MIMEParserTest {
         assertEquals("Hello, World!", handler.body.toString().trim());
     }
 
-    // ── Quoted-Printable Encoded Content Split Tests ──
+    // -- Quoted-Printable Encoded Content Split Tests --
 
     @Test
     public void testSplitQuotedPrintableEncoded() throws MimeParseException {
@@ -744,7 +744,7 @@ public class MIMEParserTest {
         assertTrue(body.contains("Hello") && body.contains("World"));
     }
 
-    // ── Multiple Split Points Tests ──
+    // -- Multiple Split Points Tests --
 
     @Test
     public void testMultipleSplitPoints() throws MimeParseException {
@@ -806,7 +806,7 @@ public class MIMEParserTest {
         assertEquals(2, handler.entityCount); // root + 1 part
     }
 
-    // ── Edge Cases ──
+    // -- Edge Cases --
 
     @Test
     public void testSplitAtEveryPosition() throws MimeParseException {

@@ -114,7 +114,7 @@ public class PyGrpcClientIntegrationTest {
         return channel.toByteBuffer();
     }
 
-    // ── Unary call, real request/response round trip ──
+    // -- Unary call, real request/response round trip --
 
     @Test
     public void testSayEchoRoundTrip() throws Exception {
@@ -156,7 +156,7 @@ public class PyGrpcClientIntegrationTest {
         assertEquals(6, ((Number) fields.get("length")).intValue());
     }
 
-    // ── gRPC application error: zero-body response, status via trailers ──
+    // -- gRPC application error: zero-body response, status via trailers --
 
     @Test
     public void testAlwaysFailSurfacesGrpcStatus() throws Exception {
@@ -207,7 +207,7 @@ public class PyGrpcClientIntegrationTest {
                         && message.contains("always fails: integration test"));
     }
 
-    // ── Shared plumbing ──
+    // -- Shared plumbing --
 
     private void fail(AtomicReference<Exception> error, CountDownLatch doneLatch, Exception e) {
         error.set(e);

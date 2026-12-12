@@ -114,7 +114,7 @@ public class PostfixSmtpIntegrationTest {
         return PostfixTestSupport.MAILBOX_USER + "@" + PostfixTestSupport.MAIL_DOMAIN;
     }
 
-    // ── Plain delivery, and confirming CHUNKING is actually negotiated ──
+    // -- Plain delivery, and confirming CHUNKING is actually negotiated --
 
     @Test
     public void testSimpleDeliveryNegotiatesChunking() throws Exception {
@@ -270,7 +270,7 @@ public class PostfixSmtpIntegrationTest {
         assertTrue("body not found in delivered mail", mailbox.contains("plain body over BDAT chunking"));
     }
 
-    // ── Large message, multiple writeContent()/onWriteReady round trips ──
+    // -- Large message, multiple writeContent()/onWriteReady round trips --
 
     @Test
     public void testLargeMessageDeliveredAcrossMultipleChunkWrites() throws Exception {
@@ -422,7 +422,7 @@ public class PostfixSmtpIntegrationTest {
         writeNext[0].run();
     }
 
-    // ── STARTTLS upgrade, then delivery over the encrypted connection ──
+    // -- STARTTLS upgrade, then delivery over the encrypted connection --
 
     @Test
     public void testStarttlsUpgradeThenDelivery() throws Exception {
@@ -583,7 +583,7 @@ public class PostfixSmtpIntegrationTest {
         assertTrue("body not found in delivered mail", mailbox.contains("delivered over starttls"));
     }
 
-    // ── Shared plumbing ──
+    // -- Shared plumbing --
 
     private interface MailFromOk {
         void accept(ClientEnvelope envelope);

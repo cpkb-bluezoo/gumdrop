@@ -138,7 +138,7 @@ public class ContextMappingIndexPerformanceTest {
         return match;
     }
 
-    // ── servlet mapping priority ──
+    // -- servlet mapping priority --
 
 
 
@@ -188,13 +188,13 @@ public class ContextMappingIndexPerformanceTest {
                 elapsedMs < 2000);
     }
 
-    // ── index invalidation across reset() ──
+    // -- index invalidation across reset() --
 
 
 
 
 
-    // ── filter mapping ──
+    // -- filter mapping --
 
     private RequestDispatcher dispatch(String path) {
         return context.getRequestDispatcher(path);
@@ -213,7 +213,7 @@ public class ContextMappingIndexPerformanceTest {
 
 
 
-    // ── concurrency: no serialization between concurrent readers ──
+    // -- concurrency: no serialization between concurrent readers --
 
     @Test(timeout = 20000)
     public void testConcurrentLookupsDoNotSerializeOnTheContextLock() throws Exception {

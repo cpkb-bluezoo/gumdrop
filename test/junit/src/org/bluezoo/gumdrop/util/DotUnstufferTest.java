@@ -67,7 +67,7 @@ public class DotUnstufferTest {
         return collected.toString(StandardCharsets.US_ASCII);
     }
 
-    // ── Simple termination ──
+    // -- Simple termination --
 
     @Test
     public void testEmptyMessageTermination() {
@@ -98,7 +98,7 @@ public class DotUnstufferTest {
                 collectedString());
     }
 
-    // ── Dot-unstuffing ──
+    // -- Dot-unstuffing --
 
     @Test
     public void testDotUnstuffing() {
@@ -133,7 +133,7 @@ public class DotUnstufferTest {
         assertEquals(".\r\n", collectedString());
     }
 
-    // ── All data in single chunk ──
+    // -- All data in single chunk --
 
     @Test
     public void testAllInOneChunk() {
@@ -155,7 +155,7 @@ public class DotUnstufferTest {
                 collectedString());
     }
 
-    // ── Chunk boundary splitting ──
+    // -- Chunk boundary splitting --
 
     @Test
     public void testTerminatorSplitAcrossChunks() {
@@ -195,7 +195,7 @@ public class DotUnstufferTest {
         assertEquals("data\r\n", collectedString());
     }
 
-    // ── Byte-at-a-time feeding ──
+    // -- Byte-at-a-time feeding --
 
     @Test
     public void testByteAtATime() {
@@ -207,7 +207,7 @@ public class DotUnstufferTest {
         assertEquals("Hello\r\n.World\r\n", collectedString());
     }
 
-    // ── Reset ──
+    // -- Reset --
 
     @Test
     public void testResetAndReuse() {
@@ -224,7 +224,7 @@ public class DotUnstufferTest {
         assertEquals("second\r\n", collectedString());
     }
 
-    // ── Data after terminator ──
+    // -- Data after terminator --
 
     @Test
     public void testReturnsFalseOnTermination() {
@@ -240,7 +240,7 @@ public class DotUnstufferTest {
         assertFalse(completed);
     }
 
-    // ── Real-world message content ──
+    // -- Real-world message content --
 
     @Test
     public void testRealisticEmailMessage() {
@@ -266,7 +266,7 @@ public class DotUnstufferTest {
         assertEquals(expected, collectedString());
     }
 
-    // ── Unstuffed dots, stray CRs and chunk boundaries ──
+    // -- Unstuffed dots, stray CRs and chunk boundaries --
 
     private void feedAll(String data, String expected) {
         boolean more = unstuffer.process(wrap(data));

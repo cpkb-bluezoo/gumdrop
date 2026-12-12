@@ -26,11 +26,11 @@ package org.bluezoo.gumdrop.redis.client;
  *
  * <p>This interface is provided to handlers and provides methods for
  * all common Redis operations. Commands are encoded as RESP arrays
- * of bulk strings (RESP spec — "Sending commands to a Redis server")
+ * of bulk strings (RESP spec - "Sending commands to a Redis server")
  * and results are delivered via typed callbacks.
  *
  * <p>Multiple commands can be issued without waiting for responses
- * (RESP spec — "Pipelining"). Redis processes commands in order and
+ * (RESP spec - "Pipelining"). Redis processes commands in order and
  * responses arrive in order.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -38,9 +38,9 @@ package org.bluezoo.gumdrop.redis.client;
  */
 public interface RedisSession {
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Connection
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Authenticates with a password (Redis 5 and earlier).
@@ -100,7 +100,7 @@ public interface RedisSession {
      */
     void close();
 
-    // CLIENT commands (Redis command reference — CLIENT)
+    // CLIENT commands (Redis command reference - CLIENT)
 
     /**
      * Sets the connection name (visible in CLIENT LIST).
@@ -129,15 +129,15 @@ public interface RedisSession {
     /**
      * Resets the connection state, clearing Pub/Sub subscriptions,
      * MULTI transaction, WATCH keys, and authenticated user
-     * (Redis command reference — RESET).
+     * (Redis command reference - RESET).
      *
      * @param handler receives "RESET"
      */
     void reset(StringResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Strings
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Gets the value of a key.
@@ -332,9 +332,9 @@ public interface RedisSession {
      */
     void strlen(String key, IntegerResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Keys
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Deletes one or more keys.
@@ -419,7 +419,7 @@ public interface RedisSession {
      */
     void keys(String pattern, KeyArrayResultHandler handler);
 
-    // SCAN commands (Redis command reference — SCAN)
+    // SCAN commands (Redis command reference - SCAN)
 
     /**
      * Incrementally iterates over the key space.
@@ -525,9 +525,9 @@ public interface RedisSession {
      */
     void type(String key, StringResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Hashes
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Gets a hash field value.
@@ -656,9 +656,9 @@ public interface RedisSession {
      */
     void hincrbyfloat(String key, String field, double increment, BulkResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Lists
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Pushes values to the left (head) of a list.
@@ -751,7 +751,7 @@ public interface RedisSession {
      */
     void lrem(String key, int count, String value, IntegerResultHandler handler);
 
-    // Blocking list commands (Redis command reference — BLPOP, BRPOP, BLMOVE)
+    // Blocking list commands (Redis command reference - BLPOP, BRPOP, BLMOVE)
 
     /**
      * Blocking pop from the left (head) of one or more lists.
@@ -786,9 +786,9 @@ public interface RedisSession {
     void blmove(String source, String destination, String whereFrom, String whereTo,
                 double timeout, BulkResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Sets
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Adds members to a set.
@@ -849,9 +849,9 @@ public interface RedisSession {
      */
     void srandmember(String key, BulkResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Sorted Sets
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Adds a member with a score to a sorted set.
@@ -938,9 +938,9 @@ public interface RedisSession {
      */
     void zincrby(String key, double increment, String member, BulkResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RESP3 pushes
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sets the handler for RESP3 pushes that are not Pub/Sub deliveries,
@@ -952,9 +952,9 @@ public interface RedisSession {
      */
     void setPushHandler(PushHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Pub/Sub
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Subscribes to channels.
@@ -1043,9 +1043,9 @@ public interface RedisSession {
      */
     void spublish(String channel, byte[] message, IntegerResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Transactions
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Marks the start of a transaction.
@@ -1085,9 +1085,9 @@ public interface RedisSession {
      */
     void unwatch(StringResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Scripting
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Executes a Lua script.
@@ -1111,9 +1111,9 @@ public interface RedisSession {
      */
     void evalsha(String sha1, int numKeys, String[] keys, String[] args, ReplyEventHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Gets server information.
@@ -1158,9 +1158,9 @@ public interface RedisSession {
      */
     void time(ArrayResultHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Streams (Redis command reference — Streams)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Streams (Redis command reference - Streams)
+    // -------------------------------------------------------------------------
 
     /**
      * Appends an entry to a stream.
@@ -1279,9 +1279,9 @@ public interface RedisSession {
      */
     void xpending(String key, String group, ReplyEventHandler handler);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Generic command
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sends a raw command with string arguments.

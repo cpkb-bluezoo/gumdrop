@@ -26,19 +26,19 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
 /**
  * Streaming lexer for the outer IMAP command-line grammar (RFC 9051
  * section 2.2): {@code KEYWORD [SP TEXT] CRLF}, structurally identical to
- * the POP3/FTP/SMTP server lexers — {@code KEYWORD} is the leading word up
+ * the POP3/FTP/SMTP server lexers - {@code KEYWORD} is the leading word up
  * to the first space (the command's tag, or a bare IDLE {@code DONE} /
  * SASL continuation line with no tag at all), and {@code TEXT} is
  * everything after it, chunked verbatim.
  *
  * <p>This lexer knows nothing about IMAP literals ({@code {nnn}} /
- * {@code {nnn+}}, RFC 9051 section 4.3, RFC 7888) at all — the {@code
+ * {@code {nnn+}}, RFC 9051 section 4.3, RFC 7888) at all - the {@code
  * "{" number ["+"] "}" CRLF} production only ever appears immediately
  * before a CRLF, so {@link ImapProtocolHandler} detects it by inspecting
  * the just-accumulated text when the {@code CRLF} token arrives, and (for
  * literals it doesn't hand off wholesale to a command's own business logic,
  * e.g. APPEND's message body) calls {@link #enterRaw(long)} from within
- * that same callback — the "nested call during token dispatch" pattern
+ * that same callback - the "nested call during token dispatch" pattern
  * already used throughout this conversion. Once the raw octets are
  * delivered, this class resumes token scanning automatically, which is
  * what lets a chained literal (a second {@code {nnn}} on the continuation
@@ -49,7 +49,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * mode, not latched text mode (that's what makes it possible to detect a
  * chained literal, or a real terminating {@code CRLF}, in the continuation
  * text at all). This lexer does not need to do anything special about
- * that itself — the resumed bytes are ordinary {@code KEYWORD}/{@code SP}
+ * that itself - the resumed bytes are ordinary {@code KEYWORD}/{@code SP}
  * tokens like any other, and {@link ImapProtocolHandler} knows (from its
  * own {@code freshCommand} tracking, not from anything this class exposes)
  * whether a given {@code KEYWORD} is genuinely a fresh command's tag or
@@ -70,7 +70,7 @@ final class ImapServerLexer extends ByteStreamLexer<ImapServerLexer.Token> {
     }
 
     /**
-     * Switches to raw mode for exactly {@code n} bytes — an IMAP literal's
+     * Switches to raw mode for exactly {@code n} bytes - an IMAP literal's
      * octets (RFC 9051 section 4.3, RFC 7888), whether APPEND's own
      * message body or a general-purpose literal argument elsewhere in a
      * command. Wraps the base class's {@code protected final

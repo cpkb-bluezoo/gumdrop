@@ -56,7 +56,7 @@ public class SOCKSClientHandlerTest {
         udpListener = new RecordingUDPAssociateListener();
     }
 
-    // ── CONNECT (regression coverage for the shared reply parser) ──
+    // -- CONNECT (regression coverage for the shared reply parser) --
 
     @Test
     public void testConnectSocks5NoAuthSuccess() {
@@ -83,7 +83,7 @@ public class SOCKSClientHandlerTest {
         assertNull(innerHandler.error);
     }
 
-    // ── BIND, SOCKS5 ──
+    // -- BIND, SOCKS5 --
 
     @Test
     public void testBindSocks5FullSequence() {
@@ -151,7 +151,7 @@ public class SOCKSClientHandlerTest {
         assertEquals(new InetSocketAddress("203.0.113.9", 40000), bindListener.boundAddress);
     }
 
-    // ── BIND, SOCKS4 ──
+    // -- BIND, SOCKS4 --
 
     @Test
     public void testBindSocks5Reply1DomainNameParsedCorrectly() {
@@ -195,7 +195,7 @@ public class SOCKSClientHandlerTest {
         assertFalse(endpoint.isOpen());
     }
 
-    // ── Constructor validation ──
+    // -- Constructor validation --
 
     @Test
     public void testBindConstructorRejectsNullHost() {
@@ -242,7 +242,7 @@ public class SOCKSClientHandlerTest {
         }
     }
 
-    // ── UDP ASSOCIATE (request/reply handling that doesn't require a real UDP socket) ──
+    // -- UDP ASSOCIATE (request/reply handling that doesn't require a real UDP socket) --
 
     @Test
     public void testUDPAssociateRequestBytes() {
@@ -293,7 +293,7 @@ public class SOCKSClientHandlerTest {
             new SocksClientHandler(config, new org.bluezoo.gumdrop.UdpTransportFactory(), udpListener);
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
-            // expected: RFC 1928 §7 has no SOCKS4 equivalent
+            // expected: RFC 1928 section 7 has no SOCKS4 equivalent
         }
     }
 
@@ -309,7 +309,7 @@ public class SOCKSClientHandlerTest {
         }
     }
 
-    // ── Wire helpers ──
+    // -- Wire helpers --
 
     private ByteBuffer methodSelection(byte method) {
         return ByteBuffer.wrap(new byte[] { 0x05, method });
@@ -360,7 +360,7 @@ public class SOCKSClientHandlerTest {
         return buf;
     }
 
-    // ── Test doubles ──
+    // -- Test doubles --
 
     private static class RecordingInnerHandler implements ProtocolHandler {
         Endpoint connectedEndpoint;

@@ -31,10 +31,10 @@ import java.util.List;
 import org.bluezoo.gumdrop.mime.rfc5322.EmailAddress;
 
 /**
- * Unit tests for {@link DmarcMessageHandler} — RFC 7489 §7.6.
+ * Unit tests for {@link DmarcMessageHandler} - RFC 7489 section 7.6.
  *
  * <p>Covers GHSA-j73j-4776-j4j8: a message containing more than one
- * {@code From:} header (which RFC 5322 §3.6.2 forbids) must not have its
+ * {@code From:} header (which RFC 5322 section 3.6.2 forbids) must not have its
  * From domain silently resolved from whichever occurrence happens to be
  * last; that domain must instead be invalidated so DMARC cannot pass on it.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -77,7 +77,7 @@ public class DMARCMessageHandlerTest {
 
         // Whatever domain a normal downstream MUA might display, the
         // handler must not hand DmarcValidator a usable domain once a
-        // duplicate From is seen — the last reported value must be null,
+        // duplicate From is seen - the last reported value must be null,
         // not either candidate domain.
         assertFalse("duplicate From must not report a usable domain",
                 callback.domains.contains("example.com") && callback.domains.size() == 1);

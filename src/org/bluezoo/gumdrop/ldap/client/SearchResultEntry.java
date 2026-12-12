@@ -30,10 +30,10 @@ import java.util.Set;
 
 /**
  * Represents a single entry from an LDAP search result
- * (RFC 4511 section 4.5.2 — SearchResultEntry).
+ * (RFC 4511 section 4.5.2 - SearchResultEntry).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.5.2">RFC 4511 §4.5.2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.5.2">RFC 4511 section 4.5.2</a>
  */
 public class SearchResultEntry {
 
@@ -137,7 +137,7 @@ public class SearchResultEntry {
 
     /**
      * Returns the controls attached to this entry (RFC 4511 section
-     * 4.1.11) — e.g. the Sync State control (RFC 4533 §2.3) on a
+     * 4.1.11) - e.g. the Sync State control (RFC 4533 section 2.3) on a
      * SearchResultEntry received during a content synchronization search.
      *
      * @return unmodifiable list of controls, empty if none

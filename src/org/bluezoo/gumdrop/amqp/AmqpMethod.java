@@ -23,11 +23,11 @@ package org.bluezoo.gumdrop.amqp;
 
 /**
  * AMQP 0-9-1 class and method IDs used by this client (AMQP 0-9-1
- * specification, method tables in §1.8 "Class Grammar" per class, and
+ * specification, method tables in section 1.8 "Class Grammar" per class, and
  * the RabbitMQ-published {@code amqp0-9-1.stripped.xml} definitions).
  *
  * <p>A method frame's payload begins with a 2-byte class ID and 2-byte
- * method ID, immediately followed by the method's arguments — decoding
+ * method ID, immediately followed by the method's arguments - decoding
  * those arguments requires knowing which method they belong to, which is
  * exactly what these constants are for.
  *
@@ -38,7 +38,7 @@ public final class AmqpMethod {
     private AmqpMethod() {
     }
 
-    // ── connection (class 10) ──
+    // -- connection (class 10) --
     public static final int CLASS_CONNECTION = 10;
     public static final int CONNECTION_START = 10;
     public static final int CONNECTION_START_OK = 11;
@@ -53,7 +53,7 @@ public final class AmqpMethod {
     public static final int CONNECTION_BLOCKED = 60;
     public static final int CONNECTION_UNBLOCKED = 61;
 
-    // ── channel (class 20) ──
+    // -- channel (class 20) --
     public static final int CLASS_CHANNEL = 20;
     public static final int CHANNEL_OPEN = 10;
     public static final int CHANNEL_OPEN_OK = 11;
@@ -62,14 +62,14 @@ public final class AmqpMethod {
     public static final int CHANNEL_CLOSE = 40;
     public static final int CHANNEL_CLOSE_OK = 41;
 
-    // ── exchange (class 40) ──
+    // -- exchange (class 40) --
     public static final int CLASS_EXCHANGE = 40;
     public static final int EXCHANGE_DECLARE = 10;
     public static final int EXCHANGE_DECLARE_OK = 11;
     public static final int EXCHANGE_DELETE = 20;
     public static final int EXCHANGE_DELETE_OK = 21;
 
-    // ── queue (class 50) ──
+    // -- queue (class 50) --
     public static final int CLASS_QUEUE = 50;
     public static final int QUEUE_DECLARE = 10;
     public static final int QUEUE_DECLARE_OK = 11;
@@ -82,7 +82,7 @@ public final class AmqpMethod {
     public static final int QUEUE_DELETE = 40;
     public static final int QUEUE_DELETE_OK = 41;
 
-    // ── basic (class 60) ──
+    // -- basic (class 60) --
     public static final int CLASS_BASIC = 60;
     public static final int BASIC_QOS = 10;
     public static final int BASIC_QOS_OK = 11;
@@ -103,7 +103,7 @@ public final class AmqpMethod {
     public static final int BASIC_RECOVER_OK = 111;
     public static final int BASIC_NACK = 120;
 
-    // ── tx (class 90) ──
+    // -- tx (class 90) --
     public static final int CLASS_TX = 90;
     public static final int TX_SELECT = 10;
     public static final int TX_SELECT_OK = 11;
@@ -112,7 +112,7 @@ public final class AmqpMethod {
     public static final int TX_ROLLBACK = 30;
     public static final int TX_ROLLBACK_OK = 31;
 
-    // ── confirm (class 85, RabbitMQ extension) ──
+    // -- confirm (class 85, RabbitMQ extension) --
     public static final int CLASS_CONFIRM = 85;
     public static final int CONFIRM_SELECT = 10;
     public static final int CONFIRM_SELECT_OK = 11;

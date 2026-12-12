@@ -58,7 +58,7 @@ public class MethodCodecTest {
         return encoded;
     }
 
-    // ── connection ──
+    // -- connection --
 
     @Test
     public void testConnectionStartRoundTrip() throws AmqpProtocolException {
@@ -144,7 +144,7 @@ public class MethodCodecTest {
         assertEquals(0, reason.methodId);
     }
 
-    // ── channel ──
+    // -- channel --
 
     @Test
     public void testChannelOpenEncodesReservedField() {
@@ -170,7 +170,7 @@ public class MethodCodecTest {
         assertTrue(ChannelMethods.decodeFlow(encoded));
     }
 
-    // ── exchange / queue ──
+    // -- exchange / queue --
 
     @Test
     public void testExchangeDeclareRoundTrip() throws AmqpProtocolException {
@@ -214,7 +214,7 @@ public class MethodCodecTest {
         assertEquals("rk1", FieldTable.getShortString(encoded));
     }
 
-    // ── basic ──
+    // -- basic --
 
     @Test
     public void testBasicPublishEncodesFields() throws AmqpProtocolException {
@@ -299,7 +299,7 @@ public class MethodCodecTest {
         assertEquals(5L, getOk.messageCount);
     }
 
-    // ── tx / confirm ──
+    // -- tx / confirm --
 
     @Test
     public void testTxMethodsHaveNoArguments() {

@@ -58,7 +58,7 @@ public class HttpUtilsAsciiValuesTest {
     @Test
     public void nonAsciiValueIsRejectedNamingTheHeader() {
         try {
-            HttpUtils.requireAsciiFieldValue("x-custom", "café");
+            HttpUtils.requireAsciiFieldValue("x-custom", "caf\u00e9");
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException e) {
             assertTrue(e.getMessage(), e.getMessage().contains("x-custom"));
@@ -79,7 +79,7 @@ public class HttpUtilsAsciiValuesTest {
     @Test
     public void theValueItselfIsNotEchoedInTheMessage() {
         try {
-            HttpUtils.requireAsciiFieldValue("x-secret", "s3crét");
+            HttpUtils.requireAsciiFieldValue("x-secret", "s3cr\u00e9t");
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException e) {
             assertTrue(e.getMessage(), !e.getMessage().contains("s3cr"));

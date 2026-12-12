@@ -32,7 +32,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 
 /**
- * Workstream C.3.1 — stock {@link org.bluezoo.gumdrop.smtp.server.SmtpServerSessionProvider}
+ * Workstream C.3.1 - stock {@link org.bluezoo.gumdrop.smtp.server.SmtpServerSessionProvider}
  * implementations and listener wiring.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */

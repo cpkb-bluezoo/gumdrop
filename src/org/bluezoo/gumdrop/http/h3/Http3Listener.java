@@ -453,7 +453,7 @@ public class Http3Listener extends TcpListener
         return requireRetry;
     }
 
-    // ── QUIC-LB (draft-ietf-quic-load-balancers-21) ──
+    // -- QUIC-LB (draft-ietf-quic-load-balancers-21) --
 
     /**
      * Sets the QUIC-LB config id, 0 to 6. Default 0.
@@ -555,7 +555,7 @@ public class Http3Listener extends TcpListener
         return new QuicLbConfig(quicLbConfigId, id, quicLbNonceLength, key, quicLbFirstOctetEncodesCidLength);
     }
 
-    // ── RFC 9000 section 18: QUIC transport parameter setters ──
+    // -- RFC 9000 section 18: QUIC transport parameter setters --
 
     /**
      * How long a client may take to send the header section of a request.
@@ -609,14 +609,14 @@ public class Http3Listener extends TcpListener
     /** XML: {@code quic-max-streams-uni} (count) */
     public Http3Listener quicMaxStreamsUni(long count) { this.quicMaxStreamsUni = count; return this; }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     @Override
     public boolean requiresTcpAccept() {
         return false;
     }
 
-    // RFC 9114 section 3.1 — ALPN protocol identifier "h3"
+    // RFC 9114 section 3.1 - ALPN protocol identifier "h3"
     @Override
     protected TransportFactory createTransportFactory() {
         QuicTransportFactory factory = new QuicTransportFactory();
@@ -656,7 +656,7 @@ public class Http3Listener extends TcpListener
         }
         // Unlike TCP-accept listeners (which register with the accept
         // loop lazily and don't actually bind until Gumdrop.start()
-        // runs), this listener binds a UDP socket right here — but
+        // runs), this listener binds a UDP socket right here - but
         // Gumdrop.addListener() calls start(gumdrop) immediately, even for
         // a standalone listener added before Gumdrop.start(), at which
         // point the worker-loop pool nextWorkerLoop() depends on
@@ -759,7 +759,7 @@ public class Http3Listener extends TcpListener
         }
     }
 
-    // ── ConnectionAcceptedHandler ──
+    // -- ConnectionAcceptedHandler --
 
     @Override
     public void connectionAccepted(QuicConnection connection) {

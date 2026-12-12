@@ -149,7 +149,7 @@ public final class MessageParser {
         handler.endMessage();
     }
 
-    // ── data sections ──
+    // -- data sections --
 
     private void streamData(ByteBuffer chunk) {
         int n = (int) Math.min(dataRemaining, chunk.remaining());
@@ -166,7 +166,7 @@ public final class MessageParser {
         }
     }
 
-    // ── section gathering ──
+    // -- section gathering --
 
     private void gatherSection(ByteBuffer chunk) {
         try {

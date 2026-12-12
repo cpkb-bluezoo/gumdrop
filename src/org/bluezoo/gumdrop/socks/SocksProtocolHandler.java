@@ -67,7 +67,7 @@ import static org.bluezoo.gumdrop.socks.SocksConstants.*;
  * SelectorLoop thread.
  *
  * <p>Auto-detection relies on the VER byte being either 0x04 (SOCKS4/4a)
- * or 0x05 (SOCKS5) per RFC 1928 §3 first octet.
+ * or 0x05 (SOCKS5) per RFC 1928 section 3 first octet.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see org.bluezoo.gumdrop.socks.server.SocksServer
@@ -147,9 +147,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         this.bindHandler = handler;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // ProtocolHandler lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -208,9 +208,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // Data receive — state machine dispatch
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
+    // Data receive - state machine dispatch
+    // ===================================================================
 
     @Override
     public void receive(ByteBuffer data) {
@@ -238,11 +238,11 @@ public class SocksProtocolHandler implements ProtocolHandler {
                     relay.clientData(data);
                     break;
                 case BIND_WAITING:
-                    // RFC 1928 §4: TCP control connection is idle
+                    // RFC 1928 section 4: TCP control connection is idle
                     // while waiting for incoming BIND connection
                     break;
                 case UDP_ASSOCIATED:
-                    // RFC 1928 §7: TCP control connection is idle
+                    // RFC 1928 section 7: TCP control connection is idle
                     // while UDP association is active; ignore TCP data
                     break;
                 case SOCKS5_AUTHENTICATING:
@@ -260,13 +260,13 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Version detection
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Detects protocol version from the first octet.
-     * RFC 1928 §3 defines the SOCKS5 initial client greeting as VER + NMETHODS + METHODS;
+     * RFC 1928 section 3 defines the SOCKS5 initial client greeting as VER + NMETHODS + METHODS;
      * SOCKS4 sends VER(0x04) immediately followed by the request.
      * The version byte (first octet) distinguishes the protocol.
      */
@@ -291,9 +291,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS4/4a request parsing
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Parses SOCKS4/4a request. SOCKS4 protocol: request format is
@@ -377,12 +377,12 @@ public class SocksProtocolHandler implements ProtocolHandler {
         processConnectRequest(request);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 method negotiation (RFC 1928 section 3)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 1928 §3: client sends VER(0x05) + NMETHODS + METHODS;
+     * RFC 1928 section 3: client sends VER(0x05) + NMETHODS + METHODS;
      * server selects one method and responds VER + METHOD.
      */
     private void handleSOCKS5MethodNegotiation(ByteBuffer data) {
@@ -406,7 +406,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
         Realm realm = listener.getRealm();
         GssapiServer gssapi = listener.getGSSAPIServer();
 
-        // RFC 1928 §3 method values: 0x00=NO AUTH, 0x01=GSSAPI, 0x02=USERNAME/PASSWORD, 0xFF=NO ACCEPTABLE
+        // RFC 1928 section 3 method values: 0x00=NO AUTH, 0x01=GSSAPI, 0x02=USERNAME/PASSWORD, 0xFF=NO ACCEPTABLE
         if (realm != null && gssapi != null
                 && offered[SOCKS5_AUTH_GSSAPI & 0xFF]) {
             selectedAuthMethod = SOCKS5_AUTH_GSSAPI;
@@ -428,7 +428,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
             state = State.SOCKS5_REQUEST;
         } else {
             // realm != null and client offered no acceptable auth method,
-            // or no method matched at all — reject per RFC 1928 section 3.
+            // or no method matched at all - reject per RFC 1928 section 3.
             sendSOCKS5MethodSelection(SOCKS5_AUTH_NO_ACCEPTABLE);
             close();
             return;
@@ -437,12 +437,12 @@ public class SocksProtocolHandler implements ProtocolHandler {
         sendSOCKS5MethodSelection(selectedAuthMethod);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 username/password auth (RFC 1929)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 1929 §2: sub-negotiation format is VER(0x01) + ULEN + UNAME + PLEN + PASSWD.
+     * RFC 1929 section 2: sub-negotiation format is VER(0x01) + ULEN + UNAME + PLEN + PASSWD.
      * Server responds with VER(0x01) + STATUS (0x00=success).
      */
     private void handleSOCKS5UsernamePassword(ByteBuffer data) {
@@ -510,7 +510,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
         });
     }
 
-    /** RFC 1929 §2: replies to the username/password sub-negotiation. */
+    /** RFC 1929 section 2: replies to the username/password sub-negotiation. */
     private void authenticationFinished(String username, boolean success) {
         SocksServerMetrics metrics = getServerMetrics();
         if (success) {
@@ -538,13 +538,13 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 GSSAPI auth (RFC 1961)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 1961 §3: GSSAPI sub-negotiation frame is VER(0x01) + MTYP(0x01) + LEN(2) + TOKEN(variable).
-     * Multi-round-trip exchange until context is established (RFC 1961 §4).
+     * RFC 1961 section 3: GSSAPI sub-negotiation frame is VER(0x01) + MTYP(0x01) + LEN(2) + TOKEN(variable).
+     * Multi-round-trip exchange until context is established (RFC 1961 section 4).
      */
     private void handleSOCKS5GSSAPI(ByteBuffer data) {
         // RFC 1961: VER(1) + MTYP(1) + LEN(2) + TOKEN(var)
@@ -589,7 +589,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                 }
                 // Extract authenticated principal via security layer
                 // negotiation. The server offers SECURITY_LAYER_NONE
-                // only — RFC 1961 §5 per-message encapsulation is
+                // only - RFC 1961 section 5 per-message encapsulation is
                 // intentionally unsupported; TLS at the transport
                 // layer provides equivalent confidentiality and
                 // integrity protection.
@@ -660,13 +660,13 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 request parsing (RFC 1928 section 4)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 1928 §4: request format is VER + CMD + RSV + ATYP + DST.ADDR + DST.PORT.
-     * Address types defined in RFC 1928 §5.
+     * RFC 1928 section 4: request format is VER + CMD + RSV + ATYP + DST.ADDR + DST.PORT.
+     * Address types defined in RFC 1928 section 5.
      */
     private void handleSOCKS5Request(ByteBuffer data) {
         // VER(1) + CMD(1) + RSV(1) + ATYP(1) + DST.ADDR(var) + DST.PORT(2)
@@ -683,7 +683,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
         String hostname = null;
 
         switch (atyp) {
-            case SOCKS5_ATYP_IPV4: { // RFC 1928 §5: IPv4 — 4 octets
+            case SOCKS5_ATYP_IPV4: { // RFC 1928 section 5: IPv4 - 4 octets
                 if (data.remaining() < 6) { // 4 + port(2)
                     data.position(startPos);
                     return;
@@ -699,7 +699,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                 }
                 break;
             }
-            case SOCKS5_ATYP_DOMAINNAME: { // RFC 1928 §5: DOMAINNAME — 1-octet length + FQDN
+            case SOCKS5_ATYP_DOMAINNAME: { // RFC 1928 section 5: DOMAINNAME - 1-octet length + FQDN
                 if (data.remaining() < 1) {
                     data.position(startPos);
                     return;
@@ -715,7 +715,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
                         StandardCharsets.US_ASCII);
                 break;
             }
-            case SOCKS5_ATYP_IPV6: { // RFC 1928 §5: IPv6 — 16 octets
+            case SOCKS5_ATYP_IPV6: { // RFC 1928 section 5: IPv6 - 16 octets
                 if (data.remaining() < 18) { // 16 + port(2)
                     data.position(startPos);
                     return;
@@ -741,7 +741,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
         int port = ((data.get() & 0xFF) << 8) | (data.get() & 0xFF);
 
         if (cmd == SOCKS5_CMD_BIND) {
-            // RFC 1928 §4: CMD=0x02 BIND
+            // RFC 1928 section 4: CMD=0x02 BIND
             SocksRequest bindRequest = new SocksRequest(
                     SOCKS5_VERSION, cmd, address, hostname, port,
                     null, authenticatedUser);
@@ -749,7 +749,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
             return;
         }
         if (cmd == SOCKS5_CMD_UDP_ASSOCIATE) {
-            // RFC 1928 §4: CMD=0x03 UDP ASSOCIATE (§7 defines the relay)
+            // RFC 1928 section 4: CMD=0x03 UDP ASSOCIATE (section 7 defines the relay)
             handleUDPAssociate(address);
             return;
         }
@@ -772,9 +772,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         processConnectRequest(request);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Connect request processing (common for SOCKS4/4a/5)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void processConnectRequest(final SocksRequest request) {
         state = State.CONNECT_AUTHORIZE;
@@ -962,16 +962,16 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // BIND (RFC 1928 §4 CMD=0x02, SOCKS4 CD=2)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
+    // BIND (RFC 1928 section 4 CMD=0x02, SOCKS4 CD=2)
+    // ===================================================================
 
     /**
      * Handles a SOCKS BIND request. Optionally delegates to a custom
      * {@link BindHandler} for authorization, then binds a listening
      * port and waits for an incoming connection.
      *
-     * <p>RFC 1928 §4: "it is expected that a SOCKS server will use
+     * <p>RFC 1928 section 4: "it is expected that a SOCKS server will use
      * DST.ADDR and DST.PORT in evaluating the BIND request."
      */
     private void handleBind(final SocksRequest request) {
@@ -1164,16 +1164,16 @@ public class SocksProtocolHandler implements ProtocolHandler {
         close();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // UDP ASSOCIATE (RFC 1928 §4 CMD=0x03, §7)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
+    // UDP ASSOCIATE (RFC 1928 section 4 CMD=0x03, section 7)
+    // ===================================================================
 
     /**
      * Handles a SOCKS5 UDP ASSOCIATE request. Creates a
      * {@link SocksUdpRelay} with two ephemeral UDP ports and replies
      * with the client-facing BND.ADDR:BND.PORT.
      *
-     * <p>RFC 1928 §7: the client's DST.ADDR and DST.PORT indicate
+     * <p>RFC 1928 section 7: the client's DST.ADDR and DST.PORT indicate
      * the address from which the client expects to send UDP datagrams.
      * If the address is all zeros (0.0.0.0 or ::), the TCP connection's
      * remote address is used for source validation.
@@ -1199,7 +1199,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
             return;
         }
 
-        // RFC 1928 §7: determine expected client source IP.
+        // RFC 1928 section 7: determine expected client source IP.
         // If DST.ADDR is all zeros, use the TCP connection's remote
         // address for source validation.
         InetAddress expectedClient = address;
@@ -1227,9 +1227,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Reply sending
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void sendConnectSuccess(SocksRequest request,
                                     InetAddress bound) {
@@ -1241,7 +1241,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void sendSOCKS4Reply(byte reply) {
-        // SOCKS4 protocol §Reply: VN(0x00) + CD + DSTPORT + DSTIP
+        // SOCKS4 protocol section Reply: VN(0x00) + CD + DSTPORT + DSTIP
         ByteBuffer buf = ByteBuffer.allocate(8);
         buf.put((byte) 0x00); // reply version
         buf.put(reply);
@@ -1273,7 +1273,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void sendSOCKS5MethodSelection(byte method) {
-        // RFC 1928 §3: server method selection response: VER + METHOD
+        // RFC 1928 section 3: server method selection response: VER + METHOD
         ByteBuffer buf = ByteBuffer.allocate(2);
         buf.put(SOCKS5_VERSION);
         buf.put(method);
@@ -1282,7 +1282,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void sendSOCKS5AuthResult(byte status) {
-        // RFC 1929 §2: server auth response: VER + STATUS
+        // RFC 1929 section 2: server auth response: VER + STATUS
         ByteBuffer buf = ByteBuffer.allocate(2);
         buf.put(SOCKS5_AUTH_USERPASS_VERSION);
         buf.put(status);
@@ -1291,7 +1291,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void sendSOCKS5GSSAPIToken(byte[] token) {
-        // RFC 1961 §3: server auth token: VER + MTYP + LEN + TOKEN
+        // RFC 1961 section 3: server auth token: VER + MTYP + LEN + TOKEN
         ByteBuffer buf = ByteBuffer.allocate(4 + token.length);
         buf.put(SOCKS5_GSSAPI_VERSION);
         buf.put(SOCKS5_GSSAPI_MSG_AUTH);
@@ -1302,7 +1302,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     private void sendSOCKS5GSSAPIFailure() {
-        // RFC 1961 §4: context establishment failure
+        // RFC 1961 section 4: context establishment failure
         ByteBuffer buf = ByteBuffer.allocate(4);
         buf.put(SOCKS5_GSSAPI_VERSION);
         buf.put(SOCKS5_GSSAPI_STATUS_FAILURE);
@@ -1312,7 +1312,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §6: reply format is VER + REP + RSV + ATYP + BND.ADDR + BND.PORT.
+     * RFC 1928 section 6: reply format is VER + REP + RSV + ATYP + BND.ADDR + BND.PORT.
      */
     private void sendSOCKS5Reply(byte reply, InetAddress bindAddr) {
         int boundPort = 0;
@@ -1324,7 +1324,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §6: reply with an explicit BND.ADDR and BND.PORT.
+     * RFC 1928 section 6: reply with an explicit BND.ADDR and BND.PORT.
      * Used by UDP ASSOCIATE to report the client-facing UDP port.
      */
     private void sendSOCKS5ReplyWithPort(byte reply,
@@ -1355,9 +1355,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         endpoint.send(buf);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Utilities
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private String readNullTerminatedString(ByteBuffer data) {
         int start = data.position();
@@ -1384,9 +1384,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Telemetry
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private SocksServerMetrics getServerMetrics() {
         return listener != null ? listener.getMetrics() : null;
@@ -1399,9 +1399,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         return "5";
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // ConnectState implementation (async authorization callback)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private final class ConnectStateImpl implements ConnectState {
 
@@ -1433,9 +1433,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // BindState implementation (async authorization callback)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private final class BindStateImpl implements BindState {
 

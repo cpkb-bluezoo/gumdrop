@@ -93,11 +93,11 @@ public abstract class Listener {
     /** Default connection timeout for initial handshake: 60 seconds */
     public static final long DEFAULT_CONNECTION_TIMEOUT_MS = 60 * 1000;
 
-    // ── Listener identity ──
+    // -- Listener identity --
 
     private String name;
 
-    // ── Connector-level configuration ──
+    // -- Connector-level configuration --
 
     protected boolean secure = false;
     protected ServerCredentials serverCredentials;
@@ -123,7 +123,7 @@ public abstract class Listener {
     private int maxNetInSize = DEFAULT_MAX_NET_IN_SIZE;
     private int maxNetOutSize = DEFAULT_MAX_NET_OUT_SIZE;
 
-    // ── Server-level configuration ──
+    // -- Server-level configuration --
 
     private Set<InetAddress> addresses = null;
     private boolean wildcard = false;
@@ -158,16 +158,16 @@ public abstract class Listener {
      */
     private final AtomicInteger activeConnectionCount = new AtomicInteger();
 
-    // ── Transport factory (created at start) ──
+    // -- Transport factory (created at start) --
 
     private TransportFactory transportFactory;
 
     protected Listener() {
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Listener identity
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Returns the name of this listener endpoint. The name is an
@@ -191,9 +191,9 @@ public abstract class Listener {
         return this;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Connector-level setters
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Returns the runtime this listener started under.
@@ -454,9 +454,9 @@ public abstract class Listener {
         return telemetry != null && telemetry.isMetricsEnabled();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Server-level setters
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Binds the wildcard address ({@code 0.0.0.0} / {@code ::}, dual-stack
@@ -790,9 +790,9 @@ public abstract class Listener {
         return this;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Abstract methods for protocol subclasses
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Returns the port for this listener, or {@code -1} if no port is
@@ -825,9 +825,9 @@ public abstract class Listener {
      */
     public abstract String getDescription();
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Starts this endpoint. Creates the transport factory via
@@ -849,7 +849,7 @@ public abstract class Listener {
      * Starts this endpoint with a {@link Gumdrop} runtime available.
      *
      * <p>The default implementation ignores {@code gumdrop} and delegates
-     * to {@link #start()} — most listener types don't need it (they don't
+     * to {@link #start()} - most listener types don't need it (they don't
      * pick a worker loop of their own; that happens per-accepted-connection
      * instead). Subclasses that do need it (e.g. QUIC-based listeners
      * choosing a worker loop for the connection) override this instead of
@@ -995,9 +995,9 @@ public abstract class Listener {
         // Subclasses can override
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Accept path
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Returns the addresses this endpoint should listen on.
@@ -1190,9 +1190,9 @@ public abstract class Listener {
         return authRateLimiter;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Internal helpers
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void ensureConnectionRateLimiter() {
         if (connectionRateLimiter == null) {

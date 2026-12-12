@@ -60,7 +60,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 
 /**
- * Coordinates FTP data connections as specified in RFC 959 sections 3.2–3.3.
+ * Coordinates FTP data connections as specified in RFC 959 sections 3.2-3.3.
  *
  * <p>RFC 959 section 3.2 defines two data connection models:
  * <ul>
@@ -100,9 +100,9 @@ public class FtpDataConnectionCoordinator {
     public enum DataConnectionMode {
         /** No data connection established */
         NONE,
-        /** Passive mode — server listens, client connects. RFC 959 PASV / RFC 2428 EPSV. */
+        /** Passive mode - server listens, client connects. RFC 959 PASV / RFC 2428 EPSV. */
         PASSIVE,
-        /** Active mode — server connects to client. RFC 959 PORT / RFC 2428 EPRT. */
+        /** Active mode - server connects to client. RFC 959 PORT / RFC 2428 EPRT. */
         ACTIVE
     }
     
@@ -570,7 +570,7 @@ public class FtpDataConnectionCoordinator {
         return activeDataConnection != null;
     }
 
-    // ── Event-driven data transfer ──
+    // -- Event-driven data transfer --
 
     // Passes the outcome of a transfer on, and then stops counting the
     // control connection as busy for it: it is over, however it ended
@@ -625,7 +625,7 @@ public class FtpDataConnectionCoordinator {
      *     and a timeout timer is armed. When the client connects,
      *     {@link #acceptDataConnection} resumes the continuation on the loop.
      *     Previously this blocked the loop thread for up to 30s in a
-     *     {@code poll()} — a trivial denial of service.</li>
+     *     {@code poll()} - a trivial denial of service.</li>
      * <li>Active mode: the outbound connect uses {@link TcpTransportFactory}
      *     on the control connection's {@link SelectorLoop}; the continuation
      *     resumes on the loop when TCP is established.</li>
@@ -947,13 +947,13 @@ public class FtpDataConnectionCoordinator {
 
     /**
      * Registers a data connection's socket channel with the control
-     * connection's SelectorLoop, TLS-protecting it (RFC 4217 §7 PROT P)
+     * connection's SelectorLoop, TLS-protecting it (RFC 4217 section 7 PROT P)
      * when {@link #dataProtection} is enabled.
      *
      * <p>Unlike the control connection's own AUTH TLS (an in-band upgrade
      * of an already-open connection), PROT P data connections are
-     * TLS-protected from their very first byte — there is no separate
-     * handshake command on the data channel — so this always requests an
+     * TLS-protected from their very first byte - there is no separate
+     * handshake command on the data channel - so this always requests an
      * immediately-secure endpoint when protection is on, regardless of
      * whether the control connection itself used implicit or explicit
      * TLS. The SSL engine is built from the same {@link
@@ -1560,10 +1560,10 @@ public class FtpDataConnectionCoordinator {
 
         @Override
         public void securityEstablished(SecurityInfo info) {
-            // RFC 4217 §7 PROT P: connected() fires as soon as the raw TCP
+            // RFC 4217 section 7 PROT P: connected() fires as soon as the raw TCP
             // accept completes, before this endpoint's (server-role) TLS
             // handshake does. Writing then closing before the handshake
-            // finishes would abort it mid-flight — see registerListingHandler,
+            // finishes would abort it mid-flight - see registerListingHandler,
             // which only calls sendNextChunk() directly for plaintext
             // connections and defers to this callback otherwise.
             sendNextChunk();
@@ -1719,10 +1719,10 @@ public class FtpDataConnectionCoordinator {
 
         @Override
         public void securityEstablished(SecurityInfo info) {
-            // RFC 4217 §7 PROT P: connected() fires as soon as the raw TCP
+            // RFC 4217 section 7 PROT P: connected() fires as soon as the raw TCP
             // accept completes, before this endpoint's (server-role) TLS
             // handshake does. Writing then closing before the handshake
-            // finishes would abort it mid-flight — see registerDownloadHandler,
+            // finishes would abort it mid-flight - see registerDownloadHandler,
             // which only calls writeNextChunk() directly for plaintext
             // connections and defers to this callback otherwise.
             writeNextChunk();

@@ -132,7 +132,7 @@ public interface SmtpConnectionMetadata {
      *
      * @return DSN envelope parameters, or null if none were specified
      * @see DsnEnvelopeParameters
-     * @see <a href="https://www.rfc-editor.org/rfc/rfc3461#section-4.3">RFC 3461 §4.3</a>
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc3461#section-4.3">RFC 3461 section 4.3</a>
      */
     DsnEnvelopeParameters getDSNEnvelopeParameters();
 
@@ -149,7 +149,7 @@ public interface SmtpConnectionMetadata {
      * @param recipient the recipient to get DSN parameters for
      * @return DSN recipient parameters, or null if none were specified
      * @see DsnRecipientParameters
-     * @see <a href="https://www.rfc-editor.org/rfc/rfc3461#section-4.1">RFC 3461 §4.1</a>
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc3461#section-4.1">RFC 3461 section 4.1</a>
      */
     DsnRecipientParameters getDSNRecipientParameters(EmailAddress recipient);
 

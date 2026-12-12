@@ -174,7 +174,7 @@ public class HttpClientHttp1BehaviourTest {
         return r;
     }
 
-    // ── request line, Host and framing headers ──
+    // -- request line, Host and framing headers --
 
     @Test
     public void requestLineAndHostHeader() {
@@ -289,7 +289,7 @@ public class HttpClientHttp1BehaviourTest {
         assertTrue(wire, wire.contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
     }
 
-    // ── request bodies ──
+    // -- request bodies --
 
     @Test
     public void nothingIsWrittenUntilTheBodyOrTheEnd() {
@@ -446,7 +446,7 @@ public class HttpClientHttp1BehaviourTest {
         return out.toByteArray();
     }
 
-    // ── request state validation ──
+    // -- request state validation --
 
     @Test
     public void requestStateMachineRejectsMisuse() {
@@ -567,7 +567,7 @@ public class HttpClientHttp1BehaviourTest {
         assertEquals("nothing may reach the wire", 0, endpoint.getAllBytes().length);
     }
 
-    // ── responses ──
+    // -- responses --
 
     @Test
     public void interimResponsesAreSkipped() {
@@ -820,7 +820,7 @@ public class HttpClientHttp1BehaviourTest {
         assertEquals(1, r.failures.size());
     }
 
-    // ── lifecycle ──
+    // -- lifecycle --
 
     @Test
     public void disconnectFailsOutstandingRequestsAndNotifiesTheConnectionHandler() {

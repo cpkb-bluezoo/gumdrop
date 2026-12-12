@@ -27,7 +27,7 @@ import java.nio.ByteBuffer;
  * Constants and encoder for the AMQP 0-9-1 frame envelope shared by all
  * frame types (method, content-header, content-body, heartbeat).
  *
- * <p>Wire format (AMQP 0-9-1 §2.3.5):
+ * <p>Wire format (AMQP 0-9-1 section 2.3.5):
  * <pre>
  *  0      1         3      7                  size+7  size+8
  * +------+---------+---------+ +-------------+ +-----------+
@@ -37,7 +37,7 @@ import java.nio.ByteBuffer;
  * </pre>
  *
  * <p>Parsing frames off the wire is handled by {@link AmqpFrameParser},
- * not this class — bytes arrive incrementally and a frame is never
+ * not this class - bytes arrive incrementally and a frame is never
  * assumed to be complete in a single read, so parsing is a push
  * (event-driven) process dispatching to {@link AmqpFrameHandler}, not a
  * synchronous "parse one complete frame" call. This class only provides

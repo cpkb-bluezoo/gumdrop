@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.1.4 — SMTP / IMAP / POP3 mail protocol renames."""
+"""Workstream C.1.4 - SMTP / IMAP / POP3 mail protocol renames."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Protocol and server renames — safe project-wide (mail-specific type names).
+# Protocol and server renames - safe project-wide (mail-specific type names).
 GLOBAL_RENAMES = [
     ("IMAPClientProtocolHandler", "ImapClientProtocolHandler"),
     ("POP3ClientProtocolHandler", "Pop3ClientProtocolHandler"),
@@ -40,7 +40,7 @@ GLOBAL_RENAMES = [
     ("SMTPPipeline", "SmtpPipeline"),
 ]
 
-# Client reply handlers — mail packages only (longest names first).
+# Client reply handlers - mail packages only (longest names first).
 MAIL_HANDLER_RENAMES = [
     ("ServerStarttlsReplyHandler", "StarttlsReplyHandler"),
     ("ServerCapabilityReplyHandler", "CapabilityReplyHandler"),

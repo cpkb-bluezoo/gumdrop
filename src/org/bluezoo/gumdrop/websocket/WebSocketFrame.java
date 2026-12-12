@@ -62,21 +62,21 @@ public final class WebSocketFrame {
     private static final ResourceBundle L10N = ResourceBundle.getBundle(
         "org.bluezoo.gumdrop.websocket.L10N");
 
-    // RFC 6455 §5.2 — WebSocket frame opcodes
-    /** RFC 6455 §5.4 — continuation frame opcode */
+    // RFC 6455 section 5.2 - WebSocket frame opcodes
+    /** RFC 6455 section 5.4 - continuation frame opcode */
     public static final int OPCODE_CONTINUATION = 0x0;
-    /** RFC 6455 §5.6 — text frame opcode */
+    /** RFC 6455 section 5.6 - text frame opcode */
     public static final int OPCODE_TEXT = 0x1;
-    /** RFC 6455 §5.6 — binary frame opcode */
+    /** RFC 6455 section 5.6 - binary frame opcode */
     public static final int OPCODE_BINARY = 0x2;
-    /** RFC 6455 §5.5.1 — connection close frame opcode */
+    /** RFC 6455 section 5.5.1 - connection close frame opcode */
     public static final int OPCODE_CLOSE = 0x8;
-    /** RFC 6455 §5.5.2 — ping frame opcode */
+    /** RFC 6455 section 5.5.2 - ping frame opcode */
     public static final int OPCODE_PING = 0x9;
-    /** RFC 6455 §5.5.3 — pong frame opcode */
+    /** RFC 6455 section 5.5.3 - pong frame opcode */
     public static final int OPCODE_PONG = 0xA;
 
-    /** RFC 6455 §5.5 — maximum control-frame payload length in bytes. */
+    /** RFC 6455 section 5.5 - maximum control-frame payload length in bytes. */
     public static final int CONTROL_FRAME_MAX_PAYLOAD = 125;
 
     // Frame components
@@ -212,7 +212,7 @@ public final class WebSocketFrame {
 
     /**
      * Creates a data frame with custom RSV bits (for use by extensions).
-     * RFC 6455 §9 — extensions may define non-zero RSV bit values.
+     * RFC 6455 section 9 - extensions may define non-zero RSV bit values.
      *
      * @param opcode the frame opcode
      * @param payload the frame payload
@@ -258,7 +258,7 @@ public final class WebSocketFrame {
      * @param masked true if payload should be masked
      * @throws WebSocketProtocolException if the frame is invalid
      */
-    /** RFC 6455 §7.1 — close frame: 2-byte status code + optional UTF-8 reason. */
+    /** RFC 6455 section 7.1 - close frame: 2-byte status code + optional UTF-8 reason. */
     public static WebSocketFrame createCloseFrame(int closeCode, String reason, boolean masked) throws WebSocketProtocolException {
         ByteBuffer buffer = ByteBuffer.allocate(2 + (reason != null ? reason.getBytes(StandardCharsets.UTF_8).length : 0));
         buffer.putShort((short) closeCode);
@@ -315,7 +315,7 @@ public final class WebSocketFrame {
     }
 
     /**
-     * RFC 6455 §5.2 — parse base framing protocol from wire bytes.
+     * RFC 6455 section 5.2 - parse base framing protocol from wire bytes.
      * Returns null if there's insufficient data for a complete frame.
      * The buffer position will be unchanged if parsing fails.
      *
@@ -438,7 +438,7 @@ public final class WebSocketFrame {
      *
      * @return ByteBuffer containing the encoded frame
      */
-    /** RFC 6455 §5.2 — encode frame to wire format. */
+    /** RFC 6455 section 5.2 - encode frame to wire format. */
     public ByteBuffer encode() {
         byte[] payload = payload();
         int headerSize = 2; // Basic header
@@ -510,10 +510,10 @@ public final class WebSocketFrame {
     }
 
     /**
-     * RFC 6455 §5.2/§5.5 — validates the frame against protocol rules:
-     * control frames must be FIN and ≤125 bytes, opcodes must be known.
+     * RFC 6455 section 5.2/section 5.5 - validates the frame against protocol rules:
+     * control frames must be FIN and &lt;=125 bytes, opcodes must be known.
      *
-     * <p>RSV bit validation is intentionally omitted here. Per RFC 6455 §9,
+     * <p>RSV bit validation is intentionally omitted here. Per RFC 6455 section 9,
      * extensions may define non-zero RSV values. RSV validation is performed
      * by {@link WebSocketConnection#processFrame} which knows which
      * extensions are active.
@@ -542,7 +542,7 @@ public final class WebSocketFrame {
     }
 
     /**
-     * RFC 6455 §5.3 — unmasks {@code buf} in place, XOR-ing its bytes
+     * RFC 6455 section 5.3 - unmasks {@code buf} in place, XOR-ing its bytes
      * against {@code maskingKey} repeated cyclically.
      *
      * <p>Processes 8 bytes (two repeats of the 4-byte key) at a time via
@@ -593,7 +593,7 @@ public final class WebSocketFrame {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     /**
-     * RFC 6455 §5.3 — generates a random 4-byte masking key using a
+     * RFC 6455 section 5.3 - generates a random 4-byte masking key using a
      * strong source of entropy ({@link SecureRandom}).
      *
      * @return 4-byte random masking key
@@ -632,12 +632,12 @@ public final class WebSocketFrame {
         return payload();
     }
 
-    /** RFC 6455 §5.5 — control frames have opcodes >= 0x8. */
+    /** RFC 6455 section 5.5 - control frames have opcodes >= 0x8. */
     public boolean isControlFrame() {
         return opcode >= 0x8;
     }
 
-    /** RFC 6455 §5.6 — data frames have opcodes 0x0–0x2. */
+    /** RFC 6455 section 5.6 - data frames have opcodes 0x0-0x2. */
     public boolean isDataFrame() {
         return opcode <= 0x2;
     }
@@ -654,7 +654,7 @@ public final class WebSocketFrame {
         return new String(payload(), StandardCharsets.UTF_8);
     }
 
-    /** RFC 6455 §7.1.5 — extract 2-byte close status code from payload. */
+    /** RFC 6455 section 7.1.5 - extract 2-byte close status code from payload. */
     public int getCloseCode() {
         if (opcode != OPCODE_CLOSE || payloadLength() < 2) {
             return -1;
@@ -663,7 +663,7 @@ public final class WebSocketFrame {
         return ((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF);
     }
 
-    /** RFC 6455 §7.1.6 — extract UTF-8 close reason from payload after status code. */
+    /** RFC 6455 section 7.1.6 - extract UTF-8 close reason from payload after status code. */
     public String getCloseReason() {
         if (opcode != OPCODE_CLOSE || payloadLength() <= 2) {
             return null;

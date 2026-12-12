@@ -288,7 +288,7 @@ public class Container implements ManagerContainerServer, ClusterContainer {
         return this;
     }
 
-    // ── Servlet runtime (worker pool, auth) ──
+    // -- Servlet runtime (worker pool, auth) --
 
     public int getBufferSize() {
         return bufferSize;

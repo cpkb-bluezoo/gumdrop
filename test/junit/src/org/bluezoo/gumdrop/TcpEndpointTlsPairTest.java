@@ -1084,7 +1084,7 @@ public class TcpEndpointTlsPairTest {
         }
     }
 
-    // ── the extended key usage of a client certificate ──
+    // -- the extended key usage of a client certificate --
 
     /** Handshakes with a client certificate of the given usage, issued by a CA the server trusts. */
     private boolean clientCertificateAccepted(TlsVersion version,
@@ -1147,7 +1147,7 @@ public class TcpEndpointTlsPairTest {
         }
     }
 
-    // ── no client certificate ──
+    // -- no client certificate --
 
     @Test
     public void thePeerChainIsNullWhenThePeerSentNoCertificate() throws Exception {

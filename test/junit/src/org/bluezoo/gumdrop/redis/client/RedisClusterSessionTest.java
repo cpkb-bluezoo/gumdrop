@@ -204,7 +204,7 @@ public class RedisClusterSessionTest {
         r.handler.receive(ByteBuffer.wrap(wire.getBytes(StandardCharsets.UTF_8)));
     }
 
-    // ── routing ──
+    // -- routing --
 
     @Test
     public void aKeyedCommandGoesToTheNodeServingItsSlot() {
@@ -314,7 +314,7 @@ public class RedisClusterSessionTest {
         assertTrue(written(c).contains(resp("GET", "foo")));
     }
 
-    // ── results ──
+    // -- results --
 
     @Test
     public void handlersAreGivenTheClusterSessionNotTheNodeConnection() {
@@ -336,7 +336,7 @@ public class RedisClusterSessionTest {
         assertSame(session, b.sessions.get(0));
     }
 
-    // ── connection failure ──
+    // -- connection failure --
 
     @Test
     public void aFailedConnectionFailsTheCommandsWaitingForIt() {
@@ -377,7 +377,7 @@ public class RedisClusterSessionTest {
         assertEquals(2, connector.requests.size());
     }
 
-    // ── MOVED ──
+    // -- MOVED --
 
     @Test
     public void movedSendsTheCommandToTheNewOwnerAndRemembersIt() {
@@ -438,7 +438,7 @@ public class RedisClusterSessionTest {
         assertTrue(b.events.get(0), b.events.get(0).startsWith("error:MOVED"));
     }
 
-    // ── ASK ──
+    // -- ASK --
 
     @Test
     public void askSendsAskingThenTheCommandWithoutChangingTheMap() {
@@ -471,7 +471,7 @@ public class RedisClusterSessionTest {
         assertEquals("value:v", b.events.get(0));
     }
 
-    // ── other errors pass straight through ──
+    // -- other errors pass straight through --
 
     @Test
     public void otherErrorsAreNotRedirects() {
@@ -483,7 +483,7 @@ public class RedisClusterSessionTest {
         assertEquals(1, connector.requests.size());
     }
 
-    // ── connecting ahead of commands ──
+    // -- connecting ahead of commands --
 
     @Test
     public void connectAllOpensAConnectionToEveryMaster() {
@@ -542,7 +542,7 @@ public class RedisClusterSessionTest {
         assertEquals(1, settled[0]);
     }
 
-    // ── closing ──
+    // -- closing --
 
     @Test
     public void closeClosesEveryNodeConnection() {

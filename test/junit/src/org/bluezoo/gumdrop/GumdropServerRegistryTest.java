@@ -34,7 +34,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Workstream C.1.1 — {@link Gumdrop} protocol server registry API.
+ * Workstream C.1.1 - {@link Gumdrop} protocol server registry API.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class GumdropServerRegistryTest {

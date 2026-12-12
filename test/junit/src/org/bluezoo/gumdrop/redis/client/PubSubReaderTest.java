@@ -406,7 +406,7 @@ public class PubSubReaderTest {
         }
     }
 
-    // ── what some of them mean ──
+    // -- what some of them mean --
 
     private static Fake run(int config, String wire) throws RespException {
         Fake f = fake(config, 0, 0);

@@ -396,7 +396,7 @@ AmqpClient client = new AmqpClient("broker.example.com", 5671)
 <p>
 <code>GSSAPI</code> requires a JAAS <code>Subject</code> obtained from a
 keytab login (or <code>kinit</code>), the broker's service principal name,
-and a worker executor — the first challenge evaluation may block on KDC
+and a worker executor - the first challenge evaluation may block on KDC
 contact, so it must never run on the connection's own event-loop thread:
 </p>
 
@@ -412,8 +412,8 @@ AmqpClient client = new AmqpClient("broker.example.com", 5672)
 <p>
 For lower-level control (or mechanisms this convenience API doesn't cover),
 <code>ClientHandshake</code> accepts any <code>SaslClientMechanism</code>
-directly — see <code>org.bluezoo.gumdrop.auth.SaslUtils#createClient</code>
-— via <code>startOk(SaslClientMechanism, TuneHandler)</code> or, for
+directly - see <code>org.bluezoo.gumdrop.auth.SaslUtils#createClient</code>
+- via <code>startOk(SaslClientMechanism, TuneHandler)</code> or, for
 blocking mechanisms, <code>startOk(SaslClientMechanism, TuneHandler,
 ExecutorService)</code>. Multi-step mechanisms are handled transparently:
 the client responds to as many <code>connection.secure</code> challenges as

@@ -51,16 +51,16 @@ import java.util.logging.Logger;
  * org.bluezoo.gumdrop.servlet.container.ContainerMain}, which reads {@code
  * conf/server.xml} and deploys the configured webapp(s).
  *
- * <p>This is specific to the servlet container use case — every other
- * protocol (SMTP, IMAP, DNS, …) is started via its own hand-written {@code
+ * <p>This is specific to the servlet container use case - every other
+ * protocol (SMTP, IMAP, DNS, ...) is started via its own hand-written {@code
  * main()} composing servers directly in Java (see {@code
  * web/configuration.html}), with no launcher or config file of its own.
  *
  * <p>Two startup layouts are supported:</p>
  * <ul>
- *   <li><strong>lib layout</strong> — {@code GUMDROP_HOME/lib/gumdrop-bootstrap.jar}
+ *   <li><strong>lib layout</strong> - {@code GUMDROP_HOME/lib/gumdrop-bootstrap.jar}
  *       plus sibling jars (production zip distribution). No nested-jar extraction.</li>
- *   <li><strong>fat jar</strong> — legacy {@code gumdrop-container.jar} with nested
+ *   <li><strong>fat jar</strong> - legacy {@code gumdrop-container.jar} with nested
  *       {@code gumdrop.jar} and dependency jars (deprecated).</li>
  * </ul>
  *

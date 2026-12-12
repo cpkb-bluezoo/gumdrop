@@ -95,9 +95,9 @@ import org.bluezoo.gumdrop.mime.ContentType;
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
 public interface HttpRequest {
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Fields
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Adds a field. May be called more than once for a field name; names are
@@ -162,17 +162,17 @@ public interface HttpRequest {
      */
     void contentDisposition(ContentDisposition contentDisposition);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 Priority (Optional)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sets RFC 9218 urgency via the {@code Priority} header.
      *
-     * <p>The weight (0–255, higher = more important) is mapped to urgency
-     * 0–7. This applies to HTTP/2 and HTTP/3; it has no effect for HTTP/1.x.
+     * <p>The weight (0-255, higher = more important) is mapped to urgency
+     * 0-7. This applies to HTTP/2 and HTTP/3; it has no effect for HTTP/1.x.
      *
-     * @param weight the 0–255 weight
+     * @param weight the 0-255 weight
      */
     void priority(int weight);
 
@@ -197,9 +197,9 @@ public interface HttpRequest {
      */
     void exclusive(boolean exclusive);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Body
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Ends the header section and sends it now, leaving the message open for
@@ -239,9 +239,9 @@ public interface HttpRequest {
      */
     void endMessage();
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Timers
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Schedules a one-shot timer callback on this request's connection, on the
@@ -258,9 +258,9 @@ public interface HttpRequest {
         return null;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Cancellation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Cancels the request.

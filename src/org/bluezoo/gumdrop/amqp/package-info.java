@@ -32,7 +32,7 @@
  * method class; {@link BasicProperties} and {@link FieldTable} encode the
  * content-header property list and AMQP field-table type system.
  *
- * <p>These classes have no client (or server) coupling — only
+ * <p>These classes have no client (or server) coupling - only
  * {@code org.bluezoo.gumdrop.amqp.client} currently builds on them, but
  * a future server implementation would share this package rather than
  * duplicate the wire format.

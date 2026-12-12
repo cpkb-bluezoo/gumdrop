@@ -57,7 +57,7 @@ import java.util.logging.Logger;
 /**
  * A minimal, in-process AMQP 0-9-1 broker for testing {@link
  * AmqpClientProtocolHandler} / {@link AmqpClient} end to end over
- * a real socket — deliberately not a real broker (issue #154 explicitly
+ * a real socket - deliberately not a real broker (issue #154 explicitly
  * asks for no real broker dependency in the test environment), just
  * enough of the protocol to exercise connect, channel open, exchange/
  * queue declare, bind, publish, consume, ack, publisher confirms, and
@@ -65,7 +65,7 @@ import java.util.logging.Logger;
  * scenario.
  *
  * <p>Uses plain blocking {@code java.net} sockets and one thread per
- * connection — this is test support, not a production server, so it
+ * connection - this is test support, not a production server, so it
  * doesn't need gumdrop's async I/O machinery. It reuses gumdrop's own
  * AMQP wire-format codec ({@link AmqpFrame}, {@link AmqpFrameParser},
  * {@link FieldTable}, {@link BasicProperties}, and the package-private
@@ -75,7 +75,7 @@ import java.util.logging.Logger;
  * <p>Routing is deliberately simplistic: the default exchange ({@code
  * ""}) routes directly to the queue named by the routing key (standard
  * AMQP behavior); any other exchange routes by exact routing-key match
- * against queues bound to it via {@code queue.bind} — sufficient for
+ * against queues bound to it via {@code queue.bind} - sufficient for
  * exercising the client, not a real exchange-type implementation
  * ({@code fanout}/{@code topic} wildcard matching aren't implemented).
  *
@@ -128,7 +128,7 @@ final class MockAMQPBroker implements AutoCloseable {
 
     /**
      * Forcibly closes every currently-open connection's socket without
-     * any AMQP-level close handshake — simulates a network drop /
+     * any AMQP-level close handshake - simulates a network drop /
      * broker crash, for testing client reconnect.
      */
     void disconnectAll() {
@@ -169,7 +169,7 @@ final class MockAMQPBroker implements AutoCloseable {
         }
     }
 
-    // ── Queue / message model ──
+    // -- Queue / message model --
 
     private static final class StoredMessage {
         final String exchange;
@@ -269,7 +269,7 @@ final class MockAMQPBroker implements AutoCloseable {
         boundQueues.add(queue);
     }
 
-    // ── Per-connection protocol driver ──
+    // -- Per-connection protocol driver --
 
     private final class BrokerConnection implements Runnable, AmqpFrameHandler {
 
@@ -309,7 +309,7 @@ final class MockAMQPBroker implements AutoCloseable {
                 if (!readFully(in, header)) {
                     return;
                 }
-                // Not validating the exact protocol header bytes — a mock
+                // Not validating the exact protocol header bytes - a mock
                 // broker doesn't need to be a protocol-negotiation
                 // conformance suite.
 
@@ -335,7 +335,7 @@ final class MockAMQPBroker implements AutoCloseable {
                     buf.compact();
                 }
             } catch (IOException e) {
-                // Connection dropped — expected for forceClose()-driven tests.
+                // Connection dropped - expected for forceClose()-driven tests.
             } finally {
                 connections.remove(this);
                 cleanupConsumers();
@@ -540,7 +540,7 @@ final class MockAMQPBroker implements AutoCloseable {
             return buf;
         }
 
-        /** Issue #188 — also accepts AMQPLAIN, matching what the real client now offers. */
+        /** Issue #188 - also accepts AMQPLAIN, matching what the real client now offers. */
         private boolean credentialsMatch(String mechanism, byte[] response) {
             if ("AMQPLAIN".equals(mechanism)) {
                 try {

@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.ftp.client;
 /**
  * Handler for commands whose reply is a plain success/failure with no
  * further structured data: CDUP, TYPE, STRU, MODE, DELE, RMD (RFC 959
- * §4.1.2, §4.1.3).
+ * section 4.1.2, section 4.1.3).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ClientAuthenticatedState

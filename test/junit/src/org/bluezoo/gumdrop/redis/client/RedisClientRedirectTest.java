@@ -270,7 +270,7 @@ public class RedisClientRedirectTest {
         assertEquals(1, r.events.size());
     }
 
-    // ── connection loss ──
+    // -- connection loss --
 
     @Test
     public void aListenerIsGivenTheCommandsStillUnansweredWhenTheConnectionDrops() {

@@ -44,7 +44,7 @@ import static org.junit.Assert.fail;
  * Phase-5 guardrail: {@code test/junit} and {@code test/guard} must not use {@code Thread.sleep}
  * or deadline polling to wait for async work. Async tests should block on
  * a cross-thread signal ({@link java.util.concurrent.CountDownLatch},
- * handler callback, {@link RecordingStubEndpoint}, etc.); {@code @Test(timeout=…)}
+ * handler callback, {@link RecordingStubEndpoint}, etc.); {@code @Test(timeout=...)}
  * is only a hang guard.
  *
  * <p>A small allowlist covers tests that intentionally exercise real time

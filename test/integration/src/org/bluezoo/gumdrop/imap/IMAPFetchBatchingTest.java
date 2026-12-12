@@ -159,7 +159,7 @@ public class IMAPFetchBatchingTest {
                 1, submissions.get());
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static void sendLine(org.bluezoo.gumdrop.ProtocolHandler handler,
             String command) {

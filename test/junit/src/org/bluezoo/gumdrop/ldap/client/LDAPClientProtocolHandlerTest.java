@@ -39,10 +39,10 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 /**
- * Unit tests for LdapClientProtocolHandler — new features:
- * abandon (RFC 4511 §4.11), controls (RFC 4511 §4.1.11),
- * unsolicited notifications (RFC 4511 §4.4),
- * intermediate responses (RFC 4511 §4.13).
+ * Unit tests for LdapClientProtocolHandler - new features:
+ * abandon (RFC 4511 section 4.11), controls (RFC 4511 section 4.1.11),
+ * unsolicited notifications (RFC 4511 section 4.4),
+ * intermediate responses (RFC 4511 section 4.13).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class LDAPClientProtocolHandlerTest {
@@ -59,7 +59,7 @@ public class LDAPClientProtocolHandlerTest {
         protocol.connected(endpoint);
     }
 
-    // ── Abandon ──────────────────────────────────────────────────────────
+    // -- Abandon ----------------------------------------------------------
 
     @Test
     public void testAbandonSendsRequest() {
@@ -79,14 +79,14 @@ public class LDAPClientProtocolHandlerTest {
 
         protocol.abandon(1);
 
-        // Send a BindResponse for messageId 1 — should NOT invoke callback
+        // Send a BindResponse for messageId 1 - should NOT invoke callback
         ByteBuffer response = buildBindResponse(1, 0, "", "");
         protocol.receive(response);
         assertNull(bindHandler.session);
         assertNull(bindHandler.failureResult);
     }
 
-    // ── Controls ─────────────────────────────────────────────────────────
+    // -- Controls ---------------------------------------------------------
 
     @Test
     public void testSetRequestControlsConsumedAfterSend() {
@@ -124,7 +124,7 @@ public class LDAPClientProtocolHandlerTest {
                 searchHandler.doneResult.getControls().get(0).getOID());
     }
 
-    // ── Unsolicited Notification ─────────────────────────────────────────
+    // -- Unsolicited Notification -----------------------------------------
 
     @Test
     public void testNoticeOfDisconnectionClosesConnection() {
@@ -136,7 +136,7 @@ public class LDAPClientProtocolHandlerTest {
         assertFalse(protocol.isOpen());
     }
 
-    // ── IntermediateResponse ─────────────────────────────────────────────
+    // -- IntermediateResponse ---------------------------------------------
 
     @Test
     public void testIntermediateResponseDeliveredToHandler() {
@@ -154,7 +154,7 @@ public class LDAPClientProtocolHandlerTest {
         assertEquals("1.2.3.4.5", searchHandler.lastIntermediateOid);
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
+    // -- Helpers ----------------------------------------------------------
 
     private ByteBuffer buildBindResponse(int messageId, int resultCode,
                                          String matchedDN, String diagnostic) {
@@ -199,7 +199,7 @@ public class LDAPClientProtocolHandlerTest {
         encoder.writeEnumerated(80);  // OTHER
         encoder.writeOctetString("");
         encoder.writeOctetString("Server shutting down");
-        // responseName [10] — Notice of Disconnection OID
+        // responseName [10] - Notice of Disconnection OID
         encoder.writeContext(10,
                 "1.3.6.1.4.1.1466.20036".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         encoder.endApplication();
@@ -225,7 +225,7 @@ public class LDAPClientProtocolHandlerTest {
         return encoder.toByteBuffer();
     }
 
-    // ── Stub / Recording classes ─────────────────────────────────────────
+    // -- Stub / Recording classes -----------------------------------------
 
     static class RecordingHandler implements LdapConnectionReady {
         LdapConnected connection;

@@ -32,7 +32,7 @@ package org.bluezoo.gumdrop.mqtt.codec;
  * <p>The variable header contains the protocol name, protocol level
  * (version), connect flags, and keep-alive interval. The payload
  * contains, in order: the Client Identifier, Will Topic, Will Message,
- * User Name, and Password — each present only if the corresponding
+ * User Name, and Password - each present only if the corresponding
  * connect flag is set.
  *
  * <h3>Connect Flags (byte 8 of variable header)</h3>
@@ -40,15 +40,15 @@ package org.bluezoo.gumdrop.mqtt.codec;
  *   <tr><td>Bit 7</td><td>User Name Flag</td></tr>
  *   <tr><td>Bit 6</td><td>Password Flag</td></tr>
  *   <tr><td>Bit 5</td><td>Will Retain</td></tr>
- *   <tr><td>Bits 4–3</td><td>Will QoS</td></tr>
+ *   <tr><td>Bits 4-3</td><td>Will QoS</td></tr>
  *   <tr><td>Bit 2</td><td>Will Flag</td></tr>
  *   <tr><td>Bit 1</td><td>Clean Session</td></tr>
  *   <tr><td>Bit 0</td><td>Reserved (must be 0)</td></tr>
  * </table>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718028">MQTT 3.1.1 §3.1 CONNECT</a>
- * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901033">MQTT 5.0 §3.1 CONNECT</a>
+ * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718028">MQTT 3.1.1 section 3.1 CONNECT</a>
+ * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901033">MQTT 5.0 section 3.1 CONNECT</a>
  */
 public class ConnectPacket {
 
@@ -80,7 +80,7 @@ public class ConnectPacket {
      * Returns the MQTT 5.0 properties for this packet.
      *
      * @return the properties, never null
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901027">MQTT 5.0 §2.2.2 Properties</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901027">MQTT 5.0 section 2.2.2 Properties</a>
      */
     public MqttProperties getProperties() {
         return properties;
@@ -100,8 +100,8 @@ public class ConnectPacket {
      * field in the variable header.
      *
      * @return the protocol version
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718030">MQTT 3.1.1 §3.1.2.2 Protocol Level</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901037">MQTT 5.0 §3.1.2.2 Protocol Version</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718030">MQTT 3.1.1 section 3.1.2.2 Protocol Level</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901037">MQTT 5.0 section 3.1.2.2 Protocol Version</a>
      */
     public MqttVersion getVersion() {
         return version;
@@ -128,8 +128,8 @@ public class ConnectPacket {
      * <p>In MQTT 5.0 this is renamed to <em>Clean Start</em>.
      *
      * @return true if a clean session is requested
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.2.4 Clean Session</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901039">MQTT 5.0 §3.1.2.4 Clean Start</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.2.4 Clean Session</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901039">MQTT 5.0 section 3.1.2.4 Clean Start</a>
      */
     public boolean isCleanSession() {
         return cleanSession;
@@ -157,8 +157,8 @@ public class ConnectPacket {
      * <p>A value of 0 means keep-alive is disabled.
      *
      * @return the keep-alive interval in seconds
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718032">MQTT 3.1.1 §3.1.2.10 Keep Alive</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901045">MQTT 5.0 §3.1.2.10 Keep Alive</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718032">MQTT 3.1.1 section 3.1.2.10 Keep Alive</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901045">MQTT 5.0 section 3.1.2.10 Keep Alive</a>
      */
     public int getKeepAlive() {
         return keepAlive;
@@ -188,8 +188,8 @@ public class ConnectPacket {
      * true; the server then assigns a unique identifier.
      *
      * @return the client identifier, or null/empty if to be assigned
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.3.1 Client Identifier</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901059">MQTT 5.0 §3.1.3.1 Client Identifier</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.3.1 Client Identifier</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901059">MQTT 5.0 section 3.1.3.1 Client Identifier</a>
      */
     public String getClientId() {
         return clientId;
@@ -217,8 +217,8 @@ public class ConnectPacket {
      * @return true if a Will Message is specified
      * @see #getWillTopic()
      * @see #getWillPayload()
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.2.5 Will Flag</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901040">MQTT 5.0 §3.1.2.5 Will Flag</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.2.5 Will Flag</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901040">MQTT 5.0 section 3.1.2.5 Will Flag</a>
      */
     public boolean isWillFlag() {
         return willFlag;
@@ -235,15 +235,15 @@ public class ConnectPacket {
     }
 
     /**
-     * Returns the Will QoS level (bits 4–3 of the Connect Flags).
+     * Returns the Will QoS level (bits 4-3 of the Connect Flags).
      *
      * <p>Specifies the QoS level to use when publishing the Will
      * Message. Only meaningful when {@link #isWillFlag()} is true;
      * if the Will Flag is false, this MUST be 0.
      *
      * @return the Will QoS level, or null if not set
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.2.6 Will QoS</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901041">MQTT 5.0 §3.1.2.6 Will QoS</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.2.6 Will QoS</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901041">MQTT 5.0 section 3.1.2.6 Will QoS</a>
      */
     public QoS getWillQoS() {
         return willQoS;
@@ -267,8 +267,8 @@ public class ConnectPacket {
      * {@link #isWillFlag()} is true.
      *
      * @return true if the Will Message should be retained
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.2.7 Will Retain</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901042">MQTT 5.0 §3.1.2.7 Will Retain</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.2.7 Will Retain</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901042">MQTT 5.0 section 3.1.2.7 Will Retain</a>
      */
     public boolean isWillRetain() {
         return willRetain;
@@ -292,8 +292,8 @@ public class ConnectPacket {
      * only when {@link #isWillFlag()} is true.
      *
      * @return the Will Topic, or null if no will is set
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.3.2 Will Topic</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901069">MQTT 5.0 §3.1.3.3 Will Topic</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.3.2 Will Topic</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901069">MQTT 5.0 section 3.1.3.3 Will Topic</a>
      */
     public String getWillTopic() {
         return willTopic;
@@ -317,8 +317,8 @@ public class ConnectPacket {
      * triggered. In MQTT 3.1.1 this is limited to 65,535 bytes.
      *
      * @return the Will Message payload, or null if no will is set
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.3.3 Will Message</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901070">MQTT 5.0 §3.1.3.4 Will Payload</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.3.3 Will Message</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901070">MQTT 5.0 section 3.1.3.4 Will Payload</a>
      */
     public byte[] getWillPayload() {
         return willPayload;
@@ -343,7 +343,7 @@ public class ConnectPacket {
      * Interval, Content Type, Response Topic, and Correlation Data.
      *
      * @return the Will Properties, or null if not set
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901060">MQTT 5.0 §3.1.3.2 Will Properties</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901060">MQTT 5.0 section 3.1.3.2 Will Properties</a>
      */
     public MqttProperties getWillProperties() {
         return willProperties;
@@ -367,8 +367,8 @@ public class ConnectPacket {
      * MAY use this for authorization as well.
      *
      * @return the user name, or null if not provided
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.2.8 User Name Flag / §3.1.3.4 User Name</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901071">MQTT 5.0 §3.1.3.5 User Name</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.2.8 User Name Flag / section 3.1.3.4 User Name</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901071">MQTT 5.0 section 3.1.3.5 User Name</a>
      */
     public String getUsername() {
         return username;
@@ -393,8 +393,8 @@ public class ConnectPacket {
      * password may be sent without a user name.
      *
      * @return the password as a byte array, or null if not provided
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 §3.1.2.9 Password Flag / §3.1.3.5 Password</a>
-     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901072">MQTT 5.0 §3.1.3.6 Password</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718031">MQTT 3.1.1 section 3.1.2.9 Password Flag / section 3.1.3.5 Password</a>
+     * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901072">MQTT 5.0 section 3.1.3.6 Password</a>
      */
     public byte[] getPassword() {
         return password;

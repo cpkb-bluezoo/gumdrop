@@ -150,7 +150,7 @@ public class FTPClientProtocolHandlerTest {
         assertNotNull("login() helper must reach AUTHENTICATED state", auth.get());
     }
 
-    // ── Greeting ──
+    // -- Greeting --
 
     @Test
     public void testGreetingOk() {
@@ -177,7 +177,7 @@ public class FTPClientProtocolHandlerTest {
         assertEquals("421 Too many connections", serviceUnavailable.get());
     }
 
-    // ── USER / PASS / ACCT ──
+    // -- USER / PASS / ACCT --
 
     @Test
     public void testUserAcceptedWithoutPassword() {
@@ -275,7 +275,7 @@ public class FTPClientProtocolHandlerTest {
         assertNotNull(auth.get());
     }
 
-    // ── AUTH TLS (RFC 4217) ──
+    // -- AUTH TLS (RFC 4217) --
 
     @Test
     public void testAuthTlsEstablished() {
@@ -320,7 +320,7 @@ public class FTPClientProtocolHandlerTest {
         assertTrue(unavailable.get());
     }
 
-    // ── Authenticated-state commands ──
+    // -- Authenticated-state commands --
 
     @Test
     public void testCwdOk() {
@@ -482,7 +482,7 @@ public class FTPClientProtocolHandlerTest {
         assertFalse(handler.isOpen());
     }
 
-    // ── PASV / EPSV ──
+    // -- PASV / EPSV --
 
     @Test
     public void testPasvParsesAddress() {
@@ -563,7 +563,7 @@ public class FTPClientProtocolHandlerTest {
         assertTrue(unavailable.get());
     }
 
-    // ── PORT / EPRT ──
+    // -- PORT / EPRT --
 
     @Test
     public void testPortSendsLoopbackAddressAndEphemeralPort() {
@@ -630,7 +630,7 @@ public class FTPClientProtocolHandlerTest {
         assertTrue(ok.get());
     }
 
-    // ── PBSZ / PROT (RFC 4217) ──
+    // -- PBSZ / PROT (RFC 4217) --
 
     @Test
     public void testPbszOk() {
@@ -677,7 +677,7 @@ public class FTPClientProtocolHandlerTest {
         assertEquals(Integer.valueOf(503), errCode.get());
     }
 
-    // ── 421 mid-session ──
+    // -- 421 mid-session --
 
     @Test
     public void test421ClosesConnectionMidSession() {

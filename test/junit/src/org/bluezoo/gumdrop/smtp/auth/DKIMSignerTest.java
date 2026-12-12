@@ -34,7 +34,7 @@ import java.util.Base64;
 import java.util.List;
 
 /**
- * Unit tests for {@link DkimSigner} — DKIM signing (RFC 6376 §5)
+ * Unit tests for {@link DkimSigner} - DKIM signing (RFC 6376 section 5)
  * and Ed25519-SHA256 (RFC 8463).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
@@ -189,7 +189,7 @@ public class DKIMSignerTest {
         DkimSignature sig = DkimSignature.parse(
                 dkimHeader.substring("DKIM-Signature: ".length()).trim());
         assertNotNull(sig);
-        // Empty body with simple canonicalization: body is CRLF → specific SHA-256 hash
+        // Empty body with simple canonicalization: body is CRLF -> specific SHA-256 hash
         assertEquals("frcCV1k9oG9oKj3dpUqdJg1PxRT2RSN/XKdLCPjaYaY=", sig.getBodyHash());
     }
 
@@ -209,7 +209,7 @@ public class DKIMSignerTest {
         DkimSignature sig = DkimSignature.parse(
                 dkimHeader.substring("DKIM-Signature: ".length()).trim());
         assertNotNull(sig);
-        // Empty body with relaxed canonicalization: body is "" → SHA-256 of empty string
+        // Empty body with relaxed canonicalization: body is "" -> SHA-256 of empty string
         assertEquals("47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=", sig.getBodyHash());
     }
 

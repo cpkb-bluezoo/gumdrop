@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.amqp;
 import java.nio.ByteBuffer;
 
 /**
- * Encode/decode for the {@code confirm} class (85, RabbitMQ extension —
+ * Encode/decode for the {@code confirm} class (85, RabbitMQ extension -
  * publisher confirms).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -34,7 +34,7 @@ public final class ConfirmMethods {
     private ConfirmMethods() {
     }
 
-    /** {@code confirm.select} (85,10) — sent by the client. */
+    /** {@code confirm.select} (85,10) - sent by the client. */
     public static ByteBuffer encodeSelect(boolean noWait) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 1);
         buf.putShort((short) AmqpMethod.CLASS_CONFIRM);
@@ -44,7 +44,7 @@ public final class ConfirmMethods {
         return buf;
     }
 
-    /** {@code confirm.select-ok} (85,11) — sent by the server; no arguments. */
+    /** {@code confirm.select-ok} (85,11) - sent by the server; no arguments. */
     public static void decodeSelectOk(ByteBuffer payload) {
         // No arguments.
     }

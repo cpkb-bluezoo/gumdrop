@@ -235,7 +235,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         this.refresher = refresher;
     }
 
-    // ── topology refresh ──
+    // -- topology refresh --
 
     // Asks for a fresh topology after something suggests the map is stale.
     // Only one runs at a time, and not more often than REFRESH_INTERVAL_MS.
@@ -341,7 +341,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         return count;
     }
 
-    // ── sending ──
+    // -- sending --
 
     @Override
     void sendCommand(Object callback, String command) {
@@ -447,7 +447,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         return forced;
     }
 
-    // ── WAIT, and commands routed by key ──
+    // -- WAIT, and commands routed by key --
 
     private void mark(int slot, ClusterNode node) {
         if (markedNode == null) {
@@ -638,7 +638,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         }
     }
 
-    // ── transactions and watches ──
+    // -- transactions and watches --
 
     private void multi(SentCommand command) {
         if (inTransaction) {
@@ -795,7 +795,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         return c;
     }
 
-    // ── RedisSession: this session's own lifecycle ──
+    // -- RedisSession: this session's own lifecycle --
 
     @Override
     public void quit() {
@@ -836,7 +836,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         deliverError(handler, "ERR RESET is not supported by a cluster session", this);
     }
 
-    // ── pushes ──
+    // -- pushes --
 
     @Override
     public void setPushHandler(PushHandler handler) {
@@ -861,7 +861,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         }
     }
 
-    // ── keyspace notifications ──
+    // -- keyspace notifications --
 
     /** A keyspace pattern and who wants its events. */
     private static final class KeyspaceInterest {
@@ -913,7 +913,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         }
     }
 
-    // ── Pub/Sub ──
+    // -- Pub/Sub --
 
     /** The wait after the given number of failures in a row, doubling up to the longest allowed. */
     private long backoffFor(int failures) {
@@ -1481,7 +1481,7 @@ final class RedisClusterSession extends AbstractRedisSession {
         }
     }
 
-    // ── one node ──
+    // -- one node --
 
     /** The connection to one node: opened on demand, with commands queued until it is up. */
     private final class NodeConnection implements NodeListener {

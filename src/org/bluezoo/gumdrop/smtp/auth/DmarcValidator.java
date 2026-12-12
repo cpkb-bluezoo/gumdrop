@@ -36,7 +36,7 @@ import org.bluezoo.gumdrop.dns.DnsType;
 /**
  * DMARC (Domain-based Message Authentication, Reporting and Conformance)
  * validator, originally defined in RFC 7489 and updated by RFC 9989
- * ("DMARCbis", FEAT-001) — largely additive and backward-compatible, so
+ * ("DMARCbis", FEAT-001) - largely additive and backward-compatible, so
  * existing {@code v=DMARC1} records continue to work unchanged.
  *
  * @see <a href="https://www.rfc-editor.org/rfc/rfc7489">RFC 7489 - DMARC</a>
@@ -113,7 +113,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     private String fromDomain;
     private boolean fromRejected;
 
-    /** The last parsed DMARC record, retained for aggregate reporting (RFC 7489 §7.1). */
+    /** The last parsed DMARC record, retained for aggregate reporting (RFC 7489 section 7.1). */
     private DmarcRecord lastRecord;
 
     // FEAT-002: additional state retained for RFC 9990/9991 reporting.
@@ -275,7 +275,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 7489 §7.1 — returns the aggregate report URIs (rua= tag) from the
+     * RFC 7489 section 7.1 - returns the aggregate report URIs (rua= tag) from the
      * last evaluated DMARC record, or null if not available.
      *
      * <p>The addresses come from the sender's DNS record, and are not checked.
@@ -414,7 +414,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 9989 §4.2 — returns the non-existent-subdomain policy (np= tag)
+     * RFC 9989 section 4.2 - returns the non-existent-subdomain policy (np= tag)
      * from the last evaluated record.
      *
      * @return the np= policy, or null if not present
@@ -424,7 +424,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 9989 §4.2 — returns the testing mode (t= tag) from the last
+     * RFC 9989 section 4.2 - returns the testing mode (t= tag) from the last
      * evaluated record.
      *
      * @return "y" or "n" (default), or null if no record was evaluated
@@ -434,7 +434,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 9989 §4.2 — returns the Public Suffix Domain flag (psd= tag)
+     * RFC 9989 section 4.2 - returns the Public Suffix Domain flag (psd= tag)
      * from the last evaluated record.
      *
      * @return "y", "n", or "u" (undetermined, default), or null if no
@@ -446,7 +446,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * FEAT-002: returns whether SPF produced an aligned identifier in the
-     * last evaluation — distinct from a raw SPF pass, which can occur
+     * last evaluation - distinct from a raw SPF pass, which can occur
      * without the checked domain aligning to the From domain. Used for
      * RFC 9991's {@code Identity-Alignment} forensic report field.
      *
@@ -467,7 +467,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * FEAT-002: RFC 9990 §... — returns how the effective DMARC record for
+     * FEAT-002: RFC 9990 section ... - returns how the effective DMARC record for
      * the last evaluation was located.
      *
      * @return {@code "author"} (a record existed at the Author Domain
@@ -481,7 +481,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 7489 §7.2 — returns the forensic report URIs (ruf= tag) from the
+     * RFC 7489 section 7.2 - returns the forensic report URIs (ruf= tag) from the
      * last evaluated DMARC record, or null if not available.
      *
      * <p>The addresses are not checked; see {@link #authorizedReportAddresses}.
@@ -493,7 +493,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 7489 §6.3 — returns the failure reporting options (fo= tag) from
+     * RFC 7489 section 6.3 - returns the failure reporting options (fo= tag) from
      * the last evaluated DMARC record.
      *
      * @return the fo= value ("0", "1", "d", "s", or colon-separated), or null
@@ -503,7 +503,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * RFC 7489 §6.3 — returns the failure report format (rf= tag) from
+     * RFC 7489 section 6.3 - returns the failure report format (rf= tag) from
      * the last evaluated DMARC record.
      *
      * @return the rf= value (typically "afrf"), or null
@@ -514,7 +514,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * Evaluates DMARC for a message.
-     * RFC 7489 §6 — policy discovery and evaluation.
+     * RFC 7489 section 6 - policy discovery and evaluation.
      *
      * @param fromDomain the RFC5322.From domain
      * @param spfResult the SPF check result
@@ -680,7 +680,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
         }
 
         if (dmarcRecord == null) {
-            // FEAT-001: RFC 9989 §5 — no record at the Organizational Domain
+            // FEAT-001: RFC 9989 section 5 - no record at the Organizational Domain
             // either; check one level up for a Public Suffix Domain (PSD)
             // record before giving up.
             lookupPsd(orgDomain, fromDomain, spfResult, spfDomain, dkimResult, dkimDomain, callback);
@@ -717,14 +717,14 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     }
 
     /**
-     * FEAT-001: RFC 9989 §5 — Public Suffix Domain (PSD) policy lookup.
+     * FEAT-001: RFC 9989 section 5 - Public Suffix Domain (PSD) policy lookup.
      *
      * <p>Called when neither the Author Domain nor its Organizational
      * Domain (as computed via {@link PublicSuffixList}, see SEC-048)
      * published a DMARC record. Queries one label above the
      * Organizational Domain; if a valid record is found there with
      * {@code psd=y}, its {@code np=} tag (falling back to {@code sp=},
-     * then {@code p=}) governs — the PSD operator is declaring policy for
+     * then {@code p=}) governs - the PSD operator is declaring policy for
      * non-existent subdomains under it, which is exactly the situation
      * here (nothing published at the Organizational Domain).
      *
@@ -733,7 +733,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
      * registry publishing {@code psd=y} at its own TLD/SLD). It does not
      * implement RFC 9989's full generic N-level DNS Tree Walk (which
      * keeps climbing indefinitely, up to 8 queries, looking for a
-     * {@code psd=y}/{@code psd=n} record at any height) — that walk has
+     * {@code psd=y}/{@code psd=n} record at any height) - that walk has
      * negligible practical value today given how recently {@code psd=}
      * was standardized, and {@link PublicSuffixList} already gives the
      * correct Organizational Domain for the overwhelming majority of
@@ -801,7 +801,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
         DmarcRecord record = parseDMARCRecord(dmarcRecord);
         if (record == null || !"y".equals(record.psd)) {
-            // Not a declared PSD - RFC 9989 §5 only applies np= when the
+            // Not a declared PSD - RFC 9989 section 5 only applies np= when the
             // record found explicitly opts in with psd=y.
             callback.dmarcResult(DmarcResult.NONE, null, fromDomain, AuthVerdict.NONE);
             return;
@@ -897,13 +897,13 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
     /**
      * Computes the authentication verdict based on DMARC result, policy, and
      * the pct= percentage tag.
-     * RFC 7489 §6.3 — policy evaluation and verdict.
+     * RFC 7489 section 6.3 - policy evaluation and verdict.
      *
      * <p>When pct is less than 100, the policy is only applied to that percentage
      * of failing messages. Messages outside the percentage are treated as if the
      * policy were "none".
      *
-     * <p>FEAT-001: RFC 9989 §4.2 — the t= tag ("testing mode") downgrades
+     * <p>FEAT-001: RFC 9989 section 4.2 - the t= tag ("testing mode") downgrades
      * the declared policy by one level before it's applied: reject becomes
      * quarantine, and quarantine becomes none. This lets a domain owner
      * observe what a policy would do without actually enforcing it yet.
@@ -948,7 +948,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * Checks domain alignment.
-     * RFC 7489 §3.1 — identifier alignment.
+     * RFC 7489 section 3.1 - identifier alignment.
      *
      * @param fromDomain the From header domain
      * @param authDomain the authenticated domain (SPF or DKIM)
@@ -978,7 +978,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * Gets the organizational domain (registered domain).
-     * RFC 7489 §3.2 — organizational domain.
+     * RFC 7489 section 3.2 - organizational domain.
      *
      * <p>SEC-048: computed against the real Mozilla Public Suffix List via
      * {@link PublicSuffixList} rather than a hardcoded set of common
@@ -1002,9 +1002,9 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * Parses a DMARC record.
-     * RFC 7489 §6.3 / RFC 9989 §4 — TXT record format.
+     * RFC 7489 section 6.3 / RFC 9989 section 4 - TXT record format.
      *
-     * <p>FEAT-001: RFC 9989 §4.1 requires the {@code v} tag to be the
+     * <p>FEAT-001: RFC 9989 section 4.1 requires the {@code v} tag to be the
      * first tag in the record; a record where it is missing, not first,
      * or not exactly {@code DMARC1} MUST be discarded entirely. This is
      * validated here against the split, trimmed tag list (not just a raw
@@ -1038,7 +1038,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
             } else if ("sp".equals(tag)) {
                 result.subdomainPolicy = DmarcPolicy.parse(value);
             } else if ("np".equals(tag)) {
-                // RFC 9989 §4.2 — policy for non-existent subdomains
+                // RFC 9989 section 4.2 - policy for non-existent subdomains
                 result.np = DmarcPolicy.parse(value);
             } else if ("adkim".equals(tag)) {
                 result.adkim = value;
@@ -1047,22 +1047,22 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
             } else if ("pct".equals(tag)) {
                 result.pct = parseInt(value, 100);
             } else if ("t".equals(tag)) {
-                // RFC 9989 §4.2 — testing mode ("y"/"n", default "n")
+                // RFC 9989 section 4.2 - testing mode ("y"/"n", default "n")
                 result.t = value;
             } else if ("psd".equals(tag)) {
-                // RFC 9989 §4.2 — Public Suffix Domain flag ("y"/"n"/"u")
+                // RFC 9989 section 4.2 - Public Suffix Domain flag ("y"/"n"/"u")
                 result.psd = value;
             } else if ("rua".equals(tag)) {
-                // RFC 7489 §6.2 — aggregate report destination(s)
+                // RFC 7489 section 6.2 - aggregate report destination(s)
                 result.rua = parseUriList(value);
             } else if ("ruf".equals(tag)) {
-                // RFC 7489 §6.2 — forensic report destination(s)
+                // RFC 7489 section 6.2 - forensic report destination(s)
                 result.ruf = parseUriList(value);
             } else if ("fo".equals(tag)) {
-                // RFC 7489 §6.3 — failure reporting options
+                // RFC 7489 section 6.3 - failure reporting options
                 result.fo = value;
             } else if ("rf".equals(tag)) {
-                // RFC 7489 §6.3 — failure report format
+                // RFC 7489 section 6.3 - failure report format
                 result.rf = value;
             }
         }
@@ -1093,7 +1093,7 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * Parses a comma-separated list of DMARC report URIs.
-     * RFC 7489 §6.2 — each URI may have an optional size limit suffix.
+     * RFC 7489 section 6.2 - each URI may have an optional size limit suffix.
      */
     private static List<String> parseUriList(String value) {
         List<String> uris = new ArrayList<String>();
@@ -1126,27 +1126,27 @@ public class DmarcValidator implements SpfCallback, DkimCallback {
 
     /**
      * Parsed DMARC record.
-     * RFC 7489 §6.3 — contains all parsed tags from the DNS TXT record.
+     * RFC 7489 section 6.3 - contains all parsed tags from the DNS TXT record.
      */
     static class DmarcRecord {
         DmarcPolicy policy;
         DmarcPolicy subdomainPolicy;
-        /** RFC 9989 §4.2 — policy for non-existent subdomains (np= tag). */
+        /** RFC 9989 section 4.2 - policy for non-existent subdomains (np= tag). */
         DmarcPolicy np;
         String adkim = "r"; // relaxed by default
         String aspf = "r";  // relaxed by default
         int pct = 100;
-        /** RFC 9989 §4.2 — testing mode (t= tag): "y" or "n", default "n". */
+        /** RFC 9989 section 4.2 - testing mode (t= tag): "y" or "n", default "n". */
         String t = "n";
-        /** RFC 9989 §4.2 — Public Suffix Domain flag (psd= tag): "y", "n", or "u" (undetermined, default). */
+        /** RFC 9989 section 4.2 - Public Suffix Domain flag (psd= tag): "y", "n", or "u" (undetermined, default). */
         String psd = "u";
-        /** RFC 7489 §6.2 — aggregate report URIs (rua= tag). */
+        /** RFC 7489 section 6.2 - aggregate report URIs (rua= tag). */
         List<String> rua;
-        /** RFC 7489 §6.2 — forensic report URIs (ruf= tag). */
+        /** RFC 7489 section 6.2 - forensic report URIs (ruf= tag). */
         List<String> ruf;
-        /** RFC 7489 §6.3 — failure reporting options (fo= tag, default "0"). */
+        /** RFC 7489 section 6.3 - failure reporting options (fo= tag, default "0"). */
         String fo = "0";
-        /** RFC 7489 §6.3 — failure report format (rf= tag, default "afrf"). */
+        /** RFC 7489 section 6.3 - failure report format (rf= tag, default "afrf"). */
         String rf = "afrf";
     }
 

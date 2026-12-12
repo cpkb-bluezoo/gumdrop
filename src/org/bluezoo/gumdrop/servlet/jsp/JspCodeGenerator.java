@@ -39,13 +39,13 @@ import java.util.Set;
  * 
  * <p>The code generator handles various JSP elements:</p>
  * <ul>
- *   <li>{@link TextElement} - Static HTML/text content → {@code out.write()} calls</li>
- *   <li>{@link ScriptletElement} - Java code blocks → Direct insertion into service method</li>
- *   <li>{@link ExpressionElement} - Java expressions → {@code out.write(String.valueOf())} calls</li>
- *   <li>{@link DeclarationElement} - Java declarations → Class-level fields and methods</li>
- *   <li>{@link DirectiveElement} - Page directives → Imports, content type, session handling</li>
- *   <li>{@link CommentElement} - JSP comments → Java comments or ignored</li>
- *   <li>{@link StandardActionElement} - JSP standard actions → Method calls</li>
+ *   <li>{@link TextElement} - Static HTML/text content -&gt; {@code out.write()} calls</li>
+ *   <li>{@link ScriptletElement} - Java code blocks -&gt; Direct insertion into service method</li>
+ *   <li>{@link ExpressionElement} - Java expressions -&gt; {@code out.write(String.valueOf())} calls</li>
+ *   <li>{@link DeclarationElement} - Java declarations -&gt; Class-level fields and methods</li>
+ *   <li>{@link DirectiveElement} - Page directives -&gt; Imports, content type, session handling</li>
+ *   <li>{@link CommentElement} - JSP comments -&gt; Java comments or ignored</li>
+ *   <li>{@link StandardActionElement} - JSP standard actions -&gt; Method calls</li>
  * </ul>
  * 
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

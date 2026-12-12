@@ -125,10 +125,10 @@ public class TraditionalJSPParserBranchTest {
 
     @Test
     public void testParseUsesUtf8WhenEncodingIsNull() throws Exception {
-        JspPage page = parser.parse(stream("café"), null, "/e.jsp");
+        JspPage page = parser.parse(stream("caf\u00e9"), null, "/e.jsp");
         TextElement text = (TextElement) page.getElements().get(0);
-        assertTrue(text.getContent(), text.getContent().startsWith("café"));
-        JspPage withProps = parser.parse(stream("café"), null, "/e.jsp", null);
+        assertTrue(text.getContent(), text.getContent().startsWith("caf\u00e9"));
+        JspPage withProps = parser.parse(stream("caf\u00e9"), null, "/e.jsp", null);
         assertEquals(1, withProps.getElements().size());
     }
 

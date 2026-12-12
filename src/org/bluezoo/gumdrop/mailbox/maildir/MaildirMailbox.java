@@ -847,7 +847,7 @@ public final class MaildirMailbox implements Mailbox {
 
     @Override
     public void deleteMessage(int messageNumber) throws IOException {
-        // Mark in-memory only — no Files.move on the SelectorLoop (POP3 DELE).
+        // Mark in-memory only - no Files.move on the SelectorLoop (POP3 DELE).
         // The file is removed at close(true) / expunge. IMAP STORE \Deleted
         // still renames via setFlags when a client sets the flag explicitly.
         if (messageNumber < 1 || messageNumber > messages.size()) {
@@ -1361,7 +1361,7 @@ public final class MaildirMailbox implements Mailbox {
         }
         msg = locate(msg);
         // Resolve body offset on this StorageExecutor/open path if an
-        // older descriptor never had it scanned — never by waiting on async-file I/O.
+        // older descriptor never had it scanned - never by waiting on async-file I/O.
         msg = ensureBodyOffset(msg);
         AsynchronousFileChannel channel = AsyncFileChannels.open(
                 msg.getFilePath(), StandardOpenOption.READ);
@@ -1392,7 +1392,7 @@ public final class MaildirMailbox implements Mailbox {
 
     /**
      * Scans a message file for the blank-line header/body boundary
-     * (CRLFCRLF or LFLF). Uses a blocking {@link FileChannel} — call only
+     * (CRLFCRLF or LFLF). Uses a blocking {@link FileChannel} - call only
      * from mailbox scan, append, or StorageExecutor open paths, never from
      * the SelectorLoop via blocking JDK async-file APIs.
      *
@@ -1462,7 +1462,7 @@ public final class MaildirMailbox implements Mailbox {
      *
      * <p>The body offset is supplied from the message descriptor (scanned
      * at mailbox open/append time). {@link #bodyOffset()} is a pure
-     * memory read — it never blocks on disk or waits on async-file completions.
+     * memory read - it never blocks on disk or waits on async-file completions.
      */
     private static final class MaildirAsyncMessageContent
             implements AsyncMessageContent {

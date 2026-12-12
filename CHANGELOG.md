@@ -2417,11 +2417,11 @@ themes since 2.2.x.
   `org.bluezoo.gumdrop.config` (`ConfigurationParser`, `ComponentRegistry`,
   reflective setter injection), the `GumdropConfigurator` SPI, and
   `Gumdrop.getInstance(File)` are gone, along with `Gumdrop.main()` itself.
-  Applications compose servers in Java — see
+  Applications compose servers in Java - see
   [web/configuration.html](web/configuration.html). The one exception is the stock
   servlet container distribution: its launcher
   (`Bootstrap`/`ContainerMain`) reads a new, minimal `server.xml` (contexts,
-  realms, listeners only — not a `gumdroprc` replacement) — see
+  realms, listeners only - not a `gumdroprc` replacement) - see
   [CONTAINER-DEPLOYMENT.md](docs/CONTAINER-DEPLOYMENT.md).
 - **`health` package** (`HealthServer` and the k8s liveness/readiness HTTP
   endpoint it exposed): polling a service over HTTP for readiness is the
@@ -2476,10 +2476,10 @@ themes since 2.2.x.
   (RFC 9220), and automatic h3/h2/h1.x transport negotiation.
 - **Multicast DNS (RFC 6762) and DNS-SD (RFC 6763)**: new
   `org.bluezoo.gumdrop.mdns` package. `MdnsServer`/`MdnsListener`
-  implement the full RFC 6762 peer lifecycle for a `.local` hostname —
+  implement the full RFC 6762 peer lifecycle for a `.local` hostname -
   probing with conflict detection and automatic rename, announcing,
   answering queries (with known-answer suppression and QU-bit unicast
-  replies), and a goodbye packet on shutdown — plus an `MdnsCache` for
+  replies), and a goodbye packet on shutdown - plus an `MdnsCache` for
   querying other hosts' records, with RFC 6762 §5.2 active refresh and
   §10.2 cache-flush semantics. `DnssdAdvertiser` auto-advertises
   gumdrop's own configured services (HTTP, IMAP, POP3, FTP, SMTP, DNS)
@@ -2490,7 +2490,7 @@ themes since 2.2.x.
 - **RFC 10029 batched DNS queries** (`DnsResolver.queryBatch()`/
   `BatchQueryCallback`): requests extra RRTYPEs for the same name via
   an MQTYPE-Query EDNS0 option, merging what a supporting server
-  returns into one round trip instead of several — used internally to
+  returns into one round trip instead of several - used internally to
   fetch A/AAAA and HTTPS records together for HTTP/3 connection setup.
   Falls back automatically per-server via a capability cache for
   servers that don't support the option. `DnsServer` gained matching
@@ -2702,7 +2702,7 @@ themes since 2.2.x.
   source, and jar plugins) via Dependabot (#166–#171).
 - **EL expression parsing is now cached** (issue #191): `ELEvaluator` used
   to re-scan an expression string for operator positions on every single
-  evaluation, with no caching at any level — costly inside JSP iteration
+  evaluation, with no caching at any level - costly inside JSP iteration
   tags, which re-evaluate the same expression once per row of every
   request. Parsing is now cached in a bounded, shared structure keyed by
   the expression string; the actual bean/property lookups and operator
@@ -2727,7 +2727,7 @@ themes since 2.2.x.
   nesting level** (issue #195): constructed (nested) BER values are now
   parsed in place via plain recursive descent over the already-received
   bytes, rather than spinning up a whole new `BerDecoder` per level of
-  nesting — relevant to deeply nested LDAP search filters.
+  nesting - relevant to deeply nested LDAP search filters.
 
 ### Fixed
 
@@ -2756,11 +2756,11 @@ themes since 2.2.x.
   instead of silently picking one, closing an HTTP request-smuggling vector
   (#116; see also the SEC-034 entry under Security).
 - **HTTP authentication enforcement gaps across HTTP/1.1, HTTP/2, and
-  HTTP/3** closed — auth constraints evaluated on one protocol version were
+  HTTP/3** closed - auth constraints evaluated on one protocol version were
   not consistently reaching requests served over another (#117).
 - **`JspServlet` exception messages no longer leak internal detail** to
   clients on compilation/runtime errors (#174, #177).
-- **Zip Slip vulnerability in `Context.getResourcePaths()`** fixed —
+- **Zip Slip vulnerability in `Context.getResourcePaths()`** fixed -
   crafted WAR entries could previously write outside the deployment
   directory during resource enumeration (#173, #176).
 - **Debug header leaking the raw, unnormalized request path** removed
@@ -2910,7 +2910,7 @@ themes since 2.2.x.
 - **Client-sent `PUSH_PROMISE` accepted instead of rejected**: 
   `HttpProtocolHandler` now rejects a
   client-sent `PUSH_PROMISE` frame with `PROTOCOL_ERROR` and `GOAWAY`
-  instead of accepting it — servers are never a valid recipient of this
+  instead of accepting it - servers are never a valid recipient of this
   frame per RFC 9113 §6.6.
 
 - **Indexed HPACK header fields not counted against

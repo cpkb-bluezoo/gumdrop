@@ -211,8 +211,8 @@ class FileHandler extends DefaultHttpRequestHandler {
 
     /**
      * What to do if this request turns out to have no body at all --
-     * e.g. RFC 4918 §9.1's "empty PROPFIND body means allprop", or
-     * §9.10's "LOCK with no body means a default exclusive write lock".
+     * e.g. RFC 4918 section 9.1's "empty PROPFIND body means allprop", or
+     * section 9.10's "LOCK with no body means a default exclusive write lock".
      * Set by a handler method that has eagerly started expecting a body
      * (see the {@link #webdavParser} field), so it doesn't have to
      * decide up front whether one is actually coming -- it can't: the
@@ -220,7 +220,7 @@ class FileHandler extends DefaultHttpRequestHandler {
      * if the request has a body, and {@link #endHeaders} (where these methods
      * run) fires before that's known. In particular, {@code
      * Content-Length} is not a reliable signal here -- it's absent for
-     * chunked transfer-coding (RFC 9112 §7.1) and never sent at all
+     * chunked transfer-coding (RFC 9112 section 7.1) and never sent at all
      * under HTTP/2/3 unless the client chooses to (RFC 9113/9114 place
      * no such requirement on it). Cleared by {@link #bodyContent}
      * as soon as a real body is confirmed to be arriving; run from
@@ -354,7 +354,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         if ("*".equals(requestPath)) {
             path = null;
         } else if (requestPath != null) {
-            // Lexical resolve only — no Files.* on the SelectorLoop.
+            // Lexical resolve only - no Files.* on the SelectorLoop.
             // Disk containment / toRealPath run inside each method's offload.
             path = resolvePathLexical(requestPath);
         }
@@ -725,7 +725,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             plan.notModified = true;
             return plan;
         }
-        // Opening is blocking — must stay inside this offloaded plan.
+        // Opening is blocking - must stay inside this offloaded plan.
         if ("GET".equals(method) && plan.size > 0) {
             plan.channel = AsyncFile.open(storage, target,
                     StandardOpenOption.READ);
@@ -860,12 +860,12 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    /** RFC 9110 §9.3.7 (OPTIONS); RFC 4918 §18 (DAV header, compliance classes 1,2). */
+    /** RFC 9110 section 9.3.7 (OPTIONS); RFC 4918 section 18 (DAV header, compliance classes 1,2). */
     private void handleOptions(HttpResponse response) {
         response.status(HttpStatus.OK.code);
         response.header("Allow", allowedOptions);
         if (webdavEnabled) {
-            // RFC 3744 §2: servers supporting the ACL extension MUST
+            // RFC 3744 section 2: servers supporting the ACL extension MUST
             // include "access-control" as a field in this header.
             response.header(DavConstants.HEADER_DAV, aclEnabled ? "1,2,access-control" : "1,2");
         }
@@ -873,12 +873,12 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * RFC 3744 §8.1 (ACL method). This server derives RFC 3744
+     * RFC 3744 section 8.1 (ACL method). This server derives RFC 3744
      * privileges from {@link Realm#isUserInRole} rather than storing a
      * separate, independently-modifiable ACL for each resource, so an
      * actual ACE grant/deny mutation has nowhere meaningful to be
      * written to. RFC 3744 explicitly anticipates this: a server MAY
-     * refuse any ACL modification it can't support (§8.1, "a server
+     * refuse any ACL modification it can't support (section 8.1, "a server
      * MAY reject the ACL request"), so this always responds 403
      * Forbidden. {@code DAV:acl}/{@code DAV:current-user-privilege-set}
      * remain fully readable via PROPFIND.
@@ -888,7 +888,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * RFC 9110 §9.3.5 (DELETE); RFC 4918 §9.6.1 (collection DELETE).
+     * RFC 9110 section 9.3.5 (DELETE); RFC 4918 section 9.6.1 (collection DELETE).
      *
      * <p>For files, deletes the resource and returns 204 No Content.
      * For collections (directories), recursively deletes all member resources
@@ -993,7 +993,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * RFC 4918 §9.6.1 — recursively deletes a collection depth-first (files
+     * RFC 4918 section 9.6.1 - recursively deletes a collection depth-first (files
      * first, then empty directories, then the collection root), returning the
      * list of per-resource failures (empty if fully successful). Runs off the
      * loop as it walks the whole tree.
@@ -1046,7 +1046,7 @@ class FileHandler extends DefaultHttpRequestHandler {
 
     /**
      * Sends a 207 Multi-Status response for a partially failed collection DELETE.
-     * RFC 4918 §9.6.1 — only resources that failed are listed.
+     * RFC 4918 section 9.6.1 - only resources that failed are listed.
      */
     private void sendDeleteMultiStatus(HttpResponse response, List<String[]> errors)
             throws IOException {
@@ -1085,7 +1085,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         AsyncFile channel;
     }
 
-    /** RFC 9110 §9.3.4 (PUT) — 201 Created / 204 No Content. */
+    /** RFC 9110 section 9.3.4 (PUT) - 201 Created / 204 No Content. */
     private void handlePut(HttpResponse response) {
         if (!allowWrite) {
             sendError(response, HttpStatus.METHOD_NOT_ALLOWED);
@@ -1214,11 +1214,11 @@ class FileHandler extends DefaultHttpRequestHandler {
         events().info("info.put_completed").attr("path", String.valueOf(path)).emit();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WebDAV Methods (RFC 4918)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
-    /** RFC 4918 §9.1 — PROPFIND (allprop, propname, or named properties). */
+    /** RFC 4918 section 9.1 - PROPFIND (allprop, propname, or named properties). */
     private void handlePropfind(final HttpResponse response) {
         if (path == null) {
             sendError(response, HttpStatus.BAD_REQUEST);
@@ -1230,7 +1230,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         //
         // Always set up to consume a body -- whether one is actually
         // coming can't be decided here (see the pendingNoBodyAction
-        // field comment). If none ever arrives, RFC 4918 §9.1 says an
+        // field comment). If none ever arrives, RFC 4918 section 9.1 says an
         // empty body means allprop.
         webdavParser = new WebDAVRequestParser();
         requestBodyExpected = true;
@@ -1259,7 +1259,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             return;
         }
 
-        // RFC 4918 §9.2 requires a body; if none ever arrives that's
+        // RFC 4918 section 9.2 requires a body; if none ever arrives that's
         // genuinely a bad request -- but (see the pendingNoBodyAction
         // field comment) that can only be known once the stream closes
         // with no body ever having started, not from Content-Length.
@@ -1344,7 +1344,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    /** RFC 4918 §9.3 — MKCOL (create collection). */
+    /** RFC 4918 section 9.3 - MKCOL (create collection). */
     private void handleMkcol(HttpResponse response) {
         if (!allowWrite) {
             sendError(response, HttpStatus.FORBIDDEN);
@@ -1397,7 +1397,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    /** RFC 4918 §9.8 — COPY with Destination, Overwrite, Depth. */
+    /** RFC 4918 section 9.8 - COPY with Destination, Overwrite, Depth. */
     private void handleCopy(HttpResponse response) {
         if (!allowWrite) {
             sendError(response, HttpStatus.FORBIDDEN);
@@ -1476,7 +1476,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    /** RFC 4918 §9.9 — MOVE with Destination, Overwrite, lock checks. */
+    /** RFC 4918 section 9.9 - MOVE with Destination, Overwrite, lock checks. */
     private void handleMove(HttpResponse response) {
         if (!allowWrite) {
             sendError(response, HttpStatus.FORBIDDEN);
@@ -1554,7 +1554,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    /** RFC 4918 §9.10 — LOCK (new lock or refresh). */
+    /** RFC 4918 section 9.10 - LOCK (new lock or refresh). */
     private void handleLock(final HttpResponse response) throws IOException {
         if (!allowWrite) {
             sendError(response, HttpStatus.FORBIDDEN);
@@ -1567,7 +1567,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
 
         if (lockToken != null) {
-            // RFC 4918 §9.10.2 -- refresh: doesn't need a body, and
+            // RFC 4918 section 9.10.2 -- refresh: doesn't need a body, and
             // works the same whether or not the client happens to send
             // one, so (unlike the new-lock case below) there's no need
             // to wait and see whether one arrives.
@@ -1575,7 +1575,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             return;
         }
 
-        // New lock request. RFC 4918 §9.10: an empty body means a
+        // New lock request. RFC 4918 section 9.10: an empty body means a
         // default exclusive write lock -- but whether a body is
         // actually coming can only be known once the stream closes
         // with none having arrived (see the pendingNoBodyAction field
@@ -1591,7 +1591,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         };
     }
 
-    /** RFC 4918 §9.10.2 -- refreshes an existing lock named by the Lock-Token header. */
+    /** RFC 4918 section 9.10.2 -- refreshes an existing lock named by the Lock-Token header. */
     private void refreshLock(final HttpResponse response) throws IOException {
         final String token = extractLockToken(lockToken);
         if (token == null) {
@@ -1629,7 +1629,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         });
     }
 
-    /** RFC 4918 §9.11 — UNLOCK by Lock-Token header. */
+    /** RFC 4918 section 9.11 - UNLOCK by Lock-Token header. */
     private void handleUnlock(HttpResponse response) {
         if (!allowWrite) {
             sendError(response, HttpStatus.FORBIDDEN);
@@ -1695,9 +1695,9 @@ class FileHandler extends DefaultHttpRequestHandler {
         sendError(response, HttpStatus.BAD_REQUEST);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WebDAV Response Generation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * RFC 4918 section 9.1 -- 207 Multi-Status PROPFIND response, streamed.
@@ -2455,7 +2455,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    /** RFC 4918 §15.10 — supportedlock property (exclusive + shared write). */
+    /** RFC 4918 section 15.10 - supportedlock property (exclusive + shared write). */
     private void writeSupportedLock(XMLWriter xml) throws IOException {
         // Exclusive write lock
         davStart(xml, DavConstants.ELEM_LOCKENTRY);
@@ -2715,7 +2715,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         boolean isDirectory;
     }
 
-    /** RFC 4918 §9.10 — create lock; §7.3 — lock-null resource creation. */
+    /** RFC 4918 section 9.10 - create lock; section 7.3 - lock-null resource creation. */
     private void createLock(HttpResponse response, WebDAVLock.Scope scope,
             WebDAVLock.Type type, String owner) {
         final long timeout = parseTimeout(
@@ -2834,9 +2834,9 @@ class FileHandler extends DefaultHttpRequestHandler {
                 .attr("token", lock.getToken()).emit();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WebDAV Utilities
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private Set<String> getLivePropertyNames() {
         Set<String> names = new HashSet<String>();
@@ -2860,11 +2860,11 @@ class FileHandler extends DefaultHttpRequestHandler {
         return names;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 3744 (WebDAV ACL)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
-    /** Every RFC 3744 §9 privilege this server evaluates (DAV:all and DAV:write are aggregates, handled separately by {@link #hasPrivilege}). */
+    /** Every RFC 3744 section 9 privilege this server evaluates (DAV:all and DAV:write are aggregates, handled separately by {@link #hasPrivilege}). */
     private static final String[] LEAF_PRIVILEGES = {
         DavConstants.PRIV_READ,
         DavConstants.PRIV_WRITE_PROPERTIES,
@@ -2937,7 +2937,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * DAV:write (§9.2) aggregates write-properties/write-content/bind/
+     * DAV:write (section 9.2) aggregates write-properties/write-content/bind/
      * unbind -- granted either directly (the {@code webdav:write} role,
      * a shortcut so a deployer doesn't have to assign all four
      * sub-privilege roles individually) or by holding every one of the
@@ -2960,7 +2960,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         davEnd(xml, DavConstants.ELEM_PRIVILEGE);
     }
 
-    /** RFC 3744 §5.4 -- the privileges {@link #principal} actually holds on this resource. */
+    /** RFC 3744 section 5.4 -- the privileges {@link #principal} actually holds on this resource. */
     private void writeCurrentUserPrivilegeSet(XMLWriter xml) throws IOException {
         String username = (principal != null) ? principal.getName() : null;
         if (hasPrivilege(username, DavConstants.ELEM_ALL)) {
@@ -2979,7 +2979,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * RFC 3744 §5.5 -- this server can only meaningfully describe the
+     * RFC 3744 section 5.5 -- this server can only meaningfully describe the
      * requesting principal's own access (it has no way to enumerate
      * every principal a {@link Realm} knows about to build a complete
      * ACL), so the response contains at most a single ACE for {@code
@@ -3024,7 +3024,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * RFC 3744 §5.3 -- the static tree of privileges this server
+     * RFC 3744 section 5.3 -- the static tree of privileges this server
      * evaluates at all, independent of any one principal's actual
      * grants (see {@link #writeCurrentUserPrivilegeSet}/{@link #writeAcl}
      * for those).
@@ -3064,7 +3064,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         davEnd(xml, DavConstants.ELEM_SUPPORTED_PRIVILEGE);
     }
 
-    /** RFC 3744 §9: an "abstract" privilege can't be directly ACE-granted/denied -- only via one of its aggregates. */
+    /** RFC 3744 section 9: an "abstract" privilege can't be directly ACE-granted/denied -- only via one of its aggregates. */
     private void writeAbstractSupportedPrivilege(XMLWriter xml, String localName, String description)
             throws IOException {
         davStart(xml, DavConstants.ELEM_SUPPORTED_PRIVILEGE);
@@ -3074,9 +3074,9 @@ class FileHandler extends DefaultHttpRequestHandler {
         davEnd(xml, DavConstants.ELEM_SUPPORTED_PRIVILEGE);
     }
 
-    /** RFC 3744 §5: writes the six ACL live properties into an already-open {@code <D:prop>}. */
+    /** RFC 3744 section 5: writes the six ACL live properties into an already-open {@code <D:prop>}. */
     private void writeAclProperties(XMLWriter xml) throws IOException {
-        // §5.1/§5.2: no per-resource ownership/group model exists in
+        // section 5.1/section 5.2: no per-resource ownership/group model exists in
         // this server distinct from filesystem permissions, which
         // aren't principal-addressable via a Realm -- empty is a
         // defined, valid value for "no owner/group known".
@@ -3095,7 +3095,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         writeAcl(xml);
         davEnd(xml, DavConstants.PROP_ACL);
 
-        // §5.8: empty is valid -- this server exposes no principal
+        // section 5.8: empty is valid -- this server exposes no principal
         // collection (there's no way to address a Realm's users as
         // WebDAV resources).
         davEmpty(xml, DavConstants.PROP_PRINCIPAL_COLLECTION_SET);
@@ -3315,7 +3315,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * RFC 4918 §10.4 — full If header conditional evaluation.
+     * RFC 4918 section 10.4 - full If header conditional evaluation.
      *
      * <p>Parses the If header using the complete grammar (tagged-list,
      * no-tag-list, Not conditions, state-tokens, and entity-tag
@@ -3332,7 +3332,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             return true;
         }
         
-        // Evaluate the full If header grammar (RFC 4918 §10.4)
+        // Evaluate the full If header grammar (RFC 4918 section 10.4)
         if (ifHeader != null) {
             IfHeaderParser parser = new IfHeaderParser(ifHeader);
             List<IfHeaderParser.IfGroup> groups = parser.parse();
@@ -3433,13 +3433,13 @@ class FileHandler extends DefaultHttpRequestHandler {
         response.endMessage();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Path validation and utilities
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Lexically resolves a request path against {@link #rootPath} with
-     * dangerous-component checks only — no {@code Files.*} syscalls.
+     * dangerous-component checks only - no {@code Files.*} syscalls.
      * Disk containment / symlink resolve happen later via
      * {@link #bindCanonicalPath()} inside offloaded work.
      */
@@ -3516,7 +3516,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     }
 
     /**
-     * Full path resolve including disk containment — for use only from
+     * Full path resolve including disk containment - for use only from
      * StorageExecutor work (e.g. Destination header on COPY/MOVE).
      */
     private Path validateAndResolvePath(String requestPath) {
@@ -3547,7 +3547,7 @@ class FileHandler extends DefaultHttpRequestHandler {
 
     /**
      * Verifies disk containment (and resolves symlinks for existing paths).
-     * Blocking — call only from StorageExecutor work.
+     * Blocking - call only from StorageExecutor work.
      */
     private Path canonicalizePath(Path resolvedPath) {
         if (!isWithinRoot(resolvedPath)) {
@@ -3609,7 +3609,7 @@ class FileHandler extends DefaultHttpRequestHandler {
 
     /**
      * Windows reserved device names (case-insensitive), optionally with an
-     * extension: CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9.
+     * extension: CON, PRN, AUX, NUL, COM1-COM9, LPT1-LPT9.
      */
     private static boolean isReservedWindowsName(String component) {
         String upper = component.toUpperCase();
@@ -3631,7 +3631,7 @@ class FileHandler extends DefaultHttpRequestHandler {
 
     /**
      * Disk containment check using the cached {@link #canonicalRoot}.
-     * Blocking — call only from StorageExecutor work.
+     * Blocking - call only from StorageExecutor work.
      */
     private boolean isWithinRoot(Path path) {
         try {

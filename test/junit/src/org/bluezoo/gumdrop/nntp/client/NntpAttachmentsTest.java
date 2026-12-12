@@ -146,7 +146,7 @@ public class NntpAttachmentsTest {
         }
     }
 
-    // ── making articles ──
+    // -- making articles --
 
     private static char chr(int v) {
         return v == 0 ? '`' : (char) (v + 32);
@@ -197,7 +197,7 @@ public class NntpAttachmentsTest {
 
     private static final String HEADERS = "From: a@example.com\r\nSubject: pic\r\n\r\n";
 
-    // ── tests ──
+    // -- tests --
 
     @Test
     public void testAttachmentIsDecodedAndTheTextAroundItKept() {
@@ -310,7 +310,7 @@ public class NntpAttachmentsTest {
         events.session.articleWithAttachments("<a@b>\r\nQUIT", new Found(), new Outcome());
     }
 
-    // ── posting attachments ──
+    // -- posting attachments --
 
     /** Everything the client sends from here on. */
     private ByteArrayOutputStream capture() {

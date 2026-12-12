@@ -358,7 +358,7 @@ public class RedisClusterClientTest {
         new RedisClusterClient().connect(connector, ready);
     }
 
-    // ── keeping the topology fresh ──
+    // -- keeping the topology fresh --
 
     @Test
     public void aRefreshAsksAKnownMasterFirst() {

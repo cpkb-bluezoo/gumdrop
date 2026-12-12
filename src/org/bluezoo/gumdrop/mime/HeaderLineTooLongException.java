@@ -23,10 +23,10 @@ package org.bluezoo.gumdrop.mime;
 
 /**
  * Exception indicating that a header line exceeded the maximum length
- * permitted by RFC 5322 §2.1.1 (998 characters excluding CRLF).
+ * permitted by RFC 5322 section 2.1.1 (998 characters excluding CRLF).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-2.1.1">RFC 5322 §2.1.1</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-2.1.1">RFC 5322 section 2.1.1</a>
  */
 public class HeaderLineTooLongException extends MimeParseException {
 

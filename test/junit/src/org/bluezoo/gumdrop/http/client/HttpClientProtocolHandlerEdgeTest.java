@@ -311,7 +311,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         };
     }
 
-    // ── authentication retry and request bodies ──
+    // -- authentication retry and request bodies --
 
     private static final String CHALLENGE = "HTTP/1.1 401 Unauthorized\r\n"
             + "WWW-Authenticate: Basic realm=\"r\"\r\nContent-Length: 0\r\n\r\n";
@@ -346,7 +346,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertEquals(1, r.errorCalls);
     }
 
-    // ── transfer codings (RFC 9112 section 6) ──
+    // -- transfer codings (RFC 9112 section 6) --
 
     /** Only chunked is decoded, so anything else must not reach the caller. */
     @Test
@@ -391,7 +391,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertTrue(sent(), sent().endsWith("\r\n\r\n2\r\nok\r\n0\r\n\r\n"));
     }
 
-    // ── connections without a connection handler ──
+    // -- connections without a connection handler --
 
     @Test
     public void connectionWithoutHandlerToleratesEveryLifecycleEvent() {
@@ -469,11 +469,11 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertEquals(1, ep.getCloseCount());
     }
 
-    // ── request validation ──
+    // -- request validation --
 
     @Test
     public void requestLineValidationRejectsEachMalformedPart() {
-        String[] methods = {null, "", "GE T", "GéT", "G:T", "G/T", "G\u007fT"};
+        String[] methods = {null, "", "GE T", "G\u00e9T", "G:T", "G/T", "G\u007fT"};
         for (int i = 0; i < methods.length; i++) {
             try {
                 handler.request(HttpMethod.of(methods[i]), "/p", null);
@@ -495,7 +495,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertNotNull(ok);
     }
 
-    // ── responses delivered to a request without a handler ──
+    // -- responses delivered to a request without a handler --
 
     @Test
     public void handlerlessRequestsConsumeEveryResponseShape() {
@@ -552,7 +552,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertEquals(0, r.okCalls);
     }
 
-    // ── authentication ──
+    // -- authentication --
 
     private void respondChallenge(String header, String value) {
         feed("HTTP/1.1 " + header + "\r\n" + value + "\r\nContent-Length: 0\r\n\r\n");
@@ -765,7 +765,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertEquals(1, count(sent(), "Authorization: Basic"));
     }
 
-    // ── protocol switch and h2c upgrade ──
+    // -- protocol switch and h2c upgrade --
 
     @Test
     public void acceptedProtocolSwitchHandsTheRemainingBytesToTheSubclass() {
@@ -914,7 +914,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertEquals(0, r.failures.size());
     }
 
-    // ── request bodies ──
+    // -- request bodies --
 
     @Test
     public void nullRequestBodyChunkIsIgnored() {
@@ -1007,7 +1007,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         assertEquals(0, n);
     }
 
-    // ── diagnostics ──
+    // -- diagnostics --
 
     @Test
     public void debugSwitchTracesButDoesNotChangeBehaviour() {

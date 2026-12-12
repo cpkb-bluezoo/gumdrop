@@ -41,7 +41,7 @@ import org.bluezoo.gumdrop.dns.DnsResourceRecord;
  * <p>Takes the list of {@link Server}s to advertise as a plain
  * parameter rather than reading {@code Gumdrop.getServers()} off some
  * ambient instance itself, so it's independently unit-testable against mock servers
- * without needing a running {@code Gumdrop} instance &mdash; the same
+ * without needing a running {@code Gumdrop} instance - the same
  * reasoning behind {@link MdnsCache} taking its scheduling capability
  * through a small interface instead of reaching into {@link MdnsListener}
  * directly. {@link org.bluezoo.gumdrop.mdns.server.MdnsServer} is what supplies the real server list.
@@ -51,8 +51,8 @@ import org.bluezoo.gumdrop.dns.DnsResourceRecord;
  * #SERVICE_TYPES}); this is a deliberately conservative subset of what
  * gumdrop can serve, not the full IANA service type registry, so it
  * doesn't assert a mapping it isn't confident is correct. Anything else
- * &mdash; including internal-only listeners like {@code health} or
- * {@code cluster}, which were never in this table to begin with &mdash;
+ * - including internal-only listeners like {@code health} or
+ * {@code cluster}, which were never in this table to begin with -
  * is silently skipped rather than treated as an error, so adding a new
  * protocol listener elsewhere in gumdrop never needs a matching change
  * here just to avoid breaking.
@@ -64,7 +64,7 @@ import org.bluezoo.gumdrop.dns.DnsResourceRecord;
  * conflict-detection rules. In practice a collision would require
  * another host on the same network coincidentally sharing gumdrop's
  * already-probed-and-conflict-resolved hostname <em>and</em> advertising
- * the same service type &mdash; a much narrower risk than the hostname
+ * the same service type - a much narrower risk than the hostname
  * collision probing actually protects against.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

@@ -1323,7 +1323,7 @@ public class HttpProtocolHandlerH2WireTest {
         assertTrue(c.app.events.contains("complete"));
     }
 
-    // ── h2c upgrade: the request reaches the application only as HTTP/2 stream 1 ──
+    // -- h2c upgrade: the request reaches the application only as HTTP/2 stream 1 --
 
     private static final String UPGRADE_HEAD = "Host: h\r\nConnection: Upgrade, HTTP2-Settings\r\n"
             + "Upgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAAP__\r\n";
@@ -2191,7 +2191,7 @@ public class HttpProtocolHandlerH2WireTest {
         assertEquals("one", d.get("x-small"));
         assertEquals(7000, d.get("x-big").length());
     }
-    // ── State for streams that are not open ──
+    // -- State for streams that are not open --
 
     private static void assertIdleStreamFrameRefused(byte[] frame) {
         Conn c = new Conn();
@@ -2281,7 +2281,7 @@ public class HttpProtocolHandlerH2WireTest {
         assertRefusedHeadersStillDecoded(true);
     }
 
-    // ── Timeouts ──
+    // -- Timeouts --
 
     @Test
     public void testPartialHeadersFrameTimesOut() {

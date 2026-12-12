@@ -58,9 +58,9 @@ import java.nio.channels.CompletionHandler;
 import java.nio.file.StandardOpenOption;
 
 /**
- * Reads the servlet container's own minimal {@code server.xml} — realm,
+ * Reads the servlet container's own minimal {@code server.xml} - realm,
  * container settings, session-cluster settings, webapp contexts, and HTTP
- * listeners — and composes an {@link HttpServer} from it.
+ * listeners - and composes an {@link HttpServer} from it.
  *
  * <p>Parsing is entirely non-blocking: the file is read with an
  * {@link AsynchronousFileChannel} and fed chunk by chunk into the Gonzalez
@@ -73,7 +73,7 @@ import java.nio.file.StandardOpenOption;
  * {@code docs/MIGRATING-TO-3.md}). It exists only so the stock
  * servlet container distribution ({@code bin/gumdrop.sh} via {@link
  * org.bluezoo.gumdrop.Bootstrap}) can deploy webapps without a hand-written
- * {@code main()} — every other protocol, and any more elaborate servlet
+ * {@code main()} - every other protocol, and any more elaborate servlet
  * deployment, still composes directly in Java (see {@code
  * web/configuration.html}).
  *

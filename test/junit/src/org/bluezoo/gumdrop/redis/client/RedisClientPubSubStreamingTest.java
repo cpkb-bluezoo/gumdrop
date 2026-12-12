@@ -158,7 +158,7 @@ public class RedisClientPubSubStreamingTest {
                 + body.length() + "\r\n" + body + "\r\n";
     }
 
-    // ── deliveries ──
+    // -- deliveries --
 
     @Test
     public void aMessageBodyArrivesAsChunksWhateverItsSize() {
@@ -349,7 +349,7 @@ public class RedisClientPubSubStreamingTest {
         assertEquals("[RESET]", seen.toString());
     }
 
-    // ── pushes ──
+    // -- pushes --
 
     /** Records the events of the pushes it is given. */
     private static final class Pushes implements PushHandler {

@@ -140,10 +140,10 @@ public class HuffmanTableEncoderTest {
         }
     }
 
-    // ── reference (bit-at-a-time) encoder, kept deliberately independent
+    // -- reference (bit-at-a-time) encoder, kept deliberately independent
     // of Huffman.encode()'s own implementation, so these tests still mean
     // something after Huffman.encode() itself is rewritten -- otherwise a
-    // bug shared by both would go undetected. ──
+    // bug shared by both would go undetected. --
 
     private static byte[] expectedEncoding(int[] byteValues) {
         StringBuilder bits = new StringBuilder();

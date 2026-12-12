@@ -93,8 +93,8 @@ import org.bluezoo.gumdrop.tls.ServerCredentials;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see RemoteGreeting
  * @see Pop3ClientProtocolHandler
- * @see <a href="https://www.rfc-editor.org/rfc/rfc1939">RFC 1939 — POP3</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc8314">RFC 8314 — Implicit TLS</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc1939">RFC 1939 - POP3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc8314">RFC 8314 - Implicit TLS</a>
  */
 public class Pop3Client {
 
@@ -190,9 +190,9 @@ public class Pop3Client {
         dial.selectorLoop(selectorLoop).socketPath(socketPath);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Configuration (before connect)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
 
     /** @return this client */
@@ -245,9 +245,9 @@ public class Pop3Client {
         return this;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Connects to the remote POP3 server.

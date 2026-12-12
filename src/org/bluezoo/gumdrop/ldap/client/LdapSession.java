@@ -34,16 +34,16 @@ import org.bluezoo.gumdrop.auth.SaslClientMechanism;
  * {@link BindResultHandler#handleBindSuccess} after a successful bind.
  * It provides access to all LDAP directory operations:
  * <ul>
- *   <li>Search — RFC 4511 section 4.5</li>
- *   <li>Modify — RFC 4511 section 4.6</li>
- *   <li>Add — RFC 4511 section 4.7</li>
- *   <li>Delete — RFC 4511 section 4.8</li>
- *   <li>ModifyDN — RFC 4511 section 4.9</li>
- *   <li>Compare — RFC 4511 section 4.10</li>
- *   <li>Extended — RFC 4511 section 4.12</li>
+ *   <li>Search - RFC 4511 section 4.5</li>
+ *   <li>Modify - RFC 4511 section 4.6</li>
+ *   <li>Add - RFC 4511 section 4.7</li>
+ *   <li>Delete - RFC 4511 section 4.8</li>
+ *   <li>ModifyDN - RFC 4511 section 4.9</li>
+ *   <li>Compare - RFC 4511 section 4.10</li>
+ *   <li>Extended - RFC 4511 section 4.12</li>
  * </ul>
  * 
- * <p>LDAP supports concurrent operations — multiple requests can be
+ * <p>LDAP supports concurrent operations - multiple requests can be
  * outstanding at the same time, each identified by a message ID
  * (RFC 4511 section 4.1.1). The connection handles message ID
  * correlation automatically.
@@ -54,7 +54,7 @@ import org.bluezoo.gumdrop.auth.SaslClientMechanism;
  * 
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see BindResultHandler#handleBindSuccess
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.5">RFC 4511 §4.5–4.12</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.5">RFC 4511 section 4.5-4.12</a>
  */
 public interface LdapSession {
 

@@ -286,7 +286,7 @@ public class MqttProperties {
                     break;
 
                 default:
-                    // Skip unknown property — advance to end
+                    // Skip unknown property - advance to end
                     buf.position(endPos);
                     break;
             }

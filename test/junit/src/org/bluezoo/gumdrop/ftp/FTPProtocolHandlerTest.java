@@ -44,11 +44,11 @@ import static org.junit.Assert.*;
  * Unit tests for {@link FtpProtocolHandler}.
  *
  * <p>There was no pre-existing unit coverage for the FTP control channel
- * protocol handler prior to its streaming-lexer conversion (issue #85) —
+ * protocol handler prior to its streaming-lexer conversion (issue #85) -
  * this suite fills that gap as part of the conversion's validation gate,
  * following the same pattern used for POP3's {@code POP3ProtocolHandlerTest}:
  * simulate client commands through a stub {@link Endpoint} with {@code
- * handler == null} (business logic — authentication, filesystem access —
+ * handler == null} (business logic - authentication, filesystem access -
  * is out of scope; only command recognition and dispatch, which this
  * conversion changes, is under test) and verify the reply codes sent back.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -99,9 +99,9 @@ public class FTPProtocolHandlerTest {
         return responses.get(responses.size() - 1);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Greeting / basic dispatch
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testGreeting() {
@@ -168,11 +168,11 @@ public class FTPProtocolHandlerTest {
         assertFalse(endpoint.open);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // Streaming lexer tests (issue #85) — sliced-boundary and golden
+    // ===================================================================
+    // Streaming lexer tests (issue #85) - sliced-boundary and golden
     // transcript coverage, proving the FtpServerLexer conversion from
     // buffered-line parsing preserves identical semantic dispatch.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testCommandSlicedByteAtATime() {
@@ -236,7 +236,7 @@ public class FTPProtocolHandlerTest {
             longWord.append('X');
         }
         // The lexer's own cap fires mid-buffer, leaving the tail of this
-        // line (including its CRLF) genuinely unconsumed — see the
+        // line (including its CRLF) genuinely unconsumed - see the
         // equivalent POP3 test/plan-doc note for why this needs two
         // separate receive() calls to correctly model the transport
         // contract rather than one combined buffer.
@@ -286,9 +286,9 @@ public class FTPProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("200"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub Endpoint
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubEndpoint implements Endpoint {
         final List<byte[]> sentData = new ArrayList<byte[]>();

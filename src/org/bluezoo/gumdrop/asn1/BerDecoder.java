@@ -50,7 +50,7 @@ import java.util.List;
  * }</pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-5.1">RFC 4511 §5.1 — Protocol Encoding</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-5.1">RFC 4511 section 5.1 - Protocol Encoding</a>
  */
 public final class BerDecoder {
 

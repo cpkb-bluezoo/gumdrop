@@ -67,7 +67,7 @@ public class SmtpListener extends TcpListener {
 
     /**
      * The default SMTP port (standard mail transfer).
-     * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-4.5.4.1">RFC 5321 §4.5.4.1</a>
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-4.5.4.1">RFC 5321 section 4.5.4.1</a>
      */
     protected static final int SMTP_DEFAULT_PORT = 25;
 
@@ -94,7 +94,7 @@ public class SmtpListener extends TcpListener {
     protected boolean authRequired = false; // Force authentication (MSA mode)
     private List<String> senderDomains;
 
-    // RFC 4752 — GSSAPI/Kerberos authentication
+    // RFC 4752 - GSSAPI/Kerberos authentication
     protected GssapiServer gssapiServer;
 
     // Back-reference to the owning server (null when used standalone)

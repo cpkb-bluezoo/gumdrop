@@ -183,7 +183,7 @@ public class MessageIndexBuilderTest {
         String message = 
             "From: sender@example.com\r\n" +
             "To: recipient@example.com\r\n" +
-            "Subject: =?UTF-8?B?SGVsbG8g5LiW55WM?=\r\n" +  // "Hello 世界" in Base64
+            "Subject: =?UTF-8?B?SGVsbG8g5LiW55WM?=\r\n" +  // "Hello " and "world" in Chinese, in Base64
             "\r\n" +
             "Body.\r\n";
 

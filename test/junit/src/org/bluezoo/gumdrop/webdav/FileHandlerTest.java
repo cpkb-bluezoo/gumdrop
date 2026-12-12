@@ -94,7 +94,7 @@ public class FileHandlerTest {
         Files.write(nestedFile, "nested".getBytes(StandardCharsets.UTF_8));
     }
 
-    // ── Handler + dispatch helpers ──
+    // -- Handler + dispatch helpers --
 
     // A handler takes its response at construction, before the test knows
     // which RecordingState will record it; see DelegatingResponseState.
@@ -153,7 +153,7 @@ public class FileHandlerTest {
         return m;
     }
 
-    // ── GET / HEAD ──
+    // -- GET / HEAD --
 
     @Test
     public void testGetMissing() throws Exception {
@@ -224,7 +224,7 @@ public class FileHandlerTest {
         assertEquals(HELLO, new String(st.body(), StandardCharsets.UTF_8));
     }
 
-    // ── DELETE ──
+    // -- DELETE --
 
     @Test
     public void testDeleteFile() throws Exception {
@@ -254,7 +254,7 @@ public class FileHandlerTest {
         assertTrue(Files.exists(helloFile));
     }
 
-    // ── MKCOL ──
+    // -- MKCOL --
 
     @Test
     public void testMkcolCreates() throws Exception {
@@ -269,7 +269,7 @@ public class FileHandlerTest {
         assertEquals(HttpStatus.METHOD_NOT_ALLOWED.code, st.status());
     }
 
-    // ── COPY / MOVE ──
+    // -- COPY / MOVE --
 
     @Test
     public void testCopyFile() throws Exception {
@@ -295,7 +295,7 @@ public class FileHandlerTest {
                 StandardCharsets.UTF_8));
     }
 
-    // ── PROPFIND ──
+    // -- PROPFIND --
 
     @Test
     public void testPropfindFileDepth0() throws Exception {
@@ -329,10 +329,10 @@ public class FileHandlerTest {
         assertEquals(HttpStatus.NOT_FOUND.code, st.status());
     }
 
-    // ── Request bodies without a Content-Length header (chunked
+    // -- Request bodies without a Content-Length header (chunked
     //    HTTP/1.1, or HTTP/2 and HTTP/3, none of which require or
     //    necessarily send one) -- FileHandler must recognise these
-    //    bodies from requestBodyContent itself, not from Content-Length. ──
+    //    bodies from requestBodyContent itself, not from Content-Length. --
 
     /** Sends headers + a real body via startRequestBody/requestBodyContent/endRequestBody, deliberately setting no Content-Length. */
     private RecordingState dispatchWithChunkedBody(FileHandler h, String method, String path,
@@ -497,7 +497,7 @@ public class FileHandlerTest {
         assertFalse("nested.txt is two levels down: " + xml, xml.contains("nested.txt"));
     }
 
-    // ── COPY and symbolic links inside a collection ──
+    // -- COPY and symbolic links inside a collection --
 
     @Test
     public void testCopyDoesNotCopyThroughFileLinkPointingOutsideTheRoot() throws Exception {
@@ -554,7 +554,7 @@ public class FileHandlerTest {
         assertFalse(Files.exists(root.resolve("sub/inner/nested.txt")));
     }
 
-    // ── Symbolic links in listings, PROPFIND and welcome files ──
+    // -- Symbolic links in listings, PROPFIND and welcome files --
 
     @Test
     public void testWelcomeFileLinkedOutsideTheRootIsNotServed() throws Exception {
@@ -637,7 +637,7 @@ public class FileHandlerTest {
                 xml.contains(String.valueOf(HELLO.length())));
     }
 
-    // ── Recording HttpResponse double ──
+    // -- Recording HttpResponse double --
 
     /**
      * A minimal {@link HttpResponse} that records the response and runs

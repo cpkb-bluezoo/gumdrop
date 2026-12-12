@@ -112,9 +112,9 @@ public final class MqttClientProtocolHandler
         return endpoint;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // ProtocolHandler lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -154,9 +154,9 @@ public final class MqttClientProtocolHandler
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // MqttEventHandler — received from server
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
+    // MqttEventHandler - received from server
+    // ===================================================================
 
     @Override
     public void connect(ConnectPacket packet) {
@@ -182,7 +182,7 @@ public final class MqttClientProtocolHandler
         }
     }
 
-    // ── Incoming PUBLISH streaming ─────────────────────────────────────
+    // -- Incoming PUBLISH streaming -------------------------------------
 
     @Override
     public void startPublish(boolean dup, int qos, boolean retain,
@@ -262,7 +262,7 @@ public final class MqttClientProtocolHandler
         }
     }
 
-    // ── QoS acknowledgments ────────────────────────────────────────────
+    // -- QoS acknowledgments --------------------------------------------
 
     @Override
     public void pubAck(int packetId, int reasonCode,
@@ -306,7 +306,7 @@ public final class MqttClientProtocolHandler
         }
     }
 
-    // ── SUBSCRIBE / UNSUBSCRIBE events ─────────────────────────────────
+    // -- SUBSCRIBE / UNSUBSCRIBE events ---------------------------------
 
     @Override
     public void startSubscribe(int packetId, MqttProperties properties) {
@@ -352,7 +352,7 @@ public final class MqttClientProtocolHandler
         // Unsubscribe confirmed
     }
 
-    // ── Ping / Disconnect / Auth ───────────────────────────────────────
+    // -- Ping / Disconnect / Auth ---------------------------------------
 
     @Override
     public void pingReq() {
@@ -382,9 +382,9 @@ public final class MqttClientProtocolHandler
         endpoint.close();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Client operations (called by MqttClient)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Sends a PUBLISH packet.
@@ -449,9 +449,9 @@ public final class MqttClientProtocolHandler
         endpoint.close();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Keep-alive
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void startKeepAlive() {
         int keepAlive = connectPacket.getKeepAlive();

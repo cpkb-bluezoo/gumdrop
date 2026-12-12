@@ -299,7 +299,7 @@ public class PyGrpcStreamingClientIntegrationTest {
         assertTrue("took " + elapsedMs + "ms", elapsedMs < 2500);
     }
 
-    // ── Compression ──
+    // -- Compression --
 
     private static String letters(int count) {
         char[] text = new char[count];

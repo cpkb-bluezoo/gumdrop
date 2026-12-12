@@ -24,11 +24,11 @@ package org.bluezoo.gumdrop.amqp;
 import java.nio.ByteBuffer;
 
 /**
- * Push-parser for AMQP 0-9-1 frames (specification §2.3.5).
+ * Push-parser for AMQP 0-9-1 frames (specification section 2.3.5).
  *
  * <p>Like {@link org.bluezoo.gumdrop.http.h2.H2Parser}, this parser makes
  * no assumption that a call to {@link #receive(ByteBuffer)} is handed a
- * complete frame, or even a whole number of frames — bytes arrive off
+ * complete frame, or even a whole number of frames - bytes arrive off
  * the network in whatever chunks the transport delivers, and a frame
  * (particularly a content-body frame carrying a large message) may span
  * many reads. The parser consumes as many complete frames as are present
@@ -50,7 +50,7 @@ import java.nio.ByteBuffer;
  */
 public final class AmqpFrameParser {
 
-    /** AMQP 0-9-1 §4.2.3: default max-frame-size before negotiation. */
+    /** AMQP 0-9-1 section 4.2.3: default max-frame-size before negotiation. */
     public static final int DEFAULT_MAX_FRAME_SIZE = 131072;
 
     private final AmqpFrameHandler handler;
@@ -82,7 +82,7 @@ public final class AmqpFrameParser {
      * <p>Stops (without consuming the offending frame) the first time a
      * malformed frame is encountered and reports it via
      * {@link AmqpFrameHandler#frameError}, since a wire-format violation
-     * is always a connection-level error in AMQP — there is no
+     * is always a connection-level error in AMQP - there is no
      * well-defined resynchronisation point to keep parsing from.
      *
      * @param buf the buffer containing frame data, in read mode
@@ -102,7 +102,7 @@ public final class AmqpFrameParser {
 
             long total = AmqpFrame.HEADER_SIZE + size + 1;
             if (buf.remaining() < total) {
-                return; // Underflow — wait for more data, buffer position untouched
+                return; // Underflow - wait for more data, buffer position untouched
             }
 
             int payloadStart = start + AmqpFrame.HEADER_SIZE;
@@ -142,7 +142,7 @@ public final class AmqpFrameParser {
                 break;
             default:
                 // AMQP 0-9-1 has no "ignore unknown frame types" provision like
-                // HTTP/2 — an unrecognised type is a protocol violation.
+                // HTTP/2 - an unrecognised type is a protocol violation.
                 handler.frameError("Unknown frame type: " + type);
         }
     }

@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.ftp.client;
 import java.net.InetSocketAddress;
 
 /**
- * Handler for PASV command response. RFC 959 §4.1.2.
+ * Handler for PASV command response. RFC 959 section 4.1.2.
  *
  * <p>The returned address is passed to {@link
  * ClientAuthenticatedState#retr}, {@link ClientAuthenticatedState#stor},

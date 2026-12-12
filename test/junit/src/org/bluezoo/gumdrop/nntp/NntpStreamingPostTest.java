@@ -132,7 +132,7 @@ public class NntpStreamingPostTest {
         connect();
     }
 
-    // ── the memory bound ──
+    // -- the memory bound --
 
     @Test
     public void testALargeArticleIsStreamedWithinTheBound() {
@@ -223,7 +223,7 @@ public class NntpStreamingPostTest {
         assertEquals(Integer.valueOf("xone\r\ntwo\r\nthree".length()), w.chunkSizes.get(1));
     }
 
-    // ── what is stored ──
+    // -- what is stored --
 
     @Test
     public void testArticleIsStoredByteForByte() {
@@ -274,7 +274,7 @@ public class NntpStreamingPostTest {
                 factory.groups.get("test.group").get(1));
     }
 
-    // ── what is refused ──
+    // -- what is refused --
 
     @Test
     public void testStoreThatCannotOpenItsWriterRefusesThePost() {
@@ -358,7 +358,7 @@ public class NntpStreamingPostTest {
                 post("From: a@x\r\nSubject: s\r\nNewsgroups: no.such\r\n\r\nbody\r\n"));
     }
 
-    // ── failures ──
+    // -- failures --
 
     private void failing(final boolean writes, final boolean finish) {
         listener.mailboxFactory(new MailboxFactory() {
@@ -413,7 +413,7 @@ public class NntpStreamingPostTest {
         assertEquals(1, factory.groups.get("test.group").size());
     }
 
-    // ── the storage executor in play: the mailboxes open off the event loop ──
+    // -- the storage executor in play: the mailboxes open off the event loop --
 
     private TestGumdrop.QueuedExecutor queued;
 

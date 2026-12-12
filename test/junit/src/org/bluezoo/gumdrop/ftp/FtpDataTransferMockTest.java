@@ -197,7 +197,7 @@ public class FtpDataTransferMockTest {
         return n;
     }
 
-    // ── Idle timeouts ──
+    // -- Idle timeouts --
 
     @Test
     public void anIdleControlConnectionIsClosedWith421() throws Exception {
@@ -251,7 +251,7 @@ public class FtpDataTransferMockTest {
         assertEquals(listener.getIdleTimeoutMs(), transport.lastEndpoint().idleMs);
     }
 
-    // ── Passive downloads ──
+    // -- Passive downloads --
 
     @Test
     public void passiveRetrStreamsLargeFile() throws Exception {
@@ -378,7 +378,7 @@ public class FtpDataTransferMockTest {
         assertEquals(1, transport.listeners.size());
     }
 
-    // ── Listings ──
+    // -- Listings --
 
     private void prepareListing() throws IOException {
         Files.write(root.resolve("a.txt"), "hello".getBytes(StandardCharsets.US_ASCII));
@@ -457,7 +457,7 @@ public class FtpDataTransferMockTest {
         assertNull(control.findLineStartingWith("226"));
     }
 
-    // ── Passive uploads ──
+    // -- Passive uploads --
 
     private void upload(String command, byte[] body) throws Exception {
         passive();
@@ -642,7 +642,7 @@ public class FtpDataTransferMockTest {
         assertTrue(r, r.contains("226"));
     }
 
-    // ── Active mode ──
+    // -- Active mode --
 
     private void activeCommand() {
         String r = cmd("PORT 127,0,0,1,195,80");
@@ -734,7 +734,7 @@ public class FtpDataTransferMockTest {
         assertTrue(r, r.startsWith("501"));
     }
 
-    // ── PROT P ──
+    // -- PROT P --
 
     @Test
     public void protPrivateRequestsSecureEndpointAndWaitsForHandshake() throws Exception {
@@ -846,7 +846,7 @@ public class FtpDataTransferMockTest {
         }
     }
 
-    // ── Session end ──
+    // -- Session end --
 
     @Test
     public void disconnectReleasesListener() throws Exception {

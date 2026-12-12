@@ -257,9 +257,9 @@ class ServletHeaders extends ArrayList<Header> {
         return combined != null ? combined.toString() : null;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Convenience methods for HTTP pseudo-headers
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sets the :status pseudo-header for a response.

@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for MAIL FROM command response.
- * RFC 5321 §4.1.1.2 (250/4xx/5xx).
+ * RFC 5321 section 4.1.1.2 (250/4xx/5xx).
  *
  * <p>This handler receives the server's response to a MAIL FROM command.
  * On success, the handler receives a {@link ClientEnvelope} interface for

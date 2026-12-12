@@ -402,7 +402,7 @@ public class LdapRealmTest {
         return cb.value();
     }
 
-    // ── Removed MD5 mechanisms ──
+    // -- Removed MD5 mechanisms --
 
     @Test
     public void md5SaslMechanismsAreRejectedWhenConfigured() {
@@ -417,7 +417,7 @@ public class LdapRealmTest {
         }
     }
 
-    // ── STARTTLS ──
+    // -- STARTTLS --
 
     @Test
     public void startTlsIsNegotiatedBeforeAnyBind() {
@@ -459,7 +459,7 @@ public class LdapRealmTest {
         }
     }
 
-    // ── passwordMatch ──
+    // -- passwordMatch --
 
     @Test
     public void correctPasswordAuthenticates() {
@@ -590,7 +590,7 @@ public class LdapRealmTest {
         assertFalse(isUserInRole(bare, "alice", "r"));
     }
 
-    // ── userExists / roles ──
+    // -- userExists / roles --
 
     @Test
     public void userExistsReflectsSearchResult() {
@@ -635,7 +635,7 @@ public class LdapRealmTest {
         assertFalse(isUserInRole(realm, "alice", "r"));
     }
 
-    // ── certificate authentication ──
+    // -- certificate authentication --
 
     @Test
     public void certificateAuthenticationDisabledByDefault() {
@@ -718,7 +718,7 @@ public class LdapRealmTest {
                 new byte[] {1}, "CN=alice")).valid);
     }
 
-    // ── misc ──
+    // -- misc --
 
     @Test
     public void staticCapabilities() {

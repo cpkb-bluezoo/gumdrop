@@ -46,9 +46,9 @@ import static org.junit.Assert.fail;
  */
 public class RespEventDecoderTest {
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Wire and expected events written together
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** Writes RESP and, beside it, the events it must produce. */
     private static final class Writer {
@@ -282,9 +282,9 @@ public class RespEventDecoderTest {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Fixed cases
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static List<String> events(String wire) throws RespException {
         return decode(wire.getBytes(StandardCharsets.ISO_8859_1), 1);
@@ -350,9 +350,9 @@ public class RespEventDecoderTest {
                 events("$?\r\n;1\r\na\r\n;1\r\nb\r\n;0\r\n"));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Malformed input
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static void assertMalformed(String wire) {
         RespDecoder decoder = new RespDecoder();
@@ -454,9 +454,9 @@ public class RespEventDecoderTest {
         assertEquals(Arrays.asList("begin", "agg:ARRAY:9223372036854775807"), h2.events());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Flow
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void pauseStopsAfterTheEventAndLeavesTheRestInTheBuffer() throws RespException {

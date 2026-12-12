@@ -89,12 +89,12 @@ public interface WebSocketEventHandler {
     void binaryMessageReceived(WebSocketSession session, ByteBuffer data);
 
     /**
-     * RFC 6455 §7.4 — called when the WebSocket connection is closed.
+     * RFC 6455 section 7.4 - called when the WebSocket connection is closed.
      *
      * <p>This is called after the closing handshake is complete.
      * The session is no longer usable after this method returns.
      *
-     * @param code the close code (RFC 6455 §7.4.1)
+     * @param code the close code (RFC 6455 section 7.4.1)
      * @param reason the close reason (may be null or empty)
      */
     void closed(int code, String reason);

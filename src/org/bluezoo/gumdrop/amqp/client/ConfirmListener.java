@@ -22,9 +22,9 @@
 package org.bluezoo.gumdrop.amqp.client;
 
 /**
- * Receives publisher confirms — {@code basic.ack}/{@code basic.nack}
+ * Receives publisher confirms - {@code basic.ack}/{@code basic.nack}
  * sent by the broker to acknowledge (or reject) previously published
- * messages — once a channel is in confirm mode via {@link
+ * messages - once a channel is in confirm mode via {@link
  * ClientChannel#confirmSelect}. Delivery tags here correlate to the
  * sequence number returned by {@link PublishBody#getSequenceNumber},
  * not to {@link DeliveryHandler} delivery tags (those are a completely

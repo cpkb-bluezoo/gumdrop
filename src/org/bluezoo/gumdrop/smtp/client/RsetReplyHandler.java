@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for RSET command response.
- * RFC 5321 §4.1.1.5 (250 reset OK).
+ * RFC 5321 section 4.1.1.5 (250 reset OK).
  *
  * <p>This handler receives the server's response to a RSET command. RSET
  * aborts the current mail transaction and returns to the session state,

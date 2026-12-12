@@ -219,7 +219,7 @@ public class ConnectTunnelLoopbackIntegrationTest {
         }
     }
 
-    // ── CONNECT-UDP ──
+    // -- CONNECT-UDP --
 
     @Test
     public void udpTunnelOpensExchangesDatagramsAndCloses() throws Exception {
@@ -327,7 +327,7 @@ public class ConnectTunnelLoopbackIntegrationTest {
         client.close();
     }
 
-    // ── CONNECT-IP ──
+    // -- CONNECT-IP --
 
     @Test
     public void ipTunnelOpensAndExchangesPackets() throws Exception {

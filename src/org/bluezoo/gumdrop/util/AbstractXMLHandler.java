@@ -339,7 +339,7 @@ public abstract class AbstractXMLHandler implements XMLHandler {
      *                  prefix resolves against the default namespace);
      *                  false for an attribute's (an unprefixed attribute
      *                  is never namespace-qualified, XML Namespaces 1.0
-     *                  §5.2 -- only {@code xml}, never the default one)
+     *                  section 5.2 -- only {@code xml}, never the default one)
      * @return the resolved URI, or the empty string if unbound
      */
     private String resolveUri(String prefix, boolean isElement) {

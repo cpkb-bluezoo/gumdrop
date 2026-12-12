@@ -251,7 +251,7 @@ public class DNSMessageTest {
     // -- Name compression tests (RFC 1035 section 4.1.4) --
 
     /**
-     * Regression test for issue #257 — JQF/Zest fuzzing found that a
+     * Regression test for issue #257 - JQF/Zest fuzzing found that a
      * compression pointer whose offset points past the end of the
      * message threw an unchecked IllegalArgumentException (from
      * ByteBuffer.position()) instead of the declared DnsFormatException.
@@ -273,7 +273,7 @@ public class DNSMessageTest {
     }
 
     /**
-     * Regression test for issue #257 — JQF/Zest re-fuzzing of the
+     * Regression test for issue #257 - JQF/Zest re-fuzzing of the
      * out-of-range-pointer fix found a second, more severe bug in the
      * same method: decodeName's jump counter is a local variable reset
      * on every recursive call, so it only bounds jumps within a single

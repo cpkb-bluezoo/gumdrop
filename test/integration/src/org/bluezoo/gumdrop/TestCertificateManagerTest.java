@@ -80,9 +80,9 @@ public class TestCertificateManagerTest {
         file.delete();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // CA Certificate Tests
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testGenerateCA() throws Exception {
@@ -114,9 +114,9 @@ public class TestCertificateManagerTest {
         assertTrue("CA should have keyCertSign", keyUsage[5]); // keyCertSign
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Server Certificate Tests
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testGenerateServerCertificate() throws Exception {
@@ -168,9 +168,9 @@ public class TestCertificateManagerTest {
         assertEquals("Chain should have 2 certificates", 2, chain.length);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Client Certificate Tests
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testGenerateClientCertificate() throws Exception {
@@ -240,9 +240,9 @@ public class TestCertificateManagerTest {
         assertNotNull("TrustManager should be created", tm);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Trust Store Tests
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testSaveTrustStore() throws Exception {
@@ -259,9 +259,9 @@ public class TestCertificateManagerTest {
         assertTrue("Entry should be a certificate entry", ts.isCertificateEntry("ca"));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Trust manager Tests
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testCreateClientTrustManager() throws Exception {
@@ -289,9 +289,9 @@ public class TestCertificateManagerTest {
         assertTrue("Shared truststore should exist", manager.getSharedTruststoreFile().exists());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Quick Setup Tests
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testGenerateTestPKI() throws Exception {
@@ -319,9 +319,9 @@ public class TestCertificateManagerTest {
         assertNotNull("Server cert should be loaded", manager2.getServerCertificate());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Multiple Client Certificates Test
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Test
     public void testMultipleClientCertificates() throws Exception {

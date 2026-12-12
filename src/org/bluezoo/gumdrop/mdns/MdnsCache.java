@@ -41,7 +41,7 @@ import org.bluezoo.gumdrop.dns.DnsType;
  * (RFC 6762 section 5.2) so long-lived answers stay fresh without a
  * caller having to ask again, and treats the "cache-flush" bit (section
  * 10.2) as a request to atomically replace a name/type's whole record
- * set rather than accumulate into it &mdash; anything not re-asserted
+ * set rather than accumulate into it - anything not re-asserted
  * in a cache-flush batch is removed one second later rather than
  * immediately, in case the responder's answer arrives split across more
  * than one packet. A record with TTL 0 (a "goodbye", section 10.1) gets
@@ -56,7 +56,7 @@ import org.bluezoo.gumdrop.dns.DnsType;
  * {@link org.bluezoo.gumdrop.mdns.server.MdnsServer#query}) reuse each record's originally-cached TTL
  * rather than computing its live remaining TTL. A slightly-stale known
  * answer just means a responder answers a query it didn't strictly need
- * to &mdash; harmless, and cheaper than tracking per-record insertion
+ * to - harmless, and cheaper than tracking per-record insertion
  * timestamps only for this purpose.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

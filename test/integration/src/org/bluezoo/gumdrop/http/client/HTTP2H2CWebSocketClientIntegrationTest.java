@@ -52,7 +52,7 @@ import static org.junit.Assert.*;
 
 /**
  * WebSocket-over-HTTP/2-cleartext (h2c) integration test (RFC 8441 +
- * RFC 9113 §3.3 prior knowledge) for the public {@link WebSocketClient}
+ * RFC 9113 section 3.3 prior knowledge) for the public {@link WebSocketClient}
  * facade with {@link WebSocketClient#setH2WithPriorKnowledge(boolean)}.
  *
  * <p>Companion to {@link HTTP2WebSocketClientIntegrationTest} (TLS+ALPN);
@@ -60,11 +60,11 @@ import static org.junit.Assert.*;
  * WebSocket-over-h2 works over the cleartext prior-knowledge path too --
  * the only h2c mechanism this project supports for WebSocket (the older
  * HTTP/1.1-{@code Upgrade}-header h2c bootstrap is deprecated by RFC 9113
- * §3.1 itself and deliberately not implemented here; see {@link
+ * section 3.1 itself and deliberately not implemented here; see {@link
  * WebSocketClient#setH2WithPriorKnowledge(boolean)}'s javadoc for the
  * reasoning). The server side needed no changes at all: {@link
  * HttpListener} already accepts the h2 connection preface directly on a
- * cleartext connection (RFC 9113 §3.4), independent of how the WebSocket
+ * cleartext connection (RFC 9113 section 3.4), independent of how the WebSocket
  * upgrade itself is validated.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -190,9 +190,9 @@ public class HTTP2H2CWebSocketClientIntegrationTest {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server-side WebSocket-over-h2c echo handler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static class H2cEchoWebSocketHandlerFactory implements HttpStreamHandler {
 

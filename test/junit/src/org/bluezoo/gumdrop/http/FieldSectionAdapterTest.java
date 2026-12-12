@@ -205,9 +205,9 @@ public class FieldSectionAdapterTest {
 
     @Test
     public void octetsAboveAsciiInAValueAreOpaque() {
-        assertEvents(request(with(GET, "x-raw", "cafÃ©")),
+        assertEvents(request(with(GET, "x-raw", "caf\u00c3\u00a9")),
                 "version HTTP/2.0", "method GET", "scheme https", "target /x", "authority example.test",
-                "header x-raw cafÃ©", "endHeaders");
+                "header x-raw caf\u00c3\u00a9", "endHeaders");
     }
 
     @Test

@@ -257,7 +257,7 @@ public class RedisClusterTimeoutTest {
         return n;
     }
 
-    // ── on a connection ──
+    // -- on a connection --
 
     @Test
     public void theDefaultTimeoutAppliesToNodeConnections() {
@@ -316,7 +316,7 @@ public class RedisClusterTimeoutTest {
         assertTrue(third.events.get(0), third.events.get(0).startsWith("error:OVERLOAD"));
     }
 
-    // ── commands waiting for a connection ──
+    // -- commands waiting for a connection --
 
     @Test
     public void commandsWaitingForAConnectionAreCappedToo() {

@@ -38,7 +38,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * Stock {@link SmtpServerSessionProvider} for MX-based open relay.
  *
  * <p>Accepts mail for any domain and forwards via MX lookups using a shared
- * {@link DnsResolver}. Compose explicitly — this is an open relay and must not
+ * {@link DnsResolver}. Compose explicitly - this is an open relay and must not
  * be the default for an unconfigured {@link SmtpServer}.
  *
  * <p>There is no spool or queue and nothing is retried; see

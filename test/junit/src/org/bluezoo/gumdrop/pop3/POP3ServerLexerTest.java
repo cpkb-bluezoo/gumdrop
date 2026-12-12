@@ -140,7 +140,7 @@ public class POP3ServerLexerTest {
         RecordingHandler handler = new RecordingHandler();
         Pop3ServerLexer lexer = new Pop3ServerLexer(handler, 512);
         // A base64 SASL response contains no spaces, so it lexes as a
-        // single KEYWORD token spanning the whole line — the parser
+        // single KEYWORD token spanning the whole line - the parser
         // (Pop3ProtocolHandler), tracking its own authState, treats this
         // as the raw continuation data rather than a command verb.
         lexer.feed(bytesOf("QUJDRA==\r\n"));

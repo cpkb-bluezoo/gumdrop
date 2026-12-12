@@ -306,7 +306,7 @@ public class DoQListener extends TcpListener
         return this;
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     @Override
     public boolean requiresTcpAccept() {
@@ -425,7 +425,7 @@ public class DoQListener extends TcpListener
         }
     }
 
-    // ── StreamAcceptHandler ──
+    // -- StreamAcceptHandler --
 
     @Override
     public ProtocolHandler acceptStream(Endpoint stream) {

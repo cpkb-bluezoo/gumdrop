@@ -51,8 +51,8 @@ import java.util.function.Supplier;
  *
  * <p>This handler bridges the async, event-driven HTTP layer with the
  * blocking servlet API. Request body data is delivered via a {@link
- * RequestBodyStream} that the servlet reads from (applying backpressure —
- * {@code pauseRequestBody()}/{@code resumeRequestBody()} — rather than
+ * RequestBodyStream} that the servlet reads from (applying backpressure -
+ * {@code pauseRequestBody()}/{@code resumeRequestBody()} - rather than
  * blocking the SelectorLoop thread when the servlet reads slower than the
  * network delivers), and response body data is streamed to {@link
  * HttpResponse} as the servlet writes it, rather than buffered in
@@ -137,9 +137,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpRequestHandler implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static String text(ByteBuffer b) {
         byte[] octets = new byte[b.remaining()];
@@ -273,9 +273,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Accessors for Request/Response
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns the HttpResponse for this request.
@@ -339,9 +339,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         return unsent <= (long) PENDING_RESPONSE_HIGH_WATERMARK;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Response operations (called by Response on worker thread)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     boolean isResponseStarted() {
         return response != null && response.committed;
@@ -489,7 +489,7 @@ public class ServletHandler extends DefaultHttpRequestHandler {
      * on the connection's SelectorLoop thread.
      *
      * <p>A timeout means the peer has stopped acknowledging data for
-     * that long (e.g. a dead connection that hasn't been detected yet) —
+     * that long (e.g. a dead connection that hasn't been detected yet) -
      * the stream is cancelled rather than leaving the worker thread
      * blocked indefinitely.
      */
@@ -603,9 +603,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         this.trailerFieldsSupplier = supplier;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server push support
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     boolean supportsServerPush() {
         return true; // Let pushPromise determine actual support
@@ -644,9 +644,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         sendError(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Private methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private void sendError(HttpStatus status) {
         state.status(status.code);
@@ -665,7 +665,7 @@ public class ServletHandler extends DefaultHttpRequestHandler {
      *
      * <p>Fire-and-forget: the calling (worker pool) thread is not blocked
      * waiting for the send to finish, including any TLS/socket work that
-     * entails — worker threads are the scarce, bounded resource, and
+     * entails - worker threads are the scarce, bounded resource, and
      * parking one per in-flight response for the duration of a network
      * write (which depends on the client's download speed) halves usable
      * pool capacity under load. {@code onComplete}, if non-null, runs once
@@ -706,7 +706,7 @@ public class ServletHandler extends DefaultHttpRequestHandler {
      * Finishes the response. Headers and any body content have already
      * been streamed to the network as the servlet produced them (see
      * {@link #ensureHeadersSent()}, {@link #ensureBodyStarted()}, {@link
-     * #writeBody(ByteBuffer)}) — this only needs to close out the body
+     * #writeBody(ByteBuffer)}) - this only needs to close out the body
      * (if one was started), send trailers, and complete the response.
      */
     private void sendResponseDirect() {

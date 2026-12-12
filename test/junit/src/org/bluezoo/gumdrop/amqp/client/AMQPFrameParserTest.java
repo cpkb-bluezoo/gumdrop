@@ -95,7 +95,7 @@ public class AMQPFrameParserTest {
     // The core requirement: bytes arrive incrementally and no call to
     // receive() may assume it was handed a complete frame. Feed
     // progressively longer prefixes of the same encoded frame (as a
-    // caller's accumulation buffer would grow across reads) — nothing
+    // caller's accumulation buffer would grow across reads) - nothing
     // must fire until the very last, complete prefix, since receive()
     // leaves an incomplete frame's bytes untouched each time.
     @Test

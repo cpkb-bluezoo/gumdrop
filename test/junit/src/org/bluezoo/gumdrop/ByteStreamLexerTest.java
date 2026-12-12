@@ -163,7 +163,7 @@ public class ByteStreamLexerTest {
         return ByteBuffer.wrap(s.getBytes(StandardCharsets.US_ASCII));
     }
 
-    // ── Basic token boundary recognition ──────────────────────────────
+    // -- Basic token boundary recognition ------------------------------
 
     @Test
     public void testBasicTokenSequence() {
@@ -184,7 +184,7 @@ public class ByteStreamLexerTest {
                 handler.eventsAsString());
     }
 
-    // ── Window validity / zero-copy contract ──────────────────────────
+    // -- Window validity / zero-copy contract --------------------------
 
     @Test
     public void testBufferRestoredAfterFeed() {
@@ -198,7 +198,7 @@ public class ByteStreamLexerTest {
         assertEquals(buf.limit(), buf.position());
     }
 
-    // ── Underflow rewind: same stream, sliced at every possible offset ──
+    // -- Underflow rewind: same stream, sliced at every possible offset --
 
     @Test
     public void testUnderflowRewindByteAtATime() {
@@ -246,7 +246,7 @@ public class ByteStreamLexerTest {
         }
     }
 
-    // ── Cap enforcement (SEC-032 hard cap) ─────────────────────────────
+    // -- Cap enforcement (SEC-032 hard cap) -----------------------------
 
     @Test
     public void testTokenTooLongFiresBeforeAssemblingOverlongToken() {
@@ -286,7 +286,7 @@ public class ByteStreamLexerTest {
         assertEquals(longText, reconstructed.toString());
     }
 
-    // ── checkTokenCap() — transport-buffer contract (§3.5) ─────────────
+    // -- checkTokenCap() - transport-buffer contract (section 3.5) -------------
 
     @Test
     public void testCheckTokenCapAcceptsCapWithinNetInSize() {
@@ -304,7 +304,7 @@ public class ByteStreamLexerTest {
         }
     }
 
-    // ── Text mode: chunked emission, never buffered by the lexer ───────
+    // -- Text mode: chunked emission, never buffered by the lexer -------
 
     @Test
     public void testTextModeLatchedByColonReturnTrue() {
@@ -385,7 +385,7 @@ public class ByteStreamLexerTest {
         assertEquals("\r\n", handler.events.get(handler.events.size() - 1).text);
     }
 
-    // ── RAW(n) escape: entry, resume within one feed() call, and split ──
+    // -- RAW(n) escape: entry, resume within one feed() call, and split --
 
     @Test
     public void testRawFixedEntryAndResumeWithinOneFeedCall() {
@@ -443,7 +443,7 @@ public class ByteStreamLexerTest {
         assertEquals(Tok.CRLF, handler.events.get(handler.events.size() - 1).type);
     }
 
-    // ── RAW_UNTIL(delimiter) escape ────────────────────────────────────
+    // -- RAW_UNTIL(delimiter) escape ------------------------------------
 
     @Test
     public void testRawUntilFindsDelimiterInOneFeedCall() {
@@ -534,7 +534,7 @@ public class ByteStreamLexerTest {
 
         // "\r\n." looks like the start of the delimiter but is followed by
         // "X" (not "\r\n"), so it must be recovered as literal raw content
-        // — this is dot-stuffing-style content ("\r\n..\r\n" in real SMTP,
+        // - this is dot-stuffing-style content ("\r\n..\r\n" in real SMTP,
         // simplified here to just prove false-start recovery).
         lexer.feed(bytesOf("DATA\r\nfoo\r\n.Xbar\r\n.\r\nOK\r\n"));
 
@@ -571,7 +571,7 @@ public class ByteStreamLexerTest {
         assertEquals("foo\r\n.Xbar", handler.rawBytes.toString(StandardCharsets.US_ASCII));
     }
 
-    // ── consume() abort escape hatch ───────────────────────────────────
+    // -- consume() abort escape hatch -----------------------------------
 
     static class AbortingLexer extends ByteStreamLexer<Tok> {
         boolean abortOnNul;
@@ -598,7 +598,7 @@ public class ByteStreamLexerTest {
         assertTrue(handler.events.isEmpty());
     }
 
-    // ── Constructor validation ──────────────────────────────────────────
+    // -- Constructor validation ------------------------------------------
 
     @Test
     public void testConstructorRejectsNullHandler() {

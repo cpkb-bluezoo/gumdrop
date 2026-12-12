@@ -25,7 +25,7 @@ import org.bluezoo.gumdrop.ClientHandler;
 
 /**
  * Handler interface for receiving the initial FTP server greeting.
- * RFC 959 §4.2 (220 service ready / 421 service not available).
+ * RFC 959 section 4.2 (220 service ready / 421 service not available).
  *
  * <p>This is the entry point for FTP client handlers. When connecting to an
  * FTP server, the handler passed to {@link org.bluezoo.gumdrop.ftp.client.FtpClient#connect(org.bluezoo.gumdrop.Gumdrop, org.bluezoo.gumdrop.ftp.client.RemoteGreeting)}

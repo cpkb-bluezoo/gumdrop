@@ -143,48 +143,48 @@ abstract class AbstractRedisSession implements RedisSession {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Connection commands
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Connection commands
+    // -------------------------------------------------------------------------
 
-    // AUTH command — legacy password-only (Redis <= 5)
+    // AUTH command - legacy password-only (Redis <= 5)
     @Override
     public void auth(String password, StringResultHandler h) {
         sendCommand(h, "AUTH", new String[] { password });
     }
 
-    // AUTH command — ACL username+password (Redis 6+)
+    // AUTH command - ACL username+password (Redis 6+)
     @Override
     public void auth(String username, String password, StringResultHandler h) {
         sendCommand(h, "AUTH", new String[] { username, password });
     }
 
-    // RESP3 — HELLO command (Redis 6+) negotiates protocol version
+    // RESP3 - HELLO command (Redis 6+) negotiates protocol version
     // The connection's own negotiation, not part of the public API
     void hello(int protover, ReplyEventHandler h) {
         sendCommand(h, "HELLO", new String[] { String.valueOf(protover) });
     }
 
-    // RESP3 — HELLO with AUTH in a single round-trip
+    // RESP3 - HELLO with AUTH in a single round-trip
     void hello(int protover, String username, String password, ReplyEventHandler h) {
         sendCommand(h, "HELLO", new String[] {
             String.valueOf(protover), "AUTH", username, password
         });
     }
 
-    // Redis command reference — CLIENT SETNAME
+    // Redis command reference - CLIENT SETNAME
     @Override
     public void clientSetName(String name, StringResultHandler h) {
         sendCommand(h, "CLIENT", new String[] { "SETNAME", name });
     }
 
-    // Redis command reference — CLIENT GETNAME
+    // Redis command reference - CLIENT GETNAME
     @Override
     public void clientGetName(BulkResultHandler h) {
         sendCommand(h, "CLIENT", new String[] { "GETNAME" });
     }
 
-    // Redis command reference — CLIENT ID
+    // Redis command reference - CLIENT ID
     @Override
     public void clientId(IntegerResultHandler h) {
         sendCommand(h, "CLIENT", new String[] { "ID" });
@@ -210,9 +210,9 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "ECHO", new String[] { message });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — String commands (Redis command group: Strings)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - String commands (Redis command group: Strings)
+    // -------------------------------------------------------------------------
 
     @Override
     public void get(String key, BulkResultHandler h) {
@@ -329,9 +329,9 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "STRLEN", new String[] { key });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Key commands (Redis command group: Generic)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Key commands (Redis command group: Generic)
+    // -------------------------------------------------------------------------
 
     @Override
     public void del(IntegerResultHandler h, String... keys) {
@@ -398,9 +398,9 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "TYPE", new String[] { key });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — SCAN commands (Redis command reference — SCAN)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - SCAN commands (Redis command reference - SCAN)
+    // -------------------------------------------------------------------------
 
     @Override
     public void scan(String cursor, ScanResultHandler h) {
@@ -470,9 +470,9 @@ abstract class AbstractRedisSession implements RedisSession {
         return args;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Hash commands (Redis command group: Hash)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Hash commands (Redis command group: Hash)
+    // -------------------------------------------------------------------------
 
     @Override
     public void hget(String key, String field, BulkResultHandler h) {
@@ -553,9 +553,9 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "HINCRBYFLOAT", new String[] { key, field, String.valueOf(increment) });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — List commands (Redis command group: List)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - List commands (Redis command group: List)
+    // -------------------------------------------------------------------------
 
     @Override
     public void lpush(String key, IntegerResultHandler h, String... values) {
@@ -613,7 +613,7 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "LREM", new String[] { key, String.valueOf(count), value });
     }
 
-    // Redis command reference — BLPOP
+    // Redis command reference - BLPOP
     @Override
     public void blpop(double timeout, ArrayResultHandler h, String... keys) {
         String[] args = new String[keys.length + 1];
@@ -622,7 +622,7 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "BLPOP", args);
     }
 
-    // Redis command reference — BRPOP
+    // Redis command reference - BRPOP
     @Override
     public void brpop(double timeout, ArrayResultHandler h, String... keys) {
         String[] args = new String[keys.length + 1];
@@ -631,7 +631,7 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "BRPOP", args);
     }
 
-    // Redis command reference — BLMOVE (Redis 6.2+)
+    // Redis command reference - BLMOVE (Redis 6.2+)
     @Override
     public void blmove(String source, String destination, String whereFrom, String whereTo,
                        double timeout, BulkResultHandler h) {
@@ -640,9 +640,9 @@ abstract class AbstractRedisSession implements RedisSession {
         });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Set commands (Redis command group: Set)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Set commands (Redis command group: Set)
+    // -------------------------------------------------------------------------
 
     @Override
     public void sadd(String key, IntegerResultHandler h, String... members) {
@@ -685,9 +685,9 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "SRANDMEMBER", new String[] { key });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Sorted Set commands (Redis command group: Sorted Set)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Sorted Set commands (Redis command group: Sorted Set)
+    // -------------------------------------------------------------------------
 
     @Override
     public void zadd(String key, double score, String member, IntegerResultHandler h) {
@@ -737,12 +737,12 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "ZINCRBY", new String[] { key, String.valueOf(increment), member });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Pub/Sub commands (RESP spec — "Pub/Sub")
+    // -------------------------------------------------------------------------
+    // RedisSession - Pub/Sub commands (RESP spec - "Pub/Sub")
     // Once subscribed, the connection enters Pub/Sub mode and only
     // SUBSCRIBE, PSUBSCRIBE, UNSUBSCRIBE, PUNSUBSCRIBE, PING, and
     // RESET commands are valid.
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void unsubscribe(String... channels) {
@@ -791,11 +791,11 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "PUBLISH", new byte[][] { channel.getBytes(UTF_8), message });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Transaction commands (MULTI/EXEC/DISCARD/WATCH)
-    // RESP spec — commands inside MULTI are queued (+QUEUED) and executed
+    // -------------------------------------------------------------------------
+    // RedisSession - Transaction commands (MULTI/EXEC/DISCARD/WATCH)
+    // RESP spec - commands inside MULTI are queued (+QUEUED) and executed
     // atomically by EXEC, which returns an array of results.
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void multi(StringResultHandler h) {
@@ -822,9 +822,9 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "UNWATCH");
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Scripting commands (EVAL/EVALSHA)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Scripting commands (EVAL/EVALSHA)
+    // -------------------------------------------------------------------------
 
     private static String[] scriptArgs(String script, int numKeys, String[] keys, String[] args) {
         String[] allArgs = new String[2 + keys.length + args.length];
@@ -845,11 +845,11 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "EVALSHA", scriptArgs(sha1, numKeys, keys, args));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Stream commands (Redis command reference — Streams)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Stream commands (Redis command reference - Streams)
+    // -------------------------------------------------------------------------
 
-    // Redis command reference — XADD
+    // Redis command reference - XADD
     @Override
     public void xadd(String key, String id, BulkResultHandler h, String... fieldsAndValues) {
         String[] args = new String[2 + fieldsAndValues.length];
@@ -859,13 +859,13 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "XADD", args);
     }
 
-    // Redis command reference — XLEN
+    // Redis command reference - XLEN
     @Override
     public void xlen(String key, IntegerResultHandler h) {
         sendCommand(h, "XLEN", new String[] { key });
     }
 
-    // Redis command reference — XRANGE
+    // Redis command reference - XRANGE
     @Override
     public void xrange(String key, String start, String end, ReplyEventHandler h) {
         sendCommand(h, "XRANGE", new String[] { key, start, end });
@@ -876,7 +876,7 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "XRANGE", new String[] { key, start, end, "COUNT", String.valueOf(count) });
     }
 
-    // Redis command reference — XREVRANGE
+    // Redis command reference - XREVRANGE
     @Override
     public void xrevrange(String key, String end, String start, ReplyEventHandler h) {
         sendCommand(h, "XREVRANGE", new String[] { key, end, start });
@@ -887,7 +887,7 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "XREVRANGE", new String[] { key, end, start, "COUNT", String.valueOf(count) });
     }
 
-    // Redis command reference — XREAD
+    // Redis command reference - XREAD
     @Override
     public void xread(int count, long blockMillis, ReplyEventHandler h, String... keysAndIds) {
         ArrayList<String> args = new ArrayList<String>();
@@ -906,13 +906,13 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "XREAD", args.toArray(new String[0]));
     }
 
-    // Redis command reference — XTRIM
+    // Redis command reference - XTRIM
     @Override
     public void xtrim(String key, long maxLen, IntegerResultHandler h) {
         sendCommand(h, "XTRIM", new String[] { key, "MAXLEN", String.valueOf(maxLen) });
     }
 
-    // Redis command reference — XACK
+    // Redis command reference - XACK
     @Override
     public void xack(String key, String group, IntegerResultHandler h, String... ids) {
         String[] args = new String[2 + ids.length];
@@ -922,27 +922,27 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "XACK", args);
     }
 
-    // Redis command reference — XGROUP CREATE
+    // Redis command reference - XGROUP CREATE
     @Override
     public void xgroupCreate(String key, String group, String id, StringResultHandler h) {
         sendCommand(h, "XGROUP", new String[] { "CREATE", key, group, id, "MKSTREAM" });
     }
 
-    // Redis command reference — XGROUP DESTROY
+    // Redis command reference - XGROUP DESTROY
     @Override
     public void xgroupDestroy(String key, String group, IntegerResultHandler h) {
         sendCommand(h, "XGROUP", new String[] { "DESTROY", key, group });
     }
 
-    // Redis command reference — XPENDING
+    // Redis command reference - XPENDING
     @Override
     public void xpending(String key, String group, ReplyEventHandler h) {
         sendCommand(h, "XPENDING", new String[] { key, group });
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Server commands
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // RedisSession - Server commands
+    // -------------------------------------------------------------------------
 
     @Override
     public void info(BulkResultHandler h) {
@@ -974,10 +974,10 @@ abstract class AbstractRedisSession implements RedisSession {
         sendCommand(h, "TIME");
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — Generic command passthrough
+    // -------------------------------------------------------------------------
+    // RedisSession - Generic command passthrough
     // Allows sending arbitrary Redis commands not covered by typed methods.
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void command(ReplyEventHandler h, String command, String... args) {

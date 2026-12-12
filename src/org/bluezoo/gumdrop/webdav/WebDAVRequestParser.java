@@ -41,7 +41,7 @@ import java.util.List;
  * ContentHandler} adaptation -- every PROPFIND/PROPPATCH/LOCK request
  * body goes through this, so the per-request parsing overhead matters.
  *
- * <p>Implements RFC 4918 §14 (XML element definitions).
+ * <p>Implements RFC 4918 section 14 (XML element definitions).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc4918">RFC 4918</a>
@@ -51,14 +51,14 @@ class WebDAVRequestParser extends AbstractXMLHandler {
     enum PropfindType { ALLPROP, PROPNAME, PROP }
     enum PropPatchOp { SET, REMOVE }
 
-    /** PROPFIND request body (§14.20 propfind) */
+    /** PROPFIND request body (section 14.20 propfind) */
     static class PropfindRequest {
         PropfindType type = PropfindType.ALLPROP;
         final List<PropertyRef> properties = new ArrayList<PropertyRef>();
         final List<PropertyRef> include = new ArrayList<PropertyRef>();
     }
 
-    /** PROPPATCH request body (§14.19 propertyupdate) */
+    /** PROPPATCH request body (section 14.19 propertyupdate) */
     static class ProppatchRequest {
         final List<PropertyUpdate> updates = new ArrayList<PropertyUpdate>();
     }
@@ -71,7 +71,7 @@ class WebDAVRequestParser extends AbstractXMLHandler {
         boolean isXML;
     }
 
-    /** LOCK request body (§14.11 lockinfo) */
+    /** LOCK request body (section 14.11 lockinfo) */
     static class LockRequest {
         WebDAVLock.Scope scope = WebDAVLock.Scope.EXCLUSIVE;
         WebDAVLock.Type type = WebDAVLock.Type.WRITE;
@@ -280,9 +280,9 @@ class WebDAVRequestParser extends AbstractXMLHandler {
                 lockRequest.type = WebDAVLock.Type.WRITE;
             }
         } else if (DavConstants.ELEM_OWNER.equals(local) && lockRequest != null) {
-            // DAV:owner is overloaded: RFC 4918's lock owner (§14.17,
+            // DAV:owner is overloaded: RFC 4918's lock owner (section 14.17,
             // inside LOCK's <D:lockinfo>) and RFC 3744's DAV:owner live
-            // property (§5.1, requestable by name in a PROPFIND <D:prop>)
+            // property (section 5.1, requestable by name in a PROPFIND <D:prop>)
             // share this local name. Only treat it as the lock-owner
             // text container when actually parsing a LOCK request body;
             // otherwise fall through so a PROPFIND request for it is

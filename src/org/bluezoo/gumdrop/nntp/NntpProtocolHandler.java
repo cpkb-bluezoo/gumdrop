@@ -225,7 +225,7 @@ public final class NntpProtocolHandler
         this.lexer = new NntpServerLexer(this, MAX_LINE_LENGTH);
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -311,7 +311,7 @@ public final class NntpProtocolHandler
         closeEndpoint();
     }
 
-    // ── Lexer handler ──
+    // -- Lexer handler --
 
     @Override
     public boolean token(NntpServerLexer.Token type, ByteBuffer window) {
@@ -425,7 +425,7 @@ public final class NntpProtocolHandler
         execute(line);
     }
 
-    // ── Transport helpers ──
+    // -- Transport helpers --
 
     private void sendRaw(String text) {
         final ByteBuffer buf = ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8));
@@ -452,7 +452,7 @@ public final class NntpProtocolHandler
         }
     }
 
-    // ── Greeting ──
+    // -- Greeting --
 
     private void sendGreetingWithHandler() {
         clientConnected = server.openApplicationSession();
@@ -463,7 +463,7 @@ public final class NntpProtocolHandler
         clientConnected.connected(this, endpoint);
     }
 
-    // ── ConnectedState ──
+    // -- ConnectedState --
 
     @Override
     public void acceptConnection(String greeting, boolean postingAllowed,
@@ -491,7 +491,7 @@ public final class NntpProtocolHandler
         closeEndpoint();
     }
 
-    // ── Command dispatch ──
+    // -- Command dispatch --
 
     private void execute(Line line) {
         if (sasl != Sasl.NONE) {
@@ -580,7 +580,7 @@ public final class NntpProtocolHandler
         }
     }
 
-    // ── Commands answered here ──
+    // -- Commands answered here --
 
     // RFC 3977 section 5.2
     private void handleCapabilities() {
@@ -638,7 +638,7 @@ public final class NntpProtocolHandler
                 + L10N.getString("nntp.help_text") + "\r\n.\r\n");
     }
 
-    // ── Group selection (RFC 3977 sections 6.1.1 and 6.1.2) ──
+    // -- Group selection (RFC 3977 sections 6.1.1 and 6.1.2) --
 
     private void handleGroup(String args) {
         if (args.isEmpty() || args.indexOf(' ') >= 0) {
@@ -752,7 +752,7 @@ public final class NntpProtocolHandler
         });
     }
 
-    // ── Lists (RFC 3977 sections 7.3 and 7.6) ──
+    // -- Lists (RFC 3977 sections 7.3 and 7.6) --
 
     private void handleList(String args) {
         String keyword = "ACTIVE";
@@ -842,7 +842,7 @@ public final class NntpProtocolHandler
         return out;
     }
 
-    // ── Articles (RFC 3977 sections 6.1.3 to 6.2.4) ──
+    // -- Articles (RFC 3977 sections 6.1.3 to 6.2.4) --
 
     private void handleNavigate(Command command) {
         if (mailbox == null) {
@@ -996,7 +996,7 @@ public final class NntpProtocolHandler
         });
     }
 
-    // ── OVER and HDR (RFC 3977 sections 8.3 and 8.5) ──
+    // -- OVER and HDR (RFC 3977 sections 8.3 and 8.5) --
 
     private void handleOver(String args) {
         ArticleRef ref = overRef(args);
@@ -1191,7 +1191,7 @@ public final class NntpProtocolHandler
         return sb == null ? value : sb.toString();
     }
 
-    // ── Article content ──
+    // -- Article content --
 
     /**
      * Sends an article, its head or its body, a chunk at a time. Lines end
@@ -1389,7 +1389,7 @@ public final class NntpProtocolHandler
         }
     }
 
-    // ── STARTTLS (RFC 4642) ──
+    // -- STARTTLS (RFC 4642) --
 
     private void handleStartTls() {
         if (endpoint.isSecure()) {
@@ -1420,7 +1420,7 @@ public final class NntpProtocolHandler
         resetGroup();
     }
 
-    // ── AUTHINFO USER/PASS (RFC 4643 section 2.3) ──
+    // -- AUTHINFO USER/PASS (RFC 4643 section 2.3) --
 
     private Realm getRealm() {
         if (realm == null) {
@@ -1581,7 +1581,7 @@ public final class NntpProtocolHandler
         finishCommand();
     }
 
-    // ── AUTHINFO SASL (RFC 4643 section 2.4) ──
+    // -- AUTHINFO SASL (RFC 4643 section 2.4) --
 
     /** The mechanisms offered, as a list each led by a space: PLAIN and SCRAM-SHA-256. */
     private String saslMechanisms() {
@@ -1863,7 +1863,7 @@ public final class NntpProtocolHandler
         }
     }
 
-    // ── POST (RFC 3977 section 6.3.1) ──
+    // -- POST (RFC 3977 section 6.3.1) --
 
     private void handlePost() {
         if (!postingAllowed) {
@@ -2015,7 +2015,7 @@ public final class NntpProtocolHandler
         }
     }
 
-    // ── Telemetry ──
+    // -- Telemetry --
 
     private NntpServerMetrics metrics() {
         return server.getMetrics();
@@ -2119,7 +2119,7 @@ public final class NntpProtocolHandler
         addSessionEvent("POST_REJECTED");
     }
 
-    // ── Running handler calls ──
+    // -- Running handler calls --
 
     private void beginCommand(Command command) {
         busy = true;
@@ -2261,7 +2261,7 @@ public final class NntpProtocolHandler
         });
     }
 
-    // ── Cleanup ──
+    // -- Cleanup --
 
     private void offloadClose() {
         closed = true;
@@ -2345,7 +2345,7 @@ public final class NntpProtocolHandler
         }
     }
 
-    // ── Argument parsing ──
+    // -- Argument parsing --
 
     /** RFC 3977 section 3.6: a message-id is 3 to 250 octets, in angle brackets, without spaces. */
     static boolean isMessageId(String s) {

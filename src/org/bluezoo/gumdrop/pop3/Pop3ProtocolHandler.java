@@ -103,34 +103,34 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *     received in {@link #connected(Endpoint)}</li>
  * <li>Line parsing uses a streaming {@link Pop3ServerLexer} (issue #85):
  *     bytes are tokenised as they arrive rather than buffered into whole
- *     lines — see {@link ByteStreamLexer}</li>
+ *     lines - see {@link ByteStreamLexer}</li>
  * <li>TLS upgrade uses {@link Endpoint#startTLS()}</li>
  * <li>Security info uses {@link Endpoint#getSecurityInfo()}</li>
  * </ul>
  *
  * <p>POP3 Protocol States (RFC 1939 section 3):
  * <ul>
- *   <li>AUTHORIZATION — initial state, authentication required</li>
- *   <li>TRANSACTION — authenticated, mailbox access</li>
- *   <li>UPDATE — after QUIT, commit deletions</li>
+ *   <li>AUTHORIZATION - initial state, authentication required</li>
+ *   <li>TRANSACTION - authenticated, mailbox access</li>
+ *   <li>UPDATE - after QUIT, commit deletions</li>
  * </ul>
  *
  * <p>Supported extensions:
  * <ul>
- *   <li>CAPA — RFC 2449 (extension mechanism)</li>
- *   <li>STLS — RFC 2595 section 4 (STARTTLS for POP3)</li>
- *   <li>AUTH — RFC 5034 (SASL authentication), mechanisms:
+ *   <li>CAPA - RFC 2449 (extension mechanism)</li>
+ *   <li>STLS - RFC 2595 section 4 (STARTTLS for POP3)</li>
+ *   <li>AUTH - RFC 5034 (SASL authentication), mechanisms:
  *       PLAIN (RFC 4616), LOGIN,
  *       SCRAM (RFC 5802),
  *       OAUTHBEARER (RFC 7628), EXTERNAL (RFC 4422 Appendix A)</li>
- *   <li>UTF8 — RFC 6816 (UTF-8 support)</li>
+ *   <li>UTF8 - RFC 6816 (UTF-8 support)</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ProtocolHandler
  * @see Pop3ServerLexer
  * @see Pop3Listener
- * @see <a href="https://www.rfc-editor.org/rfc/rfc1939">RFC 1939 — POP3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc1939">RFC 1939 - POP3</a>
  */
 public final class Pop3ProtocolHandler
         implements ProtocolHandler, ByteStreamLexer.Handler<Pop3ServerLexer.Token>,
@@ -158,14 +158,14 @@ public final class Pop3ProtocolHandler
     private static final int MAX_AUTH_LINE_LENGTH = 12288;
     private static final String CRLF = "\r\n";
 
-    // RFC 1939 section 3 — POP3 session states
+    // RFC 1939 section 3 - POP3 session states
     enum Pop3State {
         AUTHORIZATION,
         TRANSACTION,
         UPDATE
     }
 
-    // RFC 1939 sections 4, 5, 7 — recognised command verbs. Resolved once,
+    // RFC 1939 sections 4, 5, 7 - recognised command verbs. Resolved once,
     // directly from the KEYWORD token's bytes (issue #85), rather than
     // buffered as a String and re-compared later: the command is known as
     // soon as its token arrives, so it is carried as this enum from then
@@ -265,7 +265,7 @@ public final class Pop3ProtocolHandler
         this.lexer = new Pop3ServerLexer(this, tokenCap);
     }
 
-    // ── ProtocolHandler implementation ──
+    // -- ProtocolHandler implementation --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -375,7 +375,7 @@ public final class Pop3ProtocolHandler
         closeEndpoint();
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
     // RFC 1939 section 3: KEYWORD [SP TEXT] CRLF. TEXT is delivered in
     // zero-copy chunks by the lexer (see Pop3ServerLexer / ByteStreamLexer);
@@ -511,7 +511,7 @@ public final class Pop3ProtocolHandler
     /**
      * Matches a KEYWORD token's raw bytes against the known POP3 verbs
      * (RFC 1939 sections 4, 5, 7), case-insensitively, without decoding to
-     * a String — the command is resolved once, here, rather than deferred
+     * a String - the command is resolved once, here, rather than deferred
      * to a string comparison at dispatch time.
      *
      * @param window the KEYWORD token's bytes
@@ -592,7 +592,7 @@ public final class Pop3ProtocolHandler
         return b & 0xFF;
     }
 
-    // RFC 1939 section 3 — a complete command/continuation line has been
+    // RFC 1939 section 3 - a complete command/continuation line has been
     // lexed; the command was already resolved to an enum at the KEYWORD
     // token, so dispatch is a direct switch, not a re-parse of a string.
     private void dispatchLine() {
@@ -637,7 +637,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // ── Transport helpers (delegate to Endpoint) ──
+    // -- Transport helpers (delegate to Endpoint) --
 
     private void sendLine(String line) {
         if (LOGGER.isLoggable(Level.FINEST)) {
@@ -658,12 +658,12 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 1939 section 3 — +OK positive status indicator
+    // RFC 1939 section 3 - +OK positive status indicator
     private void sendOK(String message) {
         sendLine("+OK " + message);
     }
 
-    // RFC 1939 section 3 — -ERR negative status indicator
+    // RFC 1939 section 3 - -ERR negative status indicator
     private void sendERR(String message) {
         sendLine("-ERR " + message);
         if (closeAfterReply) {
@@ -683,7 +683,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // ── Greeting (RFC 1939 section 4) ──
+    // -- Greeting (RFC 1939 section 4) --
 
     private void sendGreetingWithHandler() {
         clientConnected = server.openApplicationSession();
@@ -698,7 +698,7 @@ public final class Pop3ProtocolHandler
     private void sendGreeting() {
         sendOK(L10N.getString("pop3.greeting"));
     }
-    // ── Realm ──
+    // -- Realm --
 
     private Realm getRealm() {
         if (realm == null) {
@@ -715,9 +715,9 @@ public final class Pop3ProtocolHandler
         return realm;
     }
 
-    // ── Command dispatch (RFC 1939 section 3 — state-based) ──
+    // -- Command dispatch (RFC 1939 section 3 - state-based) --
 
-    // RFC 1939 section 3 — dispatch by protocol state. `command` was
+    // RFC 1939 section 3 - dispatch by protocol state. `command` was
     // already resolved from the KEYWORD token's raw bytes (see
     // matchCommand()); SASL continuation routing happens earlier, in
     // dispatchLine(), before this is ever called.
@@ -800,13 +800,13 @@ public final class Pop3ProtocolHandler
     // A command may reach the "unknown" branch either because it truly
     // didn't match any verb (unknownText holds its decoded text) or
     // because it matched a verb that isn't valid in the current state
-    // (e.g. USER while in TRANSACTION) — in which case the enum's own
+    // (e.g. USER while in TRANSACTION) - in which case the enum's own
     // name is already the exact uppercased text, with no decode needed.
     private static String unknownCommandText(Pop3Command command, String unknownText) {
         return command == Pop3Command.UNKNOWN ? unknownText : command.name();
     }
 
-    // ── AUTHORIZATION commands (RFC 1939 section 4, 7) ──
+    // -- AUTHORIZATION commands (RFC 1939 section 4, 7) --
 
     // RFC 2595 section 4: a password must not cross the wire in the clear when
     // the client could have encrypted the connection first
@@ -815,7 +815,7 @@ public final class Pop3ProtocolHandler
                 && server.isSTARTTLSAvailable();
     }
 
-    // RFC 1939 section 7 — USER command (AUTHORIZATION state)
+    // RFC 1939 section 7 - USER command (AUTHORIZATION state)
     private void handleUSER(String args) throws IOException {
         if (cleartextAuthRefused()) {
             sendERR(L10N.getString("pop3.err.stls_required"));
@@ -829,7 +829,7 @@ public final class Pop3ProtocolHandler
         sendOK(L10N.getString("pop3.user_accepted"));
     }
 
-    // RFC 1939 section 7 — PASS command (must follow USER)
+    // RFC 1939 section 7 - PASS command (must follow USER)
     private void handlePASS(String args) throws IOException {
         if (delayPending) {
             sendERR(L10N.getString("pop3.err.auth_in_progress"));
@@ -912,7 +912,7 @@ public final class Pop3ProtocolHandler
         });
     }
 
-    // RFC 2595 section 4 — STLS command (STARTTLS for POP3)
+    // RFC 2595 section 4 - STLS command (STARTTLS for POP3)
     private void handleSTLS(String args) throws IOException {
         if (endpoint.isSecure()) {
             sendERR(L10N.getString("pop3.err.already_tls"));
@@ -937,7 +937,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 6816 section 2 — UTF8 command (AUTHORIZATION state only)
+    // RFC 6816 section 2 - UTF8 command (AUTHORIZATION state only)
     private void handleUTF8(String args) throws IOException {
         if (!server.isEnableUTF8()) {
             sendERR(L10N.getString("pop3.err.utf8_not_supported"));
@@ -947,9 +947,9 @@ public final class Pop3ProtocolHandler
         sendOK(L10N.getString("pop3.utf8_enabled"));
     }
 
-    // ── SASL AUTH (RFC 5034 — POP3 SASL Authentication Mechanism) ──
+    // -- SASL AUTH (RFC 5034 - POP3 SASL Authentication Mechanism) --
 
-    // RFC 5034 section 4 — AUTH command with optional initial response
+    // RFC 5034 section 4 - AUTH command with optional initial response
     private void handleAUTH(String args) throws IOException {
         if (delayPending && !args.isEmpty()) {
             sendERR(L10N.getString("pop3.err.auth_in_progress"));
@@ -978,7 +978,7 @@ public final class Pop3ProtocolHandler
                     }
                     sendLine(mech.getMechanismName());
                 }
-                // RFC 4752 — advertise GSSAPI when configured
+                // RFC 4752 - advertise GSSAPI when configured
                 if (server.getGSSAPIServer() != null) {
                     sendLine("GSSAPI");
                 }
@@ -1006,7 +1006,7 @@ public final class Pop3ProtocolHandler
         }
 
         // SaslMechanism.fromName() is already the canonical, case-insensitive
-        // string-to-enum lookup for this — resolve to the enum once here
+        // string-to-enum lookup for this - resolve to the enum once here
         // rather than switching on the raw string.
         SaslMechanism mechanism = SaslMechanism.fromName(mechanismText);
         if (mechanism == null) {
@@ -1057,7 +1057,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 4616 — SASL PLAIN mechanism
+    // RFC 4616 - SASL PLAIN mechanism
     private void handleAuthPLAIN(String initialResponse)
             throws IOException {
         if (initialResponse == null || initialResponse.isEmpty()) {
@@ -1090,7 +1090,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 5802 / RFC 7677 — SASL SCRAM-SHA-256 mechanism
+    // RFC 5802 / RFC 7677 - SASL SCRAM-SHA-256 mechanism
     private void handleAuthSCRAM(String initialResponse)
             throws IOException {
         Realm realm = getRealm();
@@ -1107,7 +1107,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 7628 — SASL OAUTHBEARER mechanism
+    // RFC 7628 - SASL OAUTHBEARER mechanism
     private void handleAuthOAUTHBEARER(String initialResponse)
             throws IOException {
         if (initialResponse == null || initialResponse.isEmpty()) {
@@ -1118,7 +1118,7 @@ public final class Pop3ProtocolHandler
         processOAuthBearerCredentials(initialResponse);
     }
 
-    // RFC 4752 — SASL GSSAPI mechanism (Kerberos V5)
+    // RFC 4752 - SASL GSSAPI mechanism (Kerberos V5)
     private void handleAuthGSSAPI(String initialResponse)
             throws IOException {
         GssapiServer gssapiServer = server.getGSSAPIServer();
@@ -1141,7 +1141,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 4752 §3.1 — processes a GSSAPI token exchange step
+    // RFC 4752 section 3.1 - processes a GSSAPI token exchange step
     private void processGSSAPIToken(String line) throws IOException {
         try {
             byte[] clientToken = SaslUtils.decodeBase64(line);
@@ -1171,7 +1171,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 4752 §3.1 para 7-8 — processes the security layer response
+    // RFC 4752 section 3.1 para 7-8 - processes the security layer response
     private void processGSSAPISecurityLayer(String line) throws IOException {
         try {
             byte[] wrapped = SaslUtils.decodeBase64(line);
@@ -1243,7 +1243,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 4422 Appendix A — SASL EXTERNAL mechanism (TLS client cert)
+    // RFC 4422 Appendix A - SASL EXTERNAL mechanism (TLS client cert)
     private void handleAuthEXTERNAL(String initialResponse)
             throws IOException {
         String authzid = null;
@@ -1300,9 +1300,9 @@ public final class Pop3ProtocolHandler
         });
     }
 
-    // ── SASL continuation (RFC 5034 section 4 — "+" continuation) ──
+    // -- SASL continuation (RFC 5034 section 4 - "+" continuation) --
 
-    // RFC 5034 section 4 — client cancellation with "*"
+    // RFC 5034 section 4 - client cancellation with "*"
     private void handleAuthContinuation(String data) throws IOException {
         if ("*".equals(data.trim())) {
             sendERR(L10N.getString("pop3.err.auth_aborted"));
@@ -1680,7 +1680,7 @@ public final class Pop3ProtocolHandler
         });
     }
 
-    // ── SASL helpers ──
+    // -- SASL helpers --
 
     private void authenticateAndOpenMailbox(
             final String user, final String password, final String mechanism,
@@ -1792,12 +1792,12 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 5034 section 4 — "+" continuation for SASL exchanges
+    // RFC 5034 section 4 - "+" continuation for SASL exchanges
     private void sendContinuation(String data) {
         sendLine("+ " + data);
     }
 
-    // ── ConnectedState (RFC 1939 section 4 — server greeting) ──
+    // -- ConnectedState (RFC 1939 section 4 - server greeting) --
 
     @Override
     public void acceptConnection(String greeting,
@@ -1829,7 +1829,7 @@ public final class Pop3ProtocolHandler
         closeEndpoint();
     }
 
-    // ── AuthenticateState (RFC 1939 section 4 — AUTHORIZATION→TRANSACTION) ──
+    // -- AuthenticateState (RFC 1939 section 4 - AUTHORIZATION->TRANSACTION) --
 
     @Override
     public void proceed(TransactionHandler handler) {
@@ -1887,7 +1887,7 @@ public final class Pop3ProtocolHandler
         closeEndpoint();
     }
 
-    // ── MailboxStatusState (RFC 1939 section 5 — STAT response) ──
+    // -- MailboxStatusState (RFC 1939 section 5 - STAT response) --
 
     @Override
     public void sendStatus(int messageCount, long totalSize,
@@ -1896,7 +1896,7 @@ public final class Pop3ProtocolHandler
         sendOK(messageCount + " " + totalSize);
     }
 
-    // ── ListState (RFC 1939 section 5 — LIST response) ──
+    // -- ListState (RFC 1939 section 5 - LIST response) --
 
     @Override
     public void sendListing(int messageNumber, long size,
@@ -1943,7 +1943,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // ── RetrieveState (RFC 1939 section 5 — RETR response) ──
+    // -- RetrieveState (RFC 1939 section 5 - RETR response) --
 
     @Override
     public void proceed(long size, TransactionHandler handler) {
@@ -1970,7 +1970,7 @@ public final class Pop3ProtocolHandler
         startChunkedMessageWrite(content, null);
     }
 
-    // ── MarkDeletedState (RFC 1939 section 5 — DELE response) ──
+    // -- MarkDeletedState (RFC 1939 section 5 - DELE response) --
 
     @Override
     public void markedDeleted(TransactionHandler handler) {
@@ -1994,7 +1994,7 @@ public final class Pop3ProtocolHandler
         sendERR(L10N.getString("pop3.err.message_deleted"));
     }
 
-    // ── ResetState (RFC 1939 section 5 — RSET response) ──
+    // -- ResetState (RFC 1939 section 5 - RSET response) --
 
     @Override
     public void resetComplete(int messageCount, long totalSize,
@@ -2006,7 +2006,7 @@ public final class Pop3ProtocolHandler
                 messageCount, totalSize));
     }
 
-    // ── TopState (RFC 1939 section 7 — TOP response) ──
+    // -- TopState (RFC 1939 section 7 - TOP response) --
 
     @Override
     public void proceed(int lines, TransactionHandler handler) {
@@ -2030,7 +2030,7 @@ public final class Pop3ProtocolHandler
         startChunkedMessageWrite(content, endOffset, null);
     }
 
-    // ── UidlState (RFC 1939 section 7 — UIDL response) ──
+    // -- UidlState (RFC 1939 section 7 - UIDL response) --
 
     @Override
     public void sendUid(int messageNumber, String uid,
@@ -2059,9 +2059,9 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // ── UpdateState (RFC 1939 section 6 — commit deletions, close) ──
+    // -- UpdateState (RFC 1939 section 6 - commit deletions, close) --
     // proceed(TransactionHandler) is shared with AuthenticateState above:
-    // AUTHORIZATION → open mailbox; UPDATE → close/expunge on QUIT.
+    // AUTHORIZATION -> open mailbox; UPDATE -> close/expunge on QUIT.
 
     @Override
     public void commitAndClose() {
@@ -2091,9 +2091,9 @@ public final class Pop3ProtocolHandler
         closeEndpoint();
     }
 
-    // ── TRANSACTION commands ──
+    // -- TRANSACTION commands --
 
-    // RFC 1939 section 5 — STAT command (TRANSACTION state)
+    // RFC 1939 section 5 - STAT command (TRANSACTION state)
     private void handleSTAT(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2114,7 +2114,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 1939 section 5 — LIST command (optional msg number argument)
+    // RFC 1939 section 5 - LIST command (optional msg number argument)
     private void handleLIST(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2157,7 +2157,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 1939 section 5 — RETR command (retrieve message)
+    // RFC 1939 section 5 - RETR command (retrieve message)
     private void handleRETR(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2197,7 +2197,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 1939 section 5 — DELE command (mark message for deletion)
+    // RFC 1939 section 5 - DELE command (mark message for deletion)
     private void handleDELE(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2238,7 +2238,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 1939 section 5 — RSET command (unmark all deleted messages)
+    // RFC 1939 section 5 - RSET command (unmark all deleted messages)
     private void handleRSET(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2262,7 +2262,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // RFC 1939 section 7 — TOP command (optional, headers + n lines)
+    // RFC 1939 section 7 - TOP command (optional, headers + n lines)
     private void handleTOP(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2321,7 +2321,7 @@ public final class Pop3ProtocolHandler
         sendERR(msg);
     }
 
-    // RFC 1939 section 7 — UIDL command (optional, unique-id listing)
+    // RFC 1939 section 7 - UIDL command (optional, unique-id listing)
     private void handleUIDL(String args) throws IOException {
         if (mailbox == null) {
             sendERR(L10N.getString("pop3.err.no_mailbox_open"));
@@ -2365,9 +2365,9 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // ── Commands valid in all states (RFC 1939 section 5, RFC 2449) ──
+    // -- Commands valid in all states (RFC 1939 section 5, RFC 2449) --
 
-    // RFC 2449 section 5 — CAPA command (capability listing)
+    // RFC 2449 section 5 - CAPA command (capability listing)
     private void handleCAPA(String args) throws IOException {
         sendOK(L10N.getString("pop3.capa_follows"));
         if (!cleartextAuthRefused()) {
@@ -2409,13 +2409,13 @@ public final class Pop3ProtocolHandler
             sendLine("PIPELINING");
         }
 
-        // RFC 2449 section 8 — extended response codes
+        // RFC 2449 section 8 - extended response codes
         sendLine("RESP-CODES");
 
-        // RFC 3206 — authentication-specific response codes
+        // RFC 3206 - authentication-specific response codes
         sendLine("AUTH-RESP-CODE");
 
-        // RFC 2449 section 6.5 — message retention policy
+        // RFC 2449 section 6.5 - message retention policy
         int expireDays = server.getExpireDays();
         if (expireDays >= 0) {
             if (expireDays == Integer.MAX_VALUE) {
@@ -2425,7 +2425,7 @@ public final class Pop3ProtocolHandler
             }
         }
 
-        // RFC 2449 section 6.6 — minimum login delay
+        // RFC 2449 section 6.6 - minimum login delay
         long loginDelayMs = server.getLoginDelayMs();
         if (loginDelayMs > 0) {
             long delaySec = Math.max(1, loginDelayMs / 1000);
@@ -2436,13 +2436,13 @@ public final class Pop3ProtocolHandler
         sendLine(".");
     }
 
-    // RFC 1939 section 5 — NOOP command
+    // RFC 1939 section 5 - NOOP command
     private void handleNOOP(String args) throws IOException {
         sendOK(L10N.getString("pop3.noop"));
     }
 
-    // RFC 1939 section 6 — QUIT in TRANSACTION state enters UPDATE state;
-    // RFC 1939 section 5 — QUIT in AUTHORIZATION state closes connection
+    // RFC 1939 section 6 - QUIT in TRANSACTION state enters UPDATE state;
+    // RFC 1939 section 5 - QUIT in AUTHORIZATION state closes connection
     private void handleQUIT(String args) throws IOException {
         addSessionEvent("QUIT");
 
@@ -2527,7 +2527,7 @@ public final class Pop3ProtocolHandler
         });
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     /**
      * Holds the store/mailbox opened off the loop by {@link #openMailboxAsync}.
@@ -2668,7 +2668,7 @@ public final class Pop3ProtocolHandler
     /**
      * Synchronous mailbox open used only when no {@link StorageExecutor} is
      * available (e.g. unit-test harness). Does not invoke the authorization
-     * handler — that path goes through {@link #openMailboxAsync}.
+     * handler - that path goes through {@link #openMailboxAsync}.
      */
     private boolean openMailboxSync(String user) throws IOException {
         MailboxFactory factory = server.getMailboxFactory();
@@ -2933,7 +2933,7 @@ public final class Pop3ProtocolHandler
 
     /**
      * Drains a sync ReadableByteChannel off the loop into a buffer, then
-     * streams from memory — never channel.read on the SelectorLoop.
+     * streams from memory - never channel.read on the SelectorLoop.
      */
     private void startChannelDrainOffload(final long size,
             final ReadableByteChannel channel, final boolean retr,
@@ -3083,7 +3083,7 @@ public final class Pop3ProtocolHandler
      */
     private void startChunkedMessageWrite(ReadableByteChannel channel,
             Runnable completion) {
-        // Never channel.read on the loop — drain off-loop first.
+        // Never channel.read on the loop - drain off-loop first.
         startChannelDrainOffload(-1, channel, false, -1, null);
         // completion is ignored for legacy sync path; RETR uses RetrCompletion
         // via startRetrOffload instead.
@@ -3095,7 +3095,7 @@ public final class Pop3ProtocolHandler
      * uses onWriteReady to pace output. Dot-stuffing and line-counting
      * run on the SelectorLoop thread.
      *
-     * <p>RFC 1939 section 3 — multi-line responses use byte-stuffing
+     * <p>RFC 1939 section 3 - multi-line responses use byte-stuffing
      * (lines beginning with "." are prefixed with an extra ".") and are
      * terminated by a line containing only ".".
      */
@@ -3291,7 +3291,7 @@ public final class Pop3ProtocolHandler
         }
     }
 
-    // ── Telemetry ──
+    // -- Telemetry --
 
     private void initConnectionTrace() {
         TelemetryConfig config = endpoint.getTelemetryConfig();

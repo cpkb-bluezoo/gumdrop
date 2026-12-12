@@ -37,30 +37,30 @@ import org.bluezoo.gumdrop.telemetry.metrics.Meter;
  *
  * <p>Metrics provided:
  * <ul>
- *   <li>{@code socks.server.connections} — total connections</li>
- *   <li>{@code socks.server.active_connections} — active connections</li>
- *   <li>{@code socks.server.session.duration} — session duration in ms</li>
- *   <li>{@code socks.server.connect_requests} — CONNECT requests by
+ *   <li>{@code socks.server.connections} - total connections</li>
+ *   <li>{@code socks.server.active_connections} - active connections</li>
+ *   <li>{@code socks.server.session.duration} - session duration in ms</li>
+ *   <li>{@code socks.server.connect_requests} - CONNECT requests by
  *       SOCKS version</li>
- *   <li>{@code socks.server.bind_requests} — BIND requests by
+ *   <li>{@code socks.server.bind_requests} - BIND requests by
  *       SOCKS version</li>
- *   <li>{@code socks.server.relays} — total relays established</li>
- *   <li>{@code socks.server.active_relays} — active relays</li>
- *   <li>{@code socks.server.relay.duration} — relay duration in ms</li>
- *   <li>{@code socks.server.relay.bytes} — bytes relayed by
+ *   <li>{@code socks.server.relays} - total relays established</li>
+ *   <li>{@code socks.server.active_relays} - active relays</li>
+ *   <li>{@code socks.server.relay.duration} - relay duration in ms</li>
+ *   <li>{@code socks.server.relay.bytes} - bytes relayed by
  *       direction</li>
- *   <li>{@code socks.server.authentications} — auth attempts</li>
- *   <li>{@code socks.server.authentications.success} — successful
+ *   <li>{@code socks.server.authentications} - auth attempts</li>
+ *   <li>{@code socks.server.authentications.success} - successful
  *       auths</li>
- *   <li>{@code socks.server.authentications.failure} — failed
+ *   <li>{@code socks.server.authentications.failure} - failed
  *       auths</li>
- *   <li>{@code socks.server.udp_associations} — total UDP ASSOCIATE
+ *   <li>{@code socks.server.udp_associations} - total UDP ASSOCIATE
  *       sessions</li>
- *   <li>{@code socks.server.active_udp_associations} — active UDP
+ *   <li>{@code socks.server.active_udp_associations} - active UDP
  *       associations</li>
- *   <li>{@code socks.server.udp_association.duration} — UDP
+ *   <li>{@code socks.server.udp_association.duration} - UDP
  *       association duration in ms</li>
- *   <li>{@code socks.server.destinations_blocked} — blocked
+ *   <li>{@code socks.server.destinations_blocked} - blocked
  *       destination requests</li>
  * </ul>
  *
@@ -211,7 +211,7 @@ public class SocksServerMetrics {
                 .build();
     }
 
-    // ── Connection metrics ──
+    // -- Connection metrics --
 
     /**
      * Records a new SOCKS client connection.
@@ -231,7 +231,7 @@ public class SocksServerMetrics {
         sessionDuration.record(durationMs);
     }
 
-    // ── Request metrics ──
+    // -- Request metrics --
 
     /**
      * Records a SOCKS CONNECT request.
@@ -255,7 +255,7 @@ public class SocksServerMetrics {
         bindRequests.add(1, attrs);
     }
 
-    // ── Relay metrics ──
+    // -- Relay metrics --
 
     /**
      * Records a relay being established.
@@ -286,7 +286,7 @@ public class SocksServerMetrics {
         relayBytes.add(bytes, attrs);
     }
 
-    // ── UDP association metrics ──
+    // -- UDP association metrics --
 
     /**
      * Records a UDP ASSOCIATE session being established.
@@ -306,7 +306,7 @@ public class SocksServerMetrics {
         udpAssociationDuration.record(durationMs);
     }
 
-    // ── Authentication metrics ──
+    // -- Authentication metrics --
 
     /**
      * Records an authentication attempt.
@@ -333,7 +333,7 @@ public class SocksServerMetrics {
         authFailures.add(1);
     }
 
-    // ── Policy metrics ──
+    // -- Policy metrics --
 
     /**
      * Records a destination blocked by policy.

@@ -42,7 +42,7 @@ public interface DoHTransportFactory {
     /**
      * Creates a new DoH transport instance.
      *
-     * @param path the RFC 8484 §4.1 URI template path to use (e.g.
+     * @param path the RFC 8484 section 4.1 URI template path to use (e.g.
      *             {@code "/dns-query"}), or null for the implementation's default
      * @param tls the TLS settings for the HTTPS connection, or null for the defaults
      * @return a new transport instance

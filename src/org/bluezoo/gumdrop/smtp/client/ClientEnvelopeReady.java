@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Operations available after at least one recipient is accepted.
- * RFC 5321 §4.1.1.3-4 (ready for DATA). RFC 3030 (BDAT).
+ * RFC 5321 section 4.1.1.3-4 (ready for DATA). RFC 3030 (BDAT).
  *
  * <p>This interface is provided to the handler in
  * {@link RcptToReplyHandler#handleRcptToOk} after a recipient is

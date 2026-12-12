@@ -55,7 +55,7 @@ public class HostsFileWarmTest {
 
         List<InetAddress> first = HostsFile.lookup("localhost");
         // localhost is present on essentially every platform hosts file;
-        // if absent, warm still succeeded — assert cache identity below.
+        // if absent, warm still succeeded - assert cache identity below.
         List<InetAddress> second = HostsFile.lookup("localhost");
         assertSame("repeated lookup must reuse warm() cache",
                 afterWarm, cachedEntries());

@@ -53,7 +53,7 @@ import static org.junit.Assert.*;
 
 /**
  * Tests the recovery layer's recording/replay behaviour using mock
- * {@link ClientChannel}/{@link ClientConnection} implementations — no
+ * {@link ClientChannel}/{@link ClientConnection} implementations - no
  * real network or broker involved.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
@@ -86,7 +86,7 @@ public class RecoverableChannelImplTest {
     public void testRedeclaringSameResourceDoesNotGrowReplayState() {
         // Repeatedly redeclaring the same exchange/queue/binding is a
         // legitimate, idempotent AMQP pattern (the broker treats it as a
-        // no-op) — recording must be keyed by resource identity, not a
+        // no-op) - recording must be keyed by resource identity, not a
         // plain append-only log, or a long-lived connection that does
         // this would leak memory without bound.
         MockClientChannel mock = new MockClientChannel();
@@ -445,7 +445,7 @@ public class RecoverableChannelImplTest {
         assertEquals(List.of("ex"), reopenedChannel1.exchangeDeclares);
     }
 
-    // ── Mocks ──
+    // -- Mocks --
 
     private static final class NoopDeliveryHandler implements DeliveryHandler {
         @Override public void onDeliveryStart(String consumerTag, long deliveryTag,

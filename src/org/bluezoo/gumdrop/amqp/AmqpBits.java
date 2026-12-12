@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.amqp;
 
 /**
- * AMQP 0-9-1 §4.2.5.3 — consecutive {@code bit} method arguments are
+ * AMQP 0-9-1 section 4.2.5.3 - consecutive {@code bit} method arguments are
  * packed together into as few octets as possible, first-declared bit in
  * the least-significant position.
  *

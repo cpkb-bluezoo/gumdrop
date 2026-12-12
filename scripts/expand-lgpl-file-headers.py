@@ -20,7 +20,7 @@ TREES = [
     "src/org/bluezoo",
     "test/junit/src",
     "test/integration/src",
-    # examples/ intentionally excluded — keep short headers for readability
+    # examples/ intentionally excluded - keep short headers for readability
 ]
 
 

@@ -24,7 +24,7 @@
  * the proxy's policy decisions.
  *
  * <p>{@link org.bluezoo.gumdrop.socks.server.SocksServer} is the canonical
- * server type — configure it with {@link
+ * server type - configure it with {@link
  * org.bluezoo.gumdrop.socks.server.SocksServer#compose()}; do not subclass
  * it for application logic.
  *

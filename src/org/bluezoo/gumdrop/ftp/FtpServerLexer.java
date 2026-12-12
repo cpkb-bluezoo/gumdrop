@@ -28,7 +28,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * {@code KEYWORD [SP TEXT] CRLF}.
  *
  * <p>{@code TEXT} is everything after the first space, delivered in
- * zero-copy chunks as free-form text — this preserves embedded spaces
+ * zero-copy chunks as free-form text - this preserves embedded spaces
  * verbatim (needed for pathnames), matching the pre-existing
  * split-on-first-space semantics, and is never buffered by the lexer
  * itself. Unlike POP3, FTP's control channel has no continuation-mode
@@ -36,7 +36,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * command/reply exchange (RFC 2228/4217), so every {@code KEYWORD} token
  * is always a command verb, never raw continuation data.
  *
- * <p>FTP's control channel is always line-based — there is no binary
+ * <p>FTP's control channel is always line-based - there is no binary
  * escape (data transfers use a separate connection, handled entirely
  * outside this lexer), so this lexer only ever operates in
  * structured/text token modes.

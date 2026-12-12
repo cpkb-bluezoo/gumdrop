@@ -246,7 +246,7 @@ public final class QuicLbConfig {
         return decoded != null && Arrays.equals(decoded, serverId);
     }
 
-    // ── Encryption (sections 5.4 and 5.5) ──
+    // -- Encryption (sections 5.4 and 5.5) --
 
     private byte[] encrypt(byte[] plaintext) {
         int len = plaintext.length;

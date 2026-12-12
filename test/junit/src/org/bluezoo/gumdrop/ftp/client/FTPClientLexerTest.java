@@ -34,8 +34,8 @@ import static org.junit.Assert.*;
 
 /**
  * Unit tests for {@link FtpClientLexer}, verifying exact token content for
- * the {@code CODE [SEP TEXT] CRLF} reply grammar (RFC 959 §4.2), which is
- * identical to SMTP's — see {@code SMTPClientLexerTest} for the pattern
+ * the {@code CODE [SEP TEXT] CRLF} reply grammar (RFC 959 section 4.2), which is
+ * identical to SMTP's - see {@code SMTPClientLexerTest} for the pattern
  * this mirrors.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

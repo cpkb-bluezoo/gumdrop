@@ -42,11 +42,11 @@ import org.bluezoo.gumdrop.TransportFactory;
 import org.bluezoo.gumdrop.tls.ServerCredentials;
 
 /**
- * Opens the FTP client's data connection (RFC 959 §3.2), the client-side
+ * Opens the FTP client's data connection (RFC 959 section 3.2), the client-side
  * counterpart of the server's {@code FtpDataConnectionCoordinator}.
  *
  * <p><strong>Passive mode</strong> (PASV/EPSV): a single outbound TCP
- * connection to the address the server returned — a thin wrapper around
+ * connection to the address the server returned - a thin wrapper around
  * {@link ClientEndpoint} that shares the control connection's {@link
  * org.bluezoo.gumdrop.SelectorLoop}.
  *
@@ -57,17 +57,17 @@ import org.bluezoo.gumdrop.tls.ServerCredentials;
  * pattern, just with the roles reversed): the accept happens on {@link
  * Gumdrop#getAcceptLoop()}'s thread, so a connection that arrives before
  * {@link #acceptNext} is called is queued, and a call to {@link
- * #acceptNext} that arrives before the connection is parked — whichever
+ * #acceptNext} that arrives before the connection is parked - whichever
  * happens second completes the hand-off, on the control connection's own
  * loop thread via {@link Endpoint#execute(Runnable)}.
  *
  * <p>Either way, {@link FtpClientProtocolHandler} owns the actual transfer
  * coordination (correlating the data connection's EOF with the control
- * connection's final reply code) — see its {@code *DataHandler} inner
+ * connection's final reply code) - see its {@code *DataHandler} inner
  * classes.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc959">RFC 959</a> §3.2
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc959">RFC 959</a> section 3.2
  * @see <a href="https://www.rfc-editor.org/rfc/rfc2428">RFC 2428</a> (EPRT/EPSV)
  */
 class FtpClientDataConnectionCoordinator {
@@ -84,10 +84,10 @@ class FtpClientDataConnectionCoordinator {
             new LinkedBlockingQueue<SocketChannel>();
     private ProtocolHandler pendingActiveHandler;
 
-    // RFC 4217 §9 (PROT). A second, TLS-enabled transport factory is used
+    // RFC 4217 section 9 (PROT). A second, TLS-enabled transport factory is used
     // for passive-mode data connections once PROT P is active, built
     // lazily so plaintext transfers never pay for one. Active-mode
-    // (PORT/EPRT) TLS protection is not yet supported — see acceptNext().
+    // (PORT/EPRT) TLS protection is not yet supported - see acceptNext().
     private boolean dataProtectionEnabled;
     private ServerCredentials dataClientCredentials;
     private TcpTransportFactory secureTransportFactory;
@@ -245,7 +245,7 @@ class FtpClientDataConnectionCoordinator {
 
     /**
      * Sets whether passive-mode data connections should be TLS-protected
-     * (RFC 4217 §9, PROT P), and the client credentials to present on them.
+     * (RFC 4217 section 9, PROT P), and the client credentials to present on them.
      *
      * @param enabled true if PROT P is active
      * @param clientCredentials the client's own credentials to present on
@@ -259,7 +259,7 @@ class FtpClientDataConnectionCoordinator {
     /**
      * Opens an outbound data connection to the given address (as returned
      * by PASV/EPSV), sharing the control connection's SelectorLoop, and
-     * wires it to {@code dataHandler}. TLS-protected (RFC 4217 §9) if
+     * wires it to {@code dataHandler}. TLS-protected (RFC 4217 section 9) if
      * PROT P is active.
      *
      * @param dataAddress the server's data connection address
@@ -351,7 +351,7 @@ class FtpClientDataConnectionCoordinator {
      * Called (on the accept loop's thread) when the server connects to
      * the active-mode listener. Delivers immediately to a handler already
      * waiting via {@link #acceptNext}, or queues the connection if none is
-     * waiting yet — the PORT/EPRT reply and the server's connect race, and
+     * waiting yet - the PORT/EPRT reply and the server's connect race, and
      * either order is legal.
      */
     private void onActiveAccept(SocketChannel sc) {
@@ -402,7 +402,7 @@ class FtpClientDataConnectionCoordinator {
      */
     void acceptNext(ProtocolHandler dataHandler) {
         if (dataProtectionEnabled) {
-            // RFC 4217 §9 PROT P is not yet implemented for active-mode
+            // RFC 4217 section 9 PROT P is not yet implemented for active-mode
             // data connections: the accepting side would need to perform
             // a server-role TLS handshake on an already-open channel,
             // which this coordinator does not yet set up.

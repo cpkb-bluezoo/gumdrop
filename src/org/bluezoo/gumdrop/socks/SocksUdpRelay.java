@@ -43,18 +43,18 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import static org.bluezoo.gumdrop.socks.SocksConstants.*;
 
 /**
- * Manages a single SOCKS5 UDP ASSOCIATE session (RFC 1928 §7).
+ * Manages a single SOCKS5 UDP ASSOCIATE session (RFC 1928 section 7).
  *
  * <p>Each association owns two UDP endpoints:
  * <ul>
- *   <li><strong>Client-facing</strong> — bound to an ephemeral port
+ *   <li><strong>Client-facing</strong> - bound to an ephemeral port
  *       (BND.PORT in the SOCKS5 reply). Receives datagrams from the
- *       client, validates the source IP, parses the RFC 1928 §7
+ *       client, validates the source IP, parses the RFC 1928 section 7
  *       header, and forwards the payload upstream.</li>
- *   <li><strong>Upstream</strong> — bound to an ephemeral port.
+ *   <li><strong>Upstream</strong> - bound to an ephemeral port.
  *       Sends datagrams to arbitrary remote destinations via
  *       {@code sendTo()} and receives responses, encapsulating
- *       them with the §7 header before forwarding to the client.</li>
+ *       them with the section 7 header before forwarding to the client.</li>
  * </ul>
  *
  * <p>Both endpoints are registered on the same {@link SelectorLoop}
@@ -62,12 +62,12 @@ import static org.bluezoo.gumdrop.socks.SocksConstants.*;
  * is single-threaded.
  *
  * <p>The association terminates when the TCP control connection
- * closes (RFC 1928 §7: "A UDP association terminates when the TCP
+ * closes (RFC 1928 section 7: "A UDP association terminates when the TCP
  * connection that the UDP ASSOCIATE request arrived on terminates").
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928#section-7">
- *      RFC 1928 §7</a>
+ *      RFC 1928 section 7</a>
  */
 class SocksUdpRelay {
 
@@ -216,20 +216,20 @@ class SocksUdpRelay {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Client-facing UDP handler
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Receives datagrams from the SOCKS client, validates the source
-     * IP (RFC 1928 §7), parses the UDP request header, and forwards
+     * IP (RFC 1928 section 7), parses the UDP request header, and forwards
      * the payload to the upstream endpoint.
      */
     private class ClientFacingHandler implements ProtocolHandler {
 
         @Override
         public void connected(Endpoint endpoint) {
-            // No action needed — relay is managed by SocksUdpRelay
+            // No action needed - relay is managed by SocksUdpRelay
         }
 
         @Override
@@ -241,7 +241,7 @@ class SocksUdpRelay {
             // UdpEndpoint sets remoteAddress before calling receive()
             InetSocketAddress source = clientFacingEndpoint.remoteAddress();
 
-            // RFC 1928 §7: validate client source IP
+            // RFC 1928 section 7: validate client source IP
             if (!source.getAddress().equals(expectedClientAddress)) {
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(MessageFormat.format(
@@ -256,7 +256,7 @@ class SocksUdpRelay {
                 @Override
                 public void datagram(byte frag, InetAddress address,
                         String hostname, int port, ByteBuffer payload) {
-                    // RFC 1928 §7: drop fragmented datagrams
+                    // RFC 1928 section 7: drop fragmented datagrams
                     if (frag != SOCKS5_UDP_FRAG_STANDALONE) {
                         if (LOGGER.isLoggable(Level.FINE)) {
                             LOGGER.fine(MessageFormat.format(
@@ -303,19 +303,19 @@ class SocksUdpRelay {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Upstream UDP handler
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Receives response datagrams from remote hosts, encapsulates
-     * them with the RFC 1928 §7 header, and forwards to the client.
+     * them with the RFC 1928 section 7 header, and forwards to the client.
      */
     private class UpstreamHandler implements ProtocolHandler {
 
         @Override
         public void connected(Endpoint endpoint) {
-            // No action needed — relay is managed by SocksUdpRelay
+            // No action needed - relay is managed by SocksUdpRelay
         }
 
         @Override
@@ -331,7 +331,7 @@ class SocksUdpRelay {
 
             int bytes = data.remaining();
 
-            // RFC 1928 §7: encapsulate with header
+            // RFC 1928 section 7: encapsulate with header
             ByteBuffer encapsulated =
                     SocksUDPHeader.encode(source, data);
             try {
@@ -367,9 +367,9 @@ class SocksUdpRelay {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // DNS resolution for DOMAINNAME destinations
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void resolveAndForward(final String hostname, final int port,
                                    final ByteBuffer payload) {
@@ -379,7 +379,7 @@ class SocksUdpRelay {
                 // Validate every resolved address before forwarding.
                 for (InetAddress addr : addresses) {
                     if (!server.isDestinationAllowed(addr)) {
-                        // RFC 1928 §7: silently drop datagrams to blocked destinations
+                        // RFC 1928 section 7: silently drop datagrams to blocked destinations
                         return;
                     }
                 }
@@ -395,7 +395,7 @@ class SocksUdpRelay {
                             L10N.getString("log.dns_resolution_failed"),
                             hostname, error));
                 }
-                // RFC 1928 §7: silently drop datagrams we cannot relay
+                // RFC 1928 section 7: silently drop datagrams we cannot relay
             }
         });
     }
@@ -406,7 +406,7 @@ class SocksUdpRelay {
             return;
         }
 
-        // RFC 1928 §7: destination filtering — silently drop
+        // RFC 1928 section 7: destination filtering - silently drop
         if (!server.isDestinationAllowed(dest.getAddress())) {
             if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(MessageFormat.format(

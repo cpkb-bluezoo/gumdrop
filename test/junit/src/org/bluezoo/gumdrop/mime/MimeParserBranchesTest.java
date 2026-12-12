@@ -351,7 +351,7 @@ public class MimeParserBranchesTest {
         String msg = "Content-Transfer-Encoding: quoted-printable\r\n\r\ncaf=C3=A9 soft=\r\nbreak\r\nline2=3D\r\n";
         for (int i = 0; i < CHUNKS.length; i++) {
             Rec r = run(msg, CHUNKS[i]);
-            assertEquals("cafÃ© softbreak\r\nline2=\r\n", r.body.toString());
+            assertEquals("caf\u00c3\u00a9 softbreak\r\nline2=\r\n", r.body.toString());
         }
     }
 

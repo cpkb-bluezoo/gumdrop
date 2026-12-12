@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.imap.server;
 import org.bluezoo.gumdrop.ServerSessionProvider;
 
 /**
- * IMAP server composition SPI — mints a staged handler pipeline per accepted
+ * IMAP server composition SPI - mints a staged handler pipeline per accepted
  * control connection.
  *
  * <p>Stock provider: {@link MailboxStoreImapSessionProvider}.

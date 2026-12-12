@@ -33,14 +33,14 @@ import java.util.List;
  * 
  * <p>Each modification specifies:
  * <ul>
- * <li>An operation type (add, delete, or replace) — RFC 4511 section 4.6</li>
+ * <li>An operation type (add, delete, or replace) - RFC 4511 section 4.6</li>
  * <li>An attribute name</li>
  * <li>Zero or more attribute values</li>
  * </ul>
  * 
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see LdapSession#modify
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.6">RFC 4511 §4.6</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.6">RFC 4511 section 4.6</a>
  */
 public class Modification {
 

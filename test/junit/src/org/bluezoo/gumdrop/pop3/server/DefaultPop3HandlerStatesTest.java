@@ -55,7 +55,7 @@ public class DefaultPop3HandlerStatesTest {
 
     private final DefaultPOP3Handler handler = new DefaultPOP3Handler("+OK");
 
-    // ── Authorisation / update ──
+    // -- Authorisation / update --
 
     @Test
     public void authenticateProceeds() {
@@ -81,7 +81,7 @@ public class DefaultPop3HandlerStatesTest {
         handler.disconnected();
     }
 
-    // ── STAT ──
+    // -- STAT --
 
     @Test
     public void statusReportsCountAndSize() {
@@ -99,7 +99,7 @@ public class DefaultPop3HandlerStatesTest {
         assertTrue(rec.events.contains("error:Unable to get mailbox status"));
     }
 
-    // ── LIST ──
+    // -- LIST --
 
     @Test
     public void listSingleMessage() {
@@ -135,7 +135,7 @@ public class DefaultPop3HandlerStatesTest {
         assertTrue(rec.events.contains("list-msg:1:100"));
     }
 
-    // ── RETR ──
+    // -- RETR --
 
     @Test
     public void retrieveBranches() {
@@ -153,7 +153,7 @@ public class DefaultPop3HandlerStatesTest {
         assertTrue(rec.events.contains("error:Unable to retrieve message"));
     }
 
-    // ── DELE ──
+    // -- DELE --
 
     @Test
     public void markDeletedBranches() {
@@ -170,7 +170,7 @@ public class DefaultPop3HandlerStatesTest {
         assertTrue(rec.events.contains("error:Unable to delete message"));
     }
 
-    // ── RSET ──
+    // -- RSET --
 
     @Test
     public void resetIoFailure() {
@@ -181,7 +181,7 @@ public class DefaultPop3HandlerStatesTest {
         assertTrue(rec.events.contains("error:Unable to reset mailbox"));
     }
 
-    // ── TOP ──
+    // -- TOP --
 
     @Test
     public void topBranches() {
@@ -212,7 +212,7 @@ public class DefaultPop3HandlerStatesTest {
         assertTrue(rec.events.contains("error:Unable to get message headers"));
     }
 
-    // ── UIDL ──
+    // -- UIDL --
 
     @Test
     public void uidlSingleBranches() {
@@ -252,7 +252,7 @@ public class DefaultPop3HandlerStatesTest {
         assertEquals(2, count(rec, "error:Unable to get unique identifiers"));
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static int count(Rec rec, String event) {
         return count(rec, event, false);

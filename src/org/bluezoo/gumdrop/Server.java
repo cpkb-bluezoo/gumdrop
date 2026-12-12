@@ -44,11 +44,11 @@ import java.util.List;
  * e.g., FTP data connections or cluster multicast endpoints).
  * {@link #getListeners()} returns all current listeners of both kinds.
  *
- * <p>Stateful protocol servers ({@code SmtpServer}, {@code FtpServer}, …)
+ * <p>Stateful protocol servers ({@code SmtpServer}, {@code FtpServer}, ...)
  * compose application logic via {@link ServerSessionProvider}. Stateless
  * servers ({@link org.bluezoo.gumdrop.http.HttpServer},
  * {@link org.bluezoo.gumdrop.dns.server.DnsServer}) compose request or query
- * handlers instead — see {@code web/configuration.html}.
+ * handlers instead - see {@code web/configuration.html}.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ServerSessionProvider

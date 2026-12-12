@@ -55,17 +55,17 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * all I/O to the endpoint.
  *
  * <p>Commands are encoded as RESP arrays of bulk strings
- * (RESP spec — "Sending commands to a Redis server") and sent via the
+ * (RESP spec - "Sending commands to a Redis server") and sent via the
  * endpoint. Responses are decoded by {@link RespDecoder} and dispatched
- * to the appropriate callback in FIFO order (RESP spec — "Pipelining").
+ * to the appropriate callback in FIFO order (RESP spec - "Pipelining").
  *
  * <p>Supported RESP2 response types:
  * <ul>
- *   <li>Simple String ({@code +}) — dispatched to {@link StringResultHandler}</li>
- *   <li>Error ({@code -}) — dispatched to handler's {@code handleError()}</li>
- *   <li>Integer ({@code :}) — dispatched to {@link IntegerResultHandler} / {@link BooleanResultHandler}</li>
- *   <li>Bulk String ({@code $}) — dispatched to {@link BulkResultHandler}</li>
- *   <li>Array ({@code *}) — dispatched to {@link ArrayResultHandler}</li>
+ *   <li>Simple String ({@code +}) - dispatched to {@link StringResultHandler}</li>
+ *   <li>Error ({@code -}) - dispatched to handler's {@code handleError()}</li>
+ *   <li>Integer ({@code :}) - dispatched to {@link IntegerResultHandler} / {@link BooleanResultHandler}</li>
+ *   <li>Bulk String ({@code $}) - dispatched to {@link BulkResultHandler}</li>
+ *   <li>Array ({@code *}) - dispatched to {@link ArrayResultHandler}</li>
  * </ul>
  *
  * <p>RESP3 types (Map, Set, Double, Boolean, Null, Push, Verbatim String,
@@ -74,7 +74,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * The HELLO command negotiates the RESP protocol version (RESP3).
  *
  * <p>Pub/Sub push messages are handled out-of-band when in Pub/Sub mode
- * (RESP spec — "Pub/Sub" / "Push type"). In RESP3, Push (&gt;) replaces
+ * (RESP spec - "Pub/Sub" / "Push type"). In RESP3, Push (&gt;) replaces
  * the array-based Pub/Sub detection with a dedicated type.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -280,9 +280,9 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         this.pendingCommands = new ArrayDeque<PendingCommand>();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // ProtocolHandler lifecycle
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void connected(Endpoint ep) {
@@ -294,7 +294,7 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         handler.handleReady(this);
     }
 
-    // RESP spec — streaming decode of RESP2 wire format
+    // RESP spec - streaming decode of RESP2 wire format
     @Override
     public void receive(ByteBuffer buf) {
         quietSinceNanos = ticker.nanos();
@@ -603,9 +603,9 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         this.writer = new RequestWriter(ep, writerOwner);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Connection management
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void close() {
@@ -651,9 +651,9 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Response processing (RESP spec — "RESP protocol description")
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Response processing (RESP spec - "RESP protocol description")
+    // -------------------------------------------------------------------------
 
     // A subscription was confirmed or ended: the counts are the server's,
     // and the handler is told.
@@ -705,10 +705,10 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         deliverError(callback, error, resultSession);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Command sending (RESP spec — "Sending commands to a Redis server")
+    // -------------------------------------------------------------------------
+    // Command sending (RESP spec - "Sending commands to a Redis server")
     // Commands are encoded as RESP arrays of bulk strings: *N\r\n$len\r\narg\r\n...
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     void sendCommand(Object callback, String command) {
@@ -793,7 +793,7 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         armHealth();
     }
 
-    // ── requests with a streamed argument ──
+    // -- requests with a streamed argument --
 
     private final RequestWriter.Owner writerOwner = new RequestWriter.Owner() {
         @Override
@@ -893,7 +893,7 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         writer.send(job);
     }
 
-    // ── health check ──
+    // -- health check --
 
     // Whether the server owes us something we should hear about: a reply to
     // a command (unless the oldest waiting command blocks on purpose), or a
@@ -971,7 +971,7 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         disconnected();
     }
 
-    // ── timeouts ──
+    // -- timeouts --
 
     // The moment a command's reply is overdue, or 0 for never.
     private long deadlineFor(PendingCommand pending, long blocking, long timeoutMs) {
@@ -1080,10 +1080,10 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // RedisSession — commands that change this connection's own state.
+    // -------------------------------------------------------------------------
+    // RedisSession - commands that change this connection's own state.
     // All other commands are in AbstractRedisSession.
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void quit() {
@@ -1091,7 +1091,7 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         close();
     }
 
-    // Redis command reference — RESET (Redis 6.2+)
+    // Redis command reference - RESET (Redis 6.2+)
     // Resets connection state: Pub/Sub, MULTI, WATCH, auth
     @Override
     public void reset(StringResultHandler h) {
@@ -1129,9 +1129,9 @@ public class RedisClientProtocolHandler extends AbstractRedisSession implements 
         armHealth();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Inner classes
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Routes the events of each reply to the command it answers: to the

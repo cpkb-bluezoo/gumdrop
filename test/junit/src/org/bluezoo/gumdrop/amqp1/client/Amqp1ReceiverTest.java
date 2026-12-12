@@ -71,7 +71,7 @@ public class Amqp1ReceiverTest {
         session = h.openSession();
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private ReceiverRecorder attach() {
         ReceiverRecorder rec = new ReceiverRecorder();
@@ -137,7 +137,7 @@ public class Amqp1ReceiverTest {
         return Arrays.copyOfRange(b, from, to);
     }
 
-    // ── attach and credit ──
+    // -- attach and credit --
 
     @Test
     public void testAttachReceiverSendsAttach() {
@@ -217,7 +217,7 @@ public class Amqp1ReceiverTest {
         assertEquals(Amqp1Error.NOT_FOUND, rec.detachError.getCondition());
     }
 
-    // ── receiving messages ──
+    // -- receiving messages --
 
     @Test
     public void testReceiveSingleFrameMessage() {
@@ -339,7 +339,7 @@ public class Amqp1ReceiverTest {
         assertEquals(4L, rec.receiver.getLinkCredit());
     }
 
-    // ── disposition ──
+    // -- disposition --
 
     @Test
     public void testAcceptSendsDispositionAndSettles() {
@@ -409,7 +409,7 @@ public class Amqp1ReceiverTest {
         }
     }
 
-    // ── aborted deliveries ──
+    // -- aborted deliveries --
 
     @Test
     public void testAbortedDelivery() {
@@ -437,7 +437,7 @@ public class Amqp1ReceiverTest {
         assertEquals(1, rec.aborts);
     }
 
-    // ── errors by the broker ──
+    // -- errors by the broker --
 
     @Test
     public void testTransferWithoutCreditFailsConnection() {
@@ -501,7 +501,7 @@ public class Amqp1ReceiverTest {
         assertEquals(1, rec.aborts);
     }
 
-    // ── session window ──
+    // -- session window --
 
     @Test
     public void testIncomingWindowIsReplenished() {
@@ -543,7 +543,7 @@ public class Amqp1ReceiverTest {
         assertEquals(50, rec.ends);
     }
 
-    // ── flow, detach ──
+    // -- flow, detach --
 
     @Test
     public void testEchoedFlowIsAnswered() {
@@ -612,7 +612,7 @@ public class Amqp1ReceiverTest {
         }
     }
 
-    // ── recorder ──
+    // -- recorder --
 
     private static final class ReceiverRecorder implements Amqp1ReceiverHandler {
         Amqp1Receiver receiver;

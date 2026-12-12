@@ -37,46 +37,46 @@ import java.net.InetAddress;
  * <p>Relevant specifications:
  * <ul>
  *   <li>SOCKS4 protocol: Request format (VER, CD, DSTPORT, DSTIP, USERID)</li>
- *   <li>SOCKS4a: Hostname appended after USERID when DSTIP=0.0.0.x (x≠0)</li>
+ *   <li>SOCKS4a: Hostname appended after USERID when DSTIP=0.0.0.x (x!=0)</li>
  *   <li>RFC 1928: SOCKS Protocol Version 5</li>
  *   <li>RFC 1929: Username/Password Authentication for SOCKS V5</li>
  *   <li>RFC 1961: GSS-API Authentication for SOCKS V5</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc1928#section-4">RFC 1928 §4 - Requests</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc1928#section-4">RFC 1928 section 4 - Requests</a>
  * @see <a href="https://datatracker.ietf.org/doc/html/draft-ietf-aft-socks-protocol">SOCKS4 protocol</a>
  */
 public final class SocksRequest {
 
-    /** SOCKS4 §Request VER / RFC 1928 §4 VER */
+    /** SOCKS4 section Request VER / RFC 1928 section 4 VER */
     private final byte version;
-    /** SOCKS4 §Request CD / RFC 1928 §4 CMD */
+    /** SOCKS4 section Request CD / RFC 1928 section 4 CMD */
     private final byte command;
-    /** SOCKS4 §Request DSTIP / RFC 1928 §4+§5 DST.ADDR (ATYP 0x01/0x04) */
+    /** SOCKS4 section Request DSTIP / RFC 1928 section 4+section 5 DST.ADDR (ATYP 0x01/0x04) */
     private final InetAddress address;
-    /** SOCKS4a hostname (when DSTIP=0.0.0.x) / RFC 1928 §4+§5 DST.ADDR (ATYP 0x03) */
+    /** SOCKS4a hostname (when DSTIP=0.0.0.x) / RFC 1928 section 4+section 5 DST.ADDR (ATYP 0x03) */
     private final String host;
-    /** SOCKS4 §Request DSTPORT / RFC 1928 §4 DST.PORT */
+    /** SOCKS4 section Request DSTPORT / RFC 1928 section 4 DST.PORT */
     private final int port;
-    /** SOCKS4 §Request USERID (null-terminated) */
+    /** SOCKS4 section Request USERID (null-terminated) */
     private final String userid;
-    /** RFC 1929 §2 (username/password) or RFC 1961 §4 (GSS-API principal) */
+    /** RFC 1929 section 2 (username/password) or RFC 1961 section 4 (GSS-API principal) */
     private final String authenticatedUser;
 
     /**
      * Creates a SOCKS request.
      *
-     * @param version the SOCKS version (0x04 or 0x05); SOCKS4 §Request VER / RFC 1928 §4 VER
-     * @param command the command byte; SOCKS4 §Request CD / RFC 1928 §4 CMD
+     * @param version the SOCKS version (0x04 or 0x05); SOCKS4 section Request VER / RFC 1928 section 4 VER
+     * @param command the command byte; SOCKS4 section Request CD / RFC 1928 section 4 CMD
      * @param address the resolved destination address, or null if
-     *                only a hostname was provided; SOCKS4 §Request DSTIP / RFC 1928 §4+§5 DST.ADDR
+     *                only a hostname was provided; SOCKS4 section Request DSTIP / RFC 1928 section 4+section 5 DST.ADDR
      * @param host the destination hostname, or null if only an
-     *             address was provided; SOCKS4a (DSTIP=0.0.0.x) / RFC 1928 §4+§5 DST.ADDR (ATYP 0x03)
-     * @param port the destination port; SOCKS4 §Request DSTPORT / RFC 1928 §4 DST.PORT
-     * @param userid the SOCKS4 userid field, or null for SOCKS5; SOCKS4 §Request USERID
+     *             address was provided; SOCKS4a (DSTIP=0.0.0.x) / RFC 1928 section 4+section 5 DST.ADDR (ATYP 0x03)
+     * @param port the destination port; SOCKS4 section Request DSTPORT / RFC 1928 section 4 DST.PORT
+     * @param userid the SOCKS4 userid field, or null for SOCKS5; SOCKS4 section Request USERID
      * @param authenticatedUser the authenticated username from SOCKS5
-     *                          auth, or null if no authentication; RFC 1929 §2 / RFC 1961 §4
+     *                          auth, or null if no authentication; RFC 1929 section 2 / RFC 1961 section 4
      */
     public SocksRequest(byte version, byte command,
                         InetAddress address, String host,
@@ -93,7 +93,7 @@ public final class SocksRequest {
 
     /**
      * Returns the SOCKS protocol version (0x04 or 0x05).
-     * SOCKS4 §Request VER field; RFC 1928 §4 VER field.
+     * SOCKS4 section Request VER field; RFC 1928 section 4 VER field.
      *
      * @return the version byte
      */
@@ -103,7 +103,7 @@ public final class SocksRequest {
 
     /**
      * Returns the command byte.
-     * SOCKS4 §Request CD field; RFC 1928 §4 CMD field.
+     * SOCKS4 section Request CD field; RFC 1928 section 4 CMD field.
      *
      * @return the command (CONNECT, BIND, or UDP ASSOCIATE)
      */
@@ -114,7 +114,7 @@ public final class SocksRequest {
     /**
      * Returns the resolved destination address, or {@code null} if
      * the request specified a hostname that has not yet been resolved.
-     * SOCKS4 §Request DSTIP; RFC 1928 §4+§5 DST.ADDR (ATYP 0x01 IPv4, 0x04 IPv6).
+     * SOCKS4 section Request DSTIP; RFC 1928 section 4+section 5 DST.ADDR (ATYP 0x01 IPv4, 0x04 IPv6).
      *
      * @return the destination address, or null
      */
@@ -126,8 +126,8 @@ public final class SocksRequest {
      * Returns the destination hostname from a SOCKS4a or SOCKS5
      * domain-name request, or {@code null} if the request specified
      * a numeric address.
-     * SOCKS4a: hostname appended after USERID when DSTIP=0.0.0.x (x≠0);
-     * RFC 1928 §4+§5 DST.ADDR (ATYP 0x03 domain name).
+     * SOCKS4a: hostname appended after USERID when DSTIP=0.0.0.x (x!=0);
+     * RFC 1928 section 4+section 5 DST.ADDR (ATYP 0x03 domain name).
      *
      * @return the destination hostname, or null
      */
@@ -137,7 +137,7 @@ public final class SocksRequest {
 
     /**
      * Returns the destination port.
-     * SOCKS4 §Request DSTPORT; RFC 1928 §4 DST.PORT.
+     * SOCKS4 section Request DSTPORT; RFC 1928 section 4 DST.PORT.
      *
      * @return the port number
      */
@@ -148,7 +148,7 @@ public final class SocksRequest {
     /**
      * Returns the SOCKS4/4a userid field, or {@code null} for SOCKS5
      * requests.
-     * SOCKS4 §Request USERID (null-terminated string).
+     * SOCKS4 section Request USERID (null-terminated string).
      *
      * @return the userid, or null
      */
@@ -160,7 +160,7 @@ public final class SocksRequest {
      * Returns the username authenticated during SOCKS5 authentication,
      * or {@code null} if no authentication was performed or for
      * SOCKS4 requests.
-     * RFC 1929 §2 (username/password auth); RFC 1961 §4 (GSS-API principal).
+     * RFC 1929 section 2 (username/password auth); RFC 1961 section 4 (GSS-API principal).
      *
      * @return the authenticated username, or null
      */
@@ -171,7 +171,7 @@ public final class SocksRequest {
     /**
      * Returns whether this is a SOCKS4a request (SOCKS4 with
      * server-side DNS resolution).
-     * SOCKS4a: DSTIP=0.0.0.x with x≠0 signals that the hostname is
+     * SOCKS4a: DSTIP=0.0.0.x with x!=0 signals that the hostname is
      * appended after USERID for server-side DNS resolution.
      *
      * @return true if SOCKS4a

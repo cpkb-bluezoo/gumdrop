@@ -31,7 +31,7 @@ import org.bluezoo.gumdrop.asn1.Asn1Type;
 import org.bluezoo.gumdrop.asn1.BerDecoder;
 
 /**
- * The value of the Sync Done Control (RFC 4533 §2.4), attached to
+ * The value of the Sync Done Control (RFC 4533 section 2.4), attached to
  * SearchResultDone at the end of a refresh:
  *
  * <pre>
@@ -41,13 +41,13 @@ import org.bluezoo.gumdrop.asn1.BerDecoder;
  * </pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.4">RFC 4533 §2.4</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.4">RFC 4533 section 2.4</a>
  */
 public final class SyncDoneValue {
 
     /**
      * The value used when a search completed without a Sync Done
-     * Control at all — e.g. a plain (non-sync) search, or a server that
+     * Control at all - e.g. a plain (non-sync) search, or a server that
      * doesn't attach one when there is nothing to report.
      */
     public static final SyncDoneValue EMPTY = new SyncDoneValue(null, false);
@@ -82,7 +82,7 @@ public final class SyncDoneValue {
      * Returns whether entries present before this refresh but not seen
      * during it should be treated as deleted.
      *
-     * <p>RFC 4533 §3.4: when true, the client must present/delete-phase
+     * <p>RFC 4533 section 3.4: when true, the client must present/delete-phase
      * every entry it holds (from the prior sync) that the refresh did
      * not confirm as still present via a {@code present} or {@code add}/
      * {@code modify} syncStateValue.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.1.2 — bulk HTTP acronym renames (HTTP* -> Http*)."""
+"""Workstream C.1.2 - bulk HTTP acronym renames (HTTP* -> Http*)."""
 
 from __future__ import annotations
 

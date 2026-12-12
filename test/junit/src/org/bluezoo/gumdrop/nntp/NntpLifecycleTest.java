@@ -175,7 +175,7 @@ public class NntpLifecycleTest {
         assertSame(session, l.openApplicationSession());
     }
 
-    // ── the server ──
+    // -- the server --
 
     /** Notes what it is told. */
     private static final class Recording implements NntpServerSessionProvider {

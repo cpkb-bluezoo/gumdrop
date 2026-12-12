@@ -50,12 +50,12 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * handles frame parsing, protocol compliance, and provides methods
  * for sending different types of messages.
  *
- * <p>Connection states follow the WebSocket lifecycle (RFC 6455 §4, §7):
+ * <p>Connection states follow the WebSocket lifecycle (RFC 6455 section 4, section 7):
  * <ol>
- * <li><strong>CONNECTING</strong> - Opening handshake in progress (§4.1)</li>
- * <li><strong>OPEN</strong> - Connection established (§4.2.2)</li>
- * <li><strong>CLOSING</strong> - Closing handshake started (§7.1.1)</li>
- * <li><strong>CLOSED</strong> - Connection terminated (§7.1.4)</li>
+ * <li><strong>CONNECTING</strong> - Opening handshake in progress (section 4.1)</li>
+ * <li><strong>OPEN</strong> - Connection established (section 4.2.2)</li>
+ * <li><strong>CLOSING</strong> - Closing handshake started (section 7.1.1)</li>
+ * <li><strong>CLOSED</strong> - Connection terminated (section 7.1.4)</li>
  * </ol>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -71,36 +71,36 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §4/§7 — WebSocket connection states.
+     * RFC 6455 section 4/section 7 - WebSocket connection states.
      */
     public enum State {
-        /** RFC 6455 §4.1 — opening handshake in progress */
+        /** RFC 6455 section 4.1 - opening handshake in progress */
         CONNECTING,
-        /** RFC 6455 §4.2.2 — connection established, communication possible */
+        /** RFC 6455 section 4.2.2 - connection established, communication possible */
         OPEN,
-        /** RFC 6455 §7.1.1 — close frame sent or received, closing handshake in progress */
+        /** RFC 6455 section 7.1.1 - close frame sent or received, closing handshake in progress */
         CLOSING,
-        /** RFC 6455 §7.1.4 — connection terminated */
+        /** RFC 6455 section 7.1.4 - connection terminated */
         CLOSED
     }
 
     /**
-     * RFC 6455 §7.4.1 — defined status codes for WebSocket close frames.
+     * RFC 6455 section 7.4.1 - defined status codes for WebSocket close frames.
      */
     public static class CloseCodes {
-        /** RFC 6455 §7.4.1 — 1000: normal closure */
+        /** RFC 6455 section 7.4.1 - 1000: normal closure */
         public static final int NORMAL_CLOSURE = 1000;
-        /** RFC 6455 §7.4.1 — 1001: endpoint going away */
+        /** RFC 6455 section 7.4.1 - 1001: endpoint going away */
         public static final int GOING_AWAY = 1001;
-        /** RFC 6455 §7.4.1 — 1002: protocol error */
+        /** RFC 6455 section 7.4.1 - 1002: protocol error */
         public static final int PROTOCOL_ERROR = 1002;
-        /** RFC 6455 §7.4.1 — 1003: unsupported data type received */
+        /** RFC 6455 section 7.4.1 - 1003: unsupported data type received */
         public static final int UNSUPPORTED_DATA = 1003;
-        /** RFC 6455 §7.4.1 — 1009: message too big */
+        /** RFC 6455 section 7.4.1 - 1009: message too big */
         public static final int MESSAGE_TOO_BIG = 1009;
-        /** RFC 6455 §7.4.1 — 1010: client expected extension not negotiated */
+        /** RFC 6455 section 7.4.1 - 1010: client expected extension not negotiated */
         public static final int MISSING_EXTENSION = 1010;
-        /** RFC 6455 §7.4.1 — 1011: unexpected server condition */
+        /** RFC 6455 section 7.4.1 - 1011: unexpected server condition */
         public static final int INTERNAL_ERROR = 1011;
     }
 
@@ -109,7 +109,7 @@ public abstract class WebSocketConnection {
     private final AtomicBoolean closeFrameSent = new AtomicBoolean(false);
     private final AtomicBoolean closeFrameReceived = new AtomicBoolean(false);
 
-    // RFC 6455 §5.1 — client MUST mask all frames sent to the server
+    // RFC 6455 section 5.1 - client MUST mask all frames sent to the server
     private boolean clientMode;
 
     // Frame assembly for fragmented messages
@@ -121,7 +121,7 @@ public abstract class WebSocketConnection {
     // The underlying transport mechanism (set by HTTPConnection after upgrade)
     private WebSocketTransport transport;
 
-    // RFC 6455 §9 — negotiated extensions (applied in order)
+    // RFC 6455 section 9 - negotiated extensions (applied in order)
     private List<WebSocketExtension> extensions = Collections.emptyList();
 
     /**
@@ -132,7 +132,7 @@ public abstract class WebSocketConnection {
      */
     public static final long DEFAULT_MAX_MESSAGE_SIZE = 64L * 1024 * 1024;
 
-    // RFC 6455 §7.4.1 — configurable maximum assembled message size (0 = unlimited)
+    // RFC 6455 section 7.4.1 - configurable maximum assembled message size (0 = unlimited)
     private long maxMessageSize = DEFAULT_MAX_MESSAGE_SIZE;
     /** The start of a frame that is not yet complete, ready for more. */
     private ByteBuffer partialFrame;
@@ -162,7 +162,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.1 — sets whether this connection operates in client mode.
+     * RFC 6455 section 5.1 - sets whether this connection operates in client mode.
      * In client mode, all outgoing frames are masked. Server connections
      * leave this as false (the default).
      *
@@ -173,7 +173,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §9 — sets the negotiated extensions for this connection.
+     * RFC 6455 section 9 - sets the negotiated extensions for this connection.
      * Extensions are applied in order: first extension in the list is
      * applied first for encoding and last for decoding.
      *
@@ -184,7 +184,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.4.1 — sets the maximum assembled message size in bytes.
+     * RFC 6455 section 7.4.1 - sets the maximum assembled message size in bytes.
      * Messages exceeding this limit cause the connection to be closed with
      * code 1009 (Message Too Big). A value of 0 means unlimited.
      *
@@ -352,7 +352,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.5.2/§5.5.3 — called when a ping frame is received.
+     * RFC 6455 section 5.5.2/section 5.5.3 - called when a ping frame is received.
      * Default implementation automatically sends a pong with the same payload.
      *
      * @param payload the ping payload (may be empty)
@@ -367,7 +367,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.5.3 — called when a pong frame is received.
+     * RFC 6455 section 5.5.3 - called when a pong frame is received.
      *
      * @param payload the pong payload (may be empty)
      */
@@ -379,9 +379,9 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.6 — sends a text message (opcode 0x1) to the peer.
+     * RFC 6455 section 5.6 - sends a text message (opcode 0x1) to the peer.
      * If extensions are active, the payload is encoded (e.g. compressed)
-     * and the appropriate RSV bits are set (§9).
+     * and the appropriate RSV bits are set (section 9).
      *
      * @param message the text message to send
      * @throws IOException if an I/O error occurs
@@ -394,9 +394,9 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.6 — sends a binary message (opcode 0x2) to the peer.
+     * RFC 6455 section 5.6 - sends a binary message (opcode 0x2) to the peer.
      * If extensions are active, the payload is encoded (e.g. compressed)
-     * and the appropriate RSV bits are set (§9).
+     * and the appropriate RSV bits are set (section 9).
      *
      * @param data the binary data to send
      * @throws IOException if an I/O error occurs
@@ -410,7 +410,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §9 — sends a data frame, applying extension encoding.
+     * RFC 6455 section 9 - sends a data frame, applying extension encoding.
      */
     private void sendDataFrame(int opcode, byte[] payload) throws IOException {
         boolean rsv1 = false;
@@ -424,9 +424,9 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.5.2 — sends a ping frame to the peer.
+     * RFC 6455 section 5.5.2 - sends a ping frame to the peer.
      *
-     * @param payload optional payload (may be null, max 125 bytes per §5.5)
+     * @param payload optional payload (may be null, max 125 bytes per section 5.5)
      * @throws IOException if an I/O error occurs
      * @throws IllegalStateException if the connection is not open
      */
@@ -440,9 +440,9 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.5.3 — sends a pong frame to the peer.
+     * RFC 6455 section 5.5.3 - sends a pong frame to the peer.
      *
-     * @param payload optional payload (may be null, max 125 bytes per §5.5)
+     * @param payload optional payload (may be null, max 125 bytes per section 5.5)
      * @throws IOException if an I/O error occurs
      */
     public final void sendPong(ByteBuffer payload) throws IOException {
@@ -458,7 +458,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.1 — initiates closing handshake with normal closure (1000).
+     * RFC 6455 section 7.1 - initiates closing handshake with normal closure (1000).
      *
      * @throws IOException if an I/O error occurs
      */
@@ -467,9 +467,9 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.1 — initiates closing handshake with specified code and reason.
+     * RFC 6455 section 7.1 - initiates closing handshake with specified code and reason.
      *
-     * @param code the close code (RFC 6455 §7.4, 1000-4999)
+     * @param code the close code (RFC 6455 section 7.4, 1000-4999)
      * @param reason optional close reason (may be null)
      * @throws IOException if an I/O error occurs
      */
@@ -512,7 +512,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5 — processes incoming WebSocket frame data from the transport.
+     * RFC 6455 section 5 - processes incoming WebSocket frame data from the transport.
      *
      * <p>The buffer is always consumed. The start of a frame that is not yet
      * complete is kept here for the next call, because not every carrier can
@@ -535,7 +535,7 @@ public abstract class WebSocketConnection {
                 if (frame == null) {
                     break; // Insufficient data for complete frame
                 }
-                // RFC 6455 §5.1 — clients must mask every frame they send
+                // RFC 6455 section 5.1 - clients must mask every frame they send
                 // and servers must not mask theirs; the receiver must fail
                 // the connection on a violation.
                 if (frame.isMasked() == clientMode) {
@@ -589,7 +589,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §4.2.2 — transitions from CONNECTING to OPEN after successful
+     * RFC 6455 section 4.2.2 - transitions from CONNECTING to OPEN after successful
      * handshake. Called by the HTTP layer after sending the 101 response.
      */
     public final void notifyConnectionOpen() {
@@ -612,8 +612,8 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5 — dispatches a received frame by opcode.
-     * Validates RSV bits against negotiated extensions (§5.2, §9).
+     * RFC 6455 section 5 - dispatches a received frame by opcode.
+     * Validates RSV bits against negotiated extensions (section 5.2, section 9).
      *
      * @param frame the received frame
      * @throws IOException if an I/O error occurs
@@ -622,7 +622,7 @@ public abstract class WebSocketConnection {
         if (state == State.CLOSED) {
             return; // read after the connection was failed or closed
         }
-        // RFC 6455 §5.2 — validate RSV bits against active extensions
+        // RFC 6455 section 5.2 - validate RSV bits against active extensions
         if (!validateRsvBits(frame)) {
             failConnection(CloseCodes.PROTOCOL_ERROR, "Unexpected RSV bits");
             return;
@@ -655,7 +655,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.4/§5.6 — processes a data frame (text or binary),
+     * RFC 6455 section 5.4/section 5.6 - processes a data frame (text or binary),
      * starting fragmentation if not FIN.
      */
     private void processDataFrame(WebSocketFrame frame) throws IOException {
@@ -666,7 +666,7 @@ public abstract class WebSocketConnection {
 
         int payloadLength = frame.payloadLength();
 
-        // RFC 6455 §7.4.1 — enforce maximum message size
+        // RFC 6455 section 7.4.1 - enforce maximum message size
         if (maxMessageSize > 0 && payloadLength > maxMessageSize) {
             failConnection(CloseCodes.MESSAGE_TOO_BIG,
                     "Message exceeds maximum size of " + maxMessageSize + " bytes");
@@ -690,9 +690,9 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.4 — processes a continuation frame, assembling the
+     * RFC 6455 section 5.4 - processes a continuation frame, assembling the
      * fragmented message until FIN is set. Enforces the configurable
-     * maximum message size (§7.4.1, close code 1009).
+     * maximum message size (section 7.4.1, close code 1009).
      */
     private void processContinuationFrame(WebSocketFrame frame) throws IOException {
         if (messageOpcode == -1) {
@@ -702,7 +702,7 @@ public abstract class WebSocketConnection {
 
         int payloadLength = frame.payloadLength();
 
-        // RFC 6455 §7.4.1 — enforce maximum assembled message size
+        // RFC 6455 section 7.4.1 - enforce maximum assembled message size
         messageSize += payloadLength;
         if (maxMessageSize > 0 && messageSize > maxMessageSize) {
             messageOpcode = -1;
@@ -716,7 +716,7 @@ public abstract class WebSocketConnection {
             // Grow geometrically (doubling), not by exactly the amount
             // needed: the first fragment allocates an exact-fit buffer, so
             // without this every continuation frame would re-copy the
-            // entire message assembled so far — O(n^2) total copying
+            // entire message assembled so far - O(n^2) total copying
             // across a fragmented message. Mirrors
             // TcpEndpoint.appendToNetOut's growth strategy. Capped at
             // maxMessageSize (when configured) since the check above
@@ -750,8 +750,8 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.1 — processes a close frame. Validates the close code
-     * against RFC 6455 §7.4 allowed ranges before echoing or completing
+     * RFC 6455 section 7.1 - processes a close frame. Validates the close code
+     * against RFC 6455 section 7.4 allowed ranges before echoing or completing
      * the handshake.
      */
     private void processCloseFrame(WebSocketFrame frame) throws IOException {
@@ -762,7 +762,7 @@ public abstract class WebSocketConnection {
             if (closeCode == -1) {
                 closeCode = CloseCodes.NORMAL_CLOSURE;
             } else if (!isValidCloseCode(closeCode)) {
-                // RFC 6455 §7.4 — invalid close code → protocol error
+                // RFC 6455 section 7.4 - invalid close code -> protocol error
                 failConnection(CloseCodes.PROTOCOL_ERROR, "Invalid close code: " + closeCode);
                 return;
             }
@@ -776,13 +776,13 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.4, §7.4.1, §7.4.2 — validates a received close code.
+     * RFC 6455 section 7.4, section 7.4.1, section 7.4.2 - validates a received close code.
      * Codes 1004, 1005, 1006, and 1015 are reserved and MUST NOT appear
-     * on the wire. Valid ranges are 1000–1003, 1007–1014, and 3000–4999.
+     * on the wire. Valid ranges are 1000-1003, 1007-1014, and 3000-4999.
      */
     private static boolean isValidCloseCode(int code) {
         if (code >= 3000 && code <= 4999) {
-            return true;  // RFC 6455 §7.4.2 — private use / registered
+            return true;  // RFC 6455 section 7.4.2 - private use / registered
         }
         switch (code) {
             case 1000: case 1001: case 1002: case 1003:
@@ -796,13 +796,13 @@ public abstract class WebSocketConnection {
 
     /**
      * Delivers a complete message to the application, applying extension
-     * decoding (RFC 6455 §9) if the RSV1 bit indicates compression.
+     * decoding (RFC 6455 section 9) if the RSV1 bit indicates compression.
      */
     private void deliverMessage(int opcode, byte[] payload, boolean rsv1) {
         messagesReceived.incrementAndGet();
         bytesReceived.addAndGet(payload.length);
 
-        // RFC 6455 §9 — apply extension decoding (reverse order)
+        // RFC 6455 section 9 - apply extension decoding (reverse order)
         byte[] decoded = payload;
         if (rsv1 && !extensions.isEmpty()) {
             try {
@@ -836,7 +836,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.1.7 — fails the connection: sends a Close frame and drops
+     * RFC 6455 section 7.1.7 - fails the connection: sends a Close frame and drops
      * the transport without waiting for a reply. Used when what follows
      * cannot be read, as after a decompression failure.
      */
@@ -848,7 +848,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.1.7 — fails the connection: sends a Close frame and drops
+     * RFC 6455 section 7.1.7 - fails the connection: sends a Close frame and drops
      * the transport without waiting for the peer to reply.
      */
     private void failConnection(int code, String reason) {
@@ -861,7 +861,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §7.1.4 — completes the closing handshake and transitions
+     * RFC 6455 section 7.1.4 - completes the closing handshake and transitions
      * to CLOSED state.
      */
     private void completeClose(int code, String reason) {
@@ -956,7 +956,7 @@ public abstract class WebSocketConnection {
     }
 
     /**
-     * RFC 6455 §5.2/§9 — validates RSV bits against negotiated extensions.
+     * RFC 6455 section 5.2/section 9 - validates RSV bits against negotiated extensions.
      * Returns false if any set RSV bit is not claimed by an active extension.
      */
     private boolean validateRsvBits(WebSocketFrame frame) {

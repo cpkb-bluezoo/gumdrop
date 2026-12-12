@@ -77,7 +77,7 @@ import org.bluezoo.gumdrop.util.CidrNetwork;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc7208">RFC 7208 - SPF</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc7208#section-4">RFC 7208 §4</a> — check_host()
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc7208#section-4">RFC 7208 section 4</a> - check_host()
  */
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
 public class SpfValidator {
@@ -106,7 +106,7 @@ public class SpfValidator {
 
     /**
      * Checks the SPF policy for a sender.
-     * RFC 7208 §4 — check_host() function.
+     * RFC 7208 section 4 - check_host() function.
      *
      * @param sender the envelope sender (MAIL FROM) address, or null for bounce
      * @param clientIP the IP address of the connecting client
@@ -225,7 +225,7 @@ public class SpfValidator {
 
     /**
      * Pre-scans an SPF record for global modifiers.
-     * RFC 7208 §6 — redirect and exp are position-independent; each may appear once.
+     * RFC 7208 section 6 - redirect and exp are position-independent; each may appear once.
      *
      * @return false if a permanent error was delivered to the callback
      */
@@ -415,7 +415,7 @@ public class SpfValidator {
 
     /**
      * Evaluates mechanisms starting from a given index.
-     * RFC 7208 §5 — mechanism evaluation; §6.1 — redirect modifier; §6.2 — exp modifier.
+     * RFC 7208 section 5 - mechanism evaluation; section 6.1 - redirect modifier; section 6.2 - exp modifier.
      * This allows resuming after async lookups complete without a match.
      */
     private void evaluateMechanisms(CheckContext ctx, String domain, 
@@ -504,7 +504,7 @@ public class SpfValidator {
 
     /**
      * Fetches the explanation TXT record for a FAIL result.
-     * RFC 7208 §6.2 — exp modifier (explanation string).
+     * RFC 7208 section 6.2 - exp modifier (explanation string).
      */
     private void fetchExplanation(final CheckContext ctx, String expDomain,
                                    final SpfResult result) {
@@ -534,7 +534,7 @@ public class SpfValidator {
 
     /**
      * Evaluates a single mechanism synchronously (ip4, ip6, all).
-     * RFC 7208 §5.1 — all; §5.6 — ip4/ip6.
+     * RFC 7208 section 5.1 - all; section 5.6 - ip4/ip6.
      * Returns non-null if the mechanism matches, null otherwise.
      */
     private SpfResult evaluateMechanism(CheckContext ctx, String domain, String mechanism) {
@@ -563,11 +563,11 @@ public class SpfValidator {
 
     /**
      * Checks if an IP matches an IPv4 CIDR network.
-     * RFC 7208 §5.6 — ip4 mechanism.
+     * RFC 7208 section 5.6 - ip4 mechanism.
      */
     private boolean matchesIP4(InetAddress ip, String network) {
         try {
-            // RFC 7208 §5.6: the prefix length is optional and defaults to /32
+            // RFC 7208 section 5.6: the prefix length is optional and defaults to /32
             if (network.indexOf('/') < 0) {
                 network = network + "/32";
             }
@@ -580,11 +580,11 @@ public class SpfValidator {
 
     /**
      * Checks if an IP matches an IPv6 CIDR network.
-     * RFC 7208 §5.6 — ip6 mechanism.
+     * RFC 7208 section 5.6 - ip6 mechanism.
      */
     private boolean matchesIP6(InetAddress ip, String network) {
         try {
-            // RFC 7208 §5.6: the prefix length is optional and defaults to /128
+            // RFC 7208 section 5.6: the prefix length is optional and defaults to /128
             if (network.indexOf('/') < 0) {
                 network = network + "/128";
             }
@@ -597,7 +597,7 @@ public class SpfValidator {
 
     /**
      * Looks up an included domain's SPF record.
-     * RFC 7208 §5.2 — include mechanism.
+     * RFC 7208 section 5.2 - include mechanism.
      */
     private void lookupInclude(final CheckContext ctx, final String originalDomain,
                                 final String[] parts, final int currentIndex,
@@ -726,7 +726,7 @@ public class SpfValidator {
 
     /**
      * Looks up A/AAAA records for the "a" mechanism.
-     * RFC 7208 §5.3 — a mechanism.
+     * RFC 7208 section 5.3 - a mechanism.
      */
     private void lookupA(final CheckContext ctx, final String originalDomain,
                           final String[] parts, final int currentIndex,
@@ -820,7 +820,7 @@ public class SpfValidator {
 
     /**
      * Looks up PTR records for the "ptr" mechanism.
-     * RFC 7208 §5.5 — ptr mechanism (deprecated).
+     * RFC 7208 section 5.5 - ptr mechanism (deprecated).
      * Note: This mechanism is deprecated (RFC 7208) due to performance and
      * reliability issues, but must still be supported.
      */
@@ -985,7 +985,7 @@ public class SpfValidator {
 
     /**
      * Looks up MX records for the "mx" mechanism.
-     * RFC 7208 §5.4 — mx mechanism.
+     * RFC 7208 section 5.4 - mx mechanism.
      */
     private void lookupMX(final CheckContext ctx, final String originalDomain,
                            final String[] parts, final int currentIndex,
@@ -1147,7 +1147,7 @@ public class SpfValidator {
 
     /**
      * Looks up a domain for the "exists" mechanism.
-     * RFC 7208 §5.7 — exists mechanism.
+     * RFC 7208 section 5.7 - exists mechanism.
      */
     private void lookupExists(final CheckContext ctx, final String originalDomain,
                                final String[] parts, final int currentIndex,
@@ -1291,7 +1291,7 @@ public class SpfValidator {
 
     /**
      * Expands SPF macros in a string.
-     * RFC 7208 §7 — macro processing.
+     * RFC 7208 section 7 - macro processing.
      *
      * <p>Supported macros:
      * <ul>
@@ -1363,7 +1363,7 @@ public class SpfValidator {
 
     /**
      * Expands a single macro specification (the part inside %{...}).
-     * RFC 7208 §7 — macro processing.
+     * RFC 7208 section 7 - macro processing.
      */
     private String expandMacro(String spec, CheckContext ctx, String currentDomain) {
         if (spec.isEmpty()) {

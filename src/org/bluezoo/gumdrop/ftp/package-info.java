@@ -75,7 +75,7 @@
  *
  * <p>After startup the control and data connections share a
  * {@link org.bluezoo.gumdrop.SelectorLoop}. Blocking filesystem work
- * ({@code stat}/{@code readdir}/{@code open}/{@code rename}/…) is
+ * ({@code stat}/{@code readdir}/{@code open}/{@code rename}/...) is
  * offloaded to {@link org.bluezoo.gumdrop.StorageExecutor}; file byte
  * streaming uses {@link java.nio.channels.AsynchronousFileChannel}.
  * {@code AsynchronousFileChannel.open} itself is a blocking syscall and

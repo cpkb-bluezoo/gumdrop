@@ -74,7 +74,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 
 /**
- * Caching DNS forwarder — proxies queries to configured upstream resolvers.
+ * Caching DNS forwarder - proxies queries to configured upstream resolvers.
  *
  * <p>Compose explicitly on {@link DnsServer}; not the default behaviour.
  *

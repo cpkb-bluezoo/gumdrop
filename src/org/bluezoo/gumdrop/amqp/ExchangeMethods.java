@@ -25,7 +25,7 @@ import java.nio.ByteBuffer;
 
 /**
  * Encode/decode for {@code exchange} class (40) method arguments used by
- * this client. Only {@code declare} is implemented — exchange/queue
+ * this client. Only {@code declare} is implemented - exchange/queue
  * administration ({@code delete}, etc.) is explicitly out of scope for
  * this client (issue #154): it targets publish/consume workloads, not
  * broker administration.
@@ -37,7 +37,7 @@ public final class ExchangeMethods {
     private ExchangeMethods() {
     }
 
-    /** {@code exchange.declare} (40,10) — sent by the client. */
+    /** {@code exchange.declare} (40,10) - sent by the client. */
     public static ByteBuffer encodeDeclare(String exchange, String type, boolean passive,
             boolean durable, boolean autoDelete, boolean internal, boolean noWait,
             FieldTable arguments) {
@@ -62,7 +62,7 @@ public final class ExchangeMethods {
         return buf;
     }
 
-    /** {@code exchange.declare-ok} (40,11) — sent by the server; no arguments. */
+    /** {@code exchange.declare-ok} (40,11) - sent by the server; no arguments. */
     public static void decodeDeclareOk(ByteBuffer payload) {
         // No arguments.
     }
@@ -75,7 +75,7 @@ public final class ExchangeMethods {
         return buf;
     }
 
-    /** Decoded {@code exchange.declare} arguments — used by a server-side implementation. */
+    /** Decoded {@code exchange.declare} arguments - used by a server-side implementation. */
     public static final class Declare {
         public final String exchange;
         public final String type;

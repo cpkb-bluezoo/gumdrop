@@ -27,12 +27,12 @@ import java.nio.ByteBuffer;
  * Encode/decode for {@code basic} class (60) method arguments.
  *
  * <p>Note that none of these methods carry a message body or its
- * properties — {@code basic.publish} and {@code basic.deliver} only
+ * properties - {@code basic.publish} and {@code basic.deliver} only
  * carry routing metadata (exchange, routing key, flags, tags). The
  * associated content-header and content-body frames that follow are
  * handled separately by {@link BasicProperties} and delivered as
  * incremental chunks by {@link AmqpFrameHandler#bodyFrame}, never
- * buffered whole by this codec layer — that streaming boundary is the
+ * buffered whole by this codec layer - that streaming boundary is the
  * whole point of keeping method arguments (always small) and message
  * bodies (potentially large) on separate code paths.
  *
@@ -43,7 +43,7 @@ public final class BasicMethods {
     private BasicMethods() {
     }
 
-    /** {@code basic.qos} (60,10) — sent by the client. */
+    /** {@code basic.qos} (60,10) - sent by the client. */
     public static ByteBuffer encodeQos(long prefetchSize, int prefetchCount, boolean global) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 4 + 2 + 1);
         buf.putShort((short) AmqpMethod.CLASS_BASIC);
@@ -55,12 +55,12 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.qos-ok} (60,11) — sent by the server; no arguments. */
+    /** {@code basic.qos-ok} (60,11) - sent by the server; no arguments. */
     public static void decodeQosOk(ByteBuffer payload) {
         // No arguments.
     }
 
-    /** {@code basic.consume} (60,20) — sent by the client. */
+    /** {@code basic.consume} (60,20) - sent by the client. */
     public static ByteBuffer encodeConsume(String queue, String consumerTag, boolean noLocal,
             boolean noAck, boolean exclusive, boolean noWait, FieldTable arguments) {
         FieldTable args = (arguments != null) ? arguments : new FieldTable();
@@ -84,7 +84,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.consume-ok} (60,21) — sent by the server. */
+    /** {@code basic.consume-ok} (60,21) - sent by the server. */
     public static String decodeConsumeOk(ByteBuffer payload) throws AmqpProtocolException {
         return FieldTable.getShortString(payload);
     }
@@ -99,7 +99,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** Decoded {@code basic.consume} arguments — used by a server-side implementation. */
+    /** Decoded {@code basic.consume} arguments - used by a server-side implementation. */
     public static final class Consume {
         public final String queue;
         public final String consumerTag;
@@ -126,7 +126,7 @@ public final class BasicMethods {
         return new Consume(queue, consumerTag, noAck, exclusive);
     }
 
-    /** {@code basic.cancel} (60,30) — sent by either peer. */
+    /** {@code basic.cancel} (60,30) - sent by either peer. */
     public static ByteBuffer encodeCancel(String consumerTag, boolean noWait) {
         int size = 4 + FieldTable.shortStringEncodedSize(consumerTag) + 1;
         ByteBuffer buf = ByteBuffer.allocate(size);
@@ -138,14 +138,14 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** Decodes a {@code basic.cancel} request (consumer tag + no-wait bit) — used by a server-side implementation. */
+    /** Decodes a {@code basic.cancel} request (consumer tag + no-wait bit) - used by a server-side implementation. */
     public static String decodeCancel(ByteBuffer payload) throws AmqpProtocolException {
         String consumerTag = FieldTable.getShortString(payload);
         payload.get(); // no-wait bit, discarded
         return consumerTag;
     }
 
-    /** {@code basic.cancel-ok} (60,31) — sent by either peer. */
+    /** {@code basic.cancel-ok} (60,31) - sent by either peer. */
     public static String decodeCancelOk(ByteBuffer payload) throws AmqpProtocolException {
         return FieldTable.getShortString(payload);
     }
@@ -160,7 +160,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.publish} (60,40) — sent by the client. Message body follows separately. */
+    /** {@code basic.publish} (60,40) - sent by the client. Message body follows separately. */
     public static ByteBuffer encodePublish(String exchange, String routingKey,
             boolean mandatory, boolean immediate) {
         int size = 4
@@ -179,7 +179,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** Decoded {@code basic.publish} arguments — used by a server-side implementation. */
+    /** Decoded {@code basic.publish} arguments - used by a server-side implementation. */
     public static final class Publish {
         public final String exchange;
         public final String routingKey;
@@ -202,7 +202,7 @@ public final class BasicMethods {
         return new Publish(exchange, routingKey, AmqpBits.unpack(bits, 0), AmqpBits.unpack(bits, 1));
     }
 
-    /** {@code basic.return} (60,50) — sent by the server. */
+    /** {@code basic.return} (60,50) - sent by the server. */
     public static final class Return {
         public final int replyCode;
         public final String replyText;
@@ -225,7 +225,7 @@ public final class BasicMethods {
         return new Return(replyCode, replyText, exchange, routingKey);
     }
 
-    /** {@code basic.deliver} (60,60) — sent by the server. Message body follows separately. */
+    /** {@code basic.deliver} (60,60) - sent by the server. Message body follows separately. */
     public static final class Deliver {
         public final String consumerTag;
         public final long deliveryTag;
@@ -269,7 +269,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.get} (60,70) — sent by the client. */
+    /** {@code basic.get} (60,70) - sent by the client. */
     public static ByteBuffer encodeGet(String queue, boolean noAck) {
         int size = 4 + 2 + FieldTable.shortStringEncodedSize(queue) + 1;
         ByteBuffer buf = ByteBuffer.allocate(size);
@@ -282,7 +282,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.get-ok} (60,71) — sent by the server. Message body follows separately. */
+    /** {@code basic.get-ok} (60,71) - sent by the server. Message body follows separately. */
     public static final class GetOk {
         public final long deliveryTag;
         public final boolean redelivered;
@@ -309,12 +309,12 @@ public final class BasicMethods {
         return new GetOk(deliveryTag, redelivered, exchange, routingKey, messageCount);
     }
 
-    /** {@code basic.get-empty} (60,72) — sent by the server; no fields we care about. */
+    /** {@code basic.get-empty} (60,72) - sent by the server; no fields we care about. */
     public static void decodeGetEmpty(ByteBuffer payload) throws AmqpProtocolException {
         FieldTable.getShortString(payload); // reserved-1, discarded
     }
 
-    /** {@code basic.ack} (60,80) — sent by either peer. */
+    /** {@code basic.ack} (60,80) - sent by either peer. */
     public static ByteBuffer encodeAck(long deliveryTag, boolean multiple) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 8 + 1);
         buf.putShort((short) AmqpMethod.CLASS_BASIC);
@@ -341,7 +341,7 @@ public final class BasicMethods {
         return new Ack(deliveryTag, multiple);
     }
 
-    /** {@code basic.reject} (60,90) — sent by the client. */
+    /** {@code basic.reject} (60,90) - sent by the client. */
     public static ByteBuffer encodeReject(long deliveryTag, boolean requeue) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 8 + 1);
         buf.putShort((short) AmqpMethod.CLASS_BASIC);
@@ -352,7 +352,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.nack} (60,120, RabbitMQ extension) — sent by either peer. */
+    /** {@code basic.nack} (60,120, RabbitMQ extension) - sent by either peer. */
     public static ByteBuffer encodeNack(long deliveryTag, boolean multiple, boolean requeue) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 8 + 1);
         buf.putShort((short) AmqpMethod.CLASS_BASIC);
@@ -381,7 +381,7 @@ public final class BasicMethods {
         return new Nack(deliveryTag, AmqpBits.unpack(bits, 0), AmqpBits.unpack(bits, 1));
     }
 
-    /** {@code basic.recover} (60,110) — sent by the client. */
+    /** {@code basic.recover} (60,110) - sent by the client. */
     public static ByteBuffer encodeRecover(boolean requeue) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 1);
         buf.putShort((short) AmqpMethod.CLASS_BASIC);
@@ -391,7 +391,7 @@ public final class BasicMethods {
         return buf;
     }
 
-    /** {@code basic.recover-ok} (60,111) — sent by the server; no arguments. */
+    /** {@code basic.recover-ok} (60,111) - sent by the server; no arguments. */
     public static void decodeRecoverOk(ByteBuffer payload) {
         // No arguments.
     }

@@ -59,7 +59,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 /**
- * DNS protocol server — listeners, validation, and query dispatch to a
+ * DNS protocol server - listeners, validation, and query dispatch to a
  * {@link DnsQueryHandler}. With no handler, queries receive empty
  * {@code NOERROR} answers. Attach {@link UpstreamRelayHandler} for
  * caching forwarder behaviour, or {@link AuthoritativeZoneHandler} for
@@ -117,7 +117,7 @@ public class DnsServer implements Server {
     // RFC 1035 section 4.2.2: 2-byte big-endian length prefix
     private final List<Listener> listeners = new ArrayList<Listener>();
 
-    // ── Configuration ──
+    // -- Configuration --
 
     private int maxMQTypes = DnsMultiQType.DEFAULT_MAX_MQTYPES;
     private DnsServerMetrics metrics;
@@ -151,7 +151,7 @@ public class DnsServer implements Server {
         return this;
     }
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds a UDP DNS listener.
@@ -192,7 +192,7 @@ public class DnsServer implements Server {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     /**
      * Sets the maximum number of additional RRTYPEs this server will
@@ -218,7 +218,7 @@ public class DnsServer implements Server {
         return metrics;
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Called during {@link #start(Gumdrop)} before listeners are wired and
@@ -276,7 +276,7 @@ public class DnsServer implements Server {
         destroyService();
     }
 
-    // ── Query handling ──
+    // -- Query handling --
 
     /**
      * Handles a DNS datagram received from a UDP listener.
@@ -766,7 +766,7 @@ public class DnsServer implements Server {
         return response;
     }
 
-    // ── DNSSEC helpers ──
+    // -- DNSSEC helpers --
 
     /**
      * RFC 4035 section 3.2.1: removes DNSSEC-specific records
@@ -805,7 +805,7 @@ public class DnsServer implements Server {
         return filtered;
     }
 
-    // ── Internal helpers ──
+    // -- Internal helpers --
 
     public static String rcodeToString(int rcode) {
         switch (rcode) {

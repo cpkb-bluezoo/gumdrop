@@ -30,7 +30,7 @@ import static org.junit.Assert.*;
  */
 public class POP3ResponseTest {
 
-    // ── +OK responses ──
+    // -- +OK responses --
 
     @Test
     public void testParseOkWithMessage() {
@@ -67,7 +67,7 @@ public class POP3ResponseTest {
         assertTrue(r.getMessage().contains("<1896.697170952@dbc.mtview.ca.us>"));
     }
 
-    // ── -ERR responses ──
+    // -- -ERR responses --
 
     @Test
     public void testParseErrWithMessage() {
@@ -95,7 +95,7 @@ public class POP3ResponseTest {
         assertEquals("no such message", r.getMessage());
     }
 
-    // ── Continuation responses ──
+    // -- Continuation responses --
 
     @Test
     public void testParseContinuationWithChallenge() {
@@ -123,7 +123,7 @@ public class POP3ResponseTest {
         assertEquals("", r.getMessage());
     }
 
-    // ── Invalid responses ──
+    // -- Invalid responses --
 
     @Test
     public void testParseInvalidReturnsNull() {
@@ -145,7 +145,7 @@ public class POP3ResponseTest {
         assertNull(Pop3Response.parse("220 SMTP ready"));
     }
 
-    // ── Status enum ──
+    // -- Status enum --
 
     @Test
     public void testStatusValues() {
@@ -157,7 +157,7 @@ public class POP3ResponseTest {
                 Pop3Response.parse("+ data").getStatus());
     }
 
-    // ── toString ──
+    // -- toString --
 
     @Test
     public void testToStringOk() {

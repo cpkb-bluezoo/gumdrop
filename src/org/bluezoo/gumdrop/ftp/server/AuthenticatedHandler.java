@@ -30,7 +30,7 @@ import org.bluezoo.gumdrop.quota.Quota;
 import org.bluezoo.gumdrop.quota.QuotaManager;
 
 /**
- * Handler for an authenticated FTP session (RFC 959 §4.1.2–§4.1.3).
+ * Handler for an authenticated FTP session (RFC 959 sections 4.1.2-4.1.3).
  *
  * <p>File and directory commands are executed by the protocol handler after
  * consulting {@link #isAuthorized}. {@link #getFileSystem()} supplies the

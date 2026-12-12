@@ -223,7 +223,7 @@ public class ImapMetadataCoverageTest {
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/a/"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("private/a"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/other/a"));
-        assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/é"));
+        assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/\u00e9"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/a b\u0001"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/private"));
         assertTrue(ImapMetadataEntryNames.isReadOnly("/SHARED/ADMIN"));

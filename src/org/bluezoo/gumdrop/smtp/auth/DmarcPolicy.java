@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.auth;
 
 /**
  * DMARC policy action as specified in the p= tag of a DMARC record.
- * RFC 7489 §6.3 (p= tag).
+ * RFC 7489 section 6.3 (p= tag).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DmarcValidator

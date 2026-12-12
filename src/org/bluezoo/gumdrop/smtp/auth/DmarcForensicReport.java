@@ -32,7 +32,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * RFC 7489 §7.2 — DMARC forensic (failure) report generator.
+ * RFC 7489 section 7.2 - DMARC forensic (failure) report generator.
  *
  * <p>Generates a per-message failure report in the Abuse Reporting Format
  * (ARF, RFC 5965) with DMARC-specific extensions (RFC 6591). The report
@@ -41,7 +41,7 @@ import java.util.TimeZone;
  * <ol>
  *   <li>A human-readable text description of the failure</li>
  *   <li>A machine-readable {@code message/feedback-report} part containing
- *       structured fields per RFC 5965 §3.1 and RFC 6591 §3</li>
+ *       structured fields per RFC 5965 section 3.1 and RFC 6591 section 3</li>
  *   <li>The original message headers (as {@code text/rfc822-headers}) or
  *       the full original message (as {@code message/rfc822})</li>
  * </ol>
@@ -49,10 +49,10 @@ import java.util.TimeZone;
  * <p>Forensic reports are sent to the domain owner's {@code ruf=} address
  * when the DMARC record's {@code fo=} tag conditions are met:
  * <ul>
- *   <li>{@code fo=0} (default) — generate report if all mechanisms fail</li>
- *   <li>{@code fo=1} — generate report if any mechanism fails</li>
- *   <li>{@code fo=d} — generate report if DKIM fails (regardless of alignment)</li>
- *   <li>{@code fo=s} — generate report if SPF fails (regardless of alignment)</li>
+ *   <li>{@code fo=0} (default) - generate report if all mechanisms fail</li>
+ *   <li>{@code fo=1} - generate report if any mechanism fails</li>
+ *   <li>{@code fo=d} - generate report if DKIM fails (regardless of alignment)</li>
+ *   <li>{@code fo=s} - generate report if SPF fails (regardless of alignment)</li>
  * </ul>
  *
  * <h4>Usage</h4>
@@ -77,9 +77,9 @@ import java.util.TimeZone;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DmarcValidator
  * @see DmarcAggregateReport
- * @see <a href="https://www.rfc-editor.org/rfc/rfc7489#section-7.2">RFC 7489 §7.2</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5965">RFC 5965 — ARF</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc6591">RFC 6591 — ARF Extensions for Auth Failures</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc7489#section-7.2">RFC 7489 section 7.2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5965">RFC 5965 - ARF</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc6591">RFC 6591 - ARF Extensions for Auth Failures</a>
  */
 public class DmarcForensicReport {
 
@@ -115,7 +115,7 @@ public class DmarcForensicReport {
     private String subject;
     private Date arrivalDate;
 
-    /** Sets the reporting domain (RFC 5965 §3.1 — Reported-Domain). */
+    /** Sets the reporting domain (RFC 5965 section 3.1 - Reported-Domain). */
     public void setReporterDomain(String domain) {
         this.reporterDomain = domain;
     }
@@ -125,7 +125,7 @@ public class DmarcForensicReport {
         this.reporterEmail = email;
     }
 
-    /** Sets the source IP of the sending MTA (RFC 5965 §3.1 — Source-IP). */
+    /** Sets the source IP of the sending MTA (RFC 5965 section 3.1 - Source-IP). */
     public void setSourceIP(String ip) {
         this.sourceIP = ip;
     }
@@ -147,7 +147,7 @@ public class DmarcForensicReport {
 
     /**
      * Sets the Authentication-Results header value
-     * (RFC 5965 §3.1 — Authentication-Results).
+     * (RFC 5965 section 3.1 - Authentication-Results).
      */
     public void setAuthResults(String results) {
         this.authResults = results;
@@ -174,7 +174,7 @@ public class DmarcForensicReport {
     }
 
     /**
-     * FEAT-002: RFC 9991 — sets whether SPF produced an aligned identifier
+     * FEAT-002: RFC 9991 - sets whether SPF produced an aligned identifier
      * for this message (distinct from a raw SPF pass, which can occur
      * without the checked domain aligning to the From domain). Used for
      * the {@code Identity-Alignment} field; if never called, alignment is
@@ -190,7 +190,7 @@ public class DmarcForensicReport {
     }
 
     /**
-     * FEAT-002: RFC 9991 — sets whether DKIM produced an aligned
+     * FEAT-002: RFC 9991 - sets whether DKIM produced an aligned
      * identifier for this message. See {@link #setSpfAligned(boolean)}.
      *
      * @param aligned true if DKIM passed and aligned
@@ -272,7 +272,7 @@ public class DmarcForensicReport {
     }
 
     /**
-     * RFC 7489 §7.2 — determines whether a forensic report should be
+     * RFC 7489 section 7.2 - determines whether a forensic report should be
      * generated, based on the {@code fo=} tag value and the authentication
      * results.
      *
@@ -327,7 +327,7 @@ public class DmarcForensicReport {
     }
 
     /**
-     * RFC 7489 §7.2, RFC 5965 §3, RFC 6591 §3 — writes the forensic report
+     * RFC 7489 section 7.2, RFC 5965 section 3, RFC 6591 section 3 - writes the forensic report
      * as a {@code multipart/report} MIME message body.
      *
      * <p>The caller is responsible for wrapping this in appropriate SMTP
@@ -346,7 +346,7 @@ public class DmarcForensicReport {
         writeHumanReadable(out);
         write(out, CRLF, ASCII);
 
-        // Part 2: Machine-readable feedback report (RFC 5965 §3.1, RFC 6591 §3)
+        // Part 2: Machine-readable feedback report (RFC 5965 section 3.1, RFC 6591 section 3)
         write(out, "--" + boundary + CRLF, ASCII);
         write(out, "Content-Type: message/feedback-report" + CRLF, ASCII);
         write(out, CRLF, ASCII);
@@ -383,7 +383,7 @@ public class DmarcForensicReport {
         return "multipart/report; report-type=feedback-report; boundary=\"" + boundary + "\"";
     }
 
-    /** RFC 5965 §3.1 — human-readable part describing the failure. */
+    /** RFC 5965 section 3.1 - human-readable part describing the failure. */
     private void writeHumanReadable(WritableByteChannel out) throws IOException {
         write(out, "This is a DMARC failure report for a message received from ", ASCII);
         write(out, sourceIP != null ? sourceIP : "unknown", ASCII);
@@ -408,15 +408,15 @@ public class DmarcForensicReport {
     }
 
     /**
-     * RFC 5965 §3.1, RFC 6591 §3 — machine-readable feedback report fields.
+     * RFC 5965 section 3.1, RFC 6591 section 3 - machine-readable feedback report fields.
      */
     private void writeFeedbackReport(WritableByteChannel out) throws IOException {
-        // RFC 5965 §3.1 — required fields
+        // RFC 5965 section 3.1 - required fields
         write(out, "Feedback-Type: auth-failure" + CRLF, ASCII);
         write(out, "User-Agent: gumdrop/DMARC" + CRLF, ASCII);
         write(out, "Version: 1" + CRLF, ASCII);
 
-        // RFC 6591 §3 — Auth-Failure field
+        // RFC 6591 section 3 - Auth-Failure field
         if (dmarcResult == DmarcResult.FAIL) {
             write(out, "Auth-Failure: dmarc" + CRLF, ASCII);
         }
@@ -433,7 +433,7 @@ public class DmarcForensicReport {
             write(out, "Report-Contact: " + reporterEmail + CRLF, ASCII);
         }
 
-        // RFC 6591 §3 — policy and disposition
+        // RFC 6591 section 3 - policy and disposition
         if (dmarcPolicy != null) {
             String disposition;
             switch (dmarcPolicy) {
@@ -451,7 +451,7 @@ public class DmarcForensicReport {
         }
 
         if (headerFrom != null) {
-            // RFC 9991 — comma-separated list of mechanisms that failed to
+            // RFC 9991 - comma-separated list of mechanisms that failed to
             // authenticate an aligned identity, or "none" if all did.
             write(out, "Identity-Alignment: " + computeIdentityAlignment() + CRLF, ASCII);
         }
@@ -460,7 +460,7 @@ public class DmarcForensicReport {
             write(out, "Authentication-Results: " + authResults + CRLF, ASCII);
         }
 
-        // RFC 6591 §3 — original envelope attributes
+        // RFC 6591 section 3 - original envelope attributes
         if (envelopeFrom != null) {
             write(out, "Original-Envelope-Id: " + envelopeFrom + CRLF, ASCII);
         }
@@ -479,7 +479,7 @@ public class DmarcForensicReport {
             write(out, "Original-Mail-From: " + (envelopeFrom != null ? envelopeFrom : "") + CRLF, ASCII);
         }
 
-        // RFC 6591 §3 — DKIM-specific
+        // RFC 6591 section 3 - DKIM-specific
         if (dkimDomain != null) {
             write(out, "DKIM-Domain: " + dkimDomain + CRLF, ASCII);
         }
@@ -490,12 +490,12 @@ public class DmarcForensicReport {
     }
 
     /**
-     * FEAT-002: RFC 9991 — computes the Identity-Alignment field value:
+     * FEAT-002: RFC 9991 - computes the Identity-Alignment field value:
      * a comma-separated list of mechanism names ("dkim", "spf") that
      * failed to authenticate an aligned identity, or "none" if all did.
      *
      * <p>Uses the explicit {@link #setSpfAligned}/{@link #setDkimAligned}
-     * state if set (the correct source — see
+     * state if set (the correct source - see
      * {@link DmarcValidator#isLastSpfAligned()}); otherwise approximates
      * from the raw {@link #setSpfResult}/{@link #setDkimResult} pass/fail,
      * which is only accurate when alignment wasn't checked separately

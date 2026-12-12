@@ -135,7 +135,7 @@ public class SocksClientHandlerFlowsTest {
         return h;
     }
 
-    // ── SOCKS5 method negotiation and authentication ──
+    // -- SOCKS5 method negotiation and authentication --
 
     @Test
     public void credentialsOfferTwoMethodsAndAuthenticate() {
@@ -195,7 +195,7 @@ public class SocksClientHandlerFlowsTest {
         assertEquals(1, endpoint.getSentCount());
     }
 
-    // ── SOCKS5 request address types ──
+    // -- SOCKS5 request address types --
 
     @Test
     public void ipv6DestinationUsesIpv6AddressType() {
@@ -218,7 +218,7 @@ public class SocksClientHandlerFlowsTest {
         assertEquals("no-such-host.invalid".length(), request[4]);
     }
 
-    // ── SOCKS5 replies ──
+    // -- SOCKS5 replies --
 
     private void toReply(SocksClientHandler h) {
         h.receive(bytes(5, 0));
@@ -305,7 +305,7 @@ public class SocksClientHandlerFlowsTest {
         assertTrue(inner.error.getCause() != null);
     }
 
-    // ── SOCKS4 / 4a ──
+    // -- SOCKS4 / 4a --
 
     private SocksClientConfig socks4() {
         return new SocksClientConfig().version(
@@ -370,7 +370,7 @@ public class SocksClientHandlerFlowsTest {
         assertSame(endpoint, inner.connected);
     }
 
-    // ── BIND address-type variants ──
+    // -- BIND address-type variants --
 
     private static final class Bind implements SocksClientHandler.BindListener {
         InetSocketAddress bound;
@@ -452,7 +452,7 @@ public class SocksClientHandlerFlowsTest {
         assertSame(endpoint, inner.connected);
     }
 
-    // ── UDP ASSOCIATE failures that need no relay socket ──
+    // -- UDP ASSOCIATE failures that need no relay socket --
 
     private void shortUdpReply(ByteBuffer reply) {
         UdpListener listener = new UdpListener();

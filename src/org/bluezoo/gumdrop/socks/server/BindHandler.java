@@ -27,11 +27,11 @@ import org.bluezoo.gumdrop.socks.SocksRequest;
 /**
  * Handler for authorizing incoming SOCKS BIND requests.
  *
- * <p>Called after successful SOCKS method negotiation (RFC 1928 §3) and
+ * <p>Called after successful SOCKS method negotiation (RFC 1928 section 3) and
  * authentication (RFC 1929 or RFC 1961), when a BIND request
- * (RFC 1928 §4: CMD=0x02) is received.
+ * (RFC 1928 section 4: CMD=0x02) is received.
  *
- * <p>Implementations can perform custom authorization logic — for
+ * <p>Implementations can perform custom authorization logic - for
  * example, restricting which users may request BIND, limiting the
  * expected peer addresses, or applying rate limits.
  *
@@ -44,7 +44,7 @@ import org.bluezoo.gumdrop.socks.SocksRequest;
  * @see BindState
  * @see org.bluezoo.gumdrop.socks.server.SocksServerSessionProvider
  * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928#section-4">
- *      RFC 1928 §4</a>
+ *      RFC 1928 section 4</a>
  */
 public interface BindHandler {
 
@@ -53,7 +53,7 @@ public interface BindHandler {
      * (if applicable) authenticated.
      *
      * <p>The request's DST.ADDR and DST.PORT indicate the expected
-     * connecting peer (RFC 1928 §4). The implementation must call
+     * connecting peer (RFC 1928 section 4). The implementation must call
      * {@link BindState#allow()} to permit the bind, or
      * {@link BindState#deny(int)} to reject it with a SOCKS reply
      * code.

@@ -77,28 +77,28 @@ The client types live in <code>org.bluezoo.gumdrop.ldap.client</code>.
 </p>
 
 <ul>
-<li><code>LdapClient</code> &mdash; connection
+<li><code>LdapClient</code> - connection
 factory; configures transport, TLS, and initiates the connection</li>
 <li><code>LdapClientProtocolHandler</code>
-&mdash; protocol handler implementing BER message encoding/decoding and the
+- protocol handler implementing BER message encoding/decoding and the
 three state interfaces</li>
-<li><code>LdapConnected</code> &mdash;
+<li><code>LdapConnected</code> -
 interface available immediately after connection; offers
 <code>bind()</code>, <code>bindAnonymous()</code>, <code>bindSASL()</code>,
 <code>startTLS()</code>, and <code>unbind()</code></li>
-<li><code>LdapPostTLS</code> &mdash;
+<li><code>LdapPostTLS</code> -
 interface available after STARTTLS; same bind operations, no second
 STARTTLS</li>
-<li><code>LdapSession</code> &mdash;
+<li><code>LdapSession</code> -
 interface available after a successful bind; provides search, modify, add,
 delete, compare, modifyDN, extended, rebind, rebindSASL, abandon,
 <code>setRequestControls()</code>/<code>getResponseControls()</code>, and
 unbind</li>
-<li><code>LdapConnectionReady</code> &mdash;
+<li><code>LdapConnectionReady</code> -
 entry-point callback receiving the initial <code>LdapConnected</code></li>
 <li><code>BerEncoder</code>/<code>BerDecoder</code> (package
 <code>org.bluezoo.gumdrop.asn1</code>, shared rather than LDAP-specific)
-&mdash; BER encoding for all wire-level messages</li>
+- BER encoding for all wire-level messages</li>
 </ul>
 
 <h4>Protocol State Machine</h4>
@@ -107,16 +107,16 @@ entry-point callback receiving the initial <code>LdapConnected</code></li>
   connect()
      |
      v
- LdapConnected  ──startTLS()──&gt;  LdapPostTLS
+ LdapConnected  &#x2500;&#x2500;startTLS()&#x2500;&#x2500;&gt;  LdapPostTLS
      |                                |
-     ├── bind() ──────────────────────┤
-     ├── bindSASL() ──────────────────┤
-     └── bindAnonymous() ─────────────┘
+     &#x251C;&#x2500;&#x2500; bind() &#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2524;
+     &#x251C;&#x2500;&#x2500; bindSASL() &#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2524;
+     &#x2514;&#x2500;&#x2500; bindAnonymous() &#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2518;
                                       |
                                       v
                                  LdapSession
                                       |
-                      ┌───────────────┼───────────────┐
+                      &#x250C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x253C;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2510;
                       v               v               v
                   search()       modify()        rebind()
                   add()          delete()        rebindSASL()
@@ -145,7 +145,7 @@ client.connect(gumdrop, new LdapConnectionReady() {
             new BindResultHandler() {
                 @Override
                 public void handleBindSuccess(LdapSession session) {
-                    // Authenticated &mdash; perform directory operations
+                    // Authenticated - perform directory operations
                 }
 
                 @Override
@@ -673,7 +673,7 @@ LdapRealm realm = new LdapRealm()
 <tr>
   <td><code>tls</code></td>
   <td>TlsConfig</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>TLS settings for the realm's LDAP connections: trust material for
   verifying the server (for example <code>TlsConfig.keystore(...)</code> with
   a truststore) and a client identity if the server wants one. The
@@ -688,13 +688,13 @@ LdapRealm realm = new LdapRealm()
 <tr>
   <td><code>bindDN</code></td>
   <td>String</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>Service account DN for searching. If null or empty, anonymous bind is used.</td>
 </tr>
 <tr>
   <td><code>bindPassword</code></td>
   <td>String</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>Service account password</td>
 </tr>
 <tr>
@@ -728,7 +728,7 @@ LdapRealm realm = new LdapRealm()
 <tr>
   <td><code>saslMechanism</code></td>
   <td>String</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>SASL mechanism for LDAP binds (any mechanism <code>SaslUtils.createClient()</code>
   supports, for example PLAIN, EXTERNAL, GSSAPI). CRAM-MD5 and DIGEST-MD5 are not supported and
   throw <code>IllegalArgumentException</code> at configuration time.
@@ -737,7 +737,7 @@ LdapRealm realm = new LdapRealm()
 <tr>
   <td><code>certLookupMode</code></td>
   <td>LdapRealm.CertLookupMode</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>Certificate authentication mode: <code>BINARY</code> (match by DER)
   or <code>SUBJECT</code> (extract RDNs from the Subject DN). When unset,
   certificate authentication is not offered.</td>
@@ -751,7 +751,7 @@ LdapRealm realm = new LdapRealm()
 <tr>
   <td><code>certSubjectFilter</code></td>
   <td>String</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>Filter template for subject-mode certificate lookup.
   Placeholders like <code>{CN}</code>, <code>{O}</code>, <code>{OU}</code>
   are replaced with the corresponding (escaped) RDN values from the
@@ -760,7 +760,7 @@ LdapRealm realm = new LdapRealm()
 <tr>
   <td><code>selectorLoop</code></td>
   <td>SelectorLoop</td>
-  <td>&mdash;</td>
+  <td>-</td>
   <td>The loop the realm's LDAP connections run on. Protocol servers supply
   this per connection through <code>forSelectorLoop()</code>; set it yourself
   only when using the realm outside a protocol server.</td>

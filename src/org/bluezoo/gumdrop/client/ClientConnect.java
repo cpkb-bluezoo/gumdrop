@@ -59,7 +59,7 @@ public final class ClientConnect {
      * Applies {@link ClientDefaults#effectiveTls}, sets the immediacy flag,
      * configures the factory, and starts it. Does not connect.
      *
-     * @param secure whether the connection starts TLS immediately — a
+     * @param secure whether the connection starts TLS immediately - a
      *               client-owned decision, independent of {@code tls}'s
      *               material (see the {@link TlsConfig} class javadoc)
      */

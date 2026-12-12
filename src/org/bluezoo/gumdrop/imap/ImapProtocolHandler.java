@@ -148,10 +148,10 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *     received in {@link #connected(Endpoint)}</li>
  * <li>Line parsing uses a streaming {@link ImapServerLexer} (issue #85):
  *     bytes are tokenised as they arrive rather than buffered into whole
- *     lines — see {@link ByteStreamLexer}. IMAP literals ({@code {nnn}})
+ *     lines - see {@link ByteStreamLexer}. IMAP literals ({@code {nnn}})
  *     use {@link ByteStreamLexer#enterRaw(long)}, triggered by inspecting
  *     accumulated text when a {@code CRLF} token arrives (literals only
- *     ever appear immediately before one) — general-purpose literals are
+ *     ever appear immediately before one) - general-purpose literals are
  *     buffered and spliced back into the reassembled command text exactly
  *     as before; APPEND's own message-body literal is untouched and still
  *     streams straight to mailbox storage</li>
@@ -161,19 +161,19 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *
  * <p>IMAP Protocol States (RFC 9051 section 3):
  * <ul>
- *   <li>NOT_AUTHENTICATED — initial state, authentication required</li>
- *   <li>AUTHENTICATED — logged in, can list/select mailboxes</li>
- *   <li>SELECTED — mailbox selected, can access messages</li>
- *   <li>LOGOUT — connection closing</li>
+ *   <li>NOT_AUTHENTICATED - initial state, authentication required</li>
+ *   <li>AUTHENTICATED - logged in, can list/select mailboxes</li>
+ *   <li>SELECTED - mailbox selected, can access messages</li>
+ *   <li>LOGOUT - connection closing</li>
  * </ul>
  *
  * <p>Supported extensions:
  * <ul>
- *   <li>IDLE — RFC 2177 (push notifications)</li>
- *   <li>NAMESPACE — RFC 2342</li>
- *   <li>MOVE — RFC 6851</li>
- *   <li>QUOTA — RFC 9208</li>
- *   <li>SASL — RFC 4422, RFC 4959 (initial response), mechanisms:
+ *   <li>IDLE - RFC 2177 (push notifications)</li>
+ *   <li>NAMESPACE - RFC 2342</li>
+ *   <li>MOVE - RFC 6851</li>
+ *   <li>QUOTA - RFC 9208</li>
+ *   <li>SASL - RFC 4422, RFC 4959 (initial response), mechanisms:
  *       PLAIN (RFC 4616), LOGIN, SCRAM (RFC 5802),
  *       OAUTHBEARER (RFC 7628), EXTERNAL (RFC 4422 Appendix A)</li>
  * </ul>
@@ -182,7 +182,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * @see ProtocolHandler
  * @see ImapServerLexer
  * @see ImapListener
- * @see <a href="https://www.rfc-editor.org/rfc/rfc9051">RFC 9051 — IMAP4rev2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc9051">RFC 9051 - IMAP4rev2</a>
  */
 public final class ImapProtocolHandler
         implements ProtocolHandler, ByteStreamLexer.Handler<ImapServerLexer.Token> {
@@ -334,7 +334,7 @@ public final class ImapProtocolHandler
     private boolean condstoreEnabled = false;
     private boolean qresyncEnabled = false;
 
-    // RFC 4978 — COMPRESS=DEFLATE wire encoding (null until negotiated)
+    // RFC 4978 - COMPRESS=DEFLATE wire encoding (null until negotiated)
     private ImapDeflateLayer deflateLayer;
 
     /**
@@ -358,10 +358,10 @@ public final class ImapProtocolHandler
         }
     };
 
-    // RFC 6855 — UTF8=ACCEPT (UTF-8 on the wire after ENABLE)
+    // RFC 6855 - UTF8=ACCEPT (UTF-8 on the wire after ENABLE)
     private boolean utf8AcceptEnabled;
 
-    // RFC 5465 — NOTIFY (selective push)
+    // RFC 5465 - NOTIFY (selective push)
     private boolean notifyEnabled;
     private String selectedMailboxName;
     private final ImapNotifySupport notifySupport;
@@ -453,7 +453,7 @@ public final class ImapProtocolHandler
                 new ImapMetadataHandlerHost(this));
     }
 
-    // ── ProtocolHandler implementation ──
+    // -- ProtocolHandler implementation --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -865,7 +865,7 @@ public final class ImapProtocolHandler
         closeEndpoint();
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
     // RFC 9051 section 2.2: KEYWORD [SP TEXT] CRLF, the same outer shape
     // as every other server lexer in this conversion. TEXT is delivered in
@@ -879,7 +879,7 @@ public final class ImapProtocolHandler
     //
     // Whether a KEYWORD/SP pair is genuinely a fresh command's tag, or
     // just leftover text after resuming from a literal's raw bytes (which
-    // may not have been preceded by a space — e.g. a literal immediately
+    // may not have been preceded by a space - e.g. a literal immediately
     // followed by ")" closing a list), is tracked by {@code freshCommand}:
     // once false, KEYWORD/SP content is appended into argsBuilder
     // verbatim instead of being captured as the tag.
@@ -968,7 +968,7 @@ public final class ImapProtocolHandler
         // pre-conversion code did not reset pendingCommand on
         // lineTooLong() for a continuation segment specifically, which
         // looks like a latent bug (a subsequent line would be wrongly
-        // treated as continuing the abandoned command) — resetting fully
+        // treated as continuing the abandoned command) - resetting fully
         // here is a deliberate, safer deviation, not a faithfulness gap.
         resetCommandState();
         try {
@@ -1163,7 +1163,7 @@ public final class ImapProtocolHandler
     /**
      * Handles the raw bytes of an APPEND message-body literal: the body
      * of the pre-conversion {@code receiveLiteralData}, minus the "how
-     * much do I take from this buffer" arithmetic — {@code slice} is
+     * much do I take from this buffer" arithmetic - {@code slice} is
      * already bounded to at most what {@link #enterLiteral} for this
      * literal still needs, since {@link ByteStreamLexer#enterRaw(long)}
      * tracks that internally.
@@ -1265,7 +1265,7 @@ public final class ImapProtocolHandler
      * #handleAppendLiteralBytes(ByteBuffer)}). Once complete, the
      * accumulated bytes are UTF-8 decoded and spliced back into {@code
      * argsBuilder}, exactly as {@code pendingCommand.append(literalStr)}
-     * did — structured token scanning then resumes automatically for the
+     * did - structured token scanning then resumes automatically for the
      * rest of this segment (see {@link ByteStreamLexer#enterRaw(long)}),
      * which is what replaces the old code's manual re-entrant {@code
      * LineParser.parse}/{@code receive(buffer)} call.
@@ -1295,9 +1295,9 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── Line/literal assembly (RFC 9051 section 4 — command syntax) ──
+    // -- Line/literal assembly (RFC 9051 section 4 - command syntax) --
 
-    // RFC 9051 section 2.2 — a complete segment has been lexed: either a
+    // RFC 9051 section 2.2 - a complete segment has been lexed: either a
     // literal spec ({@code {nnn}}/{@code {nnn+}}, RFC 7888) that starts a
     // raw escape and awaits more segments, or the true end of a command
     // (or of a bare IDLE DONE / SASL continuation line), which dispatches.
@@ -1492,7 +1492,7 @@ public final class ImapProtocolHandler
         lexer.enterLiteral(size);
     }
 
-    // ── Transport helpers ──
+    // -- Transport helpers --
 
     private void closeEndpoint() {
         try {
@@ -1512,7 +1512,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── Realm ──
+    // -- Realm --
 
     private Realm getRealm() {
         if (realm == null) {
@@ -1529,9 +1529,9 @@ public final class ImapProtocolHandler
         return realm;
     }
 
-    // ── Greeting (RFC 9051 section 7.1) ──
+    // -- Greeting (RFC 9051 section 7.1) --
 
-    // RFC 9051 section 7.1 — server greeting (OK, PREAUTH, or BYE)
+    // RFC 9051 section 7.1 - server greeting (OK, PREAUTH, or BYE)
     private void sendGreeting() throws IOException {
         clientConnected = server.openApplicationSession();
         if (clientConnected != null) {
@@ -1542,7 +1542,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── Telemetry ──
+    // -- Telemetry --
 
     private void initConnectionTrace() {
         TelemetryConfig telemetryConfig = endpoint.getTelemetryConfig();
@@ -1660,7 +1660,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 2.2.1 — tag validation (1*<any ASTRING-CHAR except "+">)
+    // RFC 9051 section 2.2.1 - tag validation (1*<any ASTRING-CHAR except "+">)
     private boolean isValidTag(String tag) {
         if (tag.isEmpty() || tag.equals("*") || tag.equals("+")) {
             return false;
@@ -1676,7 +1676,7 @@ public final class ImapProtocolHandler
         return true;
     }
 
-    // RFC 9051 section 3 — state-based command dispatch
+    // RFC 9051 section 3 - state-based command dispatch
     private void dispatchCommand(String tag, String command, String args)
             throws IOException {
         switch (command) {
@@ -1712,7 +1712,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.2 — NOT_AUTHENTICATED state commands
+    // RFC 9051 section 6.2 - NOT_AUTHENTICATED state commands
     private void dispatchNotAuthenticatedCommand(String tag, String command,
             String args) throws IOException {
         switch (command) {
@@ -1731,7 +1731,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.3 — AUTHENTICATED state commands
+    // RFC 9051 section 6.3 - AUTHENTICATED state commands
     private void dispatchAuthenticatedCommand(String tag, String command,
             String args) throws IOException {
         switch (command) {
@@ -1804,7 +1804,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.4 — SELECTED state commands
+    // RFC 9051 section 6.4 - SELECTED state commands
     private void dispatchSelectedCommand(String tag, String command, String args)
             throws IOException {
         switch (command) {
@@ -1910,15 +1910,15 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── Any-state commands (RFC 9051 section 6.1) ──
+    // -- Any-state commands (RFC 9051 section 6.1) --
 
-    // RFC 9051 section 6.1.1 — CAPABILITY command
+    // RFC 9051 section 6.1.1 - CAPABILITY command
     private void handleCapability(String tag) throws IOException {
         sendUntagged("CAPABILITY " + getAdvertisedCapabilities());
         sendTaggedOk(tag, L10N.getString("imap.capability_complete"));
     }
 
-    // RFC 4978 — COMPRESS DEFLATE
+    // RFC 4978 - COMPRESS DEFLATE
     private void handleCompress(String tag, String args) throws IOException {
         if (!server.isEnableCOMPRESS()) {
             sendTaggedBad(tag, MessageFormat.format(
@@ -1933,7 +1933,7 @@ public final class ImapProtocolHandler
             sendTaggedBad(tag, L10N.getString("imap.err.compress_syntax"));
             return;
         }
-        // RFC 4978 section 3.1 — OK must not be compressed
+        // RFC 4978 section 3.1 - OK must not be compressed
         sendTaggedOk(tag, L10N.getString("imap.compress_active"));
         deflateLayer = new ImapDeflateLayer(server.getMaxLineLength());
     }
@@ -1945,7 +1945,7 @@ public final class ImapProtocolHandler
                 deflateLayer != null);
     }
 
-    // RFC 2971 — ID command
+    // RFC 2971 - ID command
     private void handleId(String tag, String args) throws IOException {
         if (args != null && LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("debug.client_id"), args));
@@ -1984,7 +1984,7 @@ public final class ImapProtocolHandler
         return "1.0";
     }
 
-    // RFC 9051 section 6.1.2 — NOOP command
+    // RFC 9051 section 6.1.2 - NOOP command
     private void handleNoop(final String tag) throws IOException {
         reportMailboxChanges(new Runnable() {
             @Override
@@ -2132,7 +2132,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.1.3 — LOGOUT command
+    // RFC 9051 section 6.1.3 - LOGOUT command
     private void handleLogout(String tag) throws IOException {
         state = ImapState.LOGOUT;
         addSessionEvent("LOGOUT");
@@ -2142,9 +2142,9 @@ public final class ImapProtocolHandler
         closeEndpoint();
     }
 
-    // ── NOT_AUTHENTICATED commands (RFC 9051 section 6.2) ──
+    // -- NOT_AUTHENTICATED commands (RFC 9051 section 6.2) --
 
-    // RFC 9051 section 6.2.1 — STARTTLS command
+    // RFC 9051 section 6.2.1 - STARTTLS command
     private void handleStartTLS(String tag) throws IOException {
         if (endpoint.isSecure()) {
             sendTaggedBad(tag, L10N.getString("imap.err.already_tls"));
@@ -2175,7 +2175,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.2.3 — LOGIN command
+    // RFC 9051 section 6.2.3 - LOGIN command
     private void handleLogin(String tag, String args) throws IOException {
         if (!endpoint.isSecure() && !server.isAllowPlaintextLogin()) {
             sendTaggedNo(tag, "[PRIVACYREQUIRED] "
@@ -2272,7 +2272,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.2.2 — AUTHENTICATE command (SASL, RFC 4422)
+    // RFC 9051 section 6.2.2 - AUTHENTICATE command (SASL, RFC 4422)
     private void handleAuthenticate(String tag, String args) throws IOException {
         String mechanism;
         String initialResponse = null;
@@ -2331,9 +2331,9 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── SASL handlers (RFC 4422, RFC 4959 initial response) ──
+    // -- SASL handlers (RFC 4422, RFC 4959 initial response) --
 
-    // RFC 4616 — SASL PLAIN mechanism
+    // RFC 4616 - SASL PLAIN mechanism
     private void handleAuthPLAIN(String initialResponse) throws IOException {
         if (initialResponse == null) {
             authState = AuthState.PLAIN_RESPONSE;
@@ -2360,7 +2360,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 5802 — SASL SCRAM-SHA-* mechanism
+    // RFC 5802 - SASL SCRAM-SHA-* mechanism
     private void handleAuthSCRAM(String initialResponse) throws IOException {
         Realm realm = getRealm();
         if (realm == null) {
@@ -2377,7 +2377,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 7628 — SASL OAUTHBEARER mechanism
+    // RFC 7628 - SASL OAUTHBEARER mechanism
     private void handleAuthOAUTHBEARER(String initialResponse)
             throws IOException {
         if (initialResponse == null || initialResponse.isEmpty()) {
@@ -2388,7 +2388,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 4752 — SASL GSSAPI mechanism (Kerberos V5)
+    // RFC 4752 - SASL GSSAPI mechanism (Kerberos V5)
     private void handleAuthGSSAPI(String initialResponse) throws IOException {
         GssapiServer gssapiServer = server.getGSSAPIServer();
         if (gssapiServer == null) {
@@ -2412,7 +2412,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 4752 §3.1 — processes a GSSAPI token exchange step
+    // RFC 4752 section 3.1 - processes a GSSAPI token exchange step
     private void processGSSAPIToken(String line) throws IOException {
         try {
             byte[] clientToken = SaslUtils.decodeBase64(line);
@@ -2440,7 +2440,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 4752 §3.1 para 7-8 — processes the security layer response
+    // RFC 4752 section 3.1 para 7-8 - processes the security layer response
     private void processGSSAPISecurityLayer(String line) throws IOException {
         try {
             byte[] wrapped = SaslUtils.decodeBase64(line);
@@ -2499,7 +2499,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 4422 Appendix A — SASL EXTERNAL mechanism (TLS client cert)
+    // RFC 4422 Appendix A - SASL EXTERNAL mechanism (TLS client cert)
     private void handleAuthEXTERNAL(String initialResponse) throws IOException {
         String authzid = null;
         if (initialResponse != null && !initialResponse.isEmpty()) {
@@ -2542,7 +2542,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // ── SASL response processing ──
+    // -- SASL response processing --
 
     private void processSASLResponse(String line) throws IOException {
         if (line.equals("*")) {
@@ -3206,7 +3206,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // ── AUTHENTICATED state commands (RFC 9051 section 6.3) ──
+    // -- AUTHENTICATED state commands (RFC 9051 section 6.3) --
 
     // RFC 9051 section 6.3.1 (SELECT) / section 6.3.2 (EXAMINE)
     private void handleSelect(String tag, String args, boolean readOnly)
@@ -3535,7 +3535,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.3.3 — CREATE command
+    // RFC 9051 section 6.3.3 - CREATE command
     private void handleCreate(String tag, String args) throws IOException {
         String mailboxName = parseMailboxName(args);
         if (mailboxName == null) {
@@ -3581,7 +3581,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.3.4 — DELETE command
+    // RFC 9051 section 6.3.4 - DELETE command
     private void handleDelete(String tag, String args) throws IOException {
         String mailboxName = parseMailboxName(args);
         if (mailboxName == null) {
@@ -3628,7 +3628,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.3.5 — RENAME command
+    // RFC 9051 section 6.3.5 - RENAME command
     private void handleRename(String tag, String args) throws IOException {
         String[] parts = parseQuotedStrings(args, 2);
         if (parts == null || parts.length < 2) {
@@ -3678,7 +3678,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.3.6 — SUBSCRIBE command
+    // RFC 9051 section 6.3.6 - SUBSCRIBE command
     private void handleSubscribe(String tag, String args) throws IOException {
         String mailboxName = parseMailboxName(args);
         if (mailboxName == null) {
@@ -3700,7 +3700,7 @@ public final class ImapProtocolHandler
         executeSubscribe(tag, mailboxName, false);
     }
 
-    // RFC 9051 section 6.3.7 — UNSUBSCRIBE command
+    // RFC 9051 section 6.3.7 - UNSUBSCRIBE command
     private void handleUnsubscribe(String tag, String args) throws IOException {
         String mailboxName = parseMailboxName(args);
         if (mailboxName == null) {
@@ -3757,7 +3757,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.3.8 — LIST command
+    // RFC 9051 section 6.3.8 - LIST command
     private void handleList(String tag, String args) throws IOException {
         String[] parts = parseQuotedStrings(args, 2);
         if (parts == null || parts.length < 2) {
@@ -3782,7 +3782,7 @@ public final class ImapProtocolHandler
         executeList(tag, reference, pattern, false);
     }
 
-    // RFC 9051 section 6.3.9 — LSUB command (deprecated, backward compat)
+    // RFC 9051 section 6.3.9 - LSUB command (deprecated, backward compat)
     private void handleLsub(String tag, String args) throws IOException {
         String[] parts = parseQuotedStrings(args, 2);
         if (parts == null || parts.length < 2) {
@@ -3859,7 +3859,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 2342 — NAMESPACE command
+    // RFC 2342 - NAMESPACE command
     private void handleNamespace(String tag) throws IOException {
         if (!server.isEnableNAMESPACE()) {
             sendTaggedBad(tag, L10N.getString("imap.err.unknown_command"));
@@ -3895,7 +3895,7 @@ public final class ImapProtocolHandler
         sendTaggedOk(tag, L10N.getString("imap.namespace_complete"));
     }
 
-    // RFC 9051 section 6.3.11 — STATUS command
+    // RFC 9051 section 6.3.11 - STATUS command
     private void handleStatus(String tag, String args) throws IOException {
         int parenStart = args.indexOf('(');
         if (parenStart < 0) {
@@ -4061,7 +4061,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.3.12 — APPEND command
+    // RFC 9051 section 6.3.12 - APPEND command
     private void handleAppend(String tag, String args) throws IOException {
         if (store == null) {
             sendTaggedNo(tag, L10N.getString("imap.err.no_mailbox_selected"));
@@ -4218,7 +4218,7 @@ public final class ImapProtocolHandler
         // works) because appendLiteralRemaining can also be set later,
         // asynchronously, from AppendStateImpl.readyForData() when an
         // application-provided SelectedHandler/AuthenticatedHandler defers
-        // its append() decision — see the matching call there.
+        // its append() decision - see the matching call there.
         lexer.enterLiteral(literalSize);
 
         final String mbxName = mailboxName;
@@ -4262,7 +4262,7 @@ public final class ImapProtocolHandler
                 appendMailboxOpening = false;
                 appendWriter = opened.writer;
                 if (appendLiteralRemaining == 0) {
-                    // Literal already fully buffered — write + finish
+                    // Literal already fully buffered - write + finish
                     // off-loop in finishAppend (no AFC race on the loop).
                     finishAppend();
                     return;
@@ -4340,7 +4340,7 @@ public final class ImapProtocolHandler
 
     /**
      * Finalises a completed APPEND. Maildir finish (Files.move) and mbox
-     * FileChannel writes run on StorageExecutor — never on the loop.
+     * FileChannel writes run on StorageExecutor - never on the loop.
      */
     private void finishAppend() {
         final String tag = appendTag;
@@ -4620,7 +4620,7 @@ public final class ImapProtocolHandler
     }
 
     // RFC 9051 section 6.3.12: IMAP date-time format
-    // "dd-Mon-yyyy HH:mm:ss ±hhmm" e.g. "14-Jul-2023 02:44:18 +0200"
+    // "dd-Mon-yyyy HH:mm:ss +/-hhmm" e.g. "14-Jul-2023 02:44:18 +0200"
     private static final DateTimeFormatter IMAP_DATE_TIME =
             new DateTimeFormatterBuilder()
                     .parseCaseInsensitive()
@@ -4649,7 +4649,7 @@ public final class ImapProtocolHandler
         return OffsetDateTime.parse(dateStr.trim(), IMAP_DATE_TIME);
     }
 
-    // RFC 5161 / RFC 7162 — ENABLE command
+    // RFC 5161 / RFC 7162 - ENABLE command
     private void handleEnable(String tag, String args)
             throws IOException {
         if (args == null || args.trim().isEmpty()) {
@@ -4703,7 +4703,7 @@ public final class ImapProtocolHandler
         sendTaggedOk(tag, L10N.getString("imap.enable_complete"));
     }
 
-    // RFC 2177 — IDLE command (push notifications)
+    // RFC 2177 - IDLE command (push notifications)
     private void handleIdle(String tag) throws IOException {
         if (!server.isEnableIDLE()) {
             sendTaggedBad(tag, L10N.getString("imap.err.unknown_command"));
@@ -4723,9 +4723,9 @@ public final class ImapProtocolHandler
         idleTag = null;
     }
 
-    // ── QUOTA commands (RFC 9208) ──
+    // -- QUOTA commands (RFC 9208) --
 
-    // RFC 9208 section 3.1 — GETQUOTA command
+    // RFC 9208 section 3.1 - GETQUOTA command
     private void handleGetQuota(String tag, String args) throws IOException {
         if (!server.isEnableQUOTA()) {
             sendTaggedBad(tag, L10N.getString("imap.err.quota_not_supported"));
@@ -4788,7 +4788,7 @@ public final class ImapProtocolHandler
         sendTaggedOk(tag, L10N.getString("imap.quota_complete"));
     }
 
-    // RFC 9208 section 3.2 — GETQUOTAROOT command
+    // RFC 9208 section 3.2 - GETQUOTAROOT command
     private void handleGetQuotaRoot(String tag, String args) throws IOException {
         if (!server.isEnableQUOTA()) {
             sendTaggedBad(tag, L10N.getString("imap.err.quota_not_supported"));
@@ -4835,7 +4835,7 @@ public final class ImapProtocolHandler
         sendTaggedOk(tag, L10N.getString("imap.quotaroot_complete"));
     }
 
-    // RFC 9208 section 3.3 — SETQUOTA command
+    // RFC 9208 section 3.3 - SETQUOTA command
     private void handleSetQuota(String tag, String args) throws IOException {
         if (!server.isEnableQUOTA()) {
             sendTaggedBad(tag, L10N.getString("imap.err.quota_not_supported"));
@@ -5023,9 +5023,9 @@ public final class ImapProtocolHandler
         return sb.toString();
     }
 
-    // ── SELECTED state commands (RFC 9051 section 6.4) ──
+    // -- SELECTED state commands (RFC 9051 section 6.4) --
 
-    // RFC 9051 section 6.4.1 — CLOSE command
+    // RFC 9051 section 6.4.1 - CLOSE command
     private void handleClose(String tag) throws IOException {
         if (selectedHandler != null) {
             selectedHandler.close(new CloseStateImpl(tag, true),
@@ -5036,7 +5036,7 @@ public final class ImapProtocolHandler
         executeClose(tag, true);
     }
 
-    // RFC 9051 section 6.4.2 — UNSELECT command
+    // RFC 9051 section 6.4.2 - UNSELECT command
     private void handleUnselect(String tag) throws IOException {
         if (selectedHandler != null) {
             selectedHandler.unselect(new CloseStateImpl(tag, false),
@@ -5101,7 +5101,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.4.3 — EXPUNGE command
+    // RFC 9051 section 6.4.3 - EXPUNGE command
     private void handleExpunge(String tag) throws IOException {
         if (selectedReadOnly) {
             sendTaggedNo(tag, L10N.getString("imap.err.read_only"));
@@ -5257,7 +5257,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.4.4 — SEARCH command
+    // RFC 9051 section 6.4.4 - SEARCH command
     private void handleSearch(String tag, String args, boolean uid)
             throws IOException {
         if (selectedMailbox == null) {
@@ -5377,7 +5377,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 5256 — SORT and UID SORT
+    // RFC 5256 - SORT and UID SORT
     private void handleSort(String tag, String args, boolean uid)
             throws IOException {
         if (!server.isEnableSORT()) {
@@ -5456,7 +5456,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 5256 — THREAD and UID THREAD
+    // RFC 5256 - THREAD and UID THREAD
     private void handleThread(String tag, String args, boolean uid)
             throws IOException {
         if (!server.isEnableSORT()) {
@@ -5531,7 +5531,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // RFC 9051 section 6.4.9 — UID command prefix
+    // RFC 9051 section 6.4.9 - UID command prefix
     private void handleUid(String tag, String args) throws IOException {
         int spaceIndex = args.indexOf(' ');
         if (spaceIndex <= 0) {
@@ -5574,7 +5574,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.4.5 — FETCH command
+    // RFC 9051 section 6.4.5 - FETCH command
     private void handleFetch(String tag, String args, boolean uid)
             throws IOException {
         if (selectedMailbox == null) {
@@ -5630,7 +5630,7 @@ public final class ImapProtocolHandler
         executeFetch(tag, selectedMailbox, seqSet, fetchItems, uid);
     }
 
-    // RFC 9051 section 6.4.6 — STORE command
+    // RFC 9051 section 6.4.6 - STORE command
     private void handleStore(String tag, String args, boolean uid)
             throws IOException {
         if (selectedMailbox == null) {
@@ -5729,7 +5729,7 @@ public final class ImapProtocolHandler
                 silent, uid, unchangedSince);
     }
 
-    // RFC 9051 section 6.4.7 — COPY command
+    // RFC 9051 section 6.4.7 - COPY command
     private void handleCopy(String tag, String args, boolean uid)
             throws IOException {
         if (selectedMailbox == null) {
@@ -5780,7 +5780,7 @@ public final class ImapProtocolHandler
         executeCopy(tag, selectedMailbox, seqSet, mailboxName, uid);
     }
 
-    // RFC 6851 — MOVE command
+    // RFC 6851 - MOVE command
     private void handleMove(String tag, String args, boolean uid)
             throws IOException {
         if (!server.isEnableMOVE()) {
@@ -5842,7 +5842,7 @@ public final class ImapProtocolHandler
         executeMove(tag, selectedMailbox, seqSet, mailboxName, uid);
     }
 
-    // ── FETCH execution ──
+    // -- FETCH execution --
 
     private void executeFetch(String tag, Mailbox mailbox,
             MessageSet seqSet, Set<String> fetchItems, boolean uid)
@@ -7191,7 +7191,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── STORE execution ──
+    // -- STORE execution --
 
     private void executeStore(final String tag, final Mailbox mailbox,
             MessageSet seqSet, final StoreAction action,
@@ -7299,7 +7299,7 @@ public final class ImapProtocolHandler
         }
     }
 
-    // ── COPY execution ──
+    // -- COPY execution --
 
     private void executeCopy(final String tag, final Mailbox mailbox,
             MessageSet seqSet, final String targetMailboxName, boolean uid)
@@ -7362,7 +7362,7 @@ public final class ImapProtocolHandler
     }
 
     /**
-     * Holds the outcome of an offloaded COPY/MOVE: the source→target UID map
+     * Holds the outcome of an offloaded COPY/MOVE: the source-&gt;target UID map
      * and the target mailbox's UIDVALIDITY (for the COPYUID response code).
      */
     private static final class CopyResult {
@@ -7399,7 +7399,7 @@ public final class ImapProtocolHandler
         return new String[] { srcUids.toString(), destUids.toString() };
     }
 
-    // ── MOVE execution ──
+    // -- MOVE execution --
 
     private void executeMove(final String tag, final Mailbox mailbox,
             MessageSet seqSet, final String targetMailboxName, boolean uid)
@@ -7489,7 +7489,7 @@ public final class ImapProtocolHandler
         });
     }
 
-    // ── FETCH/STORE/COPY/MOVE helpers ──
+    // -- FETCH/STORE/COPY/MOVE helpers --
 
     /**
      * RFC 9051 section 9: a message sequence number, as opposed to a UID,
@@ -8356,7 +8356,7 @@ public final class ImapProtocolHandler
         sb.append(')');
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     // RFC 9051 section 7.5: send untagged EXPUNGE for removed messages,
     // then update EXISTS if the count changed.
@@ -8537,9 +8537,9 @@ public final class ImapProtocolHandler
         return sb.toString();
     }
 
-    // ── Response methods (RFC 9051 section 7) ──
+    // -- Response methods (RFC 9051 section 7) --
 
-    // RFC 9051 section 7.1 — untagged server data/status
+    // RFC 9051 section 7.1 - untagged server data/status
     private void sendUntagged(String response) throws IOException {
         sendLine("* " + response);
     }
@@ -8556,7 +8556,7 @@ public final class ImapProtocolHandler
         sendLine(tag + " BAD " + message);
     }
 
-    // RFC 9051 section 7.5 — continuation request ("+ ...")
+    // RFC 9051 section 7.5 - continuation request ("+ ...")
     private void sendContinuation(String text) throws IOException {
         sendLine("+ " + text);
     }
@@ -8594,7 +8594,7 @@ public final class ImapProtocolHandler
         return line;
     }
 
-    // ── State inner classes ──
+    // -- State inner classes --
 
     private class ConnectedStateImpl implements ConnectedState {
 
@@ -9786,9 +9786,9 @@ public final class ImapProtocolHandler
                             L10N.getString("imap.ready_for_literal"));
                 }
                 // This may run well after dispatchCommand() has already
-                // returned — an application's SelectedHandler/
+                // returned - an application's SelectedHandler/
                 // AuthenticatedHandler.append() can defer calling this
-                // (e.g. an async permission check) — so the lexer must be
+                // (e.g. an async permission check) - so the lexer must be
                 // told right here, not via a post-dispatch check like
                 // SMTP's DATA/BDAT transition uses. See the matching call
                 // in executeAppendDirect() for the synchronous path.

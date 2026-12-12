@@ -26,7 +26,7 @@ package org.bluezoo.gumdrop.amqp.client;
  *
  * <p>Unlike {@link ConnectionReady} (the raw, non-recovering protocol
  * handler's entry point), this is called exactly <strong>once</strong>,
- * on the first successful connection — not again after a reconnect.
+ * on the first successful connection - not again after a reconnect.
  * Declare exchanges/queues/bindings and register consumers here; the
  * recovery layer records those calls and automatically replays them
  * against each new connection after a reconnect, so the application
@@ -39,7 +39,7 @@ public interface RecoveryHandler {
 
     /**
      * @param connection a {@link ClientConnection} whose channels
-     *      transparently survive reconnects — keep using the {@link
+     *      transparently survive reconnects - keep using the {@link
      *      ClientChannel} instances it hands back as normal; recovery
      *      happens underneath them
      */

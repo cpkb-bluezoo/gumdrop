@@ -291,7 +291,7 @@ public final class Encoder extends QpackConstants implements DecoderStreamHandle
         return value.getBytes(StandardCharsets.US_ASCII);
     }
 
-    // ── DecoderStreamHandler ──
+    // -- DecoderStreamHandler --
 
     /**
      * RFC 9204 section 4.4.1: the decoder has fully processed

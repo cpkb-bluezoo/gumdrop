@@ -28,7 +28,7 @@ import org.bluezoo.gumdrop.dns.DnsQueryCallback;
 import java.util.Collections;
 
 /**
- * Default DNS application handler — {@code NOERROR} with an empty answer
+ * Default DNS application handler - {@code NOERROR} with an empty answer
  * section (no upstream relay, no zone data).
  *
  * @see DnsQueryHandlers#empty()

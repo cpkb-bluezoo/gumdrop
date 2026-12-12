@@ -22,24 +22,24 @@
 package org.bluezoo.gumdrop.ftp.server;
 
 /**
- * Operations for responding to PASS (RFC 959 §4.1.1).
+ * Operations for responding to PASS (RFC 959 section 4.1.1).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public interface PasswordState {
 
-    /** Sends {@code 230} — user logged in. */
+    /** Sends {@code 230} - user logged in. */
     void loggedIn(AuthenticatedHandler handler);
 
-    /** Sends {@code 332} — account information required. */
+    /** Sends {@code 332} - account information required. */
     void needAccount(AccountHandler handler);
 
-    /** Sends {@code 530} — invalid password. */
+    /** Sends {@code 530} - invalid password. */
     void rejectInvalidPassword();
 
-    /** Sends {@code 530} — account disabled. */
+    /** Sends {@code 530} - account disabled. */
     void rejectAccountDisabled();
 
-    /** Sends {@code 421} — too many login attempts. */
+    /** Sends {@code 421} - too many login attempts. */
     void rejectTooManyAttempts();
 
 }

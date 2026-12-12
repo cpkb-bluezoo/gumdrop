@@ -77,7 +77,7 @@ public final class SaslUtils {
     // ========================================================================
 
     /**
-     * RFC 4648 §4 — encodes data to Base64.
+     * RFC 4648 section 4 - encodes data to Base64.
      * 
      * @param data the data to encode
      * @return Base64-encoded string
@@ -87,7 +87,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 4648 §4 — encodes a string to Base64 using US-ASCII.
+     * RFC 4648 section 4 - encodes a string to Base64 using US-ASCII.
      * 
      * @param data the string to encode
      * @return Base64-encoded string
@@ -97,7 +97,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 4648 §4 — decodes a Base64 string.
+     * RFC 4648 section 4 - decodes a Base64 string.
      * 
      * @param encoded the Base64-encoded string
      * @return decoded bytes
@@ -108,7 +108,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 4648 §4 — decodes a Base64 string to a UTF-8 string.
+     * RFC 4648 section 4 - decodes a Base64 string to a UTF-8 string.
      * 
      * @param encoded the Base64-encoded string
      * @return decoded string
@@ -125,7 +125,7 @@ public final class SaslUtils {
     // ========================================================================
 
     /**
-     * RFC 4422 — generates a random nonce for challenge-response authentication.
+     * RFC 4422 - generates a random nonce for challenge-response authentication.
      * 
      * @param length the number of random bytes
      * @return hex-encoded nonce
@@ -137,7 +137,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 5802 §5 / RFC 7677 — generates a SCRAM server-first-message.
+     * RFC 5802 section 5 / RFC 7677 - generates a SCRAM server-first-message.
      * 
      * @param nonce the combined client+server nonce
      * @param salt the salt (Base64-encoded)
@@ -149,7 +149,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 5802 §5 — verifies a SCRAM client-final message and computes the
+     * RFC 5802 section 5 - verifies a SCRAM client-final message and computes the
      * server signature.
      *
      * @param creds the user's SCRAM credentials
@@ -210,7 +210,7 @@ public final class SaslUtils {
     // ========================================================================
 
     /**
-     * FIPS 180-4 — computes SHA-256 hash.
+     * FIPS 180-4 - computes SHA-256 hash.
      * 
      * @param data the data to hash
      * @return SHA-256 digest
@@ -225,7 +225,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 2104 — computes HMAC-SHA256.
+     * RFC 2104 - computes HMAC-SHA256.
      * 
      * @param key the secret key
      * @param data the data to authenticate
@@ -281,7 +281,7 @@ public final class SaslUtils {
     // ========================================================================
 
     /**
-     * RFC 4616 §2 — parses PLAIN credentials.
+     * RFC 4616 section 2 - parses PLAIN credentials.
      * Format: authzid NUL authcid NUL password
      * 
      * @param credentials Base64-decoded credentials
@@ -344,7 +344,7 @@ public final class SaslUtils {
     // ========================================================================
 
     /**
-     * RFC 7628 §3.1 — parses OAUTHBEARER credentials.
+     * RFC 7628 section 3.1 - parses OAUTHBEARER credentials.
      * Format: n,a=user@example.com,^Aauth=Bearer token^A^A
      * 
      * @param credentials Base64-decoded credentials
@@ -354,7 +354,7 @@ public final class SaslUtils {
     public static Map<String, String> parseOAuthBearerCredentials(String credentials) {
         Map<String, String> result = new HashMap<String, String>();
 
-        // RFC 7628 §3.1: the first part (before the first ^A) is the
+        // RFC 7628 section 3.1: the first part (before the first ^A) is the
         // GS2 header with comma-separated fields: gs2-cb-flag, [authzid], ""
         int firstCtrlA = credentials.indexOf('\u0001');
         if (firstCtrlA < 0) {
@@ -386,7 +386,7 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 4422 Appendix A — performs SASL EXTERNAL authentication using
+     * RFC 4422 Appendix A - performs SASL EXTERNAL authentication using
      * the peer certificate from the TLS session.
      *
      * <p>This method extracts the client certificate from the endpoint's
@@ -461,9 +461,9 @@ public final class SaslUtils {
     }
 
     /**
-     * RFC 7628 §3.1 — builds the OAUTHBEARER initial client response:
+     * RFC 7628 section 3.1 - builds the OAUTHBEARER initial client response:
      * {@code n,a=<authzid>,^Aauth=Bearer <token>^A^A}. The authzid is
-     * escaped per RFC 5801 §4 ({@code =} as {@code =3D}, {@code ,} as
+     * escaped per RFC 5801 section 4 ({@code =} as {@code =3D}, {@code ,} as
      * {@code =2C}).
      *
      * @param authzid the account identity (e.g. the email address)
@@ -649,7 +649,7 @@ public final class SaslUtils {
         public boolean isComplete() { return complete; }
     }
 
-    // RFC 4616 — PLAIN: \0authcid\0password (single step)
+    // RFC 4616 - PLAIN: \0authcid\0password (single step)
     private static final class PlainClient implements SaslClientMechanism {
         private final String username;
         private final String password;
@@ -683,7 +683,7 @@ public final class SaslUtils {
         public boolean isComplete() { return complete; }
     }
 
-    // RFC 4422 Appendix A — EXTERNAL: no credentials, relies on TLS cert
+    // RFC 4422 Appendix A - EXTERNAL: no credentials, relies on TLS cert
     private static final class ExternalClient implements SaslClientMechanism {
         private boolean complete;
 

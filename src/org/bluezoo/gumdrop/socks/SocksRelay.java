@@ -33,7 +33,7 @@ import org.bluezoo.gumdrop.Endpoint;
  * upstream destination endpoint.
  *
  * <p>This relay implements the data forwarding phase after a successful
- * SOCKS CONNECT: once the server replies with success (RFC 1928 §4),
+ * SOCKS CONNECT: once the server replies with success (RFC 1928 section 4),
  * the proxy begins relaying data between client and upstream.
  *
  * <p>Both endpoints must be on the same SelectorLoop thread
@@ -56,7 +56,7 @@ import org.bluezoo.gumdrop.Endpoint;
  * direction within the configured duration.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928">RFC 1928 §4</a>
+ * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928">RFC 1928 section 4</a>
  */
 class SocksRelay {
 

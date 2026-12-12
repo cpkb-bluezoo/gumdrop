@@ -39,7 +39,7 @@
  * </ul>
  *
  * <p>Compose these via {@link org.bluezoo.gumdrop.ftp.server.FtpServerSessionProviders}
- * and {@link org.bluezoo.gumdrop.ftp.server.FtpServer#compose()} — do not
+ * and {@link org.bluezoo.gumdrop.ftp.server.FtpServer#compose()} - do not
  * subclass {@code FtpServer} for application logic.
  *
  * <h3>Handlers and Supporting Classes</h3>

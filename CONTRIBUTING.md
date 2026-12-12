@@ -136,11 +136,11 @@ This is enforced at compile time via the `--release` flag in `build.xml`.
 
 ### Default Methods in Interfaces
 
-Default methods are permitted for **backward-compatible interface evolution**: adding a new, optional callback or accessor to an existing public interface (`ProtocolHandler`, `Endpoint`, `Mailbox`, `Realm`, and similar) without breaking every class that already implements it. A default method used this way should have a body that is either empty or a sensible, self-contained fallback — not business logic that belongs in a concrete class.
+Default methods are permitted for **backward-compatible interface evolution**: adding a new, optional callback or accessor to an existing public interface (`ProtocolHandler`, `Endpoint`, `Mailbox`, `Realm`, and similar) without breaking every class that already implements it. A default method used this way should have a body that is either empty or a sensible, self-contained fallback - not business logic that belongs in a concrete class.
 
 They're also permitted when implementing J2EE APIs that require them.
 
-Default methods are **not** a substitute for an abstract class or a proper base implementation, and should not be used to share non-trivial logic between implementers — use composition or a shared helper class for that instead.
+Default methods are **not** a substitute for an abstract class or a proper base implementation, and should not be used to share non-trivial logic between implementers - use composition or a shared helper class for that instead.
 
 **Good (optional callback, safe no-op default):**
 ```java
@@ -659,15 +659,15 @@ type under `src/org/bluezoo/gumdrop` still uses a legacy name pattern.
 
 **New public types** in `src/org/bluezoo/gumdrop` must follow these rules:
 
-1. **Acronyms** — only the first letter capitalised per word:
+1. **Acronyms** - only the first letter capitalised per word:
    `HttpServer`, `SmtpClient`, `DnsMessage`, `Pop3Server` (not `HttpServer`,
    `SmtpClient`, …).
-2. **Application tier** — listener + handler wiring uses `*Server`, not
+2. **Application tier** - listener + handler wiring uses `*Server`, not
    `*Service` (`HttpServer`, `SmtpServer`). Do not add new `*Service` types.
-3. **Client reply handlers** — in `{protocol}.client` packages, never prefix
+3. **Client reply handlers** - in `{protocol}.client` packages, never prefix
    with `Server` for remote-side replies (`EhloReplyHandler`, not
    `ServerEhloReplyHandler`).
-4. **Handlers and facades** — server SPIs use `*RequestHandler` / staged server
+4. **Handlers and facades** - server SPIs use `*RequestHandler` / staged server
    handlers; dial facades use `*Client`.
 
 ## Summary

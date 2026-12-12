@@ -24,20 +24,20 @@ package org.bluezoo.gumdrop.smtp.server;
 import org.bluezoo.gumdrop.ServerSessionProvider;
 
 /**
- * SMTP server composition SPI — mints a staged handler pipeline per accepted
+ * SMTP server composition SPI - mints a staged handler pipeline per accepted
  * control connection.
  *
  * <p>Implementations return an object that implements {@link ClientConnected}
  * and subsequent staged server handler interfaces ({@link
  * org.bluezoo.gumdrop.smtp.server.HelloHandler}, {@link
- * org.bluezoo.gumdrop.smtp.server.MailFromHandler}, …). Stock examples:
+ * org.bluezoo.gumdrop.smtp.server.MailFromHandler}, ...). Stock examples:
  * {@link org.bluezoo.gumdrop.smtp.server.SimpleRelayHandler},
  * {@link org.bluezoo.gumdrop.smtp.server.LocalDeliveryHandler}.
  * Stock providers: {@link SimpleRelaySessionProvider},
  * {@link LocalDeliverySessionProvider}; see {@link SmtpServerSessionProviders}.
  *
  * <p>{@link SmtpServer} implements this interface. Stateless protocols such as
- * HTTP and DNS compose with request/query handlers instead — they do not extend
+ * HTTP and DNS compose with request/query handlers instead - they do not extend
  * {@link ServerSessionProvider}.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

@@ -275,14 +275,14 @@ public class MessageIndexEntryTest {
     public void testUTF8Encoding() throws IOException {
         MessageIndexEntry original = new MessageIndexEntry(
             1L, 1, 100L, 0L, 0L, EnumSet.noneOf(Flag.class),
-            "path/日本語/テスト",           // Japanese
+            "path/\u65e5\u672c\u8a9e/\u30c6\u30b9\u30c8",           // Japanese
             "utilisateur@exemple.fr",      // French
-            "пользователь@пример.ru",      // Russian
-            "用户@示例.cn",                 // Chinese
+            "\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c@\u043f\u0440\u0438\u043c\u0435\u0440.ru",      // Russian
+            "\u7528\u6237@\u793a\u4f8b.cn",                 // Chinese
             "",
-            "Ελληνικά θέμα",               // Greek subject
-            "<日本語@example.com>",
-            "重要,緊急"                     // Keywords in Japanese
+            "\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac \u03b8\u03ad\u03bc\u03b1",               // Greek subject
+            "<\u65e5\u672c\u8a9e@example.com>",
+            "\u91cd\u8981,\u7dca\u6025"                     // Keywords in Japanese
         );
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -294,13 +294,13 @@ public class MessageIndexEntryTest {
         DataInputStream dis = new DataInputStream(bais);
         MessageIndexEntry restored = MessageIndexEntry.readFrom(dis);
 
-        assertEquals("path/日本語/テスト", restored.getLocation());
+        assertEquals("path/\u65e5\u672c\u8a9e/\u30c6\u30b9\u30c8", restored.getLocation());
         assertEquals("utilisateur@exemple.fr", restored.getFrom());
-        assertEquals("пользователь@пример.ru", restored.getTo());
-        assertEquals("用户@示例.cn", restored.getCc());
-        assertEquals("Ελληνικά θέμα", restored.getSubject());
-        assertEquals("<日本語@example.com>", restored.getMessageId());
-        assertEquals("重要,緊急", restored.getKeywords());
+        assertEquals("\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c@\u043f\u0440\u0438\u043c\u0435\u0440.ru", restored.getTo());
+        assertEquals("\u7528\u6237@\u793a\u4f8b.cn", restored.getCc());
+        assertEquals("\u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac \u03b8\u03ad\u03bc\u03b1", restored.getSubject());
+        assertEquals("<\u65e5\u672c\u8a9e@example.com>", restored.getMessageId());
+        assertEquals("\u91cd\u8981,\u7dca\u6025", restored.getKeywords());
     }
 
     @Test
@@ -312,9 +312,9 @@ public class MessageIndexEntryTest {
             "recipient@example.com",
             "",
             "",
-            "🎉 Party invitation! 🎂",
+            "\ud83c\udf89 Party invitation! \ud83c\udf82",
             "<msg@example.com>",
-            "party,celebration,🎉"
+            "party,celebration,\ud83c\udf89"
         );
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -326,8 +326,8 @@ public class MessageIndexEntryTest {
         DataInputStream dis = new DataInputStream(bais);
         MessageIndexEntry restored = MessageIndexEntry.readFrom(dis);
 
-        assertEquals("🎉 Party invitation! 🎂", restored.getSubject());
-        assertEquals("party,celebration,🎉", restored.getKeywords());
+        assertEquals("\ud83c\udf89 Party invitation! \ud83c\udf82", restored.getSubject());
+        assertEquals("party,celebration,\ud83c\udf89", restored.getKeywords());
     }
 
     // ========================================================================

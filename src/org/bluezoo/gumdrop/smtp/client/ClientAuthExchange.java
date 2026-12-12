@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Operations during SASL authentication exchange.
- * RFC 4954 §4 (SASL continuation).
+ * RFC 4954 section 4 (SASL continuation).
  *
  * <p>This interface is provided to the handler in
  * {@link AuthReplyHandler#handleChallenge} when the server sends a

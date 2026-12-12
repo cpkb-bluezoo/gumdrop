@@ -398,7 +398,7 @@ public class NntpClientEndToEndTest {
         assertTrue(s.log.toString(), s.log.get(0).startsWith("error"));
     }
 
-    // ── attachments ──
+    // -- attachments --
 
     private static char uuchr(int v) {
         return v == 0 ? '`' : (char) (v + 32);
@@ -691,7 +691,7 @@ public class NntpClientEndToEndTest {
         }
     }
 
-    // ── TLS ──
+    // -- TLS --
 
     /** Trusts the test CA, whatever else is configured. */
     private static void trusting(NntpClient client) throws Exception {

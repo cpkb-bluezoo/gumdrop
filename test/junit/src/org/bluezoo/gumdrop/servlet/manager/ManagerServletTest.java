@@ -278,7 +278,7 @@ public class ManagerServletTest {
                 StandardCharsets.UTF_8);
     }
 
-    // ── GET ──
+    // -- GET --
 
     @Test
     public void getRendersPageWithPoolAndContexts() throws Exception {
@@ -307,7 +307,7 @@ public class ManagerServletTest {
         servlet.service(request, response);
         String out = html();
         assertTrue(out.contains("audit"));
-        assertTrue(out.contains("→main /a/* /b"));
+        assertTrue(out.contains("\u2192main /a/* /b"));
         assertTrue(out.contains("Main &lt;Servlet&gt;"));
         assertTrue(out.contains("the &quot;main&quot; one"));
         assertTrue(out.contains("/x /y"));
@@ -368,7 +368,7 @@ public class ManagerServletTest {
         assertTrue(html().contains("<title>"));
     }
 
-    // ── POST ──
+    // -- POST --
 
     private void post() throws Exception {
         servlet.service(request, response);
@@ -557,7 +557,7 @@ public class ManagerServletTest {
         }
     }
 
-    // ── branch coverage additions ──
+    // -- branch coverage additions --
 
     private void withHeaders(final String origin, final String referer) {
         final HttpServletRequest inner = request;

@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Base interface for all server reply handlers.
- * RFC 5321 §4.2.1 (421 service closing).
+ * RFC 5321 section 4.2.1 (421 service closing).
  *
  * <p>This interface provides universal error handling for the 421 "service closing"
  * response, which can occur at any point during an SMTP session. When the server
@@ -59,7 +59,7 @@ public interface ReplyHandler {
     void handleServiceClosing(String message);
 
     /**
-     * RFC 5321 §4.2 — generic reply callback for commands like VRFY and EXPN.
+     * RFC 5321 section 4.2 - generic reply callback for commands like VRFY and EXPN.
      *
      * <p>The default implementation does nothing; override to process the reply.
      *

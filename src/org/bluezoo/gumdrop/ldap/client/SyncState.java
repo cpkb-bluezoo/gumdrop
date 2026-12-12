@@ -22,12 +22,12 @@
 package org.bluezoo.gumdrop.ldap.client;
 
 /**
- * The {@code state} field of a syncStateValue control (RFC 4533 §2.3),
+ * The {@code state} field of a syncStateValue control (RFC 4533 section 2.3),
  * attached to a SearchResultEntry to say how this entry relates to the
  * client's last known state of the directory.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.3">RFC 4533 §2.3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.3">RFC 4533 section 2.3</a>
  */
 public enum SyncState {
 

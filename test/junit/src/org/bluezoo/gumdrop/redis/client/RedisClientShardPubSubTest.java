@@ -201,7 +201,7 @@ public class RedisClientShardPubSubTest {
         return sb.toString();
     }
 
-    // ── sending ──
+    // -- sending --
 
     @Test
     public void ssubscribeSendsTheChannels() {
@@ -237,7 +237,7 @@ public class RedisClientShardPubSubTest {
         assertEquals("int:2", c.events.get(0));
     }
 
-    // ── receiving ──
+    // -- receiving --
 
     @Test
     public void shardEventsReachTheHandler() {
@@ -280,7 +280,7 @@ public class RedisClientShardPubSubTest {
         assertTrue(h.events.toString(), h.events.isEmpty());
     }
 
-    // ── the connection stays in Pub/Sub mode while either kind remains ──
+    // -- the connection stays in Pub/Sub mode while either kind remains --
 
     @Test
     public void shardMessagesStillArriveAfterOrdinaryUnsubscribesToZero() {

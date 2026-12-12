@@ -219,7 +219,7 @@ public class RedisClientCommandTimeoutTest {
         t.task.run();
     }
 
-    // ── timeouts ──
+    // -- timeouts --
 
     /**
      * A deep pipeline whose commands expire one per timer fire must cost
@@ -431,7 +431,7 @@ public class RedisClientCommandTimeoutTest {
         assertTrue(t.cancelled);
     }
 
-    // ── commands that wait on purpose ──
+    // -- commands that wait on purpose --
 
     @Test
     public void aBlockingCommandIsGivenItsOwnWaitOnTopOfTheTimeout() {
@@ -474,7 +474,7 @@ public class RedisClientCommandTimeoutTest {
         assertEquals(-1, CommandTimeouts.blockingMillis("BLPOP", new String[] { "a", "oops" }, null));
     }
 
-    // ── the cap ──
+    // -- the cap --
 
     @Test
     public void aCommandBeyondTheCapFailsAtOnceWithoutBeingSent() {

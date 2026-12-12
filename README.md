@@ -389,7 +389,7 @@ Gumdrop is level with or ahead of Netty on plaintext HTTP/1.1, JSON and TLS keep
     - all packet types and QoS levels (0, 1, 2)
     - MQTTS (MQTT over TLS on port 8883)
     - MQTT over WebSocket for browser-based clients
-    - SAX-style incremental parser — streams PUBLISH payloads up to 256 MB
+    - SAX-style incremental parser - streams PUBLISH payloads up to 256 MB
       without buffering entire packets in memory
     - pluggable NIO channel-based message store for payload persistence
         - default in-memory store with fast path for small messages
@@ -457,10 +457,10 @@ Gumdrop is level with or ahead of Netty on plaintext HTTP/1.1, JSON and TLS keep
     - async connect authorisation handler for custom policies
     - CIDR-based destination allow/block filtering
     - bidirectional TCP relay with transport-level backpressure
-    - SelectorLoop affinity — upstream connections share the client's
+    - SelectorLoop affinity - upstream connections share the client's
       event loop thread for lock-free relaying
     - configurable max concurrent relays and idle relay timeout
-    - fully async, non-blocking — DNS resolution, upstream connect, and
+    - fully async, non-blocking - DNS resolution, upstream connect, and
       TLS handshake all handled asynchronously
     - abstract SocksServer for custom implementations
     - DefaultSOCKSServer for zero-config operation
@@ -492,13 +492,13 @@ Gumdrop is level with or ahead of Netty on plaintext HTTP/1.1, JSON and TLS keep
         - LOGIN (requires TLS)
         - SCRAM-SHA-256 (recommended!)
         - OAUTHBEARER (requires TLS)
-        - GSSAPI/Kerberos (RFC 4752) — keytab-based, event-loop safe
+        - GSSAPI/Kerberos (RFC 4752) - keytab-based, event-loop safe
         - EXTERNAL for TLS client certificates
 - LDAP client and LdapRealm
     - fully asynchronous LDAPv3 client (RFC 4511)
     - simple bind (RFC 4513 §5.1) and SASL bind (RFC 4513 §5.2)
         - PLAIN, EXTERNAL - all non-blocking
-        - GSSAPI/Kerberos — worker-thread offloaded for KDC contact
+        - GSSAPI/Kerberos - worker-thread offloaded for KDC contact
     - LDAPS (implicit TLS) and STARTTLS
     - search, modify, add, delete, compare, modifyDN, extended operations
     - abandon, controls (request/response), unsolicited notifications
@@ -563,9 +563,9 @@ There is extensive documentation for all Gumdrop features:
 - The [example web application](https://cpkb-bluezoo.github.io/gumdrop/web/) contains detailed documentation for all features
 - [Javadoc package and class documentation](https://cpkb-bluezoo.github.io/gumdrop/doc/)
 - [RFC compliance matrix](RFC-COMPLIANCE.md) showing extent of support for mandatory and optional RFC features
-- [Framework comparison](docs/FRAMEWORK-COMPARISON.md) — deployment size and speed vs Netty, Jetty, Tomcat, Spring Boot
+- [Framework comparison](docs/FRAMEWORK-COMPARISON.md) - deployment size and speed vs Netty, Jetty, Tomcat, Spring Boot
 - [QUIC interoperability testing](docs/QUIC-INTEROP.md) - how to run the QUIC Interop Runner against Gumdrop (published image, GitHub Actions workflow, local podman script) and read the results
-- [Cloud container deployment](docs/CONTAINER-DEPLOYMENT.md) — Docker/Podman/Kubernetes for custom Gumdrop apps and the optional servlet-container image; lifecycle, sizing, and scaling (local servlet smoke: [BUILDING.md](BUILDING.md))
+- [Cloud container deployment](docs/CONTAINER-DEPLOYMENT.md) - Docker/Podman/Kubernetes for custom Gumdrop apps and the optional servlet-container image; lifecycle, sizing, and scaling (local servlet smoke: [BUILDING.md](BUILDING.md))
 
 ## Configuration
 

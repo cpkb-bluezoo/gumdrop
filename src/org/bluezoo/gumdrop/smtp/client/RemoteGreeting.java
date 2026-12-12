@@ -25,7 +25,7 @@ import org.bluezoo.gumdrop.ClientHandler;
 
 /**
  * Handler interface for receiving the initial SMTP server greeting.
- * RFC 5321 §4.2 (220 greeting / 421 service unavailable).
+ * RFC 5321 section 4.2 (220 greeting / 421 service unavailable).
  *
  * <p>This is the bootstrap stage of the staged SMTP <strong>client</strong>
  * handler pipeline. Pass an implementation directly to {@link

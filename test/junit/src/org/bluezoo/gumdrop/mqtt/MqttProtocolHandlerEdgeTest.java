@@ -305,7 +305,7 @@ public class MqttProtocolHandlerEdgeTest {
         return true;
     }
 
-    // ── telemetry ──
+    // -- telemetry --
 
     @Test
     public void cleanSessionIsRecordedOnTheSessionAndAuthenticatedSpans() {
@@ -410,7 +410,7 @@ public class MqttProtocolHandlerEdgeTest {
         assertEquals(MqttProtocolHandler.State.DISCONNECTING, handler.getState());
     }
 
-    // ── acknowledgements outside the connected state ──
+    // -- acknowledgements outside the connected state --
 
     @Test
     public void acknowledgementsBeforeConnectAreIgnored() {
@@ -445,7 +445,7 @@ public class MqttProtocolHandlerEdgeTest {
         assertEquals(0x70, w.get(0)[0] & 0xff);
     }
 
-    // ── connect variants ──
+    // -- connect variants --
 
     @Test
     public void willWithEmptyPayloadAndNoQosIsStoredAtMostOnce() {
@@ -486,7 +486,7 @@ public class MqttProtocolHandlerEdgeTest {
         assertEquals("connack, suback and the routed publish", 3, endpoint.getWrites().size());
     }
 
-    // ── publish rejection ──
+    // -- publish rejection --
 
     @Test
     public void rejectedQoS0PublishIsSilentAndV5Qos1UsesTheNotAuthorizedReason() {
@@ -513,7 +513,7 @@ public class MqttProtocolHandlerEdgeTest {
         assertEquals(0x87, puback[4] & 0xff);
     }
 
-    // ── delivery edge cases ──
+    // -- delivery edge cases --
 
     private static void exhaustPacketIds(MqttSession session) {
         QoSManager qos = session.getQoSManager();
@@ -695,7 +695,7 @@ public class MqttProtocolHandlerEdgeTest {
         }
     }
 
-    // ── more connect variants, driven directly ──
+    // -- more connect variants, driven directly --
 
     @Test
     public void connectPacketWithoutClientIdOrQosOrPayloadGetsDefaults() {
@@ -782,7 +782,7 @@ public class MqttProtocolHandlerEdgeTest {
         assertEquals(1, subs.getRetainedStore().match("lonely").size());
     }
 
-    // ── asynchronous decisions resolved more than once or inline ──
+    // -- asynchronous decisions resolved more than once or inline --
 
     private static final class Immediate extends Decider {
         @Override
@@ -831,7 +831,7 @@ public class MqttProtocolHandlerEdgeTest {
         assertEquals(2, endpoint.getWrites().size());
     }
 
-    // ── telemetry corner cases ──
+    // -- telemetry corner cases --
 
     @Test
     public void repeatedTeardownLeavesEndedSpansAlone() {
@@ -884,7 +884,7 @@ public class MqttProtocolHandlerEdgeTest {
         }
     }
 
-    // ── connect timeout while the asynchronous decision is pending ──
+    // -- connect timeout while the asynchronous decision is pending --
 
     private static int liveTimers(BinaryRecordingEndpoint ep) {
         int n = 0;

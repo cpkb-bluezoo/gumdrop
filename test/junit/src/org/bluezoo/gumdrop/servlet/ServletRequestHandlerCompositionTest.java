@@ -29,7 +29,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Workstream C.3 — {@link org.bluezoo.gumdrop.servlet.server.ServletRequestHandler}.
+ * Workstream C.3 - {@link org.bluezoo.gumdrop.servlet.server.ServletRequestHandler}.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class ServletRequestHandlerCompositionTest {

@@ -37,17 +37,17 @@ import java.util.logging.Logger;
  * A {@link ClientChannel} whose identity survives reconnects.
  *
  * <p>Every {@code exchangeDeclare}/{@code queueDeclare}/{@code queueBind}/
- * {@code basicConsume} call is recorded — keyed by the resource it
- * declares, not appended to an ever-growing log — as well as forwarded
+ * {@code basicConsume} call is recorded - keyed by the resource it
+ * declares, not appended to an ever-growing log - as well as forwarded
  * to the live underlying channel, so that after a reconnect {@link
  * #rebind} can replay the current topology against the new one before
- * the application resumes using it — see {@link
+ * the application resumes using it - see {@link
  * org.bluezoo.gumdrop.amqp.client.AmqpClientRecovery}.
  *
  * <p>Keying by resource identity (not a plain append-only list) keeps
  * memory bounded by the number of <em>distinct</em> exchanges/queues/
  * bindings/consumers the application has ever created on this channel,
- * not by how many times it called these methods — redeclaring the same
+ * not by how many times it called these methods - redeclaring the same
  * exchange or queue repeatedly (a legitimate, idiomatic AMQP pattern,
  * since {@code declare} is itself idempotent) costs nothing extra here
  * either, exactly mirroring the broker's own idempotent-declare
@@ -55,7 +55,7 @@ import java.util.logging.Logger;
  * without bound over a long-lived connection.
  *
  * <p>Publish, ack/nack/reject, and flow are <strong>not</strong>
- * recorded — those are per-message or transient and replaying them
+ * recorded - those are per-message or transient and replaying them
  * after a reconnect would be meaningless or wrong; they simply delegate
  * to whatever channel is currently live and throw if none is (the
  * application is expected to handle publish failures during an outage
@@ -107,7 +107,7 @@ final class RecoverableChannelImpl implements ClientChannel {
     private volatile ClientChannel live;
 
     // Keyed by resource identity so redeclaring the same resource (a
-    // normal, idempotent AMQP pattern) doesn't grow these without bound —
+    // normal, idempotent AMQP pattern) doesn't grow these without bound -
     // see the class-level note. LinkedHashMap to replay in first-declared
     // order (matters for the exchange -> queue -> bind -> consume
     // dependency chain when several distinct resources are involved).
@@ -118,7 +118,7 @@ final class RecoverableChannelImpl implements ClientChannel {
     private volatile ReplayOp confirmSelectOp;
 
     /** Synthetic keys for anonymous (server-assigned-name) queues/consumers, so distinct anonymous
-     * declarations don't collide under the same key — see {@link #anonymousKey}. */
+     * declarations don't collide under the same key - see {@link #anonymousKey}. */
     private final AtomicLong anonymousCounter = new AtomicLong();
     /**
      * consumer tag actually assigned by the server -> the {@code
@@ -145,13 +145,13 @@ final class RecoverableChannelImpl implements ClientChannel {
     private ConfirmListener confirmListener;
     /** Notified once this channel is done for good (closed, whether by the
      * application or unsolicited) so the owning connection can stop
-     * tracking and replaying it — see {@link RecoverableConnectionImpl}. */
+     * tracking and replaying it - see {@link RecoverableConnectionImpl}. */
     private final Runnable onClosed;
 
     /**
-     * Always installed on whichever channel is currently live — not just
+     * Always installed on whichever channel is currently live - not just
      * when the application registers its own {@link ChannelClosedListener}
-     * — so an <em>unsolicited</em> close (a channel-level protocol error;
+     * - so an <em>unsolicited</em> close (a channel-level protocol error;
      * the connection itself stays up) is never missed. Without this, {@link
      * #live} would keep pointing at a channel the broker already closed,
      * and this channel would keep getting wrongly replayed on the next
@@ -199,7 +199,7 @@ final class RecoverableChannelImpl implements ClientChannel {
      * Called after a reconnect once the new connection's channel with
      * this same ID has been opened: replays the current topology against
      * it (exchanges, then queues, then bindings, then confirm mode, then
-     * consumers — respecting AMQP's own dependency order), then makes it
+     * consumers - respecting AMQP's own dependency order), then makes it
      * the live channel for subsequent calls.
      */
     void rebind(ClientChannel newLive) {
@@ -259,7 +259,7 @@ final class RecoverableChannelImpl implements ClientChannel {
     @Override
     public void setCloseListener(ChannelClosedListener listener) {
         // Recorded for forwarding by internalCloseListener, which stays
-        // installed on the live channel regardless — see its javadoc.
+        // installed on the live channel regardless - see its javadoc.
         this.closeListener = listener;
     }
 
@@ -416,9 +416,9 @@ final class RecoverableChannelImpl implements ClientChannel {
         // A single flag, not a per-call recording: a freshly reopened
         // channel after a reconnect starts with confirms disabled again,
         // so this must be reissued to keep behaving as confirm-mode after
-        // recovery — but calling confirmSelect more than once only needs
+        // recovery - but calling confirmSelect more than once only needs
         // to be replayed once. Note that publish sequence numbers
-        // necessarily restart from 1 on the new channel — any publish
+        // necessarily restart from 1 on the new channel - any publish
         // confirms still outstanding at the moment of disconnect are
         // simply unknown/lost, which is exactly the scenario publisher
         // confirms exist to let the application detect (e.g. by tracking

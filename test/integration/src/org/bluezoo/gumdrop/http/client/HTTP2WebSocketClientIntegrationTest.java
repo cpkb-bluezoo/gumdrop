@@ -333,10 +333,10 @@ public class HTTP2WebSocketClientIntegrationTest {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server-side WebSocket-over-H2 echo handler (also serves ordinary
     // requests via EchoHandlerFactory-equivalent behaviour)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static class H2EchoWebSocketHandlerFactory implements HttpStreamHandler {
 

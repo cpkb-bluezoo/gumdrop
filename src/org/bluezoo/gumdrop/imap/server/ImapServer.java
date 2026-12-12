@@ -41,7 +41,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 /**
- * IMAP protocol server — listeners, configuration, and session composition.
+ * IMAP protocol server - listeners, configuration, and session composition.
  *
  * <p>Do not subclass for application logic. Use {@link #compose()} with an
  * {@link ImapServerSessionProvider} (typically
@@ -83,7 +83,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
     private final List<Listener> listeners = new ArrayList<Listener>();
     private ImapServerSessionProvider sessionProvider;
 
-    // ── Service-level configuration ──
+    // -- Service-level configuration --
 
     private Realm realm;
     private MailboxFactory mailboxFactory;
@@ -102,7 +102,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
     private boolean allowPlaintextLogin = false;
     private int maxLoginAttempts = 5;
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds an IMAP listener to this service.
@@ -118,7 +118,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Configuration accessors ──
+    // -- Configuration accessors --
 
     public Realm getRealm() {
         return realm;
@@ -273,7 +273,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         return this;
     }
 
-    // ── Handler creation ──
+    // -- Handler creation --
 
     /**
      * Opens the staged handler pipeline for an incoming IMAP connection on
@@ -299,7 +299,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         return openSession(endpoint);
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Initialises service resources before listeners are started.
@@ -369,7 +369,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         destroyService();
     }
 
-    // ── Internal wiring ──
+    // -- Internal wiring --
 
     /**
      * Pushes service-level configuration into a listener.

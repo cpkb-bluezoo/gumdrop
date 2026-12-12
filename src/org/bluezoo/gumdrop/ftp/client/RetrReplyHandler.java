@@ -24,10 +24,10 @@ package org.bluezoo.gumdrop.ftp.client;
 import java.nio.ByteBuffer;
 
 /**
- * Handler for a RETR (download) command. RFC 959 §4.1.3.
+ * Handler for a RETR (download) command. RFC 959 section 4.1.3.
  *
  * <p>{@link #handleContent(ByteBuffer)} is called once per chunk of file
- * content as it arrives on the data connection — the content is not
+ * content as it arrives on the data connection - the content is not
  * buffered by the client. {@link #handleTransferComplete} fires once both
  * the data connection has reached EOF <em>and</em> the control
  * connection's final reply (226) has arrived, since either can arrive

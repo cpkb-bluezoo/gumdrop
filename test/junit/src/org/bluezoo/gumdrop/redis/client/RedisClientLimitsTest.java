@@ -129,7 +129,7 @@ public class RedisClientLimitsTest {
         return sb.toString();
     }
 
-    // ── on the connection ──
+    // -- on the connection --
 
     @Test
     public void aLineOverTheLimitClosesTheConnection() {
@@ -170,7 +170,7 @@ public class RedisClientLimitsTest {
         assertFalse("past it the connection is closed", ep.open);
     }
 
-    // ── as options of the clients ──
+    // -- as options of the clients --
 
     @Test
     public void theSingleNodeClientAppliesItsLimitsToItsConnection() {

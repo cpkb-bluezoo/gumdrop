@@ -206,9 +206,9 @@ public class HTTP3WebSocketClientIntegrationTest {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Server-side WebSocket-over-H3 echo handler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static class EchoWebSocketHandlerFactory implements HttpStreamHandler {
 

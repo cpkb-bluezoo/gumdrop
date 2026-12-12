@@ -32,18 +32,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Unit tests for {@link WebSocketConnection} — RFC 6455.
- * Covers close code validation (§7.4), maximum message size enforcement
- * (§7.4.1 code 1009), and RSV bit validation with extensions (§9).
+ * Unit tests for {@link WebSocketConnection} - RFC 6455.
+ * Covers close code validation (section 7.4), maximum message size enforcement
+ * (section 7.4.1 code 1009), and RSV bit validation with extensions (section 9).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class WebSocketConnectionTest {
 
-    // ── Test infrastructure ──
+    // -- Test infrastructure --
 
     /**
      * Converts hand-built unmasked frames into the masked form a client
-     * must send (RFC 6455 §5.3), which a server-mode connection now
+     * must send (RFC 6455 section 5.3), which a server-mode connection now
      * requires.
      */
     private static ByteBuffer masked(ByteBuffer unmasked) {
@@ -138,7 +138,7 @@ public class WebSocketConnectionTest {
         return buf;
     }
 
-    // ── #98: Close Code Validation (RFC 6455 §7.4) ──
+    // -- #98: Close Code Validation (RFC 6455 section 7.4) --
 
     @Test
     public void testValidCloseCode1000() throws IOException {
@@ -247,7 +247,7 @@ public class WebSocketConnectionTest {
         assertEquals(1002, closeFrame.getCloseCode());
     }
 
-    // ── #97: Maximum Message Size (RFC 6455 §7.4.1, code 1009) ──
+    // -- #97: Maximum Message Size (RFC 6455 section 7.4.1, code 1009) --
 
     @Test
     public void testOversizedDeclaredLengthClosesWith1009() throws IOException {
@@ -371,7 +371,7 @@ public class WebSocketConnectionTest {
         assertEquals(10000, conn.lastTextMessage.length());
     }
 
-    // ── RSV bit validation with extensions (§5.2, §9) ──
+    // -- RSV bit validation with extensions (section 5.2, section 9) --
 
     @Test
     public void testRsv1RejectedWithoutExtension() throws IOException {
@@ -408,7 +408,7 @@ public class WebSocketConnectionTest {
         assertEquals("a", conn.lastTextMessage);
     }
 
-    // ── Stub extension for testing ──
+    // -- Stub extension for testing --
 
     private static class StubExtension implements WebSocketExtension {
         private final boolean rsv1, rsv2, rsv3;
@@ -431,7 +431,7 @@ public class WebSocketConnectionTest {
         @Override public void close() { }
     }
 
-    // ── RFC 6455 §5.1 masking direction ──
+    // -- RFC 6455 section 5.1 masking direction --
 
     @Test
     public void testServerRejectsUnmaskedClientFrame() throws IOException {

@@ -56,19 +56,19 @@ import static org.bluezoo.gumdrop.socks.SocksConstants.*;
  * is established, it calls {@code innerHandler.connected(endpoint)}
  * and forwards all subsequent data transparently.
  *
- * <p>BIND (RFC 1928 §4, SOCKS4/4a and SOCKS5) is supported the same
+ * <p>BIND (RFC 1928 section 4, SOCKS4/4a and SOCKS5) is supported the same
  * way: the proxy's first reply reports the address it is now listening
  * on, delivered to a {@link BindListener} so the caller can pass it to
  * the remote peer out-of-band (e.g. an FTP PORT command); once a peer
  * connects, the second reply arrives and the wrapped inner handler is
  * connected exactly as for CONNECT.
  *
- * <p>UDP ASSOCIATE (RFC 1928 §7, SOCKS5 only -- SOCKS4 has no
+ * <p>UDP ASSOCIATE (RFC 1928 section 7, SOCKS5 only -- SOCKS4 has no
  * equivalent) is also supported: once the association is established,
  * a {@link UdpAssociateListener} is notified of the relay's address,
  * and datagrams may be exchanged with arbitrary destinations via
  * {@link #sendDatagram(InetSocketAddress, ByteBuffer)} and the
- * listener's {@code receive} callback, both using the same RFC 1928 §7
+ * listener's {@code receive} callback, both using the same RFC 1928 section 7
  * header framing ({@link SocksUDPHeader}) as the server side.
  *
  * <h4>Usage</h4>
@@ -139,7 +139,7 @@ public class SocksClientHandler implements ProtocolHandler {
 
     /**
      * Reports the address a BIND proxy is now listening on, once its
-     * first reply (RFC 1928 §4 / SOCKS4 BIND) arrives -- the caller
+     * first reply (RFC 1928 section 4 / SOCKS4 BIND) arrives -- the caller
      * must pass this to the remote peer out-of-band (e.g. an FTP PORT
      * command) so the peer knows where to connect.
      */
@@ -148,7 +148,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * Notified of UDP ASSOCIATE (RFC 1928 §7) lifecycle events: once
+     * Notified of UDP ASSOCIATE (RFC 1928 section 7) lifecycle events: once
      * the association is established, once for each datagram received
      * from the relay, and on error.
      */
@@ -226,7 +226,7 @@ public class SocksClientHandler implements ProtocolHandler {
 
     /**
      * Creates a SOCKS client handler that issues a BIND request (RFC
-     * 1928 §4; SOCKS4/4a BIND) instead of CONNECT.
+     * 1928 section 4; SOCKS4/4a BIND) instead of CONNECT.
      *
      * <p>{@code host}/{@code port} are the address of the remote peer
      * the proxy should expect an incoming connection from -- the same
@@ -272,18 +272,18 @@ public class SocksClientHandler implements ProtocolHandler {
 
     /**
      * Creates a SOCKS client handler that issues a UDP ASSOCIATE
-     * request (RFC 1928 §7) instead of CONNECT. SOCKS5 only -- SOCKS4
+     * request (RFC 1928 section 7) instead of CONNECT. SOCKS5 only -- SOCKS4
      * has no equivalent command.
      *
      * <p>Once the association is established, {@code listener} is
      * notified of the relay's address; datagrams can then be sent to
      * arbitrary destinations via {@link #sendDatagram(InetSocketAddress,
      * ByteBuffer)} and are delivered back via the listener's {@code
-     * receive} callback, both wrapped in the RFC 1928 §7 header
+     * receive} callback, both wrapped in the RFC 1928 section 7 header
      * ({@link SocksUDPHeader}). {@code udpTransportFactory} is used to
      * open the local UDP socket that talks to the relay, on the same
      * SelectorLoop as the TCP control connection; the association's
-     * lifetime is tied to that connection staying open (RFC 1928 §7).
+     * lifetime is tied to that connection staying open (RFC 1928 section 7).
      *
      * @param config the SOCKS client configuration
      * @param udpTransportFactory factory for the local UDP socket to the relay
@@ -302,12 +302,12 @@ public class SocksClientHandler implements ProtocolHandler {
             throw new NullPointerException("listener");
         }
         if (config.getVersion() == SocksClientConfig.Version.SOCKS4) {
-            // RFC 1928 §7 is SOCKS5-only; there is no SOCKS4 equivalent
+            // RFC 1928 section 7 is SOCKS5-only; there is no SOCKS4 equivalent
             // of UDP ASSOCIATE, so an explicit SOCKS4 request here can
             // only be a caller mistake -- fail fast rather than silently
             // negotiating SOCKS5 behind the caller's back.
             throw new IllegalArgumentException(
-                    "UDP ASSOCIATE requires SOCKS5 (RFC 1928 §7 has no SOCKS4 equivalent)");
+                    "UDP ASSOCIATE requires SOCKS5 (RFC 1928 \u00a77 has no SOCKS4 equivalent)");
         }
         this.destHost = null;
         this.destPort = 0;
@@ -324,7 +324,7 @@ public class SocksClientHandler implements ProtocolHandler {
         this.endpoint = endpoint;
 
         // The UDP ASSOCIATE constructor already rejects SOCKS4 (RFC 1928
-        // §7 has no SOCKS4 equivalent), so this check is never true for it.
+        // section 7 has no SOCKS4 equivalent), so this check is never true for it.
         if (config.getVersion() == SocksClientConfig.Version.SOCKS4) {
             sendSOCKS4Request();
         } else {
@@ -391,7 +391,7 @@ public class SocksClientHandler implements ProtocolHandler {
                     break;
                 case UDP_ASSOCIATED:
                     // Control connection stays open for the association's
-                    // lifetime (RFC 1928 §7) but carries no further data;
+                    // lifetime (RFC 1928 section 7) but carries no further data;
                     // datagrams flow over the separate UDP relay socket.
                     return;
                 case TUNNEL_ESTABLISHED:
@@ -414,7 +414,7 @@ public class SocksClientHandler implements ProtocolHandler {
         if (state == State.TUNNEL_ESTABLISHED) {
             innerHandler.disconnected();
         } else if (state == State.UDP_ASSOCIATED) {
-            // RFC 1928 §7: the association ends when the TCP control
+            // RFC 1928 section 7: the association ends when the TCP control
             // connection closes -- tear down the UDP relay socket too.
             if (udpEndpoint != null) {
                 udpEndpoint.close();
@@ -455,9 +455,9 @@ public class SocksClientHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS4/4a connect
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Sends a SOCKS4/4a CONNECT or BIND request, depending on this
@@ -513,12 +513,12 @@ public class SocksClientHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 method negotiation
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 1928 §3: client greeting — VER(0x05) + NMETHODS + METHODS.
+     * RFC 1928 section 3: client greeting - VER(0x05) + NMETHODS + METHODS.
      */
     private void sendSOCKS5MethodRequest() {
         state = State.AWAITING_METHOD_SELECTION;
@@ -527,22 +527,22 @@ public class SocksClientHandler implements ProtocolHandler {
             ByteBuffer buf = ByteBuffer.allocate(4);
             buf.put(SOCKS5_VERSION);
             buf.put((byte) 2); // 2 methods
-            buf.put(SOCKS5_AUTH_NONE);       // RFC 1928 §3: 0x00 = no auth
-            buf.put(SOCKS5_AUTH_USERNAME_PASSWORD);  // RFC 1928 §3: 0x02 = username/password
+            buf.put(SOCKS5_AUTH_NONE);       // RFC 1928 section 3: 0x00 = no auth
+            buf.put(SOCKS5_AUTH_USERNAME_PASSWORD);  // RFC 1928 section 3: 0x02 = username/password
             buf.flip();
             endpoint.send(buf);
         } else {
             ByteBuffer buf = ByteBuffer.allocate(3);
             buf.put(SOCKS5_VERSION);
             buf.put((byte) 1); // 1 method
-            buf.put(SOCKS5_AUTH_NONE);  // RFC 1928 §3: 0x00 = no auth
+            buf.put(SOCKS5_AUTH_NONE);  // RFC 1928 section 3: 0x00 = no auth
             buf.flip();
             endpoint.send(buf);
         }
     }
 
     /**
-     * RFC 1928 §3: server responds with VER + METHOD. METHOD=0xFF means no
+     * RFC 1928 section 3: server responds with VER + METHOD. METHOD=0xFF means no
      * acceptable methods.
      */
     private void handleMethodSelection(ByteBuffer data) {
@@ -571,12 +571,12 @@ public class SocksClientHandler implements ProtocolHandler {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 username/password (RFC 1929)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 1929 §2: username/password sub-negotiation — VER(0x01) + ULEN +
+     * RFC 1929 section 2: username/password sub-negotiation - VER(0x01) + ULEN +
      * UNAME + PLEN + PASSWD.
      */
     private void sendUsernamePassword() {
@@ -599,7 +599,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1929 §2: server responds with VER(0x01) + STATUS. STATUS=0x00 is
+     * RFC 1929 section 2: server responds with VER(0x01) + STATUS. STATUS=0x00 is
      * success.
      */
     private void handleAuthResponse(ByteBuffer data) {
@@ -618,9 +618,9 @@ public class SocksClientHandler implements ProtocolHandler {
         sendSOCKS5CommandRequest();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // SOCKS5 CONNECT / BIND / UDP ASSOCIATE requests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Dispatches to the SOCKS5 request for this handler's command, once
@@ -641,7 +641,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §4: CONNECT or BIND request — VER(0x05) + CMD + RSV(0x00) +
+     * RFC 1928 section 4: CONNECT or BIND request - VER(0x05) + CMD + RSV(0x00) +
      * ATYP + DST.ADDR + DST.PORT.
      */
     private void sendSOCKS5Request(byte cmd, State nextState) {
@@ -660,7 +660,7 @@ public class SocksClientHandler implements ProtocolHandler {
             buf.put(SOCKS5_VERSION);
             buf.put(cmd);
             buf.put((byte) 0x00); // reserved
-            buf.put(SOCKS5_ATYP_IPV4);  // RFC 1928 §5: IPv4
+            buf.put(SOCKS5_ATYP_IPV4);  // RFC 1928 section 5: IPv4
             buf.put(addr.getAddress());
             buf.putShort((short) destPort);
         } else if (addr instanceof Inet6Address) {
@@ -668,7 +668,7 @@ public class SocksClientHandler implements ProtocolHandler {
             buf.put(SOCKS5_VERSION);
             buf.put(cmd);
             buf.put((byte) 0x00);
-            buf.put(SOCKS5_ATYP_IPV6);  // RFC 1928 §5: IPv6
+            buf.put(SOCKS5_ATYP_IPV6);  // RFC 1928 section 5: IPv6
             buf.put(addr.getAddress());
             buf.putShort((short) destPort);
         } else {
@@ -678,7 +678,7 @@ public class SocksClientHandler implements ProtocolHandler {
             buf.put(SOCKS5_VERSION);
             buf.put(cmd);
             buf.put((byte) 0x00);
-            buf.put(SOCKS5_ATYP_DOMAINNAME);  // RFC 1928 §5: DOMAINNAME — length-prefixed FQDN
+            buf.put(SOCKS5_ATYP_DOMAINNAME);  // RFC 1928 section 5: DOMAINNAME - length-prefixed FQDN
             buf.put((byte) hostBytes.length);
             buf.put(hostBytes);
             buf.putShort((short) destPort);
@@ -688,7 +688,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §7: UDP ASSOCIATE request — VER(0x05) + CMD(0x03) + RSV(0x00)
+     * RFC 1928 section 7: UDP ASSOCIATE request - VER(0x05) + CMD(0x03) + RSV(0x00)
      * + ATYP + DST.ADDR + DST.PORT, where DST.ADDR/DST.PORT are the address
      * the client expects to send UDP datagrams from. That is not yet known
      * here (the local UDP socket to the relay is only opened once this
@@ -711,12 +711,12 @@ public class SocksClientHandler implements ProtocolHandler {
         endpoint.send(buf);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Reply handling
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * SOCKS4 protocol §Reply: VN(0x00) + CD + DSTPORT(2) + DSTIP(4).
+     * SOCKS4 protocol section Reply: VN(0x00) + CD + DSTPORT(2) + DSTIP(4).
      * CD=0x5a is granted. Also used for BIND's second reply, which has
      * the identical wire shape and the identical action on success
      * (hand off to the inner handler) and failure.
@@ -770,7 +770,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §6: reply format — VER + REP + RSV + ATYP + BND.ADDR +
+     * RFC 1928 section 6: reply format - VER + REP + RSV + ATYP + BND.ADDR +
      * BND.PORT. REP=0x00 is succeeded. Also used for BIND's second
      * reply, which has the identical wire shape and the identical
      * action on success (hand off to the inner handler) and failure.
@@ -788,13 +788,13 @@ public class SocksClientHandler implements ProtocolHandler {
 
         int addrLen;
         switch (atyp) {
-            case SOCKS5_ATYP_IPV4:  // RFC 1928 §5: IPv4 = 4 octets
+            case SOCKS5_ATYP_IPV4:  // RFC 1928 section 5: IPv4 = 4 octets
                 addrLen = 4;
                 break;
-            case SOCKS5_ATYP_IPV6:  // RFC 1928 §5: IPv6 = 16 octets
+            case SOCKS5_ATYP_IPV6:  // RFC 1928 section 5: IPv6 = 16 octets
                 addrLen = 16;
                 break;
-            case SOCKS5_ATYP_DOMAINNAME:  // RFC 1928 §5: DOMAINNAME = 1-octet length + name
+            case SOCKS5_ATYP_DOMAINNAME:  // RFC 1928 section 5: DOMAINNAME = 1-octet length + name
                 if (!data.hasRemaining()) {
                     data.position(startPos);
                     return;
@@ -827,7 +827,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §4, SOCKS5 BIND, first reply: same wire shape as {@link
+     * RFC 1928 section 4, SOCKS5 BIND, first reply: same wire shape as {@link
      * #handleSOCKS5Reply}, but the address is needed here (to report
      * the proxy's listening address) rather than discarded.
      */
@@ -906,7 +906,7 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
-     * RFC 1928 §7: UDP ASSOCIATE reply. REP=0x00 is succeeded, with
+     * RFC 1928 section 7: UDP ASSOCIATE reply. REP=0x00 is succeeded, with
      * BND.ADDR/BND.PORT the relay's address -- open the local UDP
      * socket to it and notify {@link #udpAssociateListener}. A domain
      * name here is rejected rather than resolved: turning it into a
@@ -1027,13 +1027,13 @@ public class SocksClientHandler implements ProtocolHandler {
         innerHandler.connected(endpoint);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // UDP ASSOCIATE relay
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Sends a datagram to {@code destination} through the established
-     * UDP ASSOCIATE relay, wrapped in the RFC 1928 §7 header.
+     * UDP ASSOCIATE relay, wrapped in the RFC 1928 section 7 header.
      *
      * @param destination the ultimate destination for the datagram
      * @param payload the datagram payload
@@ -1053,7 +1053,7 @@ public class SocksClientHandler implements ProtocolHandler {
 
     /**
      * Receives datagrams from the UDP relay socket connected to the
-     * proxy's relay address, unwraps the RFC 1928 §7 header, and
+     * proxy's relay address, unwraps the RFC 1928 section 7 header, and
      * forwards the payload to {@link #udpAssociateListener}.
      */
     private final class UdpRelayHandler implements ProtocolHandler {
@@ -1077,7 +1077,7 @@ public class SocksClientHandler implements ProtocolHandler {
                 public void datagram(byte frag, InetAddress address,
                         String hostname, int port, ByteBuffer payload) {
                     if (frag != SOCKS5_UDP_FRAG_STANDALONE) {
-                        // RFC 1928 §7: fragmentation isn't supported.
+                        // RFC 1928 section 7: fragmentation isn't supported.
                         LOGGER.fine(MessageFormat.format(
                                 L10N.getString("log.udp_fragment_dropped"), frag));
                         return;

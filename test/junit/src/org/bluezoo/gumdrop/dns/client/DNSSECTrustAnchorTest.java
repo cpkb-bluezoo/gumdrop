@@ -144,7 +144,7 @@ public class DNSSECTrustAnchorTest {
         assertFalse(anchor.isDNSKEYTrusted(ZONE, differentAlgorithm));
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static DnsResourceRecord buildKSK() throws Exception {
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");

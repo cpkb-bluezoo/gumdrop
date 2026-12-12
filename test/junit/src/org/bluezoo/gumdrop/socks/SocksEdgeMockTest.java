@@ -144,7 +144,7 @@ public class SocksEdgeMockTest {
         return relay;
     }
 
-    // ── UDP relay ──
+    // -- UDP relay --
 
     @Test
     public void relayWithoutIdleTimeoutOrMetricsForwardsBothWays() throws Exception {
@@ -247,7 +247,7 @@ public class SocksEdgeMockTest {
         assertEquals(0, server.getActiveRelayCount());
     }
 
-    // ── BIND relay ──
+    // -- BIND relay --
 
     @Test
     public void bindRelayAcceptsAnyPeerWhenExpectedAddressIsWildcard() throws Exception {
@@ -275,7 +275,7 @@ public class SocksEdgeMockTest {
         assertTrue(transport.lastListener().closed);
     }
 
-    // ── CONNECT relay ──
+    // -- CONNECT relay --
 
     @Test
     public void upstreamDisconnectWithClientAlreadyClosedClosesNeitherAgain() {
@@ -299,7 +299,7 @@ public class SocksEdgeMockTest {
         assertTrue(control.isOpen());
     }
 
-    // ── UDP header codec ──
+    // -- UDP header codec --
 
     @Test
     public void truncatedDomainHeaderWithoutLengthByteIsLeftUnconsumed() {

@@ -28,15 +28,15 @@ import java.nio.ByteBuffer;
  *
  * <p>When {@code strictLineLength} is {@code true}, lines exceeding
  * 76 characters are rejected with an {@link IllegalArgumentException}
- * as required by RFC 2045 §6.8. In lenient mode (the default), line
+ * as required by RFC 2045 section 6.8. In lenient mode (the default), line
  * length is not validated.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc2045#section-6.8">RFC 2045 §6.8</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc2045#section-6.8">RFC 2045 section 6.8</a>
  */
 class Base64Decoder {
 
-	/** RFC 2045 §6.8 — maximum encoded line length. */
+	/** RFC 2045 section 6.8 - maximum encoded line length. */
 	static final int MAX_LINE_LENGTH = 76;
 
 	// BASE64 decoding table - maps ASCII values to 6 bits
@@ -103,7 +103,7 @@ class Base64Decoder {
 	}
 
 	/**
-	 * RFC 2045 §6.8 — decodes BASE64 with optional strict line length
+	 * RFC 2045 section 6.8 - decodes BASE64 with optional strict line length
 	 * validation. When {@code strictLineLength} is {@code true}, any
 	 * line exceeding 76 characters triggers an {@link IllegalArgumentException}.
 	 *
@@ -128,7 +128,7 @@ class Base64Decoder {
 	}
 
 	/**
-	 * RFC 2045 §6.8 — scans the buffer for lines exceeding 76 characters.
+	 * RFC 2045 section 6.8 - scans the buffer for lines exceeding 76 characters.
 	 * The buffer position is preserved (read-only scan).
 	 *
 	 * @throws IllegalArgumentException if any line exceeds 76 characters
@@ -145,7 +145,7 @@ class Base64Decoder {
 				lineLen++;
 				if (lineLen > MAX_LINE_LENGTH) {
 					throw new IllegalArgumentException(
-							"RFC 2045 §6.8: Base64 line exceeds " + MAX_LINE_LENGTH + " characters");
+							"RFC 2045 \u00a76.8: Base64 line exceeds " + MAX_LINE_LENGTH + " characters");
 				}
 			}
 		}

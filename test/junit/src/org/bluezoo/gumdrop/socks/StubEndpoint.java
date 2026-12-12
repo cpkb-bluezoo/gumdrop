@@ -150,7 +150,7 @@ class StubEndpoint implements Endpoint {
         return org.bluezoo.gumdrop.testsupport.StubTelemetry.CONFIG;
     }
 
-    // ── Test inspection methods ──
+    // -- Test inspection methods --
 
     List<byte[]> getSentBuffers() {
         return sentBuffers;

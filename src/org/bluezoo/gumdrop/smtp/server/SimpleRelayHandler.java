@@ -144,7 +144,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * }</pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-3.7">RFC 5321 §3.7</a> (mail relay)
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-3.7">RFC 5321 section 3.7</a> (mail relay)
  * @see org.bluezoo.gumdrop.smtp.server.SimpleRelaySessionProvider
  */
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
@@ -226,9 +226,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         this.allowPrivateAddresses = allow;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // ClientConnected
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void connected(ConnectedState state, Endpoint endpoint) {
@@ -247,9 +247,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         resetTransaction();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HelloHandler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void hello(HelloState state, boolean extended, String hostname) {
@@ -275,9 +275,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         state.accept(this);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // MailFromHandler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public SmtpPipeline getPipeline() {
@@ -370,9 +370,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         resetTransaction();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RecipientHandler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void rcptTo(RecipientState state, EmailAddress recipient, MailboxFactory factory) {
@@ -398,9 +398,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         state.acceptMessage(this);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // MessageDataHandler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void messageContent(ByteBuffer content) {
@@ -498,9 +498,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         // Relay handler never pauses
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Helper methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private void resetTransaction() {
         sender = null;
@@ -559,9 +559,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
                 endpointHandler, loop);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Message buffer pipeline
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Pipeline that buffers message content to memory.
@@ -643,9 +643,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Delivery context
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** A recipient that could not be delivered to. */
     private static final class Failure {

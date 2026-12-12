@@ -39,8 +39,8 @@ import org.bluezoo.gumdrop.auth.SaslClientMechanism;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see StartTLSResultHandler#handleTLSEstablished
  * @see LdapSession
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.14">RFC 4511 §4.14 — STARTTLS</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4513#section-3">RFC 4513 §3 — TLS</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.14">RFC 4511 section 4.14 - STARTTLS</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4513#section-3">RFC 4513 section 3 - TLS</a>
  */
 public interface LdapPostTLS {
 

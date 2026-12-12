@@ -25,7 +25,7 @@ import org.bluezoo.gumdrop.mime.rfc5322.EmailAddress;
 
 /**
  * Common operations available during envelope construction.
- * RFC 5321 §4.1.1.3 (RCPT TO and RSET).
+ * RFC 5321 section 4.1.1.3 (RCPT TO and RSET).
  *
  * <p>This interface provides the operations common to both
  * {@link ClientEnvelope} (before any recipients accepted) and
@@ -52,7 +52,7 @@ public interface ClientEnvelopeState {
     void rcptTo(EmailAddress recipient, RcptToReplyHandler callback);
 
     /**
-     * RFC 3461 §4.1–4.2 — adds a recipient with DSN parameters.
+     * RFC 3461 section 4.1-4.2 - adds a recipient with DSN parameters.
      *
      * @param recipient the envelope recipient address
      * @param notify NOTIFY value (e.g. "NEVER" or "SUCCESS,FAILURE,DELAY"), or null

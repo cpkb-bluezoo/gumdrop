@@ -35,7 +35,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * split-on-first-space semantics, and is never buffered by the lexer
  * itself).
  *
- * <p>POP3's control channel is always line-based — there is no binary
+ * <p>POP3's control channel is always line-based - there is no binary
  * escape (unlike SMTP DATA or IMAP literals), so this lexer only ever
  * operates in structured/text token modes.
  *

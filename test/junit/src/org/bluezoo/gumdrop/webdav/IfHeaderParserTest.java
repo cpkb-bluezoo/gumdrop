@@ -29,7 +29,7 @@ import java.nio.file.Paths;
 import java.util.List;
 
 /**
- * Unit tests for {@link IfHeaderParser} — RFC 4918 §10.4 If header parsing
+ * Unit tests for {@link IfHeaderParser} - RFC 4918 section 10.4 If header parsing
  * and evaluation.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
@@ -218,7 +218,7 @@ public class IfHeaderParserTest {
 
         Path resourcePath = Paths.get("/tmp/test/file.txt");
         StubLockManager lm = new StubLockManager();
-        // Token is NOT present for this path → negated → true
+        // Token is NOT present for this path -> negated -> true
         assertTrue(IfHeaderParser.evaluate(groups, resourcePath, "/file.txt", lm, null));
     }
 
@@ -231,13 +231,13 @@ public class IfHeaderParserTest {
         Path resourcePath = Paths.get("/tmp/test/file.txt");
         StubLockManager lm = new StubLockManager();
         lm.addValidToken(resourcePath, "opaquelocktoken:present-token");
-        // Token IS present → negated → false
+        // Token IS present -> negated -> false
         assertFalse(IfHeaderParser.evaluate(groups, resourcePath, "/file.txt", lm, null));
     }
 
     @Test
     public void testEvaluateOrSemantics() {
-        // Two lists: first fails, second succeeds → overall true
+        // Two lists: first fails, second succeeds -> overall true
         String header = "(<opaquelocktoken:wrong>) (<opaquelocktoken:right>)";
         IfHeaderParser parser = new IfHeaderParser(header);
         List<IfHeaderParser.IfGroup> groups = parser.parse();
@@ -260,11 +260,11 @@ public class IfHeaderParserTest {
         StubLockManager lm = new StubLockManager();
         lm.addValidToken(resourcePath, "opaquelocktoken:tok");
 
-        // Token matches but ETag doesn't → false
+        // Token matches but ETag doesn't -> false
         assertFalse(IfHeaderParser.evaluate(groups, resourcePath, "/file.txt",
                 lm, "\"different\""));
 
-        // Both match → true
+        // Both match -> true
         assertTrue(IfHeaderParser.evaluate(groups, resourcePath, "/file.txt",
                 lm, "\"etag1\""));
     }
@@ -277,7 +277,7 @@ public class IfHeaderParserTest {
         List<IfHeaderParser.IfGroup> groups = parser.parse();
 
         Path resourcePath = Paths.get("/tmp/test/file.txt");
-        // No group targets this resource → conditions are satisfied
+        // No group targets this resource -> conditions are satisfied
         assertTrue(IfHeaderParser.evaluate(groups, resourcePath, "/file.txt",
                 null, null));
     }

@@ -84,7 +84,7 @@ public class MosquittoClientIntegrationTest {
         return client;
     }
 
-    // ── Two separate connections: one subscribes, the other publishes ──
+    // -- Two separate connections: one subscribes, the other publishes --
 
     @Test
     public void testTwoClientsPubSubRoundTrip() throws Exception {
@@ -162,7 +162,7 @@ public class MosquittoClientIntegrationTest {
         assertEquals(payload, received.get());
     }
 
-    // ── TLS: connect, subscribe, publish, receive over the encrypted port ──
+    // -- TLS: connect, subscribe, publish, receive over the encrypted port --
 
     @Test
     public void testTlsConnectSubscribePublishRoundTrip() throws Exception {
@@ -214,7 +214,7 @@ public class MosquittoClientIntegrationTest {
         assertEquals(payload, received.get());
     }
 
-    // ── Negative: wrong password ──
+    // -- Negative: wrong password --
 
     @Test
     public void testWrongPasswordRejected() throws Exception {
@@ -262,7 +262,7 @@ public class MosquittoClientIntegrationTest {
         }
     }
 
-    // ── Shared plumbing ──
+    // -- Shared plumbing --
 
     private void fail(AtomicReference<Exception> error, CountDownLatch doneLatch, String message) {
         error.set(new RuntimeException(message));
@@ -284,7 +284,7 @@ public class MosquittoClientIntegrationTest {
         throw new IllegalStateException("no X509TrustManager produced for the pinned mqtt-test cert");
     }
 
-    // ── Test callback base class (default: fail on unexpected callback) ──
+    // -- Test callback base class (default: fail on unexpected callback) --
 
     private abstract class TestCallback implements MqttClientCallback {
         final AtomicReference<Exception> error;

@@ -126,7 +126,7 @@ public class MqttClient {
         dial.selectorLoop(selectorLoop).socketPath(socketPath);
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     public MqttClient version(MqttVersion version) {
         this.version = version;
@@ -217,7 +217,7 @@ public class MqttClient {
         return this;
     }
 
-    // ── Connection ──
+    // -- Connection --
 
     /**
      * Connects to the MQTT broker.
@@ -285,7 +285,7 @@ public class MqttClient {
                 gumdrop, dial, transportFactory, handler);
     }
 
-    // ── Operations ──
+    // -- Operations --
 
     /**
      * Publishes a message to a topic.

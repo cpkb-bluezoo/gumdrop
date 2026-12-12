@@ -1,6 +1,6 @@
 # HTTP echo server (Gumdrop 3 composition)
 
-Minimal Gumdrop 3 HTTP server using `HttpServer.compose()` — no XML or
+Minimal Gumdrop 3 HTTP server using `HttpServer.compose()` - no XML or
 `gumdroprc`.
 
 **Default:** HTTPS (HTTP/2 + HTTP/1.1) and HTTP/3 on the same port, shared TLS:

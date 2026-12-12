@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.pop3.server;
 import org.bluezoo.gumdrop.ServerSessionProvider;
 
 /**
- * POP3 server composition SPI — mints a staged handler pipeline per accepted
+ * POP3 server composition SPI - mints a staged handler pipeline per accepted
  * control connection.
  *
  * <p>Stock provider: {@link MailboxStorePop3SessionProvider}.

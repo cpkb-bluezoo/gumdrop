@@ -125,9 +125,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
 
     // Handler factory is configured in XML - no programmatic setup needed
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Helper Methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Creates an HTTP client and waits for connection to be established.
@@ -248,9 +248,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Basic Connectivity Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testHTTPServerListening() throws Exception {
@@ -264,9 +264,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
             isPortListening(TEST_HOST, HTTPS_PORT));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/1.1 Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Test HTTP/1.1 GET request - no request body, no Content-Length needed.
@@ -711,9 +711,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
             receivedContent.length >= largeContent.length);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // h2c Upgrade Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Tests h2c upgrade using OPTIONS request.
@@ -951,9 +951,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
         assertTrue("Response should contain all chunked content", body.contains(fullContent));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 with Prior Knowledge Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Test HTTP/2 with prior knowledge - skip h2c upgrade and send PRI directly.
@@ -1079,9 +1079,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
         assertTrue("Response should contain echoed content", body.contains(testContent));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTPS / h2 Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testHTTPSSimpleGET() throws Exception {
@@ -1266,9 +1266,9 @@ public class HTTPClientIntegrationTest extends AbstractServerIntegrationTest {
             body.contains(fullContent));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Content Verification Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testContentIntegrity() throws Exception {

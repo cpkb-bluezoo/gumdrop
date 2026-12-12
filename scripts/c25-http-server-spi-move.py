@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.2.5 — move HTTP server SPI into http/server/."""
+"""Workstream C.2.5 - move HTTP server SPI into http/server/."""
 
 from __future__ import annotations
 

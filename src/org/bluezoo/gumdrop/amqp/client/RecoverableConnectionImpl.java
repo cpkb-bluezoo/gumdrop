@@ -32,7 +32,7 @@ import org.bluezoo.gumdrop.amqp.client.ChannelOpenHandler;
 import org.bluezoo.gumdrop.amqp.client.CloseHandler;
 
 /**
- * A {@link ClientConnection} whose channels survive reconnects — see
+ * A {@link ClientConnection} whose channels survive reconnects - see
  * {@link AmqpClient}.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -56,7 +56,7 @@ final class RecoverableConnectionImpl implements ClientConnection {
      * told recovery finished.
      *
      * @param onComplete run after every channel has finished reopening
-     *      (whether individually successful or not — a channel that
+     *      (whether individually successful or not - a channel that
      *      fails to reopen logs a warning and is left disconnected,
      *      rather than one bad channel blocking the rest)
      */
@@ -105,7 +105,7 @@ final class RecoverableConnectionImpl implements ClientConnection {
                 // Stop tracking (and therefore stop replaying on future
                 // reconnects) this channel once it's closed for good,
                 // whether by the application or unsolicited by the
-                // broker — see RecoverableChannelImpl.internalCloseListener.
+                // broker - see RecoverableChannelImpl.internalCloseListener.
                 RecoverableChannelImpl recoverable = new RecoverableChannelImpl(channelId, realChannel,
                         new Runnable() {
                             @Override

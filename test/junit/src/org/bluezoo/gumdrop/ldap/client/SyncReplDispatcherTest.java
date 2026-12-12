@@ -73,7 +73,7 @@ public class SyncReplDispatcherTest {
         syncHandler = new RecordingSyncHandler();
     }
 
-    // ── Request side ─────────────────────────────────────────────────────
+    // -- Request side -----------------------------------------------------
 
     @Test
     public void testSyncRequestControlAttachedToSearchRequest() throws Exception {
@@ -92,7 +92,7 @@ public class SyncReplDispatcherTest {
         assertArrayEquals(syncRequest.encode(), decoded.getValue());
     }
 
-    // ── Response side: entries carrying a Sync State control ───────────────
+    // -- Response side: entries carrying a Sync State control ---------------
 
     @Test
     public void testSyncEntryReceivesParsedSyncState() {
@@ -129,7 +129,7 @@ public class SyncReplDispatcherTest {
         assertNull(syncHandler.syncStates.get(0));
     }
 
-    // ── Response side: SearchResultDone carrying a Sync Done control ───────
+    // -- Response side: SearchResultDone carrying a Sync Done control -------
 
     @Test
     public void testSyncDoneReceivesParsedSyncDoneValue() {
@@ -165,7 +165,7 @@ public class SyncReplDispatcherTest {
         assertFalse(syncHandler.lastSyncDone.isRefreshDeletes());
     }
 
-    // ── Response side: IntermediateResponse carrying a syncInfoValue ───────
+    // -- Response side: IntermediateResponse carrying a syncInfoValue -------
 
     @Test
     public void testSyncInfoNewCookieDispatched() {
@@ -246,7 +246,7 @@ public class SyncReplDispatcherTest {
         assertTrue(syncHandler.entries.isEmpty());
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
+    // -- Helpers ----------------------------------------------------------
 
     /** Decodes the outbound SearchRequest's Controls [0] SEQUENCE and returns its single control. */
     private Control decodeSingleRequestControl(ByteBuffer wire) throws Exception {
@@ -374,7 +374,7 @@ public class SyncReplDispatcherTest {
         return encoder.toByteBuffer();
     }
 
-    // ── Stub / Recording classes ─────────────────────────────────────────
+    // -- Stub / Recording classes -----------------------------------------
 
     private static class NoopConnectionReady implements LdapConnectionReady {
         @Override

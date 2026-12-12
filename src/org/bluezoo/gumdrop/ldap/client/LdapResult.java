@@ -33,7 +33,7 @@ import java.util.List;
  * matchedDN, diagnosticMessage, and optional referrals.</p>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.1.9">RFC 4511 §4.1.9</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.1.9">RFC 4511 section 4.1.9</a>
  */
 public class LdapResult {
 

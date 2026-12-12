@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 /**
- * Workstream C.3 — {@link WebDAVRequestHandler} on {@link HttpServer#compose()}.
+ * Workstream C.3 - {@link WebDAVRequestHandler} on {@link HttpServer#compose()}.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class WebDAVRequestHandlerCompositionTest {

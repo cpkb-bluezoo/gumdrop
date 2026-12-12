@@ -24,7 +24,7 @@
  * broker-side state (subscriptions, topic matching, retained messages,
  * QoS delivery tracking, and Will messages).
  *
- * <p>{@link MqttServer} is the canonical server type — configure it with
+ * <p>{@link MqttServer} is the canonical server type - configure it with
  * {@link MqttServer#compose()}; do not subclass it for application logic.
  *
  * <p>{@link TopicTree} matches published topics against subscription

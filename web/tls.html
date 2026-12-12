@@ -36,7 +36,7 @@
 <p>
 Gumdrop ships a complete in-tree transport-security stack in
 <code>org.bluezoo.gumdrop.crypto</code> and <code>org.bluezoo.gumdrop.tls</code>.
-TCP listeners, UDP listeners, and QUIC all use this implementation &mdash; there
+TCP listeners, UDP listeners, and QUIC all use this implementation - there
 is no dependency on JSSE <code>SSLEngine</code> or third-party TLS libraries on
 the data path. JCA is used only for primitive operations (signatures, key
 agreement, AEAD via <code>Cipher</code>, PKIX path validation).
@@ -108,11 +108,11 @@ The stack splits cleanly into cryptography and protocol state:
 </p>
 
 <ul>
-<li><b><code>org.bluezoo.gumdrop.crypto</code></b> &mdash; HKDF, TLS 1.2 PRF,
+<li><b><code>org.bluezoo.gumdrop.crypto</code></b> - HKDF, TLS 1.2 PRF,
     ECDHE key exchange, named groups (including the RFC 10024 hybrid
     post-quantum groups), signature schemes (including ML-DSA), and PKIX
     certificate verification helpers.</li>
-<li><b><code>org.bluezoo.gumdrop.tls</code></b> &mdash; handshake state machines
+<li><b><code>org.bluezoo.gumdrop.tls</code></b> - handshake state machines
     (<code>HandshakeEngine</code> for TLS&nbsp;1.3,
     <code>Tls12HandshakeEngine</code> for TLS&nbsp;1.2), record layers for TCP
     and DTLS, session tickets, ALPN, SNI credential dispatch, and alert
@@ -124,13 +124,13 @@ Transport endpoints wire engines into the reactor model:
 </p>
 
 <ul>
-<li><b>TCP</b> &mdash; <code>TcpEndpoint</code> &rarr;
+<li><b>TCP</b>-<code>TcpEndpoint</code> &rarr;
     <code>TlsRecordState</code> / <code>Tls12RecordState</code> &rarr;
     <code>TlsRecordEngine</code> / <code>Tls12RecordEngine</code></li>
-<li><b>UDP</b> &mdash; <code>UdpEndpoint</code> &rarr; one
+<li><b>UDP</b>-<code>UdpEndpoint</code> &rarr; one
     <code>Dtls12Session</code> or <code>Dtls13Session</code> per remote peer
     &rarr; <code>Dtls12RecordEngine</code> / <code>Dtls13RecordEngine</code></li>
-<li><b>QUIC</b> &mdash; <code>QuicTlsClientEngine</code> /
+<li><b>QUIC</b>-<code>QuicTlsClientEngine</code> /
     <code>QuicTlsServerEngine</code> share the same TLS&nbsp;1.3
     <code>HandshakeEngine</code> core (RFC&nbsp;9001 profile)</li>
 </ul>
@@ -212,7 +212,7 @@ non-AEAD cipher suites on every path.
 
 <p>
 <code>HandshakeEngine</code> (RFC&nbsp;8446) implements a reactive handshake
-driven by <code>TlsEventSink</code> callbacks &mdash; no blocking
+driven by <code>TlsEventSink</code> callbacks - no blocking
 &ldquo;run handshake until done&rdquo; API on the hot path. Scope includes:
 </p>
 
@@ -228,15 +228,15 @@ driven by <code>TlsEventSink</code> callbacks &mdash; no blocking
     <code>X25519MLKEM768</code> is preferred by default</li>
 <li>Post-quantum authentication with ML-DSA: see
     <a href="#signatures">Signature schemes and certificate keys</a></li>
-<li><code>record_size_limit</code> (RFC&nbsp;8449) &mdash;
+<li><code>record_size_limit</code> (RFC&nbsp;8449) -
     <code>HandshakeConfig.setRecordSizeLimit()</code> /
     <code>setRecordSizeLimitEnabled()</code>; enforced on TCP and DTLS record
     layers (QUIC negotiates the extension but uses QUIC frame sizing on the wire)</li>
-<li>Certificate compression (RFC&nbsp;8879) &mdash;
+<li>Certificate compression (RFC&nbsp;8879) -
     <code>compress_certificate</code> with Brotli (<a href="https://github.com/cpkb-bluezoo/micula">micula</a>)
     and zlib; enabled by default via
     <code>HandshakeConfig.setCertificateCompressionEnabled()</code></li>
-<li>Encrypted Client Hello (RFC&nbsp;9849) &mdash; HPKE (RFC&nbsp;9180) with
+<li>Encrypted Client Hello (RFC&nbsp;9849) - HPKE (RFC&nbsp;9180) with
     DHKEM(X25519, HKDF-SHA256) and HKDF-SHA256, using AES-128-GCM (the suite
     RFC&nbsp;9849 section&nbsp;9 requires), AES-256-GCM or ChaCha20-Poly1305.
     A client takes the first supported suite in an <code>ECHConfig</code>&rsquo;s
@@ -315,12 +315,12 @@ deliberately narrow profile.
 <li><b>Key exchange:</b> ECDHE only, over <b>X25519</b> (preferred) or
     <b>secp256r1</b> (RFC&nbsp;8422); the server picks the first of its groups the
     client offers (no static RSA, no other curves)</li>
-<li><b>Cipher suites:</b> ECDHE + AEAD only &mdash; AES-GCM (RFC&nbsp;5289) and
+<li><b>Cipher suites:</b> ECDHE + AEAD only - AES-GCM (RFC&nbsp;5289) and
     ChaCha20-Poly1305 (RFC&nbsp;7905). Suite choice must match server certificate
     key type (EC vs RSA).</li>
-<li><b>Extended Master Secret</b> (RFC&nbsp;7627) &mdash; mandatory on every
+<li><b>Extended Master Secret</b> (RFC&nbsp;7627) - mandatory on every
     handshake</li>
-<li><b>Secure renegotiation indication</b> (RFC&nbsp;5746) &mdash; sent; actual
+<li><b>Secure renegotiation indication</b> (RFC&nbsp;5746) - sent; actual
     renegotiation is never offered or accepted</li>
 <li><b>Session resumption:</b> RFC&nbsp;5077 stateless tickets only (not
     RFC&nbsp;5246 session-ID caching)</li>
@@ -479,9 +479,9 @@ read the results.
 <li><b>Certificate validation</b> via PKIX (<code>CertificateVerifier</code>)
     or custom <code>X509TrustManager</code>; optional certificate or SPKI
     pinning (see <a href="#cert-pinning">pinning</a>)</li>
-<li><b>DTLS amplification control</b> &mdash; cookie exchange, peer admission
+<li><b>DTLS amplification control</b> - cookie exchange, peer admission
     on listeners (CIDR/rate limits before new sessions), pending datagram caps</li>
-<li><b>Confidentiality limits</b> &mdash; AES-GCM record counts tracked; TLS&nbsp;1.3
+<li><b>Confidentiality limits</b> - AES-GCM record counts tracked; TLS&nbsp;1.3
     supports <code>KeyUpdate</code> on TCP; TLS&nbsp;1.2 closes when limit reached
     (no KeyUpdate in 1.2)</li>
 <li><b>Anti-replay</b> for 0-RTT and DTLS replay windows</li>
@@ -493,10 +493,10 @@ read the results.
 <li>Handshake callbacks run on the connection loop thread; cross-thread work
     uses explicit offload with deferred callback replay</li>
 <li><code>SecurityInfo</code> after <code>securityEstablished()</code> exposes
-    negotiated cipher, ALPN, peer chain &mdash; handlers should not parse TLS
+    negotiated cipher, ALPN, peer chain - handlers should not parse TLS
     records themselves</li>
 <li>Trust material comes from configured truststores, JVM default trust, or
-    explicit trust managers &mdash; no implicit trust-all in production paths</li>
+    explicit trust managers - no implicit trust-all in production paths</li>
 <li><code>SecurityInfo.getNamedGroup()</code> reports the key exchange group
     actually negotiated, which is how to confirm a connection used a hybrid
     post-quantum group</li>
@@ -717,7 +717,7 @@ vs HTTP/1.1, <code>h3</code> on QUIC, <code>dot</code> for DoT, etc.).
 </p>
 
 <ul>
-<li><b>Server:</b> protocol listeners set defaults &mdash; e.g.
+<li><b>Server:</b> protocol listeners set defaults - e.g.
     <code>HttpListener</code> offers <code>h2</code> and <code>http/1.1</code>;
     <code>Http3Listener</code> sets <code>h3</code></li>
 <li><b>Custom service:</b> <code>setApplicationProtocols(String...)</code> on
@@ -796,8 +796,8 @@ Ed25519, and the post-quantum ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS&nbsp;204;
 <ul>
 <li>A signature is only ever made with a scheme the peer listed in its
     <code>signature_algorithms</code>. If a client lists none that the
-    server&rsquo;s key can use &mdash; an ML-DSA server and a client without
-    ML-DSA, say &mdash; the handshake fails with <code>handshake_failure</code>.
+    server&rsquo;s key can use - an ML-DSA server and a client without
+    ML-DSA, say - the handshake fails with <code>handshake_failure</code>.
     One listener presents one certificate (per SNI name); there is no
     automatic fallback from an ML-DSA certificate to a classical one.</li>
 <li>A peer&rsquo;s <code>CertificateVerify</code> is rejected with
@@ -1134,7 +1134,7 @@ data from the framework. For TLS endpoints:
 
 <ul>
 <li>Call <code>endpoint.startTLS()</code> (or rely on implicit TLS / STARTTLS
-    advertisement) &mdash; the framework runs the handshake</li>
+    advertisement) - the framework runs the handshake</li>
 <li>Implement <code>securityEstablished(SecurityInfo info)</code> to learn cipher
     suite, peer certificates, ALPN, and session timing</li>
 <li>Use <code>HandshakeSecurityInfo</code> / <code>Tls12SecurityInfo</code> /

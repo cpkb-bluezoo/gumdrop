@@ -35,62 +35,62 @@ final class DavConstants {
         // Utility class
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Namespace (RFC 4918 §12)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Namespace (RFC 4918 section 12)
+    // -------------------------------------------------------------------------
 
-    /** The DAV: namespace URI (RFC 4918 §12) */
+    /** The DAV: namespace URI (RFC 4918 section 12) */
     static final String NAMESPACE = "DAV:";
 
     /** Default namespace prefix for DAV elements */
     static final String PREFIX = "D";
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // HTTP Headers (RFC 4918 §10)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // HTTP Headers (RFC 4918 section 10)
+    // -------------------------------------------------------------------------
 
     static final String HEADER_DAV = "DAV";
-    /** Depth header (RFC 4918 §10.2) */
+    /** Depth header (RFC 4918 section 10.2) */
     static final String HEADER_DEPTH = "Depth";
-    /** Destination header (RFC 4918 §10.3) */
+    /** Destination header (RFC 4918 section 10.3) */
     static final String HEADER_DESTINATION = "Destination";
-    /** If header (RFC 4918 §10.4) */
+    /** If header (RFC 4918 section 10.4) */
     static final String HEADER_IF = "If";
-    /** Lock-Token header (RFC 4918 §10.5) */
+    /** Lock-Token header (RFC 4918 section 10.5) */
     static final String HEADER_LOCK_TOKEN = "Lock-Token";
-    /** Overwrite header (RFC 4918 §10.6) */
+    /** Overwrite header (RFC 4918 section 10.6) */
     static final String HEADER_OVERWRITE = "Overwrite";
-    /** Timeout header (RFC 4918 §10.7) */
+    /** Timeout header (RFC 4918 section 10.7) */
     static final String HEADER_TIMEOUT = "Timeout";
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Depth Values (RFC 4918 §10.2)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Depth Values (RFC 4918 section 10.2)
+    // -------------------------------------------------------------------------
 
     static final int DEPTH_0 = 0;
     static final int DEPTH_1 = 1;
     static final int DEPTH_INFINITY = Integer.MAX_VALUE;
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Element Names (RFC 4918 §14)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Element Names (RFC 4918 section 14)
+    // -------------------------------------------------------------------------
 
-    // Request elements (§14)
+    // Request elements (section 14)
     static final String ELEM_PROPFIND = "propfind";
     static final String ELEM_PROPERTYUPDATE = "propertyupdate";
     static final String ELEM_LOCKINFO = "lockinfo";
 
-    // PROPFIND request types (§14.20)
+    // PROPFIND request types (section 14.20)
     static final String ELEM_ALLPROP = "allprop";
     static final String ELEM_INCLUDE = "include";
     static final String ELEM_PROPNAME = "propname";
     static final String ELEM_PROP = "prop";
 
-    // PROPPATCH elements (§14.19)
+    // PROPPATCH elements (section 14.19)
     static final String ELEM_SET = "set";
     static final String ELEM_REMOVE = "remove";
 
-    // Response elements (§13 Multi-Status)
+    // Response elements (section 13 Multi-Status)
     static final String ELEM_MULTISTATUS = "multistatus";
     static final String ELEM_RESPONSE = "response";
     static final String ELEM_HREF = "href";
@@ -99,7 +99,7 @@ final class DavConstants {
     static final String ELEM_ERROR = "error";
     static final String ELEM_RESPONSEDESCRIPTION = "responsedescription";
 
-    // Lock elements (§14.1–14.26)
+    // Lock elements (section 14.1-14.26)
     static final String ELEM_LOCKSCOPE = "lockscope";
     static final String ELEM_LOCKTYPE = "locktype";
     static final String ELEM_OWNER = "owner";
@@ -116,9 +116,9 @@ final class DavConstants {
     static final String ELEM_LOCKENTRY = "lockentry";
     static final String ELEM_COLLECTION = "collection";
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Live Properties (RFC 4918 §15)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Live Properties (RFC 4918 section 15)
+    // -------------------------------------------------------------------------
 
     static final String PROP_CREATIONDATE = "creationdate";
     static final String PROP_DISPLAYNAME = "displayname";
@@ -132,11 +132,11 @@ final class DavConstants {
     static final String PROP_SOURCE = "source";
     static final String PROP_SUPPORTEDLOCK = "supportedlock";
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 3744 (WebDAV ACL) -- element names
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
-    // Structural elements (§5.5, §5.3)
+    // Structural elements (section 5.5, section 5.3)
     static final String ELEM_ACL = "acl";
     static final String ELEM_ACE = "ace";
     static final String ELEM_PRINCIPAL = "principal";
@@ -146,13 +146,13 @@ final class DavConstants {
     static final String ELEM_SUPPORTED_PRIVILEGE = "supported-privilege";
     static final String ELEM_ABSTRACT = "abstract";
     static final String ELEM_DESCRIPTION = "description";
-    // <principal> alternatives (§5.5.1) not already covered by ELEM_HREF
+    // <principal> alternatives (section 5.5.1) not already covered by ELEM_HREF
     static final String ELEM_AUTHENTICATED = "authenticated";
     static final String ELEM_UNAUTHENTICATED = "unauthenticated";
-    /** Both the {@code <principal><all/></principal>} alternative (§5.5.1) and the {@code DAV:all} privilege (§9.1) share this local name. */
+    /** Both the {@code <principal><all/></principal>} alternative (section 5.5.1) and the {@code DAV:all} privilege (section 9.1) share this local name. */
     static final String ELEM_ALL = "all";
 
-    // Privilege names (§9). DAV:write (ELEM_WRITE) and DAV:all
+    // Privilege names (section 9). DAV:write (ELEM_WRITE) and DAV:all
     // (ELEM_ALL, same local name "all" as the <principal> alternative
     // above -- XML disambiguates by parent element, not name) are
     // already covered.
@@ -166,8 +166,8 @@ final class DavConstants {
     static final String PRIV_BIND = "bind";
     static final String PRIV_UNBIND = "unbind";
 
-    // Live properties (§5)
-    static final String PROP_OWNER = "owner"; // same local name as ELEM_OWNER (lock owner, §14.17) -- reused
+    // Live properties (section 5)
+    static final String PROP_OWNER = "owner"; // same local name as ELEM_OWNER (lock owner, section 14.17) -- reused
     static final String PROP_GROUP = "group";
     static final String PROP_SUPPORTED_PRIVILEGE_SET = "supported-privilege-set";
     static final String PROP_CURRENT_USER_PRIVILEGE_SET = "current-user-privilege-set";
@@ -183,24 +183,24 @@ final class DavConstants {
      */
     static final String ROLE_PREFIX = "webdav:";
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Timeout (RFC 4918 §10.7)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Timeout (RFC 4918 section 10.7)
+    // -------------------------------------------------------------------------
 
     static final String TIMEOUT_INFINITE = "Infinite";
     static final String TIMEOUT_SECOND_PREFIX = "Second-";
     static final long DEFAULT_LOCK_TIMEOUT_SECONDS = 3600;
     static final long MAX_LOCK_TIMEOUT_SECONDS = 604800;
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Content Types
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     static final String CONTENT_TYPE_XML = "application/xml; charset=utf-8";
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Lock Token URI Scheme (RFC 4918 §6.5)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Lock Token URI Scheme (RFC 4918 section 6.5)
+    // -------------------------------------------------------------------------
 
     static final String LOCK_TOKEN_SCHEME = "opaquelocktoken:";
 }

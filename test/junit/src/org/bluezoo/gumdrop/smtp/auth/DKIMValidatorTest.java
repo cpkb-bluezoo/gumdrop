@@ -50,7 +50,7 @@ import org.bluezoo.gumdrop.dns.DnsResourceRecord;
 import org.bluezoo.gumdrop.dns.client.DnsResolver;
 
 /**
- * Unit tests for {@link DkimValidator} — RFC 6376 §6 verifier actions.
+ * Unit tests for {@link DkimValidator} - RFC 6376 section 6 verifier actions.
  *
  * <p>Covers GHSA-w9c7-pj22-vfw7: a DKIM signature whose {@code h=} tag
  * does not cover the {@code From} header must not be reported as PASS,
@@ -61,7 +61,7 @@ import org.bluezoo.gumdrop.dns.client.DnsResolver;
 @SuppressWarnings("removal") // exercises the older events, which are deprecated for removal
 public class DKIMValidatorTest {
 
-    /** No-op message handler — the test only needs the raw-header capture DkimMessageParser already does. */
+    /** No-op message handler - the test only needs the raw-header capture DkimMessageParser already does. */
     private static class NoopMessageHandler implements MessageHandler {
         @Override public void setLocator(MimeLocator locator) { }
         @Override public void startEntity(String boundary) throws MimeParseException { }

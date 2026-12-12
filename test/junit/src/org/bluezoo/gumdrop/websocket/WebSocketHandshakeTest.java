@@ -30,18 +30,18 @@ import java.util.Set;
 import static org.junit.Assert.*;
 
 /**
- * Unit tests for {@link WebSocketHandshake} — RFC 6455 §4.
- * Covers accept value calculation (§1.3), key generation and validation,
+ * Unit tests for {@link WebSocketHandshake} - RFC 6455 section 4.
+ * Covers accept value calculation (section 1.3), key generation and validation,
  * upgrade request validation, and client-side response validation.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class WebSocketHandshakeTest {
 
-    // ── calculateAccept (RFC 6455 §1.3) ──
+    // -- calculateAccept (RFC 6455 section 1.3) --
 
     @Test
     public void testCalculateAcceptKnownVector() {
-        // RFC 6455 §4.2.2 example: key "dGhlIHNhbXBsZSBub25jZQ=="
+        // RFC 6455 section 4.2.2 example: key "dGhlIHNhbXBsZSBub25jZQ=="
         // produces accept "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
         String accept = WebSocketHandshake.calculateAccept("dGhlIHNhbXBsZSBub25jZQ==");
         assertEquals("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", accept);
@@ -72,7 +72,7 @@ public class WebSocketHandshakeTest {
         WebSocketHandshake.calculateAccept("  ");
     }
 
-    // ── generateKey (RFC 6455 §4.1 step 7) ──
+    // -- generateKey (RFC 6455 section 4.1 step 7) --
 
     @Test
     public void testGenerateKeyIsBase64() {
@@ -90,7 +90,7 @@ public class WebSocketHandshakeTest {
         assertEquals("Keys should be unique", 50, keys.size());
     }
 
-    // ── isValidWebSocketKey (RFC 6455 §4.2.1) ──
+    // -- isValidWebSocketKey (RFC 6455 section 4.2.1) --
 
     @Test
     public void testValidKey() {
@@ -132,7 +132,7 @@ public class WebSocketHandshakeTest {
         assertFalse(WebSocketHandshake.isValidWebSocketKey(longKey));
     }
 
-    // ── isValidWebSocketUpgrade (RFC 6455 §4.2.1) ──
+    // -- isValidWebSocketUpgrade (RFC 6455 section 4.2.1) --
 
     @Test
     public void testValidUpgradeRequest() {
@@ -194,7 +194,7 @@ public class WebSocketHandshakeTest {
                 "h2c, websocket", "Upgrade", WebSocketHandshake.generateKey(), " 13 "));
     }
 
-    // ── validateUpgradeResponse (RFC 6455 §4.1 step 5) ──
+    // -- validateUpgradeResponse (RFC 6455 section 4.1 step 5) --
 
     @Test
     public void testValidateValidResponse() {
@@ -238,7 +238,7 @@ public class WebSocketHandshakeTest {
                 WebSocketHandshake.calculateAccept(key2)));
     }
 
-    // ── Full handshake round-trip ──
+    // -- Full handshake round-trip --
 
     @Test
     public void testFullHandshakeRoundTrip() {

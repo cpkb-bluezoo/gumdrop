@@ -31,7 +31,7 @@
  * <p>Server-side SPI ({@link org.bluezoo.gumdrop.http.server.Http2Listener},
  * {@link org.bluezoo.gumdrop.http.h3.Http3Listener},
  * {@link org.bluezoo.gumdrop.http.server.HttpRequestHandler},
- * {@link org.bluezoo.gumdrop.http.server.HttpProtocolHandler}, …) lives in
+ * {@link org.bluezoo.gumdrop.http.server.HttpProtocolHandler}, ...) lives in
  * {@link org.bluezoo.gumdrop.http.server}. {@link HttpServer} and
  * {@link HttpClient} facades live here. {@link org.bluezoo.gumdrop.http.server.Stream} represents one
  * HTTP/2 stream or HTTP/1.1 request/response pair.

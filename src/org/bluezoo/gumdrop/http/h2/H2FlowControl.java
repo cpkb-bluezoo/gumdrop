@@ -60,13 +60,13 @@ public class H2FlowControl {
      */
     private static final double WINDOW_UPDATE_THRESHOLD = 0.5;
 
-    // ── Connection-level windows (RFC 9113 section 6.9.1) ──
+    // -- Connection-level windows (RFC 9113 section 6.9.1) --
 
     private long connectionSendWindow;
     private long connectionRecvWindow;
     private long connectionRecvConsumed;
 
-    // ── Per-stream state ──
+    // -- Per-stream state --
 
     private int initialSendWindowSize;
     private int initialRecvWindowSize;
@@ -165,7 +165,7 @@ public class H2FlowControl {
         poolSize++;
     }
 
-    // ── Stream lifecycle ──
+    // -- Stream lifecycle --
 
     /**
      * Registers a new stream with initial window sizes.
@@ -190,7 +190,7 @@ public class H2FlowControl {
         }
     }
 
-    // ── Receive side ──
+    // -- Receive side --
 
     /**
      * Called when a DATA frame is received on the given stream.
@@ -248,7 +248,7 @@ public class H2FlowControl {
         result.set(connIncrement, streamIncrement);
     }
 
-    // ── Send side ──
+    // -- Send side --
 
     /**
      * Called when a WINDOW_UPDATE frame is received (RFC 9113 section 6.9).
@@ -357,7 +357,7 @@ public class H2FlowControl {
         });
     }
 
-    // ── Pause / Resume (receive-side backpressure) ──
+    // -- Pause / Resume (receive-side backpressure) --
     // RFC 9113 section 6.9: a receiver MAY use WINDOW_UPDATE to
     // implement backpressure by withholding increments.
 
@@ -415,7 +415,7 @@ public class H2FlowControl {
         return state != null && state.paused;
     }
 
-    // ── SETTINGS updates ──
+    // -- SETTINGS updates --
 
     /**
      * Adjusts all open stream send windows when

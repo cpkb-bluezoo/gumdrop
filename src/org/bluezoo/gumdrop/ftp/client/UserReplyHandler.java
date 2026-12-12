@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.ftp.client;
 
 /**
- * Handler for USER command response. RFC 959 §4.1.1.
+ * Handler for USER command response. RFC 959 section 4.1.1.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ClientLoginState#user

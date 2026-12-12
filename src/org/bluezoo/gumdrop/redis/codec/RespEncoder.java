@@ -27,7 +27,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Encodes Redis commands to RESP wire format
- * (RESP spec — "Sending commands to a Redis server").
+ * (RESP spec - "Sending commands to a Redis server").
  *
  * <p>Commands are encoded as RESP arrays of bulk strings:
  * {@code *N\r\n$len\r\narg\r\n...}. This encoder provides convenience

@@ -26,7 +26,7 @@ import java.util.ResourceBundle;
 
 /**
  * RESP (Redis Serialization Protocol) data types
- * (RESP spec — "RESP protocol description").
+ * (RESP spec - "RESP protocol description").
  *
  * <p>Each type is identified by a single-byte prefix in the wire format.
  * RESP2 types: Simple String (+), Error (-), Integer (:), Bulk String ($),

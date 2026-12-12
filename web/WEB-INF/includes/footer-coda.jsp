@@ -13,7 +13,7 @@
 <!-- Coda HTML: Footer and Performance Info -->
 <div style="background-color: #f8f9fa; padding: 15px; margin-top: 20px; border-top: 2px solid #dee2e6;">
     <div style="background-color: #d1ecf1; padding: 8px; border-radius: 3px; margin-bottom: 10px;">
-        <strong>📄 Coda Active:</strong> This content was automatically included 
+        <strong>&#x1F4C4; Coda Active:</strong> This content was automatically included 
         at the end of the JSP via <code>include-coda</code> configuration.
     </div>
     

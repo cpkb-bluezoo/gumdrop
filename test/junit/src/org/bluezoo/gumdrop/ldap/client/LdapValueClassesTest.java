@@ -42,7 +42,7 @@ public class LdapValueClassesTest {
         return new String(b, StandardCharsets.UTF_8);
     }
 
-    // ── Modification ──
+    // -- Modification --
 
     @Test
     public void modificationOperationValues() {
@@ -93,7 +93,7 @@ public class LdapValueClassesTest {
         assertEquals("two", str(r2.getValues().get(1)));
     }
 
-    // ── SearchResultEntry ──
+    // -- SearchResultEntry --
 
     private SearchResultEntry entry() {
         Map<String, List<byte[]>> attrs = new LinkedHashMap<String, List<byte[]>>();
@@ -156,7 +156,7 @@ public class LdapValueClassesTest {
         assertTrue(s.contains("jpegphoto: [3 bytes]"));
     }
 
-    // ── LdapResult ──
+    // -- LdapResult --
 
     @Test
     public void resultDefaultsAndAccessors() {

@@ -52,16 +52,16 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  *
  * <p>Line parsing uses a streaming {@link SmtpClientLexer} (issue #85):
  * bytes are tokenised as they arrive rather than buffered into whole
- * lines — see {@link ByteStreamLexer}.
+ * lines - see {@link ByteStreamLexer}.
  *
  * <p>Supported client capabilities:
  * <ul>
- *   <li>EHLO/HELO (RFC 5321 §4.1.1.1)</li>
+ *   <li>EHLO/HELO (RFC 5321 section 4.1.1.1)</li>
  *   <li>STARTTLS (RFC 3207)</li>
- *   <li>AUTH (RFC 4954) — generic SASL mechanism support</li>
- *   <li>SIZE (RFC 1870) — declared in MAIL FROM</li>
- *   <li>PIPELINING (RFC 2920) — parsed from EHLO</li>
- *   <li>CHUNKING (RFC 3030) — automatic BDAT when server advertises</li>
+ *   <li>AUTH (RFC 4954) - generic SASL mechanism support</li>
+ *   <li>SIZE (RFC 1870) - declared in MAIL FROM</li>
+ *   <li>PIPELINING (RFC 2920) - parsed from EHLO</li>
+ *   <li>CHUNKING (RFC 3030) - automatic BDAT when server advertises</li>
  * </ul>
  *
  * <h4>Usage</h4>
@@ -116,7 +116,7 @@ public final class SmtpClientProtocolHandler
     private List<String> multiLineResponse;
     private boolean inMultiLineResponse;
 
-    // EHLO capability parsing (RFC 5321 §4.1.1.1)
+    // EHLO capability parsing (RFC 5321 section 4.1.1.1)
     private boolean ehloStarttls;
     private long ehloMaxSize;
     private List<String> ehloAuthMethods;
@@ -215,9 +215,9 @@ public final class SmtpClientProtocolHandler
         this.secure = secure;
     }
 
-    // ── ProtocolHandler (RFC 5321 §3.1 — session initiation) ──
+    // -- ProtocolHandler (RFC 5321 section 3.1 - session initiation) --
 
-    /** RFC 5321 §3.1 — TCP connection established, wait for 220 greeting. */
+    /** RFC 5321 section 3.1 - TCP connection established, wait for 220 greeting. */
     @Override
     public void connected(Endpoint ep) {
         this.endpoint = ep;
@@ -231,7 +231,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.2 — replies are line-oriented: code SP text CRLF. */
+    /** RFC 5321 section 4.2 - replies are line-oriented: code SP text CRLF. */
     @Override
     public void receive(ByteBuffer data) {
         if (!inputRefused) {
@@ -281,8 +281,8 @@ public final class SmtpClientProtocolHandler
     }
 
     /**
-     * RFC 3207 §4.2 — TLS handshake complete; client must re-issue EHLO.
-     * RFC 8314 — implicit TLS: greeting follows TLS establishment.
+     * RFC 3207 section 4.2 - TLS handshake complete; client must re-issue EHLO.
+     * RFC 8314 - implicit TLS: greeting follows TLS establishment.
      */
     @Override
     public void securityEstablished(SecurityInfo info) {
@@ -304,9 +304,9 @@ public final class SmtpClientProtocolHandler
         handleError(new SmtpException("Connection error", cause));
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
-    // RFC 5321 §4.2: CODE [SEP TEXT] CRLF. TEXT is delivered in zero-copy
+    // RFC 5321 section 4.2: CODE [SEP TEXT] CRLF. TEXT is delivered in zero-copy
     // chunks by the lexer (see SmtpClientLexer / ByteStreamLexer); this
     // dispatcher accumulates only what it needs to retain (the message
     // text) and resolves the reply code directly from the CODE token's
@@ -364,8 +364,8 @@ public final class SmtpClientProtocolHandler
     @Override
     public void tokenTooLong() {
         // SmtpClientLexer is constructed with an unbounded per-token cap
-        // (Integer.MAX_VALUE) — this client trusts the remote server, same
-        // as Pop3ClientLexer — so this is structurally unreachable.
+        // (Integer.MAX_VALUE) - this client trusts the remote server, same
+        // as Pop3ClientLexer - so this is structurally unreachable.
         events().warn("warn.unexpected_token_too_long_client").emit();
     }
 
@@ -396,7 +396,7 @@ public final class SmtpClientProtocolHandler
         replyTextBuilder.setLength(0);
     }
 
-    // RFC 5321 §4.2 — a complete reply line has been lexed; the code was
+    // RFC 5321 section 4.2 - a complete reply line has been lexed; the code was
     // already resolved from the CODE token's bytes, so dispatch does not
     // re-parse a buffered line.
     private void dispatchLine() {
@@ -417,7 +417,7 @@ public final class SmtpClientProtocolHandler
         }
 
         if (!hasCode) {
-            // A bare CRLF with no reply code at all — silently ignored,
+            // A bare CRLF with no reply code at all - silently ignored,
             // matching the pre-conversion "line.remaining() < 2" check.
             return;
         }
@@ -458,7 +458,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    // ── Connection state ──
+    // -- Connection state --
 
     /**
      * Returns whether the connection is in a usable state.
@@ -471,7 +471,7 @@ public final class SmtpClientProtocolHandler
                 && state != SmtpState.ERROR;
     }
 
-    // ── WritableByteChannel (for DotStuffer) ──
+    // -- WritableByteChannel (for DotStuffer) --
 
     @Override
     public int write(ByteBuffer src) throws IOException {
@@ -503,9 +503,9 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    // ── ClientHelloState (RFC 5321 §4.1.1.1) ──
+    // -- ClientHelloState (RFC 5321 section 4.1.1.1) --
 
-    /** RFC 5321 §4.1.1.1 — EHLO command with extension negotiation. */
+    /** RFC 5321 section 4.1.1.1 - EHLO command with extension negotiation. */
     @Override
     public void ehlo(String hostname,
                      EhloReplyHandler callback) {
@@ -514,7 +514,7 @@ public final class SmtpClientProtocolHandler
         sendCommand("EHLO " + hostname, SmtpState.EHLO_SENT);
     }
 
-    /** RFC 5321 §4.1.1.1 — HELO command (non-extended). */
+    /** RFC 5321 section 4.1.1.1 - HELO command (non-extended). */
     @Override
     public void helo(String hostname,
                      HeloReplyHandler callback) {
@@ -522,16 +522,16 @@ public final class SmtpClientProtocolHandler
         sendCommand("HELO " + hostname, SmtpState.HELO_SENT);
     }
 
-    // ── ClientSession (RFC 5321 §4.1.1.2–10) ──
+    // -- ClientSession (RFC 5321 section 4.1.1.2-10) --
 
-    /** RFC 5321 §4.1.1.2 — MAIL FROM command. */
+    /** RFC 5321 section 4.1.1.2 - MAIL FROM command. */
     @Override
     public void mailFrom(EmailAddress sender,
                          MailFromReplyHandler callback) {
         mailFrom(sender, 0, callback);
     }
 
-    /** RFC 5321 §4.1.1.2 — MAIL FROM with SIZE parameter (RFC 1870). */
+    /** RFC 5321 section 4.1.1.2 - MAIL FROM with SIZE parameter (RFC 1870). */
     @Override
     public void mailFrom(EmailAddress sender, long size,
                          MailFromReplyHandler callback) {
@@ -539,7 +539,7 @@ public final class SmtpClientProtocolHandler
     }
 
     /**
-     * RFC 5321 §4.1.1.2 — MAIL FROM with full extension parameters.
+     * RFC 5321 section 4.1.1.2 - MAIL FROM with full extension parameters.
      * Appends BODY (RFC 6152/3030), SMTPUTF8 (RFC 6531), RET/ENVID (RFC 3461),
      * REQUIRETLS (RFC 8689), MT-PRIORITY (RFC 6710), HOLDFOR/HOLDUNTIL
      * (RFC 4865), and BY (RFC 2852) when the server advertises support.
@@ -578,10 +578,10 @@ public final class SmtpClientProtocolHandler
                 cmd.append(" SMTPUTF8");                            // RFC 6531
             }
             if (params.ret != null && ehloDsn) {
-                cmd.append(" RET=").append(params.ret);             // RFC 3461 §4.3
+                cmd.append(" RET=").append(params.ret);             // RFC 3461 section 4.3
             }
             if (params.envid != null && ehloDsn) {
-                cmd.append(" ENVID=").append(params.envid);         // RFC 3461 §4.4
+                cmd.append(" ENVID=").append(params.envid);         // RFC 3461 section 4.4
             }
             if (params.requireTls && ehloRequireTls) {
                 cmd.append(" REQUIRETLS");                          // RFC 8689
@@ -603,14 +603,14 @@ public final class SmtpClientProtocolHandler
         sendCommand(cmd.toString(), SmtpState.MAIL_FROM_SENT);
     }
 
-    /** RFC 3207 §4 — STARTTLS command. */
+    /** RFC 3207 section 4 - STARTTLS command. */
     @Override
     public void starttls(StarttlsReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("STARTTLS", SmtpState.STARTTLS_SENT);
     }
 
-    /** RFC 4954 — AUTH command with optional initial-response. */
+    /** RFC 4954 - AUTH command with optional initial-response. */
     @Override
     public void auth(String mechanism, byte[] initialResponse,
                      AuthReplyHandler callback) {
@@ -628,27 +628,27 @@ public final class SmtpClientProtocolHandler
         sendCommand(cmd.toString(), SmtpState.AUTH_SENT);
     }
 
-    /** RFC 5321 §4.1.1.6 — VRFY command. */
+    /** RFC 5321 section 4.1.1.6 - VRFY command. */
     @Override
     public void vrfy(String user, ReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("VRFY " + user, SmtpState.VRFY_SENT);
     }
 
-    /** RFC 5321 §4.1.1.7 — EXPN command. */
+    /** RFC 5321 section 4.1.1.7 - EXPN command. */
     @Override
     public void expn(String mailingList, ReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("EXPN " + mailingList, SmtpState.EXPN_SENT);
     }
 
-    /** RFC 5321 §4.1.1.10 — QUIT command. */
+    /** RFC 5321 section 4.1.1.10 - QUIT command. */
     @Override
     public void quit() {
         sendCommand("QUIT", SmtpState.QUIT_SENT);
     }
 
-    // ── EHLO capability accessors ──
+    // -- EHLO capability accessors --
 
     @Override
     public boolean has8BitMime() { return ehlo8BitMime; }
@@ -683,9 +683,9 @@ public final class SmtpClientProtocolHandler
     @Override
     public int getLimitsMailMax() { return ehloLimitsMailMax; }
 
-    // ── ClientAuthExchange (RFC 4954 §4) ──
+    // -- ClientAuthExchange (RFC 4954 section 4) --
 
-    /** RFC 4954 §4 — send base64-encoded SASL response. */
+    /** RFC 4954 section 4 - send base64-encoded SASL response. */
     @Override
     public void respond(byte[] response,
                         AuthReplyHandler callback) {
@@ -694,16 +694,16 @@ public final class SmtpClientProtocolHandler
         sendRawLine(encoded, SmtpState.AUTH_SENT);
     }
 
-    /** RFC 4954 §4 — abort AUTH exchange with "*". */
+    /** RFC 4954 section 4 - abort AUTH exchange with "*". */
     @Override
     public void abort(AuthAbortHandler callback) {
         this.currentCallback = callback;
         sendRawLine("*", SmtpState.AUTH_ABORT_SENT);
     }
 
-    // ── ClientEnvelope (RFC 5321 §4.1.1.3) ──
+    // -- ClientEnvelope (RFC 5321 section 4.1.1.3) --
 
-    /** RFC 5321 §4.1.1.3 — RCPT TO command. */
+    /** RFC 5321 section 4.1.1.3 - RCPT TO command. */
     @Override
     public void rcptTo(EmailAddress recipient,
                        RcptToReplyHandler callback) {
@@ -711,7 +711,7 @@ public final class SmtpClientProtocolHandler
     }
 
     /**
-     * RFC 5321 §4.1.1.3 — RCPT TO with DSN parameters (RFC 3461 §4.1–4.2).
+     * RFC 5321 section 4.1.1.3 - RCPT TO with DSN parameters (RFC 3461 section 4.1-4.2).
      * NOTIFY and ORCPT are only appended when the server advertises DSN.
      */
     @Override
@@ -726,16 +726,16 @@ public final class SmtpClientProtocolHandler
         cmd.append(">");
         if (ehloDsn) {
             if (notify != null) {
-                cmd.append(" NOTIFY=").append(notify);              // RFC 3461 §4.1
+                cmd.append(" NOTIFY=").append(notify);              // RFC 3461 section 4.1
             }
             if (orcpt != null) {
-                cmd.append(" ORCPT=").append(orcpt);                // RFC 3461 §4.2
+                cmd.append(" ORCPT=").append(orcpt);                // RFC 3461 section 4.2
             }
         }
         sendCommand(cmd.toString(), SmtpState.RCPT_TO_SENT);
     }
 
-    /** RFC 5321 §4.1.1.5 — RSET command. */
+    /** RFC 5321 section 4.1.1.5 - RSET command. */
     @Override
     public void rset(RsetReplyHandler callback) {
         this.currentCallback = callback;
@@ -747,9 +747,9 @@ public final class SmtpClientProtocolHandler
         return acceptedRecipients > 0;
     }
 
-    // ── ClientEnvelopeReady (RFC 5321 §4.1.1.4 / RFC 3030) ──
+    // -- ClientEnvelopeReady (RFC 5321 section 4.1.1.4 / RFC 3030) --
 
-    /** RFC 5321 §4.1.1.4 — DATA command; RFC 3030 — automatic BDAT. */
+    /** RFC 5321 section 4.1.1.4 - DATA command; RFC 3030 - automatic BDAT. */
     @Override
     public void data(DataReplyHandler callback) {
         if (acceptedRecipients == 0) {
@@ -772,9 +772,9 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    // ── ClientMessageData (RFC 5321 §4.5.2 / RFC 3030 §3) ──
+    // -- ClientMessageData (RFC 5321 section 4.5.2 / RFC 3030 section 3) --
 
-    /** RFC 5321 §4.5.2 — dot-stuffed DATA; RFC 3030 — BDAT chunks. */
+    /** RFC 5321 section 4.5.2 - dot-stuffed DATA; RFC 3030 - BDAT chunks. */
     @Override
     public void writeContent(ByteBuffer content) {
         if (state != SmtpState.DATA_MODE) {
@@ -803,7 +803,7 @@ public final class SmtpClientProtocolHandler
         endpoint.onWriteReady(callback);
     }
 
-    /** RFC 5321 §4.1.1.4 — end DATA (CRLF.CRLF); RFC 3030 — BDAT 0 LAST. */
+    /** RFC 5321 section 4.1.1.4 - end DATA (CRLF.CRLF); RFC 3030 - BDAT 0 LAST. */
     @Override
     public void endMessage(MessageReplyHandler callback) {
         if (state != SmtpState.DATA_MODE || (useBdat && bdatEnded)) {
@@ -834,7 +834,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    // ── Command sending ──
+    // -- Command sending --
 
     // An address goes between angle brackets with parameters after it: it must
     // not be able to close the brackets or start a parameter of its own
@@ -936,9 +936,9 @@ public final class SmtpClientProtocolHandler
         endpoint.send(content);
     }
 
-    // ── Response handling ──
+    // -- Response handling --
 
-    /** RFC 5321 §4.2.1 — 421 service closing transmission channel. */
+    /** RFC 5321 section 4.2.1 - 421 service closing transmission channel. */
     private void handle421ServiceClosing(String message) {
         state = SmtpState.CLOSED;
 
@@ -1034,9 +1034,9 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    // ── State-specific dispatch (RFC 5321 §4.2 — reply codes) ──
+    // -- State-specific dispatch (RFC 5321 section 4.2 - reply codes) --
 
-    /** RFC 5321 §4.2 — 220 greeting or service unavailable. */
+    /** RFC 5321 section 4.2 - 220 greeting or service unavailable. */
     private void dispatchGreeting(int code, String message) {
         if (code == 220) {
             state = SmtpState.CONNECTED;
@@ -1056,7 +1056,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.1.1.1 — 250 multi-line EHLO reply or 502 not supported. */
+    /** RFC 5321 section 4.1.1.1 - 250 multi-line EHLO reply or 502 not supported. */
     private void dispatchEhloReply(int code,
                                    List<String> messages) {
         EhloReplyHandler callback =
@@ -1099,7 +1099,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 3207 §4 — 220 ready for TLS, 454 unavailable, 502 not recognized. */
+    /** RFC 3207 section 4 - 220 ready for TLS, 454 unavailable, 502 not recognized. */
     private void dispatchStarttlsReply(int code, String message) {
         StarttlsReplyHandler callback =
                 (StarttlsReplyHandler) currentCallback;
@@ -1120,7 +1120,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 4954 — 235 success, 334 challenge, 454/504/535 failure. */
+    /** RFC 4954 - 235 success, 334 challenge, 454/504/535 failure. */
     private void dispatchAuthReply(int code, String message) {
         AuthReplyHandler callback =
                 (AuthReplyHandler) currentCallback;
@@ -1157,7 +1157,7 @@ public final class SmtpClientProtocolHandler
         callback.handleAborted(this);
     }
 
-    /** RFC 5321 §4.1.1.2 — 250 sender OK, 4xx/5xx rejection. */
+    /** RFC 5321 section 4.1.1.2 - 250 sender OK, 4xx/5xx rejection. */
     private void dispatchMailFromReply(int code, String message) {
         MailFromReplyHandler callback =
                 (MailFromReplyHandler) currentCallback;
@@ -1175,7 +1175,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.1.1.3 — 250/251/252 accepted, 4xx/5xx rejected. */
+    /** RFC 5321 section 4.1.1.3 - 250/251/252 accepted, 4xx/5xx rejected. */
     private void dispatchRcptToReply(int code, String message) {
         RcptToReplyHandler callback =
                 (RcptToReplyHandler) currentCallback;
@@ -1198,7 +1198,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.1.1.4 — 354 start mail input. */
+    /** RFC 5321 section 4.1.1.4 - 354 start mail input. */
     private void dispatchDataReply(int code, String message) {
         DataReplyHandler callback =
                 (DataReplyHandler) currentCallback;
@@ -1261,7 +1261,7 @@ public final class SmtpClientProtocolHandler
         sendCommand("RSET", SmtpState.RSET_SENT);
     }
 
-    /** RFC 5321 §3.3 — 250 message accepted for delivery. */
+    /** RFC 5321 section 3.3 - 250 message accepted for delivery. */
     private void dispatchMessageReply(int code, String message) {
         MessageReplyHandler callback =
                 (MessageReplyHandler) currentCallback;
@@ -1290,7 +1290,7 @@ public final class SmtpClientProtocolHandler
         callback.handleResetOk(this);
     }
 
-    /** RFC 5321 §4.1.1.6–7 — dispatch VRFY / EXPN reply. */
+    /** RFC 5321 section 4.1.1.6-7 - dispatch VRFY / EXPN reply. */
     private void dispatchVrfyExpnReply(int code, String message) {
         ReplyHandler callback =
                 (ReplyHandler) currentCallback;
@@ -1299,7 +1299,7 @@ public final class SmtpClientProtocolHandler
         callback.handleReply(code, message, this);
     }
 
-    // ── EHLO capability parsing (RFC 5321 §4.1.1.1) ──
+    // -- EHLO capability parsing (RFC 5321 section 4.1.1.1) --
 
     private void resetEhloCapabilities() {
         ehloStarttls = false;
@@ -1322,7 +1322,7 @@ public final class SmtpClientProtocolHandler
 
     /**
      * Parse EHLO capability keywords from 250 multi-line response.
-     * RFC 5321 §4.1.1.1 — each line is an EHLO keyword with optional params.
+     * RFC 5321 section 4.1.1.1 - each line is an EHLO keyword with optional params.
      */
     private void parseEhloCapabilities(List<String> lines) {
         for (int i = 0; i < lines.size(); i++) {
@@ -1391,7 +1391,7 @@ public final class SmtpClientProtocolHandler
         }
     }
 
-    /** RFC 9422 — parse LIMITS keyword parameters (RCPTMAX, MAILMAX). */
+    /** RFC 9422 - parse LIMITS keyword parameters (RCPTMAX, MAILMAX). */
     private void parseLimits(String line) {
         String[] tokens = Tokens.split(line);
         for (int i = 1; i < tokens.length; i++) {
@@ -1438,7 +1438,7 @@ public final class SmtpClientProtocolHandler
         return null;
     }
 
-    // ── Error handling ──
+    // -- Error handling --
 
     private void handleError(SmtpException error) {
         events().warn("client.warn.smtp_error").attr("reason", error.getMessage()).emit();

@@ -103,7 +103,7 @@ public class EmailAddressParserBranchesTest {
         assertNull(EmailAddressParser.parseEmailAddressList("localonly"));
         assertNull(EmailAddressParser.parseEmailAddressList("a@"));
         assertNull(EmailAddressParser.parseEmailAddressList("a@[1.2.3.4"));
-        assertNull(EmailAddressParser.parseEmailAddressList("a@[1.2é]"));
+        assertNull(EmailAddressParser.parseEmailAddressList("a@[1.2\u00e9]"));
         assertNull(EmailAddressParser.parseEmailAddressList("\"unterminated@x.org"));
         assertNull(EmailAddressParser.parseEmailAddressList("a@x.org (unterminated"));
         assertNull(EmailAddressParser.parseEmailAddressList("@x.org"));
@@ -123,12 +123,12 @@ public class EmailAddressParserBranchesTest {
 
     @Test
     public void testListSmtpUtf8() {
-        assertNull(EmailAddressParser.parseEmailAddressList("用户@例え.jp", false));
+        assertNull(EmailAddressParser.parseEmailAddressList("\u7528\u6237@\u4f8b\u3048.jp", false));
         List<EmailAddress> l = EmailAddressParser.parseEmailAddressList(
-                "用户@例え.jp, Élan <e@x.org>", true);
+                "\u7528\u6237@\u4f8b\u3048.jp, \u00c9lan <e@x.org>", true);
         assertEquals(2, l.size());
-        assertEquals("用户", l.get(0).getLocalPart());
-        assertEquals("Élan", l.get(1).getDisplayName());
+        assertEquals("\u7528\u6237", l.get(0).getLocalPart());
+        assertEquals("\u00c9lan", l.get(1).getDisplayName());
     }
 
     @Test
@@ -185,10 +185,10 @@ public class EmailAddressParserBranchesTest {
         assertNull(EmailAddressParser.parseEnvelopeAddress("\"a\u0001b\"@x.org"));
         assertNotNull(EmailAddressParser.parseEnvelopeAddress("\"a b\\ c\"@x.org"));
         assertNotNull(EmailAddressParser.parseEnvelopeAddress("a!#$%&'*+-/=?^_`{|}~@x.org"));
-        assertNull(EmailAddressParser.parseEnvelopeAddress("é@x.org"));
-        assertNotNull(EmailAddressParser.parseEnvelopeAddress("é@x.org", true));
-        assertNotNull(EmailAddressParser.parseEnvelopeAddress("\"é\"@x.org", true));
-        assertNull(EmailAddressParser.parseEnvelopeAddress("\"é\"@x.org", false));
+        assertNull(EmailAddressParser.parseEnvelopeAddress("\u00e9@x.org"));
+        assertNotNull(EmailAddressParser.parseEnvelopeAddress("\u00e9@x.org", true));
+        assertNotNull(EmailAddressParser.parseEnvelopeAddress("\"\u00e9\"@x.org", true));
+        assertNull(EmailAddressParser.parseEnvelopeAddress("\"\u00e9\"@x.org", false));
         assertNull(EmailAddressParser.parseEnvelopeAddress("\"\u0001\"@x.org", true));
     }
 
@@ -203,8 +203,8 @@ public class EmailAddressParserBranchesTest {
         assertNull(EmailAddressParser.parseEnvelopeAddress("a@x.org."));
         assertNull(EmailAddressParser.parseEnvelopeAddress("a@x..org"));
         assertNull(EmailAddressParser.parseEnvelopeAddress("a@x_y.org"));
-        assertNull(EmailAddressParser.parseEnvelopeAddress("a@例.jp"));
-        assertNotNull(EmailAddressParser.parseEnvelopeAddress("a@例.jp", true));
+        assertNull(EmailAddressParser.parseEnvelopeAddress("a@\u4f8b.jp"));
+        assertNotNull(EmailAddressParser.parseEnvelopeAddress("a@\u4f8b.jp", true));
         assertNotNull(EmailAddressParser.parseEnvelopeAddress("a@x-1.org"));
         StringBuilder longDomain = new StringBuilder();
         for (int i = 0; i < 256; i++) {
@@ -223,8 +223,8 @@ public class EmailAddressParserBranchesTest {
         assertTrue(EmailAddressParser.isAtom('a'));
         assertFalse(EmailAddressParser.isAtom('.'));
         assertFalse(EmailAddressParser.isAtom(' '));
-        assertFalse(EmailAddressParser.isAtom('é'));
-        assertTrue(EmailAddressParser.isAtom('é', true));
+        assertFalse(EmailAddressParser.isAtom('\u00e9'));
+        assertTrue(EmailAddressParser.isAtom('\u00e9', true));
         assertTrue(EmailAddressParser.isDtextChar('1'));
         assertFalse(EmailAddressParser.isDtextChar('['));
         assertFalse(EmailAddressParser.isDtextChar('\\'));
@@ -320,7 +320,7 @@ public class EmailAddressParserBranchesTest {
         List<EmailAddress> l = bytes("\"Doe, J\" <j@x.org>, =?UTF-8?Q?J=C3=B6rg?= <jo@x.org>");
         assertEquals(2, l.size());
         assertEquals("Doe, J", l.get(0).getDisplayName());
-        assertEquals("Jörg", l.get(1).getDisplayName());
+        assertEquals("J\u00f6rg", l.get(1).getDisplayName());
     }
 
     @Test

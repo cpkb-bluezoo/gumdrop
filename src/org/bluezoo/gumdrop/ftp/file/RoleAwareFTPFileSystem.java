@@ -102,7 +102,7 @@ public class RoleAwareFTPFileSystem implements FtpFileSystem {
         this.delegate = delegate;
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     /**
      * Sets the role required for read operations.
@@ -151,7 +151,7 @@ public class RoleAwareFTPFileSystem implements FtpFileSystem {
         return this;
     }
 
-    // ── Read operations ──
+    // -- Read operations --
 
     @Override
     public List<FtpFileInfo> listDirectory(String path,
@@ -201,7 +201,7 @@ public class RoleAwareFTPFileSystem implements FtpFileSystem {
         return delegate.resolvePathForAsyncRead(path, restartOffset, metadata);
     }
 
-    // ── Write operations ──
+    // -- Write operations --
 
     @Override
     public WritableByteChannel openForWriting(String path,
@@ -262,7 +262,7 @@ public class RoleAwareFTPFileSystem implements FtpFileSystem {
         return delegate.allocateSpace(path, size, metadata);
     }
 
-    // ── Delete operations ──
+    // -- Delete operations --
 
     @Override
     public FtpFileOperationResult deleteFile(String path,
@@ -282,7 +282,7 @@ public class RoleAwareFTPFileSystem implements FtpFileSystem {
         return delegate.removeDirectory(path, metadata);
     }
 
-    // ── Internal helpers ──
+    // -- Internal helpers --
 
     private boolean checkRole(FtpConnectionMetadata metadata, String role) {
         String user = metadata.getAuthenticatedUser();

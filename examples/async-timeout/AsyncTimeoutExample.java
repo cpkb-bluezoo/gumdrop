@@ -90,7 +90,7 @@ public class AsyncTimeoutExample extends HttpServlet {
                 
                 try (PrintWriter out = resp.getWriter()) {
                     out.println("<html><body>");
-                    out.println("<h2>⏰ Async Operation Timed Out</h2>");
+                    out.println("<h2>\u23f0 Async Operation Timed Out</h2>");
                     out.println("<p>The async operation took too long and was timed out after 5 seconds.</p>");
                     out.println("<p>This timeout was handled gracefully by an AsyncListener.</p>");
                     out.println("<p><a href='?'>Back to Demo</a></p>");
@@ -202,7 +202,7 @@ public class AsyncTimeoutExample extends HttpServlet {
         
         try (PrintWriter out = response.getWriter()) {
             out.println("<html><body>");
-            out.println("<h2>✅ Async Operation Completed</h2>");
+            out.println("<h2>\u2705 Async Operation Completed</h2>");
             out.println("<p>This async operation completed successfully before the 10-second timeout.</p>");
             out.println("<p>Timeout was cancelled when complete() was called.</p>");
             out.println("<p><a href='?'>Back to Demo</a></p>");
@@ -238,24 +238,24 @@ public class AsyncTimeoutExample extends HttpServlet {
             out.println("    </style>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>🔄 Async Context Timeout Demo</h1>");
+            out.println("    <h1>\ud83d\udd04 Async Context Timeout Demo</h1>");
             out.println("    <p>This demo shows different async servlet timeout scenarios using Gumdrop's StreamAsyncContext.</p>");
             out.println();
             
             out.println("    <div class='scenario timeout'>");
-            out.println("        <h3>⏰ Timeout with Listener (5 seconds)</h3>");
+            out.println("        <h3>\u23f0 Timeout with Listener (5 seconds)</h3>");
             out.println("        <p>Async operation that times out after 5 seconds. An AsyncListener handles the timeout gracefully.</p>");
             out.println("        <a href='?action=timeout-handled'>Test Timeout with Listener</a>");
             out.println("    </div>");
             
             out.println("    <div class='scenario timeout'>");
-            out.println("        <h3>💥 Timeout without Listener (3 seconds)</h3>");
+            out.println("        <h3>\ud83d\udca5 Timeout without Listener (3 seconds)</h3>");
             out.println("        <p>Async operation that times out after 3 seconds. No listener is registered, so the container sends a 500 error.</p>");
             out.println("        <a href='?action=timeout-unhandled'>Test Unhandled Timeout</a>");
             out.println("    </div>");
             
             out.println("    <div class='scenario custom'>");
-            out.println("        <h3>🕐 Custom Timeout</h3>");
+            out.println("        <h3>\ud83d\udd50 Custom Timeout</h3>");
             out.println("        <p>Configure your own timeout value and see the behaviour.</p>");
             out.println("        <a href='?action=timeout-custom&timeout=1000'>1 Second Timeout</a>");
             out.println("        <a href='?action=timeout-custom&timeout=2500'>2.5 Second Timeout</a>");
@@ -263,12 +263,12 @@ public class AsyncTimeoutExample extends HttpServlet {
             out.println("    </div>");
             
             out.println("    <div class='scenario success'>");
-            out.println("        <h3>✅ No Timeout (Completes Immediately)</h3>");
+            out.println("        <h3>\u2705 No Timeout (Completes Immediately)</h3>");
             out.println("        <p>Async operation that completes before the timeout is reached. Timeout is cancelled automatically.</p>");
             out.println("        <a href='?action=no-timeout'>Test Successful Completion</a>");
             out.println("    </div>");
             
-            out.println("    <h2>📋 Implementation Details</h2>");
+            out.println("    <h2>\ud83d\udccb Implementation Details</h2>");
             out.println("    <ul>");
             out.println("        <li><strong>Default timeout</strong>: 30 seconds (configurable)</li>");
             out.println("        <li><strong>Timeout executor</strong>: Dedicated 2-thread ScheduledExecutorService</li>");
@@ -278,7 +278,7 @@ public class AsyncTimeoutExample extends HttpServlet {
             out.println("        <li><strong>Error handling</strong>: 500 error sent if no listener handles timeout</li>");
             out.println("    </ul>");
             
-            out.println("    <h2>🔧 Technical Features</h2>");
+            out.println("    <h2>\ud83d\udd27 Technical Features</h2>");
             out.println("    <ul>");
             out.println("        <li>Uses <code>ScheduledExecutorService</code> for precise timeout control</li>");
             out.println("        <li>Daemon threads prevent JVM shutdown issues</li>");

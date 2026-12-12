@@ -27,7 +27,7 @@
     </div>
     <div style="clear: both;"></div>
     <div style="background-color: #d4edda; padding: 8px; border-radius: 3px; margin-top: 5px;">
-        <strong>📄 Prelude Active:</strong> This content was automatically included 
+        <strong>&#x1F4C4; Prelude Active:</strong> This content was automatically included 
         at the beginning of the JSP via <code>include-prelude</code> configuration.
     </div>
 </div>

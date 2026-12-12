@@ -46,7 +46,7 @@ import java.nio.ByteBuffer;
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc1939#section-3">RFC 1939 section 3 — Multi-line Responses</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc1939#section-3">RFC 1939 section 3 - Multi-line Responses</a>
  */
 public class DotUnstuffer {
 
@@ -220,7 +220,7 @@ public class DotUnstuffer {
 
         // Flush remaining content that doesn't involve pending state.
         // Content before a pending CRLF was already flushed eagerly
-        // in the SAW_CR → SAW_CRLF transition above.
+        // in the SAW_CR -> SAW_CRLF transition above.
         int limit = input.position();
         if (limit > flushFrom && state == State.NORMAL) {
             flush(input, flushFrom, limit);

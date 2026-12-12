@@ -255,9 +255,9 @@ public class WebSocketClient implements AltSvcListener {
         this.socketPath = socketPath;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Configuration (before connect)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /** @return this client */
     public WebSocketClient secure(boolean secure) {
@@ -279,7 +279,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 6455 §4.1 — sets the WebSocket subprotocol to include in
+     * RFC 6455 section 4.1 - sets the WebSocket subprotocol to include in
      * the {@code Sec-WebSocket-Protocol} header during the handshake.
      *
      * @param subprotocol the subprotocol name (e.g. "graphql-ws")
@@ -291,7 +291,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 7692 — enables or disables permessage-deflate for this client.
+     * RFC 7692 - enables or disables permessage-deflate for this client.
      * Enabled by default.
      *
      * @param enabled true to request permessage-deflate
@@ -361,7 +361,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 9113 §3.3 — forces HTTP/2 over a cleartext (non-secure)
+     * RFC 9113 section 3.3 - forces HTTP/2 over a cleartext (non-secure)
      * connection with no negotiation at all: the client sends the h2
      * connection preface immediately and assumes the server already
      * speaks h2, by prior arrangement (matching
@@ -375,7 +375,7 @@ public class WebSocketClient implements AltSvcListener {
      *
      * <p>This is deliberately the <em>only</em> supported route to h2c.
      * The older HTTP/1.1-{@code Upgrade}-header bootstrap for h2c (RFC
-     * 7540 §3.2) is deprecated by RFC 9113 §3.1 itself ("This usage was
+     * 7540 section 3.2) is deprecated by RFC 9113 section 3.1 itself ("This usage was
      * never widely deployed and is deprecated by this document") and is
      * not implemented here for WebSocket: its first request must be a
      * plain HTTP/1.1 request distinct from the eventual Extended CONNECT,
@@ -419,7 +419,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 6455 §9 — adds a custom extension to request during the handshake.
+     * RFC 6455 section 9 - adds a custom extension to request during the handshake.
      *
      * @param extension the extension to request
      * @return this client
@@ -471,12 +471,12 @@ public class WebSocketClient implements AltSvcListener {
         return this;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
-     * RFC 6455 §4.1 — connects to the WebSocket server and initiates the
+     * RFC 6455 section 4.1 - connects to the WebSocket server and initiates the
      * client opening handshake. On a valid 101 Switching Protocols response,
      * the connection transitions to WebSocket mode and the handler receives
      * {@link WebSocketEventHandler#opened}.
@@ -600,7 +600,7 @@ public class WebSocketClient implements AltSvcListener {
     private void connectTcp(String path, final WebSocketEventHandler handler) {
         final String key = WebSocketHandshake.generateKey();
 
-        // RFC 6455 §9 — build extension offer list
+        // RFC 6455 section 9 - build extension offer list
         final List<WebSocketExtension> allExtensions = buildExtensionOffers();
         final String extOffer = WebSocketHandshake.formatOffers(allExtensions);
 
@@ -640,7 +640,7 @@ public class WebSocketClient implements AltSvcListener {
                     });
                     return;
                 }
-                // RFC 6455 §4.1 -- classic HTTP/1.1 upgrade handshake
+                // RFC 6455 section 4.1 -- classic HTTP/1.1 upgrade handshake
                 HttpRequest request = protocolHandler.get(path, new UpgradeResponseHandler(handler));
                 request.header("Upgrade", "websocket");
                 request.header("Connection", "Upgrade");
@@ -746,7 +746,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 6455 §9 — builds the extension offer list from the requested
+     * RFC 6455 section 9 - builds the extension offer list from the requested
      * extensions plus permessage-deflate, if enabled. Shared by both the
      * HTTP/1.1 and HTTP/3 connect paths.
      */
@@ -793,7 +793,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 8441 — sends the Extended CONNECT request that bootstraps
+     * RFC 8441 - sends the Extended CONNECT request that bootstraps
      * WebSocket-over-HTTP/2 on the already-established (h2-negotiated)
      * connection, via {@link H2WebSocketResponseHandler}.
      *
@@ -903,7 +903,7 @@ public class WebSocketClient implements AltSvcListener {
     }
 
     /**
-     * RFC 9220 — connects and initiates the WebSocket handshake over
+     * RFC 9220 - connects and initiates the WebSocket handshake over
      * HTTP/3 Extended CONNECT, via an internally-managed {@link HttpClient}.
      */
     private void connectH3(String path, final WebSocketEventHandler handler, final boolean fallback) {
@@ -1047,9 +1047,9 @@ public class WebSocketClient implements AltSvcListener {
         return null;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Upgrade response handler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Minimal response handler for the upgrade request. In the normal

@@ -172,7 +172,7 @@ public class WebSocketClientTest {
         assertNotNull(AltSvcCache.get(lo.getHostAddress(), 443));
     }
 
-    // ── connect flow over an in-memory endpoint ──
+    // -- connect flow over an in-memory endpoint --
 
     /** Client whose endpoint is an in-memory recorder. */
     private static final class InMemoryClient extends WebSocketClient {

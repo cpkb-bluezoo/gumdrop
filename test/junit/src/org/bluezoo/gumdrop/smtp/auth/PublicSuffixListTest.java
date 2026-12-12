@@ -26,7 +26,7 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 /**
- * Unit tests for {@link PublicSuffixList} (SEC-048) — DMARC organizational
+ * Unit tests for {@link PublicSuffixList} (SEC-048) - DMARC organizational
  * domain computation against the real Mozilla Public Suffix List.
  *
  * <p>Test cases mirror a representative subset of the official PSL test
@@ -128,7 +128,7 @@ public class PublicSuffixListTest {
     @Test
     public void testIdnTldMatchesPunycodeForm() {
         // The .dat file stores IDN TLD rules in native Unicode (e.g.
-        // "公司.cn"), but domains extracted from RFC 5322 headers arrive
+        // a Chinese-script name under .cn), but domains extracted from RFC 5322 headers arrive
         // as ASCII/punycode ("xn--55qx5d.cn") - both forms must match.
         assertEquals("xn--85x722f.xn--55qx5d.cn",
                 psl.getRegistrableDomain("xn--85x722f.xn--55qx5d.cn"));

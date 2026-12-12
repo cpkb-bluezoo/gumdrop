@@ -68,12 +68,12 @@
  * <h2>Features (RFC 6455)</h2>
  *
  * <ul>
- *   <li>Text and binary message types (§5.6)</li>
- *   <li>Message fragmentation (§5.4)</li>
- *   <li>Ping/pong heartbeats (§5.5.2, §5.5.3)</li>
- *   <li>Close frame handling with status codes (§7)</li>
- *   <li>Subprotocol negotiation (§4.2.2)</li>
- *   <li>Client and server masking (§5.3)</li>
+ *   <li>Text and binary message types (section 5.6)</li>
+ *   <li>Message fragmentation (section 5.4)</li>
+ *   <li>Ping/pong heartbeats (section 5.5.2, section 5.5.3)</li>
+ *   <li>Close frame handling with status codes (section 7)</li>
+ *   <li>Subprotocol negotiation (section 4.2.2)</li>
+ *   <li>Client and server masking (section 5.3)</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

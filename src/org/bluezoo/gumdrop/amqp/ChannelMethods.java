@@ -35,7 +35,7 @@ public final class ChannelMethods {
     private ChannelMethods() {
     }
 
-    /** {@code channel.open} (20,10) — sent by the client. */
+    /** {@code channel.open} (20,10) - sent by the client. */
     public static ByteBuffer encodeOpen() {
         int size = 4 + FieldTable.shortStringEncodedSize(""); // reserved-1 (out-of-band)
         ByteBuffer buf = ByteBuffer.allocate(size);
@@ -46,7 +46,7 @@ public final class ChannelMethods {
         return buf;
     }
 
-    /** {@code channel.open-ok} (20,11) — sent by the server; no fields we care about. */
+    /** {@code channel.open-ok} (20,11) - sent by the server; no fields we care about. */
     public static void decodeOpenOk(ByteBuffer payload) throws AmqpProtocolException {
         int len = payload.getInt();
         ConnectionMethods.checkLength(payload, len);
@@ -66,7 +66,7 @@ public final class ChannelMethods {
         return buf;
     }
 
-    /** {@code channel.flow} (20,20) — sent by either peer. */
+    /** {@code channel.flow} (20,20) - sent by either peer. */
     public static boolean decodeFlow(ByteBuffer payload) {
         return AmqpBits.unpack(payload.get(), 0);
     }
@@ -80,7 +80,7 @@ public final class ChannelMethods {
         return buf;
     }
 
-    /** {@code channel.flow-ok} (20,21) — sent by either peer. */
+    /** {@code channel.flow-ok} (20,21) - sent by either peer. */
     public static boolean decodeFlowOk(ByteBuffer payload) {
         return AmqpBits.unpack(payload.get(), 0);
     }
@@ -94,7 +94,7 @@ public final class ChannelMethods {
         return buf;
     }
 
-    /** {@code channel.close} (20,40) — sent by either peer. */
+    /** {@code channel.close} (20,40) - sent by either peer. */
     public static ByteBuffer encodeClose(int replyCode, String replyText) {
         int size = 4 + 2 + FieldTable.shortStringEncodedSize(replyText) + 2 + 2;
         ByteBuffer buf = ByteBuffer.allocate(size);
@@ -112,7 +112,7 @@ public final class ChannelMethods {
         return ConnectionMethods.decodeClose(payload);
     }
 
-    /** {@code channel.close-ok} (20,41) — sent by either peer; no arguments. */
+    /** {@code channel.close-ok} (20,41) - sent by either peer; no arguments. */
     public static ByteBuffer encodeCloseOk() {
         ByteBuffer buf = ByteBuffer.allocate(4);
         buf.putShort((short) AmqpMethod.CLASS_CHANNEL);

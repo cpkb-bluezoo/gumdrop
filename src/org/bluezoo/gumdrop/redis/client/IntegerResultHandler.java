@@ -26,7 +26,7 @@ package org.bluezoo.gumdrop.redis.client;
  *
  * <p>Integers are signed 64-bit values used for counts, lengths, and
  * boolean-like results (where 0 means false and non-zero means true)
- * (RESP spec — "Integers").
+ * (RESP spec - "Integers").
  *
  * <h4>Commands returning integers:</h4>
  * <ul>

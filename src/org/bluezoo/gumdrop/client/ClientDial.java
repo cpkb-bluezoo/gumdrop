@@ -32,7 +32,7 @@ import org.bluezoo.gumdrop.TransportFactory;
 import org.bluezoo.gumdrop.dns.client.DnsResolver;
 
 /**
- * Shared outbound dial target for protocol client facades — host, port, UNIX
+ * Shared outbound dial target for protocol client facades - host, port, UNIX
  * socket path, selector loop, and optional DNS resolver.
  *
  * <p>Configure fluently before {@link #connect(Gumdrop, TransportFactory, ProtocolHandler)}.

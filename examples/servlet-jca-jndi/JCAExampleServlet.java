@@ -115,7 +115,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<html>");
             out.println("<head><title>Resource Injection Demo</title></head>");
             out.println("<body>");
-            out.println("<h1>📦 Resource Injection Demonstration</h1>");
+            out.println("<h1>\ud83d\udce6 Resource Injection Demonstration</h1>");
             
             out.println("<h2>Injected Resources Status</h2>");
             out.println("<table border='1' cellpadding='8'>");
@@ -126,10 +126,10 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<td>JDBC DataSource</td>");
             out.println("<td>jdbc/AppDatabase</td>");
             if (database != null) {
-                out.println("<td style='color: green'>✅ Injected</td>");
+                out.println("<td style='color: green'>\u2705 Injected</td>");
                 out.println("<td>" + database.getClass().getName() + "</td>");
             } else {
-                out.println("<td style='color: red'>❌ Not Found</td>");
+                out.println("<td style='color: red'>\u274c Not Found</td>");
                 out.println("<td>Check web.xml configuration</td>");
             }
             out.println("</tr>");
@@ -139,10 +139,10 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<td>JCA ConnectionFactory</td>");
             out.println("<td>jca/ERPConnector</td>");
             if (erpConnector != null) {
-                out.println("<td style='color: green'>✅ Injected</td>");
+                out.println("<td style='color: green'>\u2705 Injected</td>");
                 out.println("<td>" + erpConnector.getClass().getName() + "</td>");
             } else {
-                out.println("<td style='color: red'>❌ Not Found</td>");
+                out.println("<td style='color: red'>\u274c Not Found</td>");
                 out.println("<td>Check JCA connector configuration</td>");
             }
             out.println("</tr>");
@@ -152,10 +152,10 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<td>Mail Session</td>");
             out.println("<td>mail/AppMailSession</td>");
             if (mailSession != null) {
-                out.println("<td style='color: green'>✅ Injected</td>");
+                out.println("<td style='color: green'>\u2705 Injected</td>");
                 out.println("<td>" + mailSession.getClass().getName() + "</td>");
             } else {
-                out.println("<td style='color: red'>❌ Not Found</td>");
+                out.println("<td style='color: red'>\u274c Not Found</td>");
                 out.println("<td>Check mail session configuration</td>");
             }
             out.println("</tr>");
@@ -165,10 +165,10 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<td>JMS ConnectionFactory</td>");
             out.println("<td>jms/AppConnectionFactory</td>");
             if (jmsFactory != null) {
-                out.println("<td style='color: green'>✅ Injected</td>");
+                out.println("<td style='color: green'>\u2705 Injected</td>");
                 out.println("<td>" + jmsFactory.getClass().getName() + "</td>");
             } else {
-                out.println("<td style='color: red'>❌ Not Found</td>");
+                out.println("<td style='color: red'>\u274c Not Found</td>");
                 out.println("<td>Check JMS configuration</td>");
             }
             out.println("</tr>");
@@ -201,7 +201,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<li><strong>Testable</strong> - Easy to mock for unit tests</li>");
             out.println("</ul>");
             
-            out.println("<p><a href='?demo=jndi'>Next: Manual JNDI Lookup →</a></p>");
+            out.println("<p><a href='?demo=jndi'>Next: Manual JNDI Lookup \u2192</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -220,7 +220,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<html>");
             out.println("<head><title>JNDI Lookup Demo</title></head>");
             out.println("<body>");
-            out.println("<h1>🔍 JNDI Manual Lookup Demonstration</h1>");
+            out.println("<h1>\ud83d\udd0d JNDI Manual Lookup Demonstration</h1>");
             
             out.println("<h2>Manual Resource Lookup Results</h2>");
             out.println("<table border='1' cellpadding='8'>");
@@ -235,13 +235,13 @@ public class JCAExampleServlet extends HttpServlet {
                     Object ds = ctx.lookup("java:comp/env/jdbc/AppDatabase");
                     out.println("<tr>");
                     out.println("<td>java:comp/env/jdbc/AppDatabase</td>");
-                    out.println("<td style='color: green'>✅ Found</td>");
+                    out.println("<td style='color: green'>\u2705 Found</td>");
                     out.println("<td>" + ds.getClass().getName() + "</td>");
                     out.println("</tr>");
                 } catch (NamingException e) {
                     out.println("<tr>");
                     out.println("<td>java:comp/env/jdbc/AppDatabase</td>");
-                    out.println("<td style='color: red'>❌ Not Found</td>");
+                    out.println("<td style='color: red'>\u274c Not Found</td>");
                     out.println("<td>" + e.getMessage() + "</td>");
                     out.println("</tr>");
                 }
@@ -251,13 +251,13 @@ public class JCAExampleServlet extends HttpServlet {
                     Object cf = ctx.lookup("java:comp/env/jca/ERPConnector");
                     out.println("<tr>");
                     out.println("<td>java:comp/env/jca/ERPConnector</td>");
-                    out.println("<td style='color: green'>✅ Found</td>");
+                    out.println("<td style='color: green'>\u2705 Found</td>");
                     out.println("<td>" + cf.getClass().getName() + "</td>");
                     out.println("</tr>");
                 } catch (NamingException e) {
                     out.println("<tr>");
                     out.println("<td>java:comp/env/jca/ERPConnector</td>");
-                    out.println("<td style='color: red'>❌ Not Found</td>");
+                    out.println("<td style='color: red'>\u274c Not Found</td>");
                     out.println("<td>" + e.getMessage() + "</td>");
                     out.println("</tr>");
                 }
@@ -267,13 +267,13 @@ public class JCAExampleServlet extends HttpServlet {
                     Object mail = ctx.lookup("java:comp/env/mail/AppMailSession");
                     out.println("<tr>");
                     out.println("<td>java:comp/env/mail/AppMailSession</td>");
-                    out.println("<td style='color: green'>✅ Found</td>");
+                    out.println("<td style='color: green'>\u2705 Found</td>");
                     out.println("<td>" + mail.getClass().getName() + "</td>");
                     out.println("</tr>");
                 } catch (NamingException e) {
                     out.println("<tr>");
                     out.println("<td>java:comp/env/mail/AppMailSession</td>");
-                    out.println("<td style='color: red'>❌ Not Found</td>");
+                    out.println("<td style='color: red'>\u274c Not Found</td>");
                     out.println("<td>" + e.getMessage() + "</td>");
                     out.println("</tr>");
                 }
@@ -313,7 +313,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<li><strong>java:comp/env/mail/</strong> - JavaMail sessions</li>");
             out.println("</ul>");
             
-            out.println("<p><a href='?demo=jca'>Next: JCA Usage →</a></p>");
+            out.println("<p><a href='?demo=jca'>Next: JCA Usage \u2192</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -332,11 +332,11 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<html>");
             out.println("<head><title>JCA Usage Demo</title></head>");
             out.println("<body>");
-            out.println("<h1>🔌 JCA (Java Connector Architecture) Demonstration</h1>");
+            out.println("<h1>\ud83d\udd0c JCA (Java Connector Architecture) Demonstration</h1>");
             
             if (erpConnector != null) {
                 out.println("<div style='background: #d4edda; padding: 15px; border-radius: 8px; margin: 20px 0;'>");
-                out.println("<h3>✅ JCA ConnectionFactory Available</h3>");
+                out.println("<h3>\u2705 JCA ConnectionFactory Available</h3>");
                 out.println("<p><strong>Type:</strong> " + erpConnector.getClass().getName() + "</p>");
                 
                 try {
@@ -380,7 +380,7 @@ public class JCAExampleServlet extends HttpServlet {
                 
             } else {
                 out.println("<div style='background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;'>");
-                out.println("<h3>⚠️ JCA ConnectionFactory Not Available</h3>");
+                out.println("<h3>\u26a0\ufe0f JCA ConnectionFactory Not Available</h3>");
                 out.println("<p>To enable JCA support, configure a connection factory in web.xml:</p>");
                 out.println("<pre>");
                 out.println("&lt;connection-factory&gt;");
@@ -412,7 +412,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<li><strong>Legacy Systems</strong> - CICS, IMS, file systems</li>");
             out.println("</ul>");
             
-            out.println("<p><a href='?demo=database'>Next: Database Access →</a></p>");
+            out.println("<p><a href='?demo=database'>Next: Database Access \u2192</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -431,11 +431,11 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<html>");
             out.println("<head><title>Database Access Demo</title></head>");
             out.println("<body>");
-            out.println("<h1>🗄️ Database Access Demonstration</h1>");
+            out.println("<h1>\ud83d\uddc4\ufe0f Database Access Demonstration</h1>");
             
             if (database != null) {
                 out.println("<div style='background: #d4edda; padding: 15px; border-radius: 8px; margin: 20px 0;'>");
-                out.println("<h3>✅ DataSource Available</h3>");
+                out.println("<h3>\u2705 DataSource Available</h3>");
                 out.println("<p><strong>Type:</strong> " + database.getClass().getName() + "</p>");
                 
                 try (Connection conn = database.getConnection()) {
@@ -454,10 +454,10 @@ public class JCAExampleServlet extends HttpServlet {
                         }
                         rs.close();
                         stmt.close();
-                        out.println("<p><strong>Query Status:</strong> ✅ Successfully executed test query</p>");
+                        out.println("<p><strong>Query Status:</strong> \u2705 Successfully executed test query</p>");
                         
                     } catch (SQLException e) {
-                        out.println("<p><strong>Query Status:</strong> ⚠️ Connection works, but test query failed: " + 
+                        out.println("<p><strong>Query Status:</strong> \u26a0\ufe0f Connection works, but test query failed: " + 
                                    e.getMessage() + "</p>");
                     }
                     
@@ -469,7 +469,7 @@ public class JCAExampleServlet extends HttpServlet {
                 
             } else {
                 out.println("<div style='background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;'>");
-                out.println("<h3>⚠️ DataSource Not Available</h3>");
+                out.println("<h3>\u26a0\ufe0f DataSource Not Available</h3>");
                 out.println("<p>To enable database access, configure a DataSource in web.xml:</p>");
                 out.println("<pre>");
                 out.println("&lt;data-source&gt;");
@@ -513,7 +513,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("<li><strong>Automatic Cleanup</strong> - Container manages connection lifecycle</li>");
             out.println("</ul>");
             
-            out.println("<p><a href='?'>← Back to Overview</a></p>");
+            out.println("<p><a href='?'>\u2190 Back to Overview</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -541,11 +541,11 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("    </style>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>🏢 JCA & JNDI Comprehensive Demonstration</h1>");
+            out.println("    <h1>\ud83c\udfe2 JCA & JNDI Comprehensive Demonstration</h1>");
             out.println("    <p>This demonstration showcases enterprise-grade resource management in Gumdrop servlet container.</p>");
             
             out.println("    <div class='info-box'>");
-            out.println("        <h3>📋 What You'll Learn</h3>");
+            out.println("        <h3>\ud83d\udccb What You'll Learn</h3>");
             out.println("        <ul>");
             out.println("            <li><strong>Resource Injection</strong> - Automatic dependency injection with @Resource</li>");
             out.println("            <li><strong>JNDI Lookups</strong> - Manual resource discovery and binding</li>");
@@ -554,29 +554,29 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("        </ul>");
             out.println("    </div>");
             
-            out.println("    <h2>🎯 Interactive Demonstrations</h2>");
+            out.println("    <h2>\ud83c\udfaf Interactive Demonstrations</h2>");
             
             out.println("    <a href='?demo=injection' class='demo-link'>");
-            out.println("        📦 Resource Injection");
+            out.println("        \ud83d\udce6 Resource Injection");
             out.println("        <br><small>Automatic @Resource annotation processing and dependency injection</small>");
             out.println("    </a>");
             
             out.println("    <a href='?demo=jndi' class='demo-link'>");
-            out.println("        🔍 JNDI Manual Lookup"); 
+            out.println("        \ud83d\udd0d JNDI Manual Lookup"); 
             out.println("        <br><small>Manual resource lookup via InitialContext and java:comp/env</small>");
             out.println("    </a>");
             
             out.println("    <a href='?demo=jca' class='demo-link'>");
-            out.println("        🔌 JCA Usage");
+            out.println("        \ud83d\udd0c JCA Usage");
             out.println("        <br><small>Java Connector Architecture for external system integration</small>");
             out.println("    </a>");
             
             out.println("    <a href='?demo=database' class='demo-link'>");
-            out.println("        🗄️ Database Access");
+            out.println("        \ud83d\uddc4\ufe0f Database Access");
             out.println("        <br><small>Connection pooling and JDBC resource management</small>");
             out.println("    </a>");
             
-            out.println("    <h2>🏗️ Architecture Overview</h2>");
+            out.println("    <h2>\ud83c\udfd7\ufe0f Architecture Overview</h2>");
             out.println("    <div class='info-box'>");
             out.println("        <h4>Resource Management Stack:</h4>");
             out.println("        <ol>");
@@ -587,7 +587,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("        </ol>");
             out.println("    </div>");
             
-            out.println("    <h2>🔧 Configuration</h2>");
+            out.println("    <h2>\ud83d\udd27 Configuration</h2>");
             out.println("    <p>Resources are configured in <code>web.xml</code> deployment descriptors:");
             out.println("    <pre>");
             out.println("&lt;!-- JDBC DataSource --&gt;");
@@ -605,7 +605,7 @@ public class JCAExampleServlet extends HttpServlet {
             out.println("&lt;/connection-factory&gt;");
             out.println("    </pre>");
             
-            out.println("    <h2>✨ Benefits</h2>");
+            out.println("    <h2>\u2728 Benefits</h2>");
             out.println("    <ul>");
             out.println("        <li><strong>Enterprise Integration</strong> - Connect to external systems</li>");
             out.println("        <li><strong>Resource Pooling</strong> - Efficient connection management</li>");

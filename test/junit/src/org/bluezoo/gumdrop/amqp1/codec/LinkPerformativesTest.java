@@ -63,7 +63,7 @@ public class LinkPerformativesTest {
         return PerformativeCodec.decode(ByteBuffer.wrap(Amqp1TypesTest.hex(hex)));
     }
 
-    // ── attach ──
+    // -- attach --
 
     @Test
     public void testSenderAttachRoundTrip() throws Exception {
@@ -218,7 +218,7 @@ public class LinkPerformativesTest {
         assertEquals(Arrays.asList("topic"), d.getCapabilities());
     }
 
-    // ── detach ──
+    // -- detach --
 
     @Test
     public void testDetachRoundTrip() throws Exception {
@@ -237,7 +237,7 @@ public class LinkPerformativesTest {
         assertEquals("005316" + "c0" + "02" + "01" + "43", encoded(new Detach(0, false, null)));
     }
 
-    // ── flow ──
+    // -- flow --
 
     @Test
     public void testSessionFlowRoundTrip() throws Exception {
@@ -288,7 +288,7 @@ public class LinkPerformativesTest {
         assertEquals(-3L, Flow.serialDiff(0xFFFFFFFFL, 2));
     }
 
-    // ── transfer ──
+    // -- transfer --
 
     @Test
     public void testFirstTransferRoundTrip() throws Exception {
@@ -378,7 +378,7 @@ public class LinkPerformativesTest {
         assertEquals(7, body.get());
     }
 
-    // ── disposition ──
+    // -- disposition --
 
     @Test
     public void testDispositionRoundTrip() throws Exception {
@@ -412,7 +412,7 @@ public class LinkPerformativesTest {
                 encoded(p));
     }
 
-    // ── delivery states ──
+    // -- delivery states --
 
     @Test
     public void testAcceptedAndReleased() throws Exception {

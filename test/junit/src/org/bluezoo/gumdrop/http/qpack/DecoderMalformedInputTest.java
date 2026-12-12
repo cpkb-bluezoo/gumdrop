@@ -44,7 +44,7 @@ public class DecoderMalformedInputTest {
     /**
      * Required Insert Count=0, Base delta=0, then a literal field line with
      * literal name (RFC 9204 section 4.5.6): name "x" (1 byte, no Huffman),
-     * value containing a bare CR (0x0D) — not a syntactically valid HTTP
+     * value containing a bare CR (0x0D) - not a syntactically valid HTTP
      * header value. (Buffer-underflow shapes analogous to HPACK's #255 are
      * not reachable here: QpackStrings.read and PrefixedInteger.decode
      * already check remaining bytes and throw ProtocolException cleanly.)

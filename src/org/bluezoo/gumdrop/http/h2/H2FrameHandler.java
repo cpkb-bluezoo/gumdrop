@@ -43,9 +43,9 @@ import java.util.Map;
  */
 public interface H2FrameHandler {
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 9113 section 6: Frame Type Constants
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     int TYPE_DATA = 0x0;          // RFC 9113 section 6.1
     int TYPE_HEADERS = 0x1;       // RFC 9113 section 6.2
@@ -58,9 +58,9 @@ public interface H2FrameHandler {
     int TYPE_WINDOW_UPDATE = 0x8; // RFC 9113 section 6.9
     int TYPE_CONTINUATION = 0x9;  // RFC 9113 section 6.10
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 9113 section 6: Flag Constants
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     int FLAG_ACK = 0x1;         // SETTINGS (6.5), PING (6.7)
     int FLAG_END_STREAM = 0x1;  // DATA (6.1), HEADERS (6.2)
@@ -68,9 +68,9 @@ public interface H2FrameHandler {
     int FLAG_PADDED = 0x8;      // DATA (6.1), HEADERS (6.2), PUSH_PROMISE (6.6)
     int FLAG_PRIORITY = 0x20;   // HEADERS (6.2) (deprecated per RFC 9113 section 5.3)
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 9113 section 7: Error Code Constants
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     int ERROR_NO_ERROR = 0x0;            // graceful shutdown
     int ERROR_PROTOCOL_ERROR = 0x1;      // generic protocol violation
@@ -87,9 +87,9 @@ public interface H2FrameHandler {
     int ERROR_INADEQUATE_SECURITY = 0xc; // TLS requirements not met
     int ERROR_HTTP_1_1_REQUIRED = 0xd;   // use HTTP/1.1 for this request
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 9113 section 6.5.2: SETTINGS Parameter Constants
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     int SETTINGS_HEADER_TABLE_SIZE = 0x1;      // RFC 7541 section 6.3
     int SETTINGS_ENABLE_PUSH = 0x2;            // RFC 9113 section 6.5.2
@@ -103,9 +103,9 @@ public interface H2FrameHandler {
     /** RFC 9218 section 7.1: PRIORITY_UPDATE frame type. */
     int TYPE_PRIORITY_UPDATE = 0x10;
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Frame Callbacks
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Called when a DATA frame is received.
@@ -221,9 +221,9 @@ public interface H2FrameHandler {
      */
     void frameError(int errorCode, int streamId, String message);
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Utility Methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns a human-readable name for a frame type.

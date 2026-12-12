@@ -146,7 +146,7 @@ public class TestFixtureSetup {
             }
         } else {
             log.println("WARNING: PEM fixtures missing in " + TestTlsFiles.directory()
-                    + " — run \"ant tls-certs\" (needs mkcert or openssl)");
+                    + " - run \"ant tls-certs\" (needs mkcert or openssl)");
         }
 
         File certsDir = new File(CERTS_DIR);

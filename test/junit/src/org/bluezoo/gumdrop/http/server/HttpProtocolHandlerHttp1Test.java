@@ -376,7 +376,7 @@ public class HttpProtocolHandlerHttp1Test {
 
     @Test
     public void testNonAsciiRequestLineIs400() {
-        Fixture f = run("GET /é HTTP/1.1\r\nHost: h\r\n\r\n");
+        Fixture f = run("GET /\u00e9 HTTP/1.1\r\nHost: h\r\n\r\n");
         assertTrue(f.wire(), f.wire().contains(" 400 "));
     }
 
@@ -1875,7 +1875,7 @@ public class HttpProtocolHandlerHttp1Test {
         f.endpoint.fireTimers();
         assertEquals(1, f.rec.paths.size());
     }
-    // ── Timeouts ──
+    // -- Timeouts --
 
     private static void age(Fixture f, long ms) {
         f.handler.advanceClockForTesting(ms);

@@ -60,7 +60,7 @@ import static org.junit.Assert.*;
  *
  * <p>Drives a real {@code FileSystemFtpSessionProvider}-backed FTP server over an
  * actual socket, replacing what would otherwise be a raw-socket test
- * helper — see the companion "no FTP integration coverage" issue referenced
+ * helper - see the companion "no FTP integration coverage" issue referenced
  * from #104. Mirrors the structure of {@code SMTPClientIntegrationTest} and
  * {@code POP3ServerIntegrationTest}.
  *
@@ -109,9 +109,9 @@ public class FTPClientIntegrationTest extends AbstractServerIntegrationTest {
         return Level.WARNING;
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Helper
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private static class FTPTestClient {
         private final Gumdrop gumdrop;
@@ -142,9 +142,9 @@ public class FTPClientIntegrationTest extends AbstractServerIntegrationTest {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Login / basic commands
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     @Test
     public void testLoginAndPwd() throws Exception {
@@ -243,9 +243,9 @@ public class FTPClientIntegrationTest extends AbstractServerIntegrationTest {
                 cwdPath.get().contains(dirName));
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Data connection round trips (PASV)
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     @Test
     public void testStorAndRetrRoundTrip() throws Exception {
@@ -417,10 +417,10 @@ public class FTPClientIntegrationTest extends AbstractServerIntegrationTest {
         assertTrue("NLST should list the uploaded file", found);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Test handler base classes (default: fail the test on any unexpected
     // callback, mirroring SMTPClientIntegrationTest's pattern)
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private abstract static class TestGreeting implements RemoteGreeting {
         final CountDownLatch latch;

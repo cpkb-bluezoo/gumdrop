@@ -90,7 +90,7 @@ public class MaildirFilenameTest {
         assertEquals(0, f.getFlags().size());
     }
 
-    // ── issue #287: ",2," is also accepted, on every platform, as an
+    // -- issue #287: ",2," is also accepted, on every platform, as an
     // alternative to ":2," -- the form this JVM generates on Windows,
     // where a literal ':' can't appear in a filename at all. Parsing
     // must accept it everywhere (not just on Windows) so a fixture

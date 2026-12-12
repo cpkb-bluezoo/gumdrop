@@ -94,7 +94,7 @@ import java.util.ResourceBundle;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc2045">RFC 2045: MIME Part One</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc2046">RFC 2046: MIME Part Two — Media Types</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc2046">RFC 2046: MIME Part Two - Media Types</a>
  */
 // The older events are deprecated for removal but still delivered here
 @SuppressWarnings("removal")
@@ -442,8 +442,8 @@ public class MimeParser {
 	 * @throws MimeParseException if any part of the parsing or
 	 *         processing process wishes to cancel and abandon the parse
 	 * @throws IllegalStateException if no handler has been set
-	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2045#section-2">RFC 2045 §2</a>
-	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2046#section-5.1">RFC 2046 §5.1</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2045#section-2">RFC 2045 section 2</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2046#section-5.1">RFC 2046 section 5.1</a>
 	 */
 	public void receive(ByteBuffer data) throws MimeParseException {
 		if (handler == null) {
@@ -578,7 +578,7 @@ public class MimeParser {
 	 * Process a header line up to its CRLF.
 	 * The line delimiter (ideally CRLF) IS present at the end of the line.
 	 * Buffer position/limit should be set to the line range.
-	 * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-2.2">RFC 5322 §2.2</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-2.2">RFC 5322 section 2.2</a>
 	 */
 	protected void headerLine(ByteBuffer buffer) throws MimeParseException {
 		int start = buffer.position();
@@ -976,7 +976,7 @@ public class MimeParser {
 
 	/**
 	 * Decodes a token-only header value from the buffer: handles inline folding
-	 * (CRLF+LWSP, LF+LWSP → space), decodes each segment with the decoder, joins with space.
+	 * (CRLF+LWSP, LF+LWSP -&gt; space), decodes each segment with the decoder, joins with space.
 	 * Advances value.position() to value.limit() (consumes the value).
 	 * No RFC 2047 encoded-word expansion.
 	 *
@@ -1049,7 +1049,7 @@ public class MimeParser {
 	}
 
 	/**
-	 * RFC 2045 §5 / RFC 2046 §5.1.1 — a Content-Type header has been read:
+	 * RFC 2045 section 5 / RFC 2046 section 5.1.1 - a Content-Type header has been read:
 	 * a multipart type with a valid boundary starts a multipart body.
 	 */
 	private void boundaryFound(String primaryType, String boundary) throws MimeParseException {
@@ -1071,7 +1071,7 @@ public class MimeParser {
 		}
 	}
 
-	/** RFC 2045 §6.1 — Content-Transfer-Encoding header. */
+	/** RFC 2045 section 6.1 - Content-Transfer-Encoding header. */
 	protected void handleContentTransferEncodingHeader(String name, ByteBuffer value) throws MimeParseException {
 		String valueStr = decodeTokenHeaderValue(value.duplicate(), getIso8859Decoder());
 		switch (valueStr.toLowerCase().intern()) {
@@ -1102,7 +1102,7 @@ public class MimeParser {
 		}
 	}
 
-	/** RFC 2045 §7 — Content-ID header. */
+	/** RFC 2045 section 7 - Content-ID header. */
 	protected void handleContentIDHeader(String name, ByteBuffer value) throws MimeParseException {
 		ContentID id = ContentIDParser.parse(value.duplicate(), getIso8859Decoder());
 		if (id != null) {
@@ -1113,13 +1113,13 @@ public class MimeParser {
 		}
 	}
 
-	/** RFC 2045 §8 — Content-Description header. */
+	/** RFC 2045 section 8 - Content-Description header. */
 	protected void handleContentDescriptionHeader(String name, ByteBuffer value) throws MimeParseException {
 		String valueStr = decodeTokenHeaderValue(value.duplicate(), getIso8859Decoder());
 		handler.contentDescription(valueStr);
 	}
 
-	/** RFC 2045 §4 — MIME-Version header. */
+	/** RFC 2045 section 4 - MIME-Version header. */
 	protected void handleMIMEVersionHeader(String name, ByteBuffer value) throws MimeParseException {
 		String valueStr = decodeTokenHeaderValue(value.duplicate(), getIso8859Decoder());
 		MimeVersion mimeVersion = MimeVersion.parse(valueStr);
@@ -1955,7 +1955,7 @@ public class MimeParser {
 	 *
 	 * @param buffer the buffer to check
 	 * @return BoundaryMatch if boundary found, null otherwise
-	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1">RFC 2046 §5.1.1</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1">RFC 2046 section 5.1.1</a>
 	 */
 	protected BoundaryMatch detectBoundary(ByteBuffer buffer) {
 		if (boundaries.isEmpty()) {
@@ -1974,7 +1974,7 @@ public class MimeParser {
 	 * @param buffer the buffer to check
 	 * @param boundary the boundary string to match
 	 * @return BoundaryMatch if boundary found, null otherwise
-	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1">RFC 2046 §5.1.1</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2046#section-5.1.1">RFC 2046 section 5.1.1</a>
 	 */
 	protected BoundaryMatch checkBoundary(ByteBuffer buffer, String boundary) {
 		int start = buffer.position();

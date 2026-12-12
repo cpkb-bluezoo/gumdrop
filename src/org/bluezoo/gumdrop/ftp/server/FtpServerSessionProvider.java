@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.ftp.server;
 import org.bluezoo.gumdrop.ServerSessionProvider;
 
 /**
- * FTP server composition SPI — mints a staged handler pipeline per accepted
+ * FTP server composition SPI - mints a staged handler pipeline per accepted
  * control connection.
  *
  * <p>Stock providers: {@link FileSystemFtpSessionProvider},

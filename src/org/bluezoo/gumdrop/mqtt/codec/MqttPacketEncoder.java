@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets;
  * <p>Each {@code encode*} method returns a {@link ByteBuffer} in read
  * mode containing the complete packet ready for transmission.
  *
- * <p>All methods use flat parameter signatures — no packet objects
+ * <p>All methods use flat parameter signatures - no packet objects
  * are required except for {@link #encodeConnect(ConnectPacket)} which
  * retains the packet object due to its 12+ fields.
  *

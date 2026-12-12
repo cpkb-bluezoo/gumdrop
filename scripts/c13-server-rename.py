@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.1.3 — Servlet / WebDAV / WebSocket server renames."""
+"""Workstream C.1.3 - Servlet / WebDAV / WebSocket server renames."""
 
 from __future__ import annotations
 

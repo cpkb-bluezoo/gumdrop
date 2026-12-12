@@ -171,9 +171,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         this.connectHandler = handler;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // ProtocolHandler lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -254,9 +254,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         endpoint.close();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // MqttEventHandler — event dispatch
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
+    // MqttEventHandler - event dispatch
+    // ===================================================================
 
     @Override
     public void connect(ConnectPacket packet) {
@@ -444,7 +444,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         // Server-side: not expected
     }
 
-    // ── PUBLISH streaming ──────────────────────────────────────────────
+    // -- PUBLISH streaming ----------------------------------------------
 
     @Override
     public void startPublish(boolean dup, int qos, boolean retain,
@@ -553,7 +553,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
-    // ── QoS acknowledgments ────────────────────────────────────────────
+    // -- QoS acknowledgments --------------------------------------------
 
     @Override
     public void pubAck(int packetId, int reasonCode,
@@ -608,7 +608,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
-    // ── SUBSCRIBE (SAX-style) ──────────────────────────────────────────
+    // -- SUBSCRIBE (SAX-style) ------------------------------------------
 
     @Override
     public void startSubscribe(int packetId, MqttProperties properties) {
@@ -648,7 +648,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         // Server-side: not expected
     }
 
-    // ── UNSUBSCRIBE (SAX-style) ────────────────────────────────────────
+    // -- UNSUBSCRIBE (SAX-style) ----------------------------------------
 
     @Override
     public void startUnsubscribe(int packetId, MqttProperties properties) {
@@ -684,7 +684,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         // Server-side: not expected
     }
 
-    // ── Ping / Disconnect / Auth ───────────────────────────────────────
+    // -- Ping / Disconnect / Auth ---------------------------------------
 
     @Override
     public void pingReq() {
@@ -726,9 +726,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         endpoint.close();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // State implementations (async continuation callbacks)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private class ConnectStateImpl implements ConnectState {
 
@@ -910,9 +910,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Message routing
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void routePublish(String topic, MqttMessageContent content,
                               QoS qos, boolean retain) {
@@ -1127,9 +1127,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                 will.getQoS(), will.isRetain());
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Telemetry
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void initConnectionTrace() {
         TelemetryConfig telemetryConfig = endpoint.getTelemetryConfig();
@@ -1220,9 +1220,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         return listener != null ? listener.getMetrics() : null;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Helpers
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     private void sendConnAck(boolean sessionPresent, int returnCode) {
         sendPacket(MqttPacketEncoder.encodeConnAck(

@@ -75,7 +75,7 @@ public class Amqp1SenderTest {
         session = h.openSession();
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     /** Attaches a sender and has the broker accept it. */
     private SenderRecorder attach(String name, Attach template) {
@@ -131,7 +131,7 @@ public class Amqp1SenderTest {
         return out.toByteArray();
     }
 
-    // ── attach ──
+    // -- attach --
 
     @Test
     public void testAttachSenderSendsAttach() {
@@ -233,7 +233,7 @@ public class Amqp1SenderTest {
                 ((Close) h.last().performative).getError().getCondition());
     }
 
-    // ── credit ──
+    // -- credit --
 
     @Test
     public void testCreditFromFlow() {
@@ -305,7 +305,7 @@ public class Amqp1SenderTest {
                 ((Close) h.last().performative).getError().getCondition());
     }
 
-    // ── sending ──
+    // -- sending --
 
     @Test
     public void testSendSmallMessage() {
@@ -408,7 +408,7 @@ public class Amqp1SenderTest {
         d.write(ByteBuffer.wrap(bytes("late")));
     }
 
-    // ── streaming ──
+    // -- streaming --
 
     /** A session whose broker only accepts frames of 1024 octets. */
     private SenderRecorder smallFrameSender(long brokerIncomingWindow) {
@@ -557,7 +557,7 @@ public class Amqp1SenderTest {
         assertEquals(0, h.sentOuts(Transfer.class).size());
     }
 
-    // ── settlement ──
+    // -- settlement --
 
     @Test
     public void testAcceptedOutcomeSettledByReceiver() {
@@ -687,7 +687,7 @@ public class Amqp1SenderTest {
         assertEquals(Boolean.FALSE, ((Transfer) transfers.get(1).performative).getSettled());
     }
 
-    // ── detach and end ──
+    // -- detach and end --
 
     @Test
     public void testDetachAwaitsPeerDetach() {
@@ -765,7 +765,7 @@ public class Amqp1SenderTest {
         assertTrue(rec.detachClosed);
     }
 
-    // ── recorders ──
+    // -- recorders --
 
     private static final class Outcome {
         final Amqp1OutgoingDelivery delivery;

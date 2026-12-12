@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.mqtt.server;
 import org.bluezoo.gumdrop.ServerSessionProvider;
 
 /**
- * MQTT server composition SPI — mints a {@link ConnectHandler} per accepted
+ * MQTT server composition SPI - mints a {@link ConnectHandler} per accepted
  * connection.
  *
  * <p>The returned {@link ConnectHandler} decides whether to accept the
@@ -36,7 +36,7 @@ import org.bluezoo.gumdrop.ServerSessionProvider;
  * <p>{@link MqttServer} implements this interface directly; with no provider
  * configured, {@link MqttServer#openSession} returns {@code null} and every
  * connection is accepted with no publish/subscribe restrictions (open
- * broker — see the security warning on {@link MqttServer#compose()}).
+ * broker - see the security warning on {@link MqttServer#compose()}).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ServerSessionProvider

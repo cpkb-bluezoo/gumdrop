@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.http.server;
 import org.bluezoo.gumdrop.http.HttpStatus;
 
 /**
- * Default HTTP application handler — responds with {@code 404 Not Found}.
+ * Default HTTP application handler - responds with {@code 404 Not Found}.
  *
  * <p>Used when an {@link org.bluezoo.gumdrop.http.HttpServer} is composed
  * without an explicit handler, and by routers for a request none of their

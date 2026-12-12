@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.amqp.client;
 
 /**
- * State after {@code tune-ok} — open the connection against a virtual host.
+ * State after {@code tune-ok} - open the connection against a virtual host.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */

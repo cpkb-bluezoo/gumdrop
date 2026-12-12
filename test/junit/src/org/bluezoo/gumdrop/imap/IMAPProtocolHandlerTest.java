@@ -111,9 +111,9 @@ public class IMAPProtocolHandlerTest {
         return responses.get(responses.size() - 1);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Greeting / basic dispatch
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testGreeting() {
@@ -185,9 +185,9 @@ public class IMAPProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("a1 OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Streaming lexer: sliced-boundary and golden transcript coverage
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testCommandSlicedByteAtATime() {
@@ -265,12 +265,12 @@ public class IMAPProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("a2 OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // RFC 7888 general-purpose literals — the enterRaw()-driven splice
+    // ===================================================================
+    // RFC 7888 general-purpose literals - the enterRaw()-driven splice
     // path (as opposed to APPEND's own streaming literal, covered by
     // integration tests). Uses LOGIN as the vehicle since it accepts two
     // astring arguments and is reachable pre-authentication.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testSynchronizingLiteralInLoginIsSplicedAndDispatched() {
@@ -364,9 +364,9 @@ public class IMAPProtocolHandlerTest {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub Endpoint
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubEndpoint implements Endpoint {
         final List<byte[]> sentData = new ArrayList<byte[]>();

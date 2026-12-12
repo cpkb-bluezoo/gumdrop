@@ -90,7 +90,7 @@ public class RequestResponseHeaderIndexPerformanceTest {
                 elapsedMs < 2000);
     }
 
-    // ── Response ──
+    // -- Response --
 
     private static Response newResponse() throws Exception {
         StubHTTPResponseState state = new StubHTTPResponseState();
@@ -105,7 +105,7 @@ public class RequestResponseHeaderIndexPerformanceTest {
 
 
 
-    // ── helpers ──
+    // -- helpers --
 
     private static ServletHeaders manyHeaders(int count) {
         ServletHeaders headers = new ServletHeaders(count);

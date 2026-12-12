@@ -26,7 +26,7 @@ package org.bluezoo.gumdrop.amqp.client;
  * confirm mode. From this point, every {@link ClientChannel#basicPublish}
  * on the channel is assigned a 1-based sequence number (see {@link
  * PublishBody#getSequenceNumber}), and the broker will send a {@code
- * basic.ack} or {@code basic.nack} for it — delivered to any {@link
+ * basic.ack} or {@code basic.nack} for it - delivered to any {@link
  * ConfirmListener} registered via {@link ClientChannel#setConfirmListener}.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */

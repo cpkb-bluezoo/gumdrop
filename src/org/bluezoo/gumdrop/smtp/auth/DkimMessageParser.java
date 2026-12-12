@@ -44,7 +44,7 @@ import org.bluezoo.gumdrop.mime.rfc5322.MessageParser;
 
 /**
  * A message parser that captures raw header bytes for DKIM verification.
- * RFC 6376 §3.4 — header/body canonicalization.
+ * RFC 6376 section 3.4 - header/body canonicalization.
  *
  * <p>This parser extends {@link MessageParser} and intercepts header lines
  * to capture their raw bytes before decoding. DKIM signature verification
@@ -488,9 +488,9 @@ public class DkimMessageParser extends MessageParser {
         this.arcHeaderParser = arcHeaderParser;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Public API for accessing captured headers
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns all captured headers in order of appearance.
@@ -601,7 +601,7 @@ public class DkimMessageParser extends MessageParser {
 
     /**
      * Returns the first {@code ARC-Message-Signature} header if present.
-     * RFC 8617 — used for body-hash initialization when no DKIM signature
+     * RFC 8617 - used for body-hash initialization when no DKIM signature
      * exists on the message.
      *
      * @return parsed AMS tags, or null
@@ -637,9 +637,9 @@ public class DkimMessageParser extends MessageParser {
         bodyLineCarry.reset();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Body hash computation for DKIM
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Initializes body hash computation.

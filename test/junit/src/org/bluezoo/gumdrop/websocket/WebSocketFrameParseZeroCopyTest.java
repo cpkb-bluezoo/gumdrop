@@ -43,7 +43,7 @@ public class WebSocketFrameParseZeroCopyTest {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    /** RFC 6455 §5.2 frame builder, masked, supporting all three length encodings. */
+    /** RFC 6455 section 5.2 frame builder, masked, supporting all three length encodings. */
     private static ByteBuffer buildMaskedFrame(boolean fin, int opcode, byte[] payload, byte[] maskingKey) {
         int len = payload.length;
         int headerLen = 2 + 4 + (len < 126 ? 0 : (len <= 65535 ? 2 : 8));
@@ -72,7 +72,7 @@ public class WebSocketFrameParseZeroCopyTest {
         return bytes;
     }
 
-    // ── Correctness across stride boundaries ──
+    // -- Correctness across stride boundaries --
     //
     // The strided unmask XORs 8 bytes at a time and falls back to a
     // byte-at-a-time tail; lengths spanning 0 through several strides,
@@ -109,7 +109,7 @@ public class WebSocketFrameParseZeroCopyTest {
         return randomBytes(4);
     }
 
-    // ── Fragmented-message reassembly through the bulk-transfer path ──
+    // -- Fragmented-message reassembly through the bulk-transfer path --
 
     private static class TestConnection extends WebSocketConnection {
         ByteBuffer lastBinaryMessage;
@@ -168,7 +168,7 @@ public class WebSocketFrameParseZeroCopyTest {
                 + "bulk-transfer path", expectedBytes, actualBytes);
     }
 
-    // ── Performance: strided unmask should be far cheaper than byte-at-a-time ──
+    // -- Performance: strided unmask should be far cheaper than byte-at-a-time --
 
 
 }

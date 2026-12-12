@@ -57,8 +57,8 @@ import java.nio.charset.StandardCharsets;
  * 
  * <p><b>Example:</b>
  * <pre>
- * "Données/été" → "Donn=C3=A9es=2F=C3=A9t=C3=A9"
- * "Reports:2025" → "Reports=3A2025"
+ * "Donn&#xE9;es/&#xE9;t&#xE9;" -&gt; "Donn=C3=A9es=2F=C3=A9t=C3=A9"
+ * "Reports:2025" -&gt; "Reports=3A2025"
  * </pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

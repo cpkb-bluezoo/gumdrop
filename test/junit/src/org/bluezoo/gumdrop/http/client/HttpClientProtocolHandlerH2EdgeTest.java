@@ -209,7 +209,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         serverEncoder = new Encoder(4096, Integer.MAX_VALUE);
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static byte[] frames(FrameWriter... writers) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -365,7 +365,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         return sb.toString();
     }
 
-    // ── responses without a handler ──
+    // -- responses without a handler --
 
     @Test
     public void handlerlessStreamsConsumeResponsesAndResets() throws Exception {
@@ -431,7 +431,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertTrue(framesOfType(WINDOW_UPDATE).isEmpty());
     }
 
-    // ── status handling ──
+    // -- status handling --
 
     @Test
     public void outOfRangeStatusesAreMalformedResponses() throws Exception {
@@ -562,7 +562,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertFalse("there was no body to end", r.endBody);
     }
 
-    // ── authentication over HTTP/2 ──
+    // -- authentication over HTTP/2 --
 
     @Test
     public void challengeIsAnsweredOnceAndSecondChallengeIsDelivered() throws Exception {
@@ -660,7 +660,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertEquals(1, r.errorCalls);
     }
 
-    // ── push promise variants ──
+    // -- push promise variants --
 
     @Test
     public void pushPromiseWithContinuationIsAccepted() throws Exception {
@@ -737,7 +737,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertEquals(H2FrameHandler.ERROR_COMPRESSION_ERROR, go.get(0).intAt(4));
     }
 
-    // ── requests: headers, trace, bodies ──
+    // -- requests: headers, trace, bodies --
 
     @Test
     public void traceparentIsAddedUnlessTheCallerSuppliedOne() throws Exception {
@@ -892,7 +892,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertTrue(handler.isOpen());
     }
 
-    // ── queueing, cancellation, shutdown ──
+    // -- queueing, cancellation, shutdown --
 
     @Test
     public void closeWhenIdleWaitsForEveryActiveStream() throws Exception {
@@ -1012,7 +1012,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertNotNull(handler);
     }
 
-    // ── the server's SETTINGS govern what we send, never what we accept ──
+    // -- the server's SETTINGS govern what we send, never what we accept --
 
     @Test
     public void peerMaxFrameSizeDoesNotRaiseOurLimit() throws Exception {

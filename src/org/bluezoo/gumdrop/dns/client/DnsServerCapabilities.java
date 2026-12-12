@@ -28,11 +28,11 @@ package org.bluezoo.gumdrop.dns.client;
  * Discovery of Designated Resolvers (DDR).
  *
  * <p>Each transport's port defaults to 0, meaning "let the transport
- * use its own well-known default" (RFC 7858 §3.1 / RFC 9250 §4.1.1:
- * 853 for DoT/DoQ; RFC 8484 §5.1: 443 for DoH) -- the same "port &lt;= 0
+ * use its own well-known default" (RFC 7858 section 3.1 / RFC 9250 section 4.1.1:
+ * 853 for DoT/DoQ; RFC 8484 section 5.1: 443 for DoH) -- the same "port &lt;= 0
  * means use the default" convention {@link DnsClientTransport}
  * implementations already follow. DDR's {@code port} SvcParam (RFC
- * 9460 §7.3) overrides this when a resolver advertises a non-default
+ * 9460 section 7.3) overrides this when a resolver advertises a non-default
  * port for a given transport.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -67,7 +67,7 @@ final class DnsServerCapabilities {
      * @param doqPort the DoQ port, or 0 for the transport's default (853)
      * @param dotSupported true if the server is known to speak RFC 7858 DoT
      * @param dotPort the DoT port, or 0 for the transport's default (853)
-     * @param dohPath the RFC 8484 §4.1 URI template path, if the server
+     * @param dohPath the RFC 8484 section 4.1 URI template path, if the server
      *                is known to speak DoH, or null otherwise
      * @param dohPort the DoH port, or 0 for the transport's default (443)
      */
@@ -101,7 +101,7 @@ final class DnsServerCapabilities {
     }
 
     /**
-     * The RFC 8484 §4.1 URI template path to use for DoH, or null if
+     * The RFC 8484 section 4.1 URI template path to use for DoH, or null if
      * DoH isn't known to be supported.
      */
     String getDohPath() {

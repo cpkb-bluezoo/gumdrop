@@ -42,29 +42,29 @@ public enum FtpAuthenticationResult {
     /** Need account for login. RFC 959 reply 332. */
     NEED_ACCOUNT,
 
-    /** Not logged in — invalid user. RFC 959 reply 530. */
+    /** Not logged in - invalid user. RFC 959 reply 530. */
     INVALID_USER,
 
-    /** Not logged in — invalid password. RFC 959 reply 530. */
+    /** Not logged in - invalid password. RFC 959 reply 530. */
     INVALID_PASSWORD,
 
-    /** Not logged in — invalid account. RFC 959 reply 530. */
+    /** Not logged in - invalid account. RFC 959 reply 530. */
     INVALID_ACCOUNT,
 
-    /** Not logged in — account disabled. RFC 959 reply 530. */
+    /** Not logged in - account disabled. RFC 959 reply 530. */
     ACCOUNT_DISABLED,
 
     /**
-     * Service not available — too many login attempts.
+     * Service not available - too many login attempts.
      * RFC 959 reply 421.
      */
     TOO_MANY_ATTEMPTS,
 
-    /** Not logged in — anonymous not allowed. RFC 959 reply 530. */
+    /** Not logged in - anonymous not allowed. RFC 959 reply 530. */
     ANONYMOUS_NOT_ALLOWED,
 
     /**
-     * Service not available — user limit exceeded.
+     * Service not available - user limit exceeded.
      * RFC 959 reply 421.
      */
     USER_LIMIT_EXCEEDED

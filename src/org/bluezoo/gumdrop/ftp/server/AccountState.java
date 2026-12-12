@@ -22,21 +22,21 @@
 package org.bluezoo.gumdrop.ftp.server;
 
 /**
- * Operations for responding to ACCT (RFC 959 §4.1.1).
+ * Operations for responding to ACCT (RFC 959 section 4.1.1).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public interface AccountState {
 
-    /** Sends {@code 230} — user logged in. */
+    /** Sends {@code 230} - user logged in. */
     void loggedIn(AuthenticatedHandler handler);
 
-    /** Sends {@code 202} — command accepted (no further account needed). */
+    /** Sends {@code 202} - command accepted (no further account needed). */
     void commandOk();
 
-    /** Sends {@code 530} — invalid account. */
+    /** Sends {@code 530} - invalid account. */
     void rejectInvalidAccount();
 
-    /** Sends {@code 530} — invalid password (legacy servers use this). */
+    /** Sends {@code 530} - invalid password (legacy servers use this). */
     void rejectInvalidPassword();
 
 }

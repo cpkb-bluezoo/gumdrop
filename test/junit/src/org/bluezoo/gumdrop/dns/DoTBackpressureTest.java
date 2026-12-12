@@ -256,7 +256,7 @@ public class DoTBackpressureTest {
         assertTrue(endpoint.isReadPaused());
     }
 
-    // ── the listeners ──
+    // -- the listeners --
 
     @Test
     public void bothListenersTakeAnInFlightLimit() {
@@ -296,7 +296,7 @@ public class DoTBackpressureTest {
         assertEquals(2, handler.queries.size());
     }
 
-    // ── connection limits on the listeners ──
+    // -- connection limits on the listeners --
 
     @Test
     public void dotListenerHonoursItsConnectionLimits() throws Exception {
@@ -337,7 +337,7 @@ public class DoTBackpressureTest {
         assertEquals(10, l.getMaxConnections());
     }
 
-    // ── metrics ──
+    // -- metrics --
 
     private static MetricData find(TelemetryConfig tc, String name) {
         for (Meter meter : tc.getMeters().values()) {

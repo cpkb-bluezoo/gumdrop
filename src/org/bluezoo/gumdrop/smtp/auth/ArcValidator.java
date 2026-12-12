@@ -202,7 +202,7 @@ public class ArcValidator {
     }
 
     /**
-     * RFC 8617 section 5.1.1 — the data an ARC-Seal signs: every set up to
+     * RFC 8617 section 5.1.1 - the data an ARC-Seal signs: every set up to
      * the given one as AAR, AMS, AS in relaxed header canonicalization, with
      * the sealing instance's own {@code b=} empty and no final CRLF.
      */

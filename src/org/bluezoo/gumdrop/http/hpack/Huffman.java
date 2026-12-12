@@ -399,7 +399,7 @@ public class Huffman {
         buildTransitionTable();
     }
 
-    // ── Byte-at-a-time decode table ──
+    // -- Byte-at-a-time decode table --
     //
     // decode() used to walk the trie above one bit at a time: 8 array
     // lookups and branches per input byte, regardless of how many of those

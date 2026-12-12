@@ -84,7 +84,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *
  * <p>{@link Composer#secureEndpoint(int, TlsConfig)} wires HTTPS (TCP:
  * HTTP/2 + HTTP/1.1) and HTTP/3 (QUIC) on the same port, with {@code Alt-Svc}
- * on TCP responses. Plaintext HTTP/1.1 is a legacy fallback — add
+ * on TCP responses. Plaintext HTTP/1.1 is a legacy fallback - add
  * {@link Composer#plaintextListener(int)} only when you need it.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -129,7 +129,7 @@ public abstract class HttpServer implements Server {
     private boolean hstsIncludeSubDomains;
     private boolean hstsPreload;
 
-    // ── Realm ──
+    // -- Realm --
 
     /**
      * Returns the authentication realm for this server.
@@ -233,7 +233,7 @@ public abstract class HttpServer implements Server {
                 .preload(hstsPreload);
     }
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds a TCP (HTTP/2 + HTTP/1.1 fallback) listener to this server.
@@ -263,7 +263,7 @@ public abstract class HttpServer implements Server {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Application logic hooks ──
+    // -- Application logic hooks --
 
     /**
      * Returns the stream handler that binds {@link HttpRequestHandler}
@@ -317,7 +317,7 @@ public abstract class HttpServer implements Server {
         // Default: no-op
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Starts this server: initialises application logic, wires
@@ -357,7 +357,7 @@ public abstract class HttpServer implements Server {
         destroyService();
     }
 
-    // ── Internal wiring ──
+    // -- Internal wiring --
 
     /**
      * Wires a single listener with the server's handler factory,

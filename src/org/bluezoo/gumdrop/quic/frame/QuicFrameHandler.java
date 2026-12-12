@@ -43,9 +43,9 @@ import org.bluezoo.gumdrop.quic.packet.AckFrequencyDraft;
  */
 public interface QuicFrameHandler {
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // RFC 9000 section 19: Frame Type Constants
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     long TYPE_PADDING = 0x00;           // RFC 9000 section 19.1
     long TYPE_PING = 0x01;              // RFC 9000 section 19.2
@@ -83,9 +83,9 @@ public interface QuicFrameHandler {
     /** RFC 9000 sections 19.17/19.18: the fixed length of the Data field, in bytes. */
     int PATH_DATA_LENGTH = 8;
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Frame Callbacks
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Called for a run of one or more consecutive PADDING frames

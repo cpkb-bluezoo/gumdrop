@@ -282,7 +282,7 @@ public class QuicTestPeer implements QuicTlsEngineListener {
         return ((QuicTlsClientEngine) tlsEngine).getServerCertificateChain();
     }
 
-    // ── QuicTlsEngineListener ──
+    // -- QuicTlsEngineListener --
 
     @Override
     public void cryptoDataReady(EncryptionLevel level, long offset, byte[] data) {
@@ -392,7 +392,7 @@ public class QuicTestPeer implements QuicTlsEngineListener {
         }
     }
 
-    // ── Streams ──
+    // -- Streams --
 
     /**
      * Allocates the next locally initiated bidirectional stream ID
@@ -507,7 +507,7 @@ public class QuicTestPeer implements QuicTlsEngineListener {
     /** RFC 9000 section 14.1: a client MUST pad datagrams carrying Initial packets to at least this size. */
     private static final int MIN_CLIENT_INITIAL_DATAGRAM_SIZE = 1200;
 
-    // ── Packet building ──
+    // -- Packet building --
 
     /**
      * Builds and protects one packet at the given level, containing
@@ -734,7 +734,7 @@ public class QuicTestPeer implements QuicTlsEngineListener {
         return packet;
     }
 
-    // ── Packet receiving ──
+    // -- Packet receiving --
 
     /**
      * Removes protection from a received datagram and dispatches its frames.

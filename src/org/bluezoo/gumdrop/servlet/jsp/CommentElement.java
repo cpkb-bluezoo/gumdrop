@@ -130,7 +130,7 @@ public class CommentElement implements JspElement {
             : comment;
         
         // Replace newlines for cleaner display
-        preview = preview.replace('\n', '↵').replace('\r', ' ');
+        preview = preview.replace('\n', '\u21b5').replace('\r', ' ');
         
         return "CommentElement{" +
                 "comment='" + preview + '\'' +

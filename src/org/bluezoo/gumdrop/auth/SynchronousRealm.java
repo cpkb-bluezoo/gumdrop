@@ -162,7 +162,7 @@ public interface SynchronousRealm extends Realm {
         return this;
     }
 
-    // ── asynchronous contract, completed inline ──
+    // -- asynchronous contract, completed inline --
 
     @Override
     default void passwordMatch(final String username, final String password,

@@ -915,7 +915,7 @@ public final class MboxMailbox implements Mailbox {
             throw new IOException("Invalid message number: " + messageNumber);
         }
 
-        // UID is computed once at index time — never re-hash on the loop.
+        // UID is computed once at index time - never re-hash on the loop.
         return messages.get(messageNumber - 1).getUniqueId();
     }
 
@@ -2038,7 +2038,7 @@ public final class MboxMailbox implements Mailbox {
      * UID, so it tells us exactly where the already-indexed prefix ends.
      * That means we can jump straight to the new tail instead of walking
      * every message in the mailbox with a per-message lookup on every open
-     * — the common case being that nothing changed since the index was
+     * - the common case being that nothing changed since the index was
      * last saved and there are zero new messages, but the full scan cost
      * previously scaled with total mailbox size regardless (issue #124).
      */

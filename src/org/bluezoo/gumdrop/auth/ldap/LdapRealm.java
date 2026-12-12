@@ -94,7 +94,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  *   <li>If successful, user is authenticated</li>
  * </ol>
  *
- * <h3>SASL Bind (RFC 4513 §5.2)</h3>
+ * <h3>SASL Bind (RFC 4513 section 5.2)</h3>
  * <p>Optionally set {@code saslMechanism} to use SASL instead of simple bind.
  * Any mechanism {@link SaslUtils#createClient} can create may be named, for
  * example PLAIN, EXTERNAL or GSSAPI; they are implemented using gumdrop's
@@ -273,7 +273,7 @@ public class LdapRealm implements Realm {
      * @param mechanism the SASL mechanism name, or null for simple bind
      * @throws IllegalArgumentException for {@code CRAM-MD5} or
      *         {@code DIGEST-MD5}, which are not supported
-     * @see <a href="https://www.rfc-editor.org/rfc/rfc4513#section-5.2">RFC 4513 §5.2</a>
+     * @see <a href="https://www.rfc-editor.org/rfc/rfc4513#section-5.2">RFC 4513 section 5.2</a>
      * @return this realm
      */
     public LdapRealm saslMechanism(String mechanism) {
@@ -351,7 +351,7 @@ public class LdapRealm implements Realm {
     }
 
     /**
-     * RFC 4513 §5.1/§5.2 — authenticates via simple or SASL bind: binds as
+     * RFC 4513 section 5.1/section 5.2 - authenticates via simple or SASL bind: binds as
      * the service account, finds the user's DN, then re-binds as that DN with
      * the password, all on one connection. A wrong or empty password or unknown
      * user completes with {@code false}; an unreachable or slow directory fails.
@@ -828,7 +828,7 @@ public class LdapRealm implements Realm {
         return s.length();
     }
 
-    // Bind helpers — choose between simple bind and SASL bind
+    // Bind helpers - choose between simple bind and SASL bind
     // based on the saslMechanism configuration property, upgrading the
     // connection with STARTTLS first when startTLS is configured.
 

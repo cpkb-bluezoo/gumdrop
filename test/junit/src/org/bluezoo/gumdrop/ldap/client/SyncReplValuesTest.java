@@ -51,7 +51,7 @@ public class SyncReplValuesTest {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1
     };
 
-    // ── SyncRequestValue ─────────────────────────────────────────────────
+    // -- SyncRequestValue -------------------------------------------------
 
     @Test
     public void testSyncRequestValueEncodeNoCookie() {
@@ -96,7 +96,7 @@ public class SyncReplValuesTest {
         }
     }
 
-    // ── SyncStateValue ───────────────────────────────────────────────────
+    // -- SyncStateValue ---------------------------------------------------
 
     @Test
     public void testSyncStateValueParseWithCookie() throws Asn1Exception {
@@ -144,7 +144,7 @@ public class SyncReplValuesTest {
         SyncStateValue.parse(encoder.toByteArray());
     }
 
-    // ── SyncDoneValue ────────────────────────────────────────────────────
+    // -- SyncDoneValue ----------------------------------------------------
 
     @Test
     public void testSyncDoneValueParseNullIsEmpty() throws Asn1Exception {
@@ -179,7 +179,7 @@ public class SyncReplValuesTest {
         assertFalse(parsed.isRefreshDeletes());
     }
 
-    // ── SyncInfoValue ────────────────────────────────────────────────────
+    // -- SyncInfoValue ----------------------------------------------------
 
     @Test
     public void testSyncInfoValueParseNewCookie() throws Asn1Exception {

@@ -46,7 +46,7 @@ public class ByteBufferPoolTest {
      * so an externally-sized buffer (e.g. 1500 bytes) landed in the 2048
      * bucket; a later {@code acquire(2048)} then returned only 1500 usable
      * bytes and the caller's {@code put()} threw
-     * {@link java.nio.BufferOverflowException} — which, on an I/O thread,
+     * {@link java.nio.BufferOverflowException} - which, on an I/O thread,
      * killed the whole selector loop. This exercises that exact path.
      */
     @Test

@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.ftp.client;
 
 /**
  * Operations available after the server requests an account. RFC 959
- * §4.1.1 (332 need account for login).
+ * section 4.1.1 (332 need account for login).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see UserReplyHandler#handleAccountRequired

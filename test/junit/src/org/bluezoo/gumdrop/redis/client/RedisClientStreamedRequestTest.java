@@ -264,7 +264,7 @@ public class RedisClientStreamedRequestTest {
         handler.receive(ByteBuffer.wrap(resp.getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    // ── what is written ──
+    // -- what is written --
 
     @Test
     public void theWireIsTheSameAsForAValueHeldInMemory() {
@@ -302,7 +302,7 @@ public class RedisClientStreamedRequestTest {
         assertEquals("[ok:OK]", str.log.toString());
     }
 
-    // ── blocks, and constant memory ──
+    // -- blocks, and constant memory --
 
     @Test
     public void aValueLargerThanMemoryIsWrittenInBoundedBlocksAndNeverHeld() {
@@ -363,7 +363,7 @@ public class RedisClientStreamedRequestTest {
         assertEquals("[ok:OK]", a.log.toString());
     }
 
-    // ── failure ──
+    // -- failure --
 
     @Test
     public void aSourceThatFailsMidValueClosesTheConnectionAndFailsTheCommandsBehind() {
@@ -437,7 +437,7 @@ public class RedisClientStreamedRequestTest {
         assertEquals(2, value.opens);
     }
 
-    // ── clocks ──
+    // -- clocks --
 
     @Test
     public void theCommandTimeoutStartsOnceTheValueHasBeenWritten() {

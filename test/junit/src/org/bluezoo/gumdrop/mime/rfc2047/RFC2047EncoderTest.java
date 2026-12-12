@@ -36,7 +36,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testContainsNonAsciiTrue() {
-		byte[] data = "Café".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Caf\u00e9".getBytes(StandardCharsets.UTF_8);
 		assertTrue(Rfc2047Encoder.containsNonAscii(data));
 	}
 
@@ -53,10 +53,10 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testContainsNonAsciiRange() {
-		byte[] data = "Hello Café World".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Hello Caf\u00e9 World".getBytes(StandardCharsets.UTF_8);
 		// Only check the "Hello " part (first 6 bytes)
 		assertFalse(Rfc2047Encoder.containsNonAscii(data, 0, 6));
-		// Check from "Café" onwards
+		// Check from "Caf" + U+00E9 onwards
 		assertTrue(Rfc2047Encoder.containsNonAscii(data, 6, data.length));
 	}
 
@@ -72,7 +72,7 @@ public class RFC2047EncoderTest {
 	@Test
 	public void testGetEncodingForMostlyNonASCII() {
 		// Mostly non-ASCII should prefer B-encoding
-		byte[] data = "日本語テスト".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8".getBytes(StandardCharsets.UTF_8);
 		assertEquals("B", Rfc2047Encoder.getEncodingForData(data));
 	}
 
@@ -93,36 +93,36 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testEncodeBWithNonASCII() {
-		byte[] data = "Café".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Caf\u00e9".getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeB(data, "UTF-8");
 		// Should contain an encoded word
 		assertTrue(encoded.contains("=?UTF-8?B?"));
 		assertTrue(encoded.contains("?="));
 		// Should be decodable
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("Café", decoded);
+		assertEquals("Caf\u00e9", decoded);
 	}
 
 	@Test
 	public void testEncodeBJapanese() {
-		byte[] data = "日本語".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "\u65e5\u672c\u8a9e".getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeB(data, "UTF-8");
 		assertTrue(encoded.contains("=?UTF-8?B?"));
 		// Verify round-trip
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("日本語", decoded);
+		assertEquals("\u65e5\u672c\u8a9e", decoded);
 	}
 
 	@Test
 	public void testEncodeBMixed() {
-		byte[] data = "Hello 日本語 World".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Hello \u65e5\u672c\u8a9e World".getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeB(data, "UTF-8");
 		// Should contain ASCII parts and encoded parts
 		assertTrue(encoded.contains("Hello"));
 		assertTrue(encoded.contains("=?UTF-8?B?"));
 		// Verify round-trip
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("Hello 日本語 World", decoded);
+		assertEquals("Hello \u65e5\u672c\u8a9e World", decoded);
 	}
 
 	// ========== encodeQ tests ==========
@@ -137,18 +137,18 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testEncodeQWithNonASCII() {
-		byte[] data = "Café".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Caf\u00e9".getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeQ(data, "UTF-8");
 		assertTrue(encoded.contains("=?UTF-8?Q?"));
 		// Verify round-trip
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("Café", decoded);
+		assertEquals("Caf\u00e9", decoded);
 	}
 
 	@Test
 	public void testEncodeQHighBytes() {
 		// Test that high bytes are properly hex-encoded
-		byte[] data = new byte[] { (byte) 0xC3, (byte) 0xA9 }; // UTF-8 for 'é'
+		byte[] data = new byte[] { (byte) 0xC3, (byte) 0xA9 }; // UTF-8 for 'U+00E9'
 		String encoded = Rfc2047Encoder.encodeQ(data, "UTF-8");
 		assertTrue(encoded.contains("=C3"));
 		assertTrue(encoded.contains("=A9"));
@@ -165,13 +165,13 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testEncodeHeaderValueNonASCII() {
-		byte[] data = "Café".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Caf\u00e9".getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		// Should be encoded
 		assertTrue(encoded.contains("=?UTF-8?"));
 		// Verify round-trip
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("Café", decoded);
+		assertEquals("Caf\u00e9", decoded);
 	}
 
 	// ========== Round-trip tests ==========
@@ -187,7 +187,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripFrench() {
-		String original = "Café résumé naïve";
+		String original = "Caf\u00e9 r\u00e9sum\u00e9 na\u00efve";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -196,7 +196,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripGerman() {
-		String original = "Größe Übung";
+		String original = "Gr\u00f6\u00dfe \u00dcbung";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -205,7 +205,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripJapanese() {
-		String original = "日本語テスト";
+		String original = "\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -214,7 +214,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripChinese() {
-		String original = "中文测试";
+		String original = "\u4e2d\u6587\u6d4b\u8bd5";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -223,7 +223,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripKorean() {
-		String original = "한국어 테스트";
+		String original = "\ud55c\uad6d\uc5b4 \ud14c\uc2a4\ud2b8";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -232,7 +232,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripRussian() {
-		String original = "Русский текст";
+		String original = "\u0420\u0443\u0441\u0441\u043a\u0438\u0439 \u0442\u0435\u043a\u0441\u0442";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -241,7 +241,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripArabic() {
-		String original = "نص عربي";
+		String original = "\u0646\u0635 \u0639\u0631\u0628\u064a";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -250,7 +250,7 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripEmoji() {
-		String original = "Hello 👋 World 🌍";
+		String original = "Hello \ud83d\udc4b World \ud83c\udf0d";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
@@ -259,14 +259,14 @@ public class RFC2047EncoderTest {
 
 	@Test
 	public void testRoundTripLongMixed() {
-		String original = "Subject: Re: Fwd: 日本語 meeting about Größe and café résumé 会议";
+		String original = "Subject: Re: Fwd: \u65e5\u672c\u8a9e meeting about Gr\u00f6\u00dfe and caf\u00e9 r\u00e9sum\u00e9 \u4f1a\u8bae";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeHeaderValue(data, StandardCharsets.UTF_8);
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
 		assertEquals(original, decoded);
 	}
 
-	// ========== RFC 2047 §2 — encoded-word length limit tests ==========
+	// ========== RFC 2047 section 2 - encoded-word length limit tests ==========
 
 	@Test
 	public void testMaxEncodedWordLengthConstant() {
@@ -276,7 +276,7 @@ public class RFC2047EncoderTest {
 	@Test
 	public void testEncodeBRespects75CharLimit() {
 		// Long non-ASCII string that would exceed 75 chars in a single encoded-word
-		String original = "日本語テスト日本語テスト日本語テスト日本語テスト";
+		String original = "\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8";
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeB(data, "UTF-8");
 
@@ -324,7 +324,7 @@ public class RFC2047EncoderTest {
 	@Test
 	public void testEncodeBShortStringDoesNotSplit() {
 		// Short non-ASCII string should fit in a single encoded-word
-		byte[] data = "Café".getBytes(StandardCharsets.UTF_8);
+		byte[] data = "Caf\u00e9".getBytes(StandardCharsets.UTF_8);
 		String encoded = Rfc2047Encoder.encodeB(data, "UTF-8");
 
 		// Count encoded-word openers: "=?charset?B?" pattern
@@ -342,7 +342,7 @@ public class RFC2047EncoderTest {
 		// A very long Japanese string that will require multiple encoded-words
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < 100; i++) {
-			sb.append("あ");
+			sb.append("\u3042");
 		}
 		String original = sb.toString();
 		byte[] data = original.getBytes(StandardCharsets.UTF_8);

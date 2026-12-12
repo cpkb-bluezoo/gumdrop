@@ -172,7 +172,7 @@ public class AmqpClientProtocolHandlerEdgeTest {
         handler = new AmqpClientProtocolHandler(ready);
     }
 
-    // ── frame builders ──
+    // -- frame builders --
 
     private static ByteBuffer method(int channel, int classId, int methodId, ByteBuffer rest) {
         int extra = rest != null ? rest.remaining() : 0;
@@ -283,7 +283,7 @@ public class AmqpClientProtocolHandlerEdgeTest {
         handler.receive(frame);
     }
 
-    // ── session set-up ──
+    // -- session set-up --
 
     private void handshakeTo(final boolean openChannelToo) {
         handler.connected(endpoint);
@@ -319,7 +319,7 @@ public class AmqpClientProtocolHandlerEdgeTest {
         assertEquals(ready.errors.toString(), count, ready.errors.size());
     }
 
-    // ── connection level ──
+    // -- connection level --
 
     @Test
     public void constructorRejectsNullHandler() {
@@ -415,7 +415,7 @@ public class AmqpClientProtocolHandlerEdgeTest {
         assertErrors(1);
     }
 
-    // ── SASL ──
+    // -- SASL --
 
     @Test
     public void mechanismWithoutInitialResponseSendsAnEmptyStartOk() {
@@ -464,7 +464,7 @@ public class AmqpClientProtocolHandlerEdgeTest {
         assertEquals(1, endpoint.getCloseCount());
     }
 
-    // ── channels ──
+    // -- channels --
 
     @Test
     public void channelIdsInUseCannotBeOpenedAgain() {
@@ -570,7 +570,7 @@ public class AmqpClientProtocolHandlerEdgeTest {
         assertErrors(0);
     }
 
-    // ── deliveries ──
+    // -- deliveries --
 
     private Deliveries consume() {
         Deliveries deliveries = new Deliveries();

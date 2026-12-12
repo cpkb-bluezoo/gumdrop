@@ -173,7 +173,7 @@ public class FileHandlerAclTest {
         return st;
     }
 
-    // ── OPTIONS / DAV header ────────────────────────────────────────────
+    // -- OPTIONS / DAV header --------------------------------------------
 
     @Test
     public void testOptionsAdvertisesAccessControlWhenRealmConfigured() throws Exception {
@@ -191,7 +191,7 @@ public class FileHandlerAclTest {
         assertFalse(st.header("Allow").contains("ACL"));
     }
 
-    // ── ACL method ───────────────────────────────────────────────────────
+    // -- ACL method -------------------------------------------------------
 
     @Test
     public void testAclMethodAlwaysForbidden() throws Exception {
@@ -208,7 +208,7 @@ public class FileHandlerAclTest {
         assertEquals(HttpStatus.METHOD_NOT_ALLOWED.code, st.status());
     }
 
-    // ── current-user-privilege-set ──────────────────────────────────────
+    // -- current-user-privilege-set --------------------------------------
 
     @Test
     public void testCurrentUserPrivilegeSetReflectsGrantedRoles() throws Exception {
@@ -343,7 +343,7 @@ public class FileHandlerAclTest {
         assertTrue("webdav:all should report DAV:all: " + body, body.contains(":all/>"));
     }
 
-    // ── acl / supported-privilege-set / owner / group / principal-collection-set ──
+    // -- acl / supported-privilege-set / owner / group / principal-collection-set --
 
     @Test
     public void testAclContainsAceForAuthenticatedPrincipal() throws Exception {
@@ -386,7 +386,7 @@ public class FileHandlerAclTest {
     @Test
     public void testAclPropertiesAbsentWithoutRealm() throws Exception {
         // No Content-Length header -> handlePropfind treats this as an
-        // allprop request (RFC 4918 §9.1).
+        // allprop request (RFC 4918 section 9.1).
         RecordingState allprop = dispatch(newHandler(null), "PROPFIND", "/hello.txt", null);
         assertEquals(HttpStatus.MULTI_STATUS.code, allprop.status());
         String body = new String(allprop.body(), StandardCharsets.UTF_8);
@@ -394,7 +394,7 @@ public class FileHandlerAclTest {
         assertFalse(body.contains(DavConstants.PROP_ACL));
     }
 
-    // ── Test doubles ─────────────────────────────────────────────────────
+    // -- Test doubles -----------------------------------------------------
 
     private static final class TestPrincipal implements Principal {
         private final String name;

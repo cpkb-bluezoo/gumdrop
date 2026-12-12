@@ -29,8 +29,8 @@ import java.io.IOException;
 import java.nio.channels.Channels;
 
 /**
- * Unit tests for {@link DmarcAggregateReport} — DMARC aggregate reporting
- * (RFC 7489 §7.1, Appendix C).
+ * Unit tests for {@link DmarcAggregateReport} - DMARC aggregate reporting
+ * (RFC 7489 section 7.1, Appendix C).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class DMARCAggregateReportTest {
@@ -119,7 +119,7 @@ public class DMARCAggregateReportTest {
         report.setReportId("002");
         report.setDateRange(0, 1);
 
-        // Two messages from same IP + same disposition → count=2
+        // Two messages from same IP + same disposition -> count=2
         for (int i = 0; i < 2; i++) {
             report.addResult("10.0.0.5", "example.com",
                     DmarcPolicy.NONE, "r", "r",

@@ -93,7 +93,7 @@ public class VariableLengthEncodingTest {
 
     @Test
     public void testDecodeMalformed() {
-        // 5 continuation bytes — malformed
+        // 5 continuation bytes - malformed
         ByteBuffer buf = ByteBuffer.allocate(5);
         buf.put((byte) 0x80);
         buf.put((byte) 0x80);

@@ -22,8 +22,8 @@
 package org.bluezoo.gumdrop.ftp.client;
 
 /**
- * Handler for PORT/EPRT command responses. RFC 959 §4.1.2 (PORT); RFC 2428
- * §2 (EPRT).
+ * Handler for PORT/EPRT command responses. RFC 959 section 4.1.2 (PORT); RFC 2428
+ * section 2 (EPRT).
  *
  * <p>On success, a subsequent call to {@link ClientAuthenticatedState#retr},
  * {@link ClientAuthenticatedState#stor}, {@link

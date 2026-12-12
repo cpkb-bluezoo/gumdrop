@@ -24,12 +24,12 @@ server):
 
 Cloud deployment looks **different depending on which of these you ship**:
 
-1. **Custom Gumdrop application** — build a jar (or module set) with your
+1. **Custom Gumdrop application** - build a jar (or module set) with your
    `main`, put it in **your** container image, set `ENTRYPOINT` to your
    process. No `server.xml`, no `GUMDROP_HOME` layout required unless you
    choose to use them.
 
-2. **Stock servlet container distribution** — use the Ant/Docker build that
+2. **Stock servlet container distribution** - use the Ant/Docker build that
    produces the Tomcat-style tree (`bin/`, `lib/`, `webapps/`, `conf/`) and
    the default `bin/gumdrop.sh` entrypoint. This is one pre-built product,
    not a requirement for every Gumdrop user.
@@ -62,19 +62,19 @@ containers](#custom-gumdrop-services-in-cloud-containers) below.
 
 Typical pattern for a protocol or HTTP service you wrote with Gumdrop 3:
 
-1. **Compose in Java** — see [web/configuration.html](../web/configuration.html)
+1. **Compose in Java** - see [web/configuration.html](../web/configuration.html)
    and `examples/*`. One `main` calls `Gumdrop.boot()`, registers your
    `Server`(s), then `Gumdrop.serve(...)` or `awaitShutdown()`.
-2. **Pack** — ship `gumdrop.jar` (and any extra module jars your app needs) plus
+2. **Pack** - ship `gumdrop.jar` (and any extra module jars your app needs) plus
    your application classes in a runtime image (JRE 25+).
-3. **Configure at runtime** — read `System.getenv(...)` in `main` for ports,
+3. **Configure at runtime** - read `System.getenv(...)` in `main` for ports,
    TLS material paths, secrets, and feature flags. The framework has no global
    config file for composed apps.
-4. **Entrypoint** — run your `main` directly, e.g.
+4. **Entrypoint** - run your `main` directly, e.g.
    `java -cp app.jar:gumdrop.jar com.example.MyServer`. Use `-XX:MaxRAMPercentage`
    and `exec` so the JVM is PID 1 and receives `SIGTERM` (see [JVM sizing and
    launchers](#jvm-sizing-and-launchers)).
-5. **Graceful stop** — call `GumdropConfig.drainTimeoutMs(...)` or set
+5. **Graceful stop** - call `GumdropConfig.drainTimeoutMs(...)` or set
    `-Dgumdrop.drainTimeoutMs` / `GUMDROP_DRAIN_TIMEOUT_MS`; block the main
    thread on `awaitShutdown()`. Set the orchestrator termination grace period
    above the drain timeout ([Graceful shutdown / draining](#graceful-shutdown--draining)).
@@ -129,7 +129,7 @@ several keys (one 64-digit hex line each) so old and new `ECHConfig`s can be
 served together while a rotation propagates. DTLS 1.3 UDP listeners take the same three
 settings.
 
-Servlet-only options: `GUMDROP_HOT_DEPLOY`, session clustering, webapp paths —
+Servlet-only options: `GUMDROP_HOT_DEPLOY`, session clustering, webapp paths -
 see [Hot deploy](#hot-deploy) and [Horizontal-scale constraints](#horizontal-scale-constraints).
 
 Local TLS smoke (`ant tls-certs`, `./start-tls`) stays in [BUILDING.md](../BUILDING.md);
@@ -261,7 +261,7 @@ In `server.xml`, use `bind-wildcard="true"` on listeners where supported.
 ## JVM sizing and launchers
 
 **Servlet container / git checkout:** [`start`](../start), [`start.bat`](../start.bat),
-[`bin/gumdrop.sh`](../bin/gumdrop.sh) — `-XX:MaxRAMPercentage`, console logging,
+[`bin/gumdrop.sh`](../bin/gumdrop.sh) - `-XX:MaxRAMPercentage`, console logging,
 `exec` for signals. See [BUILDING.md](../BUILDING.md) for assemble and smoke.
 
 **Custom images:** apply the same JVM flags in your `ENTRYPOINT`; read

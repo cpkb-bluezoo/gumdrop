@@ -30,14 +30,14 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Unit tests for {@link WebSocketFrame} — RFC 6455 §5.
- * Covers masking key entropy (§5.3), RSV bit handling (§5.2/§9),
+ * Unit tests for {@link WebSocketFrame} - RFC 6455 section 5.
+ * Covers masking key entropy (section 5.3), RSV bit handling (section 5.2/section 9),
  * frame encoding/decoding, and close code extraction.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class WebSocketFrameTest {
 
-    // ── #99: SecureRandom masking keys (RFC 6455 §5.3) ──
+    // -- #99: SecureRandom masking keys (RFC 6455 section 5.3) --
 
     @Test
     public void testMaskingKeyIsRandom() {
@@ -66,7 +66,7 @@ public class WebSocketFrameTest {
         assertEquals(4, frame.getMaskingKey().length);
     }
 
-    // ── RSV bit handling (§5.2, §9) ──
+    // -- RSV bit handling (section 5.2, section 9) --
 
     @Test
     public void testFrameWithRsv1Allowed() throws Exception {
@@ -121,7 +121,7 @@ public class WebSocketFrameTest {
         assertFalse(parsed.isRsv3());
     }
 
-    // ── Basic frame operations ──
+    // -- Basic frame operations --
 
     @Test
     public void testTextFrameRoundTrip() throws Exception {

@@ -290,7 +290,7 @@ never forwards by itself. Install with
 <li><code>serveStalePolicy(ServeStalePolicy)</code> - override or disable per-query stale policy (default: serve when stale data exists)</li>
 <li><code>nxDomainCutPolicy(NxDomainCutPolicy)</code> - RFC 8020: NXDOMAIN for subdomains of a proven-negative name (default: enabled)</li>
 <li><code>minimalAnyPolicy(MinimalAnyPolicy)</code> - RFC 8482: answer ANY with a minimal HINFO record (default: enabled)</li>
-<li><code>dnssecEnabled(boolean)</code> - validate upstream responses (sets DO on upstream queries; BOGUS answers → SERVFAIL; SECURE answers get AD)</li>
+<li><code>dnssecEnabled(boolean)</code> - validate upstream responses (sets DO on upstream queries; BOGUS answers &#x2192; SERVFAIL; SECURE answers get AD)</li>
 <li><code>trustAnchor(DnssecTrustAnchor)</code> - trust anchor for validation; defaults to an empty store unless you add anchors</li>
 <li><code>aggressiveNsecEnabled(boolean)</code> - RFC 8198: synthesise NXDOMAIN/NODATA from validated NSEC/NSEC3 proofs before upstream (default: true when DNSSEC is on)</li>
 <li><code>aggressiveNsecPolicy(AggressiveNsecPolicy)</code> - override or disable per-query aggressive synthesis (default: synthesise when a proof covers the QNAME)</li>

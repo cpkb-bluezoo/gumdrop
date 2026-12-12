@@ -48,9 +48,9 @@ public class RESPEncoderTest {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Command encoding (no arguments)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodeSimpleCommand() {
@@ -64,9 +64,9 @@ public class RESPEncoderTest {
         assertEquals("*1\r\n$4\r\nQUIT\r\n", bufferToString(result));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Command encoding (string arguments)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodeCommandWithStringArgs() {
@@ -98,9 +98,9 @@ public class RESPEncoderTest {
         assertEquals("*4\r\n$4\r\nMGET\r\n$4\r\nkey1\r\n$4\r\nkey2\r\n$4\r\nkey3\r\n", bufferToString(result));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Command encoding (byte array arguments)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodeCommandWithByteArgs() {
@@ -132,9 +132,9 @@ public class RESPEncoderTest {
         assertEquals(32, result.remaining());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Mixed argument encoding
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodeMixedArgs() {
@@ -167,9 +167,9 @@ public class RESPEncoderTest {
         assertEquals("*3\r\n$3\r\nSET\r\n$3\r\nkey\r\n$0\r\n\r\n", bufferToString(result));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Inline command encoding
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodeInlineCommand() {
@@ -189,9 +189,9 @@ public class RESPEncoderTest {
         assertEquals("GET mykey\r\n", bufferToString(result));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Buffer position tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodedBufferIsFlipped() {
@@ -207,13 +207,13 @@ public class RESPEncoderTest {
         assertEquals(14, result.limit());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Edge cases
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testEncodeUnicodeString() {
-        ByteBuffer result = encoder.encodeCommand("SET", new String[] { "key", "こんにちは" });
+        ByteBuffer result = encoder.encodeCommand("SET", new String[] { "key", "\u3053\u3093\u306b\u3061\u306f" });
         // The Japanese text is 15 bytes in UTF-8
         String encoded = bufferToString(result);
         assertTrue(encoded.startsWith("*3\r\n$3\r\nSET\r\n$3\r\nkey\r\n$15\r\n"));
@@ -238,9 +238,9 @@ public class RESPEncoderTest {
         encoder.encode("SET", "key", "value\r\nINJECT");
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Length prefixes across digit-count boundaries
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private static String repeat(char c, int n) {
         StringBuilder sb = new StringBuilder(n);

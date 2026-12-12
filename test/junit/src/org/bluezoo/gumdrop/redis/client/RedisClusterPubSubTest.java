@@ -328,7 +328,7 @@ public class RedisClusterPubSubTest {
         return n;
     }
 
-    // ── ordinary subscriptions ──
+    // -- ordinary subscriptions --
 
     @Test
     public void subscribeSendsSubscribeOnADedicatedConnection() {
@@ -729,7 +729,7 @@ public class RedisClusterPubSubTest {
         assertEquals(0, connector.requests.size());
     }
 
-    // ── sharded subscriptions ──
+    // -- sharded subscriptions --
 
     @Test
     public void ssubscribeConnectsToTheNodeOwningTheSlot() {
@@ -900,7 +900,7 @@ public class RedisClusterPubSubTest {
         assertEquals("[value:2]", c.events.toString());
     }
 
-    // ── generic pushes ──
+    // -- generic pushes --
 
     private static final class Pushes extends WholePush {
         final List<String> kinds = new ArrayList<String>();
@@ -952,7 +952,7 @@ public class RedisClusterPubSubTest {
         assertEquals(2, pushes.kinds.size());
     }
 
-    // ── keyspace notifications ──
+    // -- keyspace notifications --
 
     private static final String PATTERN = "__keyspace@0__:*";
 

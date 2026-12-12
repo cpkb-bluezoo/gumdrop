@@ -148,7 +148,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
     private ContextClassLoader contextClassLoader;
     byte[] digest; // SHA-256 digest of web.xml
 
-    // ── Resource lookup caches (issue #137) ──
+    // -- Resource lookup caches (issue #137) --
     //
     // getResource/getResourcePaths used to reopen the WAR (Archive.open(root))
     // and, on a miss, fully enumerate every entry just to find WEB-INF/lib/
@@ -1777,7 +1777,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
         // destroy()). The condition previously read the other way round
         // ("now - sessionsLastInvalidated < 1000" was written as
         // "sessionsLastInvalidated + 1000 < now"), so it returned early
-        // once *more* than a second had passed rather than less — after
+        // once *more* than a second had passed rather than less - after
         // the first second of uptime this branch was permanently true,
         // sessionsLastInvalidated was never reassigned, and
         // invalidateExpiredSessions() never ran again for the life of the

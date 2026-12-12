@@ -133,7 +133,7 @@ public class AdGuardDnsClientIntegrationTest {
         assertEquals(AdGuardTestSupport.TEST_ANSWER, resolvedAddress.get());
     }
 
-    // ── Plain UDP (the resolver's default transport) ──
+    // -- Plain UDP (the resolver's default transport) --
 
     @Test
     public void testPlainUdpResolves() throws Exception {
@@ -144,7 +144,7 @@ public class AdGuardDnsClientIntegrationTest {
         assertResolvesToTestAnswer(resolver);
     }
 
-    // ── Plain TCP ──
+    // -- Plain TCP --
 
     @Test
     public void testPlainTcpResolves() throws Exception {
@@ -155,7 +155,7 @@ public class AdGuardDnsClientIntegrationTest {
         assertResolvesToTestAnswer(resolver);
     }
 
-    // ── DoT (TCP + TLS), SPKI-pinned per RFC 7858's Strict usage profile ──
+    // -- DoT (TCP + TLS), SPKI-pinned per RFC 7858's Strict usage profile --
 
     @Test
     public void testDotResolves() throws Exception {
@@ -173,7 +173,7 @@ public class AdGuardDnsClientIntegrationTest {
         assertResolvesToTestAnswer(resolver);
     }
 
-    // ── DoH ──
+    // -- DoH --
 
     @Test
     public void testDohResolves() throws Exception {
@@ -189,7 +189,7 @@ public class AdGuardDnsClientIntegrationTest {
         assertResolvesToTestAnswer(resolver);
     }
 
-    // ── DoQ ──
+    // -- DoQ --
 
     @Test
     public void testDoqResolves() throws Exception {

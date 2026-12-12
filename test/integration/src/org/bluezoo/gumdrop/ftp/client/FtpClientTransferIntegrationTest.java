@@ -382,7 +382,7 @@ public class FtpClientTransferIntegrationTest {
         return (Integer.parseInt(f[4]) << 8) | Integer.parseInt(f[5]);
     }
 
-    // ── passive mode ──
+    // -- passive mode --
 
     @Test
     public void passiveDownloadControlReplyFirst() throws Exception {
@@ -541,7 +541,7 @@ public class FtpClientTransferIntegrationTest {
         assertTrue(errors.isEmpty());
     }
 
-    // ── active mode ──
+    // -- active mode --
 
     @Test
     public void activeDownloadWhenServerConnectsAfterRetr() throws Exception {
@@ -719,7 +719,7 @@ public class FtpClientTransferIntegrationTest {
         }
     }
 
-    // ── FtpClient facade ──
+    // -- FtpClient facade --
 
     @Test
     public void facadeRequiresATarget() {

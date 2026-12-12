@@ -41,29 +41,29 @@ import java.util.Arrays;
  * server-side sorting, and managed DSA IT.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.1.11">RFC 4511 §4.1.11</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.1.11">RFC 4511 section 4.1.11</a>
  */
 public class Control {
 
-    /** Paged results control OID — RFC 2696. */
+    /** Paged results control OID - RFC 2696. */
     public static final String OID_PAGED_RESULTS = "1.2.840.113556.1.4.319";
 
-    /** Server-side sorting request control OID — RFC 2891. */
+    /** Server-side sorting request control OID - RFC 2891. */
     public static final String OID_SORT_REQUEST = "1.2.840.113556.1.4.473";
 
-    /** Server-side sorting response control OID — RFC 2891. */
+    /** Server-side sorting response control OID - RFC 2891. */
     public static final String OID_SORT_RESPONSE = "1.2.840.113556.1.4.474";
 
-    /** Managed DSA IT control OID — RFC 3296. */
+    /** Managed DSA IT control OID - RFC 3296. */
     public static final String OID_MANAGED_DSA_IT = "2.16.840.1.113730.3.4.2";
 
-    /** LDAP Content Synchronization Sync Request control OID — RFC 4533 §2.2. */
+    /** LDAP Content Synchronization Sync Request control OID - RFC 4533 section 2.2. */
     public static final String OID_SYNC_REQUEST = "1.3.6.1.4.1.4203.1.9.1.1";
 
-    /** LDAP Content Synchronization Sync State control OID — RFC 4533 §2.3. */
+    /** LDAP Content Synchronization Sync State control OID - RFC 4533 section 2.3. */
     public static final String OID_SYNC_STATE = "1.3.6.1.4.1.4203.1.9.1.2";
 
-    /** LDAP Content Synchronization Sync Done control OID — RFC 4533 §2.4. */
+    /** LDAP Content Synchronization Sync Done control OID - RFC 4533 section 2.4. */
     public static final String OID_SYNC_DONE = "1.3.6.1.4.1.4203.1.9.1.3";
 
     private final String oid;
@@ -109,7 +109,7 @@ public class Control {
      * Returns whether this control is critical.
      *
      * <p>If a server does not recognise a critical control, it MUST
-     * return {@code unavailableCriticalExtension} (RFC 4511 §4.1.11).
+     * return {@code unavailableCriticalExtension} (RFC 4511 section 4.1.11).
      *
      * @return true if the control is critical
      */

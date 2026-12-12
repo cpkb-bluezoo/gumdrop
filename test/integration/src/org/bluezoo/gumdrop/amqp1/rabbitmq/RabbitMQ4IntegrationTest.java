@@ -307,7 +307,7 @@ public class RabbitMQ4IntegrationTest {
         assertEquals(2, sending.attached.get());
     }
 
-    // ── handlers ──
+    // -- handlers --
 
     static final class Sending implements Amqp1SenderHandler {
         volatile Amqp1Sender sender;

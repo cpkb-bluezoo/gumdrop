@@ -245,7 +245,7 @@ public interface MimeHandler {
 	void setLocator(MimeLocator locator);
 
 	/**
-	 * RFC 2046 §5.1 — receive notification of the beginning of a MIME entity.
+	 * RFC 2046 section 5.1 - receive notification of the beginning of a MIME entity.
 	 * For the root entity, the boundary parameter will be null.
 	 * For nested entities in a multipart body, the boundary parameter will
 	 * be the MIME boundary string that started this entity.
@@ -257,7 +257,7 @@ public interface MimeHandler {
 	void startEntity(String boundary) throws MimeParseException;
 
 	/**
-	 * RFC 2045 §5 — receive notification of a Content-Type header.
+	 * RFC 2045 section 5 - receive notification of a Content-Type header.
 	 * @param contentType the structured content type value
 	 * @exception MimeParseException if the processor encountered a fatal
 	 * condition during parsing and wishes to cancel the parse process
@@ -271,7 +271,7 @@ public interface MimeHandler {
 	}
 
 	/**
-	 * RFC 2183 — receive notification of a Content-Disposition header.
+	 * RFC 2183 - receive notification of a Content-Disposition header.
 	 * @param contentDisposition the structured content disposition value
 	 * @exception MimeParseException if the processor encountered a fatal
 	 * condition during parsing and wishes to cancel the parse process
@@ -285,7 +285,7 @@ public interface MimeHandler {
 	}
 
 	/**
-	 * RFC 2045 §6.1 — receive notification of a Content-Transfer-Encoding header.
+	 * RFC 2045 section 6.1 - receive notification of a Content-Transfer-Encoding header.
 	 * The argument to this method will be a token, either one of the 5
 	 * predefined ones (base64, quoted-printable, 8bit, 7bit, binary),
 	 * or a string token beginning with "x-" i.e. an x-token.
@@ -298,7 +298,7 @@ public interface MimeHandler {
 	void contentTransferEncoding(String encoding) throws MimeParseException;
 
 	/**
-	 * RFC 2045 §7 — receive notification of a Content-ID header.
+	 * RFC 2045 section 7 - receive notification of a Content-ID header.
 	 * @param contentID the structured content-id value
 	 * @exception MimeParseException if the processor encountered a fatal
 	 * condition during parsing and wishes to cancel the parse process
@@ -311,7 +311,7 @@ public interface MimeHandler {
 	}
 
 	/**
-	 * RFC 2045 §7 — receive notification of a Content-ID header.
+	 * RFC 2045 section 7 - receive notification of a Content-ID header.
 	 * @param localPart the part before the at sign
 	 * @param domain the part after it
 	 * @exception MimeParseException if the processor encountered a fatal
@@ -321,7 +321,7 @@ public interface MimeHandler {
 	}
 
 	/**
-	 * RFC 2045 §8 — receive notification of a Content-Description header.
+	 * RFC 2045 section 8 - receive notification of a Content-Description header.
 	 * The description will have any RFC 2047 encoded words decoded.
 	 * @param description the content description text
 	 * @exception MimeParseException if the processor encountered a fatal
@@ -330,7 +330,7 @@ public interface MimeHandler {
 	void contentDescription(String description) throws MimeParseException;
 
 	/**
-	 * RFC 2045 §4 — receive notification of a MIME-Version header.
+	 * RFC 2045 section 4 - receive notification of a MIME-Version header.
 	 * @param version the MIME-Version value
 	 * @exception MimeParseException if the processor encountered a fatal
 	 * condition during parsing and wishes to cancel the parse process
@@ -343,7 +343,7 @@ public interface MimeHandler {
 	}
 
 	/**
-	 * RFC 2045 §4 — receive notification of a MIME-Version header.
+	 * RFC 2045 section 4 - receive notification of a MIME-Version header.
 	 * @param major the major version
 	 * @param minor the minor version
 	 * @exception MimeParseException if the processor encountered a fatal
@@ -384,7 +384,7 @@ public interface MimeHandler {
 	void bodyContent(ByteBuffer data) throws MimeParseException;
 
 	/**
-	 * RFC 2046 §5.1.1 — receive notification of unexpected body content
+	 * RFC 2046 section 5.1.1 - receive notification of unexpected body content
 	 * (preamble or epilogue).
 	 * <ul>
 	 * <li>at the start of a multipart entity where the first boundary would
@@ -398,7 +398,7 @@ public interface MimeHandler {
 	void unexpectedContent(ByteBuffer data) throws MimeParseException;
 
 	/**
-	 * RFC 2046 §5.1 — receive notification that a MIME entity has been
+	 * RFC 2046 section 5.1 - receive notification that a MIME entity has been
 	 * completely parsed. For the root entity, the boundary parameter will be null.
 	 * For nested entities in a multipart body, the boundary parameter will
 	 * be the MIME boundary string that ended this entity.

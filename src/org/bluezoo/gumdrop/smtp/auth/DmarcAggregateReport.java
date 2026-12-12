@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * RFC 7489 §7.1 / RFC 9990 — DMARC aggregate report generator.
+ * RFC 7489 section 7.1 / RFC 9990 - DMARC aggregate report generator.
  *
  * <p>Collects per-domain authentication results over a reporting period and
  * produces an XML aggregate report. The report is intended to be
@@ -52,7 +52,7 @@ import java.util.Map;
  * still emitted (now reflecting the actual configured value rather than a
  * hardcoded "100") since existing report consumers built against RFC 7489
  * may still expect it, and a receiver that doesn't recognise it can
- * simply ignore an extra field — dropping it outright would be a breaking
+ * simply ignore an extra field - dropping it outright would be a breaking
  * change with no compensating benefit for those consumers.
  *
  * <h4>Usage</h4>
@@ -75,9 +75,9 @@ import java.util.Map;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DmarcValidator
- * @see <a href="https://www.rfc-editor.org/rfc/rfc7489#section-7.1">RFC 7489 §7.1</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc7489#appendix-C">RFC 7489 Appendix C — XML Schema</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc9990">RFC 9990 — DMARCbis Aggregate Reports</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc7489#section-7.1">RFC 7489 section 7.1</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc7489#appendix-C">RFC 7489 Appendix C - XML Schema</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc9990">RFC 9990 - DMARCbis Aggregate Reports</a>
  */
 public class DmarcAggregateReport {
 
@@ -87,11 +87,11 @@ public class DmarcAggregateReport {
     private String reportId;
     private long dateRangeBegin;
     private long dateRangeEnd;
-    /** RFC 9990 — optional report_metadata/generator (reporting software + version). */
+    /** RFC 9990 - optional report_metadata/generator (reporting software + version). */
     private String generator;
 
     /**
-     * RFC 9990 — the single Policy Domain this report covers, established
+     * RFC 9990 - the single Policy Domain this report covers, established
      * by the first {@link #addResult} call and enforced against every
      * subsequent one.
      */
@@ -99,28 +99,28 @@ public class DmarcAggregateReport {
 
     private final Map<String, DomainReport> domainReports = new HashMap<>();
 
-    /** Sets the reporting organization name (RFC 7489 §7.1 — report_metadata/org_name). */
+    /** Sets the reporting organization name (RFC 7489 section 7.1 - report_metadata/org_name). */
     public void setReporterOrgName(String name) {
         this.reporterOrgName = name;
     }
 
-    /** Sets the reporter's email (RFC 7489 §7.1 — report_metadata/email). */
+    /** Sets the reporter's email (RFC 7489 section 7.1 - report_metadata/email). */
     public void setReporterEmail(String email) {
         this.reporterEmail = email;
     }
 
-    /** Sets optional extra contact info (RFC 7489 §7.1 — report_metadata/extra_contact_info). */
+    /** Sets optional extra contact info (RFC 7489 section 7.1 - report_metadata/extra_contact_info). */
     public void setReporterExtraContactInfo(String info) {
         this.reporterExtraContactInfo = info;
     }
 
-    /** Sets the unique report identifier (RFC 7489 §7.1 — report_metadata/report_id). */
+    /** Sets the unique report identifier (RFC 7489 section 7.1 - report_metadata/report_id). */
     public void setReportId(String id) {
         this.reportId = id;
     }
 
     /**
-     * Sets the reporting period (RFC 7489 §7.1 — report_metadata/date_range).
+     * Sets the reporting period (RFC 7489 section 7.1 - report_metadata/date_range).
      *
      * @param begin start of period, Unix timestamp (seconds)
      * @param end end of period, Unix timestamp (seconds)
@@ -131,7 +131,7 @@ public class DmarcAggregateReport {
     }
 
     /**
-     * RFC 9990 — sets the optional report_metadata/generator field
+     * RFC 9990 - sets the optional report_metadata/generator field
      * (identifies the reporting software and version).
      */
     public void setGenerator(String generator) {
@@ -139,14 +139,14 @@ public class DmarcAggregateReport {
     }
 
     /**
-     * RFC 7489 §7.1 — records a single message's authentication results.
+     * RFC 7489 section 7.1 - records a single message's authentication results.
      *
      * <p>Results are aggregated by (source IP, from domain, disposition) into
      * count-based rows as required by the aggregate report schema.
      *
      * <p>Equivalent to calling the FEAT-001/FEAT-002-aware overload with
      * {@code np=null}, {@code testing="n"}, {@code pct=100}, and
-     * {@code discoveryMethod=null} — for RFC 9989/9990-aware policy
+     * {@code discoveryMethod=null} - for RFC 9989/9990-aware policy
      * reporting, use {@link #addResult(String, String, DmarcPolicy, String,
      * String, DmarcResult, SpfResult, String, DkimResult, String, String,
      * DmarcPolicy, String, int, String)} instead, typically passing values
@@ -177,7 +177,7 @@ public class DmarcAggregateReport {
     }
 
     /**
-     * RFC 7489 §7.1, RFC 9989/9990 — records a single message's
+     * RFC 7489 section 7.1, RFC 9989/9990 - records a single message's
      * authentication results, including the DMARCbis policy fields.
      *
      * @param sourceIP the connecting MTA IP address
@@ -194,9 +194,9 @@ public class DmarcAggregateReport {
      * @param np the np= policy for non-existent subdomains, may be null
      * @param testing the t= tag value ("y"/"n"), may be null (treated as "n")
      * @param pct the pct= sampling percentage (0-100, RFC 7489 backward
-     *        compatibility only — see the class Javadoc)
+     *        compatibility only - see the class Javadoc)
      * @param discoveryMethod how the record was found ("author", "psl", or
-     *        "treewalk" — see {@link DmarcValidator#getLastDiscoveryMethod()}),
+     *        "treewalk" - see {@link DmarcValidator#getLastDiscoveryMethod()}),
      *        may be null
      * @throws IllegalStateException if {@code headerFrom} differs from the
      *         Policy Domain already established by an earlier call (RFC
@@ -250,7 +250,7 @@ public class DmarcAggregateReport {
     }
 
     /**
-     * RFC 7489 §7.1, Appendix C — writes the aggregate report as XML.
+     * RFC 7489 section 7.1, Appendix C - writes the aggregate report as XML.
      *
      * @param out the channel to write to
      * @throws IOException if an I/O error occurs
@@ -275,7 +275,7 @@ public class DmarcAggregateReport {
         xml.close();
     }
 
-    /** RFC 7489 Appendix C — report_metadata element. */
+    /** RFC 7489 Appendix C - report_metadata element. */
     private void writeReportMetadata(XMLWriter xml) throws IOException {
         xml.writeStartElement("report_metadata");
         writeElement(xml, "org_name", reporterOrgName);
@@ -289,13 +289,13 @@ public class DmarcAggregateReport {
         writeElement(xml, "end", String.valueOf(dateRangeEnd));
         xml.writeEndElement();
         if (generator != null) {
-            // RFC 9990 — optional generator field.
+            // RFC 9990 - optional generator field.
             writeElement(xml, "generator", generator);
         }
         xml.writeEndElement();
     }
 
-    /** RFC 7489 Appendix C / RFC 9990 — policy_published element. */
+    /** RFC 7489 Appendix C / RFC 9990 - policy_published element. */
     private void writePolicyPublished(XMLWriter xml, DomainReport dr) throws IOException {
         xml.writeStartElement("policy_published");
         writeElement(xml, "domain", dr.domain);
@@ -303,7 +303,7 @@ public class DmarcAggregateReport {
         writeElement(xml, "aspf", dr.aspf);
         writeElement(xml, "p", dr.policy != null ? dr.policy.toString().toLowerCase() : "none");
         if (dr.np != null) {
-            // RFC 9990 — policy for non-existent subdomains.
+            // RFC 9990 - policy for non-existent subdomains.
             writeElement(xml, "np", dr.np.toString().toLowerCase());
         }
         // RFC 7489 backward compatibility only - see class Javadoc for why
@@ -317,7 +317,7 @@ public class DmarcAggregateReport {
         xml.writeEndElement();
     }
 
-    /** RFC 7489 Appendix C — record element. */
+    /** RFC 7489 Appendix C - record element. */
     private void writeRecord(XMLWriter xml, RecordRow row, String headerFrom) throws IOException {
         xml.writeStartElement("record");
 
@@ -369,7 +369,7 @@ public class DmarcAggregateReport {
                 if (ar.signingDomain != null) {
                     writeElement(xml, "human_result", ar.signingDomain);
                 }
-                // RFC 9990 — selector is now required (not just best-effort)
+                // RFC 9990 - selector is now required (not just best-effort)
                 // for a reported DKIM signature; emit it even if unknown.
                 writeElement(xml, "selector", ar.selector != null ? ar.selector : "");
                 xml.writeEndElement();

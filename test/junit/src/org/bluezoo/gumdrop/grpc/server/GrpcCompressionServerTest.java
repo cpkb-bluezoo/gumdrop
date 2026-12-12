@@ -343,7 +343,7 @@ public class GrpcCompressionServerTest {
         assertFalse(d.state.body.size() == 0);
     }
 
-    // ── Compressing responses ──
+    // -- Compressing responses --
 
     /** Answers every request message with one response message of the given size. */
     private static class Replier extends Service {

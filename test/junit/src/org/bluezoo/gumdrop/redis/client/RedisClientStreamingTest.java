@@ -206,7 +206,7 @@ public class RedisClientStreamingTest {
         return sb.toString();
     }
 
-    // ── payloads ──
+    // -- payloads --
 
     @Test
     public void aLargePayloadArrivesAsChunksAndIsNotHeld() {
@@ -250,7 +250,7 @@ public class RedisClientStreamingTest {
         assertEquals("[complete:ERR]", rec.log.toString());
     }
 
-    // ── skipping ──
+    // -- skipping --
 
     @Test
     public void skippingFailsOnlyThatCommand() {
@@ -431,7 +431,7 @@ public class RedisClientStreamingTest {
         assertEquals("[begin:1, end, complete]", after.log.toString());
     }
 
-    // ── identifiers ──
+    // -- identifiers --
 
     private static final class Keys implements KeyArrayResultHandler {
         final List<String> log = new ArrayList<String>();
@@ -532,7 +532,7 @@ public class RedisClientStreamingTest {
         assertEquals("[cursor:17, a, b, end, complete]", s.log.toString());
     }
 
-    // ── any shape ──
+    // -- any shape --
 
     private static final class Events extends ControlReplies.Acknowledgement {
         final List<String> log = new ArrayList<String>();
@@ -593,7 +593,7 @@ public class RedisClientStreamingTest {
         assertEquals("[complete:EXECABORT]", e.log.toString());
     }
 
-    // ── pause and resume ──
+    // -- pause and resume --
 
     @Test
     public void aPausedReplyStopsReadingHoldsTheRestAndResumesTheSameReply() {
@@ -658,7 +658,7 @@ public class RedisClientStreamingTest {
         assertEquals("[begin:1, end, complete]", b.log.toString());
     }
 
-    // ── timeouts ──
+    // -- timeouts --
 
     @Test
     public void aReplyThatKeepsArrivingIsNotTimedOutAndSilenceIs() {
@@ -716,7 +716,7 @@ public class RedisClientStreamingTest {
         assertEquals("[begin:3, end, complete]", a.log.toString());
     }
 
-    // ── health ──
+    // -- health --
 
     private static final String PING = "*1\r\n$4\r\nPING\r\n";
 
@@ -755,7 +755,7 @@ public class RedisClientStreamingTest {
         assertNotNull("checking starts again", live());
     }
 
-    // ── connection lost ──
+    // -- connection lost --
 
     @Test
     public void aConnectionLostMidReplyFailsTheCommandAndIsNotRepeated() {

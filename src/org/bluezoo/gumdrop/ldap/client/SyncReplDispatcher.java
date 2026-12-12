@@ -46,7 +46,7 @@ import org.bluezoo.gumdrop.asn1.Asn1Exception;
  * }</pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533">RFC 4533 — LDAP Content Synchronization Operation</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533">RFC 4533 - LDAP Content Synchronization Operation</a>
  */
 public final class SyncReplDispatcher implements SearchResultHandler, IntermediateResponseHandler {
 

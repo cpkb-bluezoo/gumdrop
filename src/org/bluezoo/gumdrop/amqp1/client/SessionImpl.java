@@ -113,7 +113,7 @@ final class SessionImpl implements Amqp1Session {
         this.handleMax = begin.getHandleMax();
     }
 
-    // ── Amqp1Session ──
+    // -- Amqp1Session --
 
     @Override
     public int getLocalChannel() {
@@ -224,7 +224,7 @@ final class SessionImpl implements Amqp1Session {
         }
     }
 
-    // ── peer events (called by the connection handler) ──
+    // -- peer events (called by the connection handler) --
 
     void onBegin(Begin peer, int channel) {
         remoteChannel = channel;
@@ -365,7 +365,7 @@ final class SessionImpl implements Amqp1Session {
         }
     }
 
-    // ── sending ──
+    // -- sending --
 
     void sendSessionFlow() {
         owner.sendPerformative(localChannel, sessionFlow());

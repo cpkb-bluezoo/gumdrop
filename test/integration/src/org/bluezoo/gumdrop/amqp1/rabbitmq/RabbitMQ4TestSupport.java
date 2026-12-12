@@ -120,7 +120,7 @@ final class RabbitMQ4TestSupport {
         }
     }
 
-    // ── threading ──
+    // -- threading --
 
     /**
      * Runs {@code task} on the client's event loop and waits for it. The
@@ -152,7 +152,7 @@ final class RabbitMQ4TestSupport {
         }
     }
 
-    // ── addresses and queues ──
+    // -- addresses and queues --
 
     /** The RabbitMQ 4 AMQP 1.0 (v2) address of a queue. */
     static String queueAddress(String queueName) throws IOException {
@@ -210,7 +210,7 @@ final class RabbitMQ4TestSupport {
         http().send(request, HttpResponse.BodyHandlers.discarding());
     }
 
-    // ── management API: force-closing a live connection ──
+    // -- management API: force-closing a live connection --
 
     private static final Pattern NAME_PATTERN = Pattern.compile("\"name\"\\s*:\\s*\"([^\"]+)\"");
 
@@ -305,7 +305,7 @@ final class RabbitMQ4TestSupport {
         return objects;
     }
 
-    // ── TLS ──
+    // -- TLS --
 
     /**
      * A real (not accept-all) trust manager that trusts exactly the test

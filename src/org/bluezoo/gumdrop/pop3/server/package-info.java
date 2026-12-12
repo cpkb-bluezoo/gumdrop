@@ -24,7 +24,7 @@
  * interfaces (RFC 1939 section 3's three states: AUTHORIZATION,
  * TRANSACTION, UPDATE).
  *
- * <p>{@link Pop3Server} is the canonical server type — configure it with
+ * <p>{@link Pop3Server} is the canonical server type - configure it with
  * {@link Pop3Server#compose()}; do not subclass it for application logic.
  *
  * <p>Handler interfaces are what an application implements: {@link

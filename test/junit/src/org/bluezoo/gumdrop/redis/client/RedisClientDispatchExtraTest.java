@@ -60,7 +60,7 @@ public class RedisClientDispatchExtraTest {
         handler.receive(ByteBuffer.wrap(resp.getBytes(StandardCharsets.UTF_8)));
     }
 
-    // ── Pub/Sub ──
+    // -- Pub/Sub --
 
     @Test
     public void resp2PubSubMessagesAreRoutedToMessageHandler() {
@@ -141,7 +141,7 @@ public class RedisClientDispatchExtraTest {
         assertTrue(endpoint.open);
     }
 
-    // ── Dispatch by handler type ──
+    // -- Dispatch by handler type --
 
     @Test
     public void unexpectedResponseWithoutPendingCommandIsIgnored() {
@@ -323,7 +323,7 @@ public class RedisClientDispatchExtraTest {
         assertTrue(endpoint.open);
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     @Test
     public void commandAfterCloseReportsNotConnected() {
@@ -410,7 +410,7 @@ public class RedisClientDispatchExtraTest {
         assertEquals(0, m.events.size());
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static final class Lifecycle implements RedisConnectionReady {
         private final AtomicReference<RedisSession> ref;

@@ -224,9 +224,9 @@ public class MaildirMessageDescriptor implements MessageDescriptor {
      *
      * <p>Values:
      * <ul>
-     *   <li>{@code >= 0} — body starts at this offset</li>
-     *   <li>{@code -1} — scanned; no blank-line separator found</li>
-     *   <li>{@link #UNKNOWN_BODY_OFFSET} — not yet scanned</li>
+     *   <li>{@code >= 0} - body starts at this offset</li>
+     *   <li>{@code -1} - scanned; no blank-line separator found</li>
+     *   <li>{@link #UNKNOWN_BODY_OFFSET} - not yet scanned</li>
      * </ul>
      *
      * @return the body offset sentinel or resolved offset

@@ -269,7 +269,7 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
         }
     }
 
-    // ── Endpoint ──
+    // -- Endpoint --
 
     @Override
     public void send(ByteBuffer data) {

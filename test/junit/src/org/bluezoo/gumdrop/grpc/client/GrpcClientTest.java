@@ -287,7 +287,7 @@ public class GrpcClientTest {
         assertEquals(1, handler.errors.size());
         String m = handler.errors.get(0).getMessage();
         assertEquals(GrpcStatus.NOT_FOUND, ((GrpcException) handler.errors.get(0)).getStatus());
-        assertTrue(m, m.contains("not found%zz✓"));
+        assertTrue(m, m.contains("not found%zz\u2713"));
     }
 
     @Test

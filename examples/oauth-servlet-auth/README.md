@@ -52,7 +52,7 @@ oauth.scope.mapping.readonly=read
 
 ### 2. Gumdrop Server Setup (Java composition)
 
-`OAuthRealm` takes a `Properties` instance directly in its constructor —
+`OAuthRealm` takes a `Properties` instance directly in its constructor -
 load `oauth.properties` and hand it straight to the realm, then wire the
 container and listener with `HttpServer.compose()`:
 

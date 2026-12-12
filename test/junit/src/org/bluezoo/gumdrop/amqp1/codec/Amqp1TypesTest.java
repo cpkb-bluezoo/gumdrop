@@ -192,14 +192,14 @@ public class Amqp1TypesTest {
 
     @Test
     public void testStringIsUtf8() throws Exception {
-        String s = "café 中文";
+        String s = "caf\u00e9 \u4e2d\u6587";
         assertEquals(s, roundTrip(s));
     }
 
     @Test
     public void testSymbolMustBeAscii() {
         try {
-            new Amqp1Encoder().writeSymbol("café");
+            new Amqp1Encoder().writeSymbol("caf\u00e9");
             fail("expected rejection");
         } catch (IllegalArgumentException expected) {
             // ok

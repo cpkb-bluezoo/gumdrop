@@ -185,7 +185,7 @@ public class OAuthRealm implements Realm {
     private final Map<String, CachedTokenResult> tokenCache;
     private final ConcurrentHashMap<String, TokenValidationResult> userResultCache;
     
-    // RFC 7519 — Local JWT validation
+    // RFC 7519 - Local JWT validation
     private final boolean jwtEnabled;
     private final byte[] jwtSecret;        // HS256 shared secret
     private final byte[] jwtPublicKeyBytes; // RS256/ES256 DER-encoded public key
@@ -304,7 +304,7 @@ public class OAuthRealm implements Realm {
         // Initialize cache if enabled
         this.tokenCache = cacheEnabled ? new ConcurrentHashMap<String, CachedTokenResult>() : null;
         this.userResultCache = new ConcurrentHashMap<String, TokenValidationResult>();
-        // RFC 7519 — local JWT validation configuration
+        // RFC 7519 - local JWT validation configuration
         this.jwtEnabled = Boolean.parseBoolean(config.getProperty("oauth.jwt.enabled", "false"));
         String secret = config.getProperty("oauth.jwt.secret");
         this.jwtSecret = (secret != null && !secret.isEmpty())
@@ -316,7 +316,7 @@ public class OAuthRealm implements Realm {
         this.jwtAudience = config.getProperty("oauth.jwt.audience");
         this.jwtClockSkewSeconds = Long.parseLong(
                 config.getProperty("oauth.jwt.clock.skew", "30"));
-        // Optional per-realm log level; do not default to INFO here — that
+        // Optional per-realm log level; do not default to INFO here - that
         // overrides container/logging.properties and floods unit tests that
         // construct many short-lived realms.
         String logLevel = config.getProperty("oauth.log.level");
@@ -335,9 +335,9 @@ public class OAuthRealm implements Realm {
         }
     }
     
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Realm Interface Implementation
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
 
     @Override
     public Realm forSelectorLoop(SelectorLoop loop) {
@@ -354,7 +354,7 @@ public class OAuthRealm implements Realm {
     }
 
     /**
-     * RFC 7662 §2.1 / RFC 7519 §7.2 — token validation. A cached result or a
+     * RFC 7662 section 2.1 / RFC 7519 section 7.2 - token validation. A cached result or a
      * locally validated JWT completes at once; otherwise the token is
      * introspected at the authorization server without waiting: the callback
      * is delivered on this realm's loop when the response arrives.
@@ -375,7 +375,7 @@ public class OAuthRealm implements Realm {
                 return;
             }
         }
-        // RFC 7519 — try local JWT validation first if enabled
+        // RFC 7519 - try local JWT validation first if enabled
         TokenValidationResult local = null;
         boolean attemptedJWT = jwtEnabled && looksLikeJWT(accessToken);
         if (attemptedJWT) {
@@ -431,7 +431,7 @@ public class OAuthRealm implements Realm {
         }
     }
 
-    /** RFC 6750 §2.1 — bearer token validation. */
+    /** RFC 6750 section 2.1 - bearer token validation. */
     @Override
     public void validateBearerToken(String token,
             RealmCallback<TokenValidationResult> callback) {
@@ -469,7 +469,7 @@ public class OAuthRealm implements Realm {
     }
 
     /**
-     * RFC 6749 §3.3 — checks if a user has any of the required scopes.
+     * RFC 6749 section 3.3 - checks if a user has any of the required scopes.
      * 
      * @param userScopes the scopes granted to the user
      * @param requiredScopes the scopes required for access
@@ -490,7 +490,7 @@ public class OAuthRealm implements Realm {
     }
     
     /**
-     * RFC 6749 §3.3 — checks if a user has a role based on their granted scopes.
+     * RFC 6749 section 3.3 - checks if a user has a role based on their granted scopes.
      * 
      * @param userScopes the scopes granted to the user
      * @param role the role to check
@@ -515,12 +515,12 @@ public class OAuthRealm implements Realm {
         callback.completed(null);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
-    // RFC 7519 — Local JWT Validation
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
+    // RFC 7519 - Local JWT Validation
+    // -----------------------------------------------------------------------------
     
     /**
-     * RFC 7519 §7.2 — checks whether a token has the three-part
+     * RFC 7519 section 7.2 - checks whether a token has the three-part
      * {@code header.payload.signature} structure of a JWT.
      */
     private static boolean looksLikeJWT(String token) {
@@ -533,15 +533,15 @@ public class OAuthRealm implements Realm {
     }
     
     /**
-     * RFC 7519 §7.2 — validates a JWT locally by verifying its
+     * RFC 7519 section 7.2 - validates a JWT locally by verifying its
      * signature and standard claims ({@code exp}, {@code iss},
      * {@code aud}, {@code sub}, {@code scope}).
      *
      * <p>Supported algorithms (RFC 7518):
      * <ul>
-     *   <li>HS256 — HMAC-SHA256 with shared secret</li>
-     *   <li>RS256 — RSA PKCS#1 v1.5 SHA-256</li>
-     *   <li>ES256 — ECDSA P-256 SHA-256</li>
+     *   <li>HS256 - HMAC-SHA256 with shared secret</li>
+     *   <li>RS256 - RSA PKCS#1 v1.5 SHA-256</li>
+     *   <li>ES256 - ECDSA P-256 SHA-256</li>
      * </ul>
      *
      * @return a valid {@code TokenValidationResult}, or {@code null}
@@ -568,7 +568,7 @@ public class OAuthRealm implements Realm {
                 return null;
             }
             
-            // RFC 7515 §5.2 — verify signature
+            // RFC 7515 section 5.2 - verify signature
             byte[] signingInput = (parts[0] + "." + parts[1]).getBytes(StandardCharsets.US_ASCII);
             if (!verifySignature(alg, signingInput, signatureBytes)) {
                 LOGGER.fine(L10N.getString("debug.jwt_sig_failed"));
@@ -579,7 +579,7 @@ public class OAuthRealm implements Realm {
             JwtClaimsHandler claimsHandler = new JwtClaimsHandler(jwtAudience);
             parseJsonString(payloadJson, claimsHandler);
             
-            // RFC 7519 §4.1.4 — exp is required; a token with no expiry is rejected.
+            // RFC 7519 section 4.1.4 - exp is required; a token with no expiry is rejected.
             long now = System.currentTimeMillis() / 1000;
             Long exp = claimsHandler.getNumber("exp");
             if (exp == null) {
@@ -591,14 +591,14 @@ public class OAuthRealm implements Realm {
                 return null;
             }
             
-            // RFC 7519 §4.1.6 — check not-before
+            // RFC 7519 section 4.1.6 - check not-before
             Long nbf = claimsHandler.getNumber("nbf");
             if (nbf != null && now < nbf - jwtClockSkewSeconds) {
                 LOGGER.fine(L10N.getString("debug.jwt_not_yet_valid"));
                 return null;
             }
             
-            // RFC 7519 §4.1.1 — check issuer
+            // RFC 7519 section 4.1.1 - check issuer
             if (jwtIssuer != null) {
                 String iss = claimsHandler.getString("iss");
                 if (!jwtIssuer.equals(iss)) {
@@ -609,7 +609,7 @@ public class OAuthRealm implements Realm {
                 }
             }
             
-            // RFC 7519 §4.1.3 — check audience; aud may be a string or a JSON array.
+            // RFC 7519 section 4.1.3 - check audience; aud may be a string or a JSON array.
             // The handler matched values on the fly against jwtAudience as they arrived.
             if (jwtAudience != null && !claimsHandler.isAudMatched()) {
                 String msg = MessageFormat.format(
@@ -645,7 +645,7 @@ public class OAuthRealm implements Realm {
     }
     
     /**
-     * RFC 7515 §5.2 / RFC 7518 §3 — verifies a JWS signature.
+     * RFC 7515 section 5.2 / RFC 7518 section 3 - verifies a JWS signature.
      */
     private boolean verifySignature(String alg, byte[] signingInput,
                                     byte[] signatureBytes) throws Exception {
@@ -719,9 +719,9 @@ public class OAuthRealm implements Realm {
         parser.close();
     }
     
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Token Introspection
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     
     /**
      * Performs OAuth 2.0 token introspection (RFC 7662) using the Gumdrop HTTP
@@ -974,9 +974,9 @@ public class OAuthRealm implements Realm {
         return TokenValidationResult.success(username, scopes, "OAuth", exp);
     }
     
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Configuration and Caching
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     
     /**
      * Parses role-to-scope mapping from configuration.
@@ -1099,9 +1099,9 @@ public class OAuthRealm implements Realm {
                "}";
     }
     
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     // Inner Classes
-    // ─────────────────────────────────────────────────────────────────────────────
+    // -----------------------------------------------------------------------------
     
     /**
      * Cached token validation result with expiration.
@@ -1125,7 +1125,7 @@ public class OAuthRealm implements Realm {
     }
     
     /**
-     * RFC 7519 §4 — generic JWT claims handler that stores string and
+     * RFC 7519 section 4 - generic JWT claims handler that stores string and
      * number values by key, used for both the JOSE header and the
      * JWT claims set.
      */
@@ -1252,7 +1252,7 @@ public class OAuthRealm implements Realm {
     }
     
     /**
-     * RFC 7662 §2.2 — event-driven JSON content handler for OAuth token
+     * RFC 7662 section 2.2 - event-driven JSON content handler for OAuth token
      * introspection responses, extracting the relevant fields:
      * <ul>
      *   <li>active: boolean indicating if the token is valid</li>

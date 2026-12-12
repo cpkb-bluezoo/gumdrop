@@ -57,9 +57,9 @@ import org.bluezoo.gumdrop.http.HttpServer;
  * then {@link Gumdrop#awaitShutdown()} blocks the launcher thread until the
  * runtime exits (Ctrl+C or {@code SIGTERM}).
  *
- * <p>Anything more elaborate than "one server.xml, one JVM" — multiple
+ * <p>Anything more elaborate than "one server.xml, one JVM" - multiple
  * independently-configured containers, non-servlet protocols alongside it,
- * programmatic webapp discovery — is exactly what {@code web/configuration.html}
+ * programmatic webapp discovery - is exactly what {@code web/configuration.html}
  * covers: write your own {@code main()} using {@link ServerXmlLoader} (or
  * skip it and compose {@link org.bluezoo.gumdrop.servlet.Container} /
  * {@link org.bluezoo.gumdrop.servlet.server.ServletRequestHandler} directly)

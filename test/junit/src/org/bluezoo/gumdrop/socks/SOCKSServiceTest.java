@@ -41,7 +41,7 @@ public class SOCKSServiceTest {
         return new SocksServer();
     }
 
-    // ── Destination filtering ──
+    // -- Destination filtering --
 
     @Test
     public void testAllowAllByDefault() throws UnknownHostException {
@@ -115,7 +115,7 @@ public class SOCKSServiceTest {
                 InetAddress.getByName("10.0.0.1")));
     }
 
-    // ── Relay tracking ──
+    // -- Relay tracking --
 
     @Test
     public void testAcquireRelayUnlimited() {
@@ -160,7 +160,7 @@ public class SOCKSServiceTest {
         assertEquals(0, service.getActiveRelayCount());
     }
 
-    // ── Relay idle timeout ──
+    // -- Relay idle timeout --
 
     @Test
     public void testDefaultIdleTimeout() {
@@ -175,7 +175,7 @@ public class SOCKSServiceTest {
         assertEquals(42_000, service.getRelayIdleTimeoutMs());
     }
 
-    // ── Realm ──
+    // -- Realm --
 
     @Test
     public void testRealmDefaultNull() {
@@ -183,7 +183,7 @@ public class SOCKSServiceTest {
         assertNull(service.getRealm());
     }
 
-    // ── Session pipeline ──
+    // -- Session pipeline --
 
     @Test
     public void testOpenSessionReturnsNullByDefault() {

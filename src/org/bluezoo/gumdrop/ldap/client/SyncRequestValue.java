@@ -26,7 +26,7 @@ import java.util.Arrays;
 import org.bluezoo.gumdrop.asn1.BerEncoder;
 
 /**
- * The value of the Sync Request Control (RFC 4533 §2.2), attached to a
+ * The value of the Sync Request Control (RFC 4533 section 2.2), attached to a
  * SearchRequest to turn it into a content synchronization search:
  *
  * <pre>
@@ -46,7 +46,7 @@ import org.bluezoo.gumdrop.asn1.BerEncoder;
  * }</pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.2">RFC 4533 §2.2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.2">RFC 4533 section 2.2</a>
  */
 public final class SyncRequestValue {
 

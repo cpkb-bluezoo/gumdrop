@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.ftp.client;
 
 /**
  * Operations available after a USER command has been accepted pending a
- * password. RFC 959 §4.1.1 (331 user name okay, need password).
+ * password. RFC 959 section 4.1.1 (331 user name okay, need password).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see UserReplyHandler#handlePasswordRequired

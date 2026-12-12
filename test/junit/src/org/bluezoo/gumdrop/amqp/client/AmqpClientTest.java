@@ -196,7 +196,7 @@ public class AmqpClientTest {
         return client;
     }
 
-    // ── broker frames ──
+    // -- broker frames --
 
     private static ByteBuffer startFrame(String mechanisms) {
         FieldTable props = new FieldTable().put("product", "TestBroker");
@@ -296,7 +296,7 @@ public class AmqpClientTest {
         return mechanism;
     }
 
-    // ── tests ──
+    // -- tests --
 
     @Test
     public void plainHandshakeThenLossAndRecovery() throws Exception {

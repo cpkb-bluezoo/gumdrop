@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.ftp.server;
 
 /**
- * Handler for the ACCT command (RFC 959 §4.1.1).
+ * Handler for the ACCT command (RFC 959 section 4.1.1).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public interface AccountHandler {

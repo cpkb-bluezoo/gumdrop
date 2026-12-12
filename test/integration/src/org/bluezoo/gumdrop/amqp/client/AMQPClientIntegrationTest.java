@@ -55,7 +55,7 @@ import static org.junit.Assert.*;
 /**
  * End-to-end tests of {@link AmqpClient} (and transitively
  * {@link AmqpClientProtocolHandler}) against {@link MockAMQPBroker} over a
- * real loopback socket — exercising connect, channel open, exchange/queue
+ * real loopback socket - exercising connect, channel open, exchange/queue
  * declare, bind, publish, consume, ack, publisher confirms, and a forced
  * disconnect-then-recover scenario, per issue #154's "no real broker in
  * the test environment" requirement.
@@ -119,7 +119,7 @@ public class AMQPClientIntegrationTest {
         assertEquals(1, channel.getChannelId());
     }
 
-    /** Issue #188 — AMQPLAIN authenticates end-to-end against a broker that requires it. */
+    /** Issue #188 - AMQPLAIN authenticates end-to-end against a broker that requires it. */
     @Test
     public void testConnectWithAMQPLainMechanism() throws Exception {
         broker.requireCredentials("appuser", "s3cret");
@@ -146,7 +146,7 @@ public class AMQPClientIntegrationTest {
         assertEquals(1, channel.getChannelId());
     }
 
-    /** Issue #188 — a mechanism the broker never advertises fails fast rather than silently falling back to PLAIN. */
+    /** Issue #188 - a mechanism the broker never advertises fails fast rather than silently falling back to PLAIN. */
     @Test
     public void testUnofferedMechanismDoesNotSilentlyFallBackToPlain() throws Exception {
         client = new AmqpClient("localhost", broker.getPort())
@@ -385,7 +385,7 @@ public class AMQPClientIntegrationTest {
         // After recovery, the queue was redeclared and the consumer
         // re-registered automatically. The application's original
         // ClientChannel reference is live again without any further
-        // action — publish through it and confirm it doesn't throw
+        // action - publish through it and confirm it doesn't throw
         // (which it would if the channel were still considered
         // disconnected, per RecoverableChannelImpl.requireLive()).
         ClientChannel channel = channelRef.get();

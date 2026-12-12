@@ -41,7 +41,7 @@ import org.bluezoo.gumdrop.SecurityInfo;
 public interface WebSocketSession {
 
     /**
-     * RFC 6455 §5.6 — sends a text message (opcode 0x1) to the peer.
+     * RFC 6455 section 5.6 - sends a text message (opcode 0x1) to the peer.
      *
      * @param message the text message to send
      * @throws IOException if an I/O error occurs
@@ -50,7 +50,7 @@ public interface WebSocketSession {
     void sendText(String message) throws IOException;
 
     /**
-     * RFC 6455 §5.6 — sends a binary message (opcode 0x2) to the peer.
+     * RFC 6455 section 5.6 - sends a binary message (opcode 0x2) to the peer.
      *
      * @param data the binary data to send
      * @throws IOException if an I/O error occurs
@@ -59,9 +59,9 @@ public interface WebSocketSession {
     void sendBinary(ByteBuffer data) throws IOException;
 
     /**
-     * RFC 6455 §5.5.2 — sends a ping frame to the peer.
+     * RFC 6455 section 5.5.2 - sends a ping frame to the peer.
      *
-     * @param payload optional payload data (may be null, max 125 bytes per §5.5)
+     * @param payload optional payload data (may be null, max 125 bytes per section 5.5)
      * @throws IOException if an I/O error occurs
      * @throws IllegalArgumentException if payload exceeds 125 bytes
      * @throws IllegalStateException if the session is not open
@@ -69,16 +69,16 @@ public interface WebSocketSession {
     void sendPing(ByteBuffer payload) throws IOException;
 
     /**
-     * RFC 6455 §7.1 — initiates closing handshake with normal closure (1000).
+     * RFC 6455 section 7.1 - initiates closing handshake with normal closure (1000).
      *
      * @throws IOException if an I/O error occurs
      */
     void close() throws IOException;
 
     /**
-     * RFC 6455 §7.1 — initiates closing handshake with specified code and reason.
+     * RFC 6455 section 7.1 - initiates closing handshake with specified code and reason.
      *
-     * @param code the close code (RFC 6455 §7.4, 1000-4999)
+     * @param code the close code (RFC 6455 section 7.4, 1000-4999)
      * @param reason optional close reason (may be null)
      * @throws IOException if an I/O error occurs
      */

@@ -138,7 +138,7 @@ public final class NntpAttachment {
         return mode;
     }
 
-    // ── reading ──
+    // -- reading --
 
     /**
      * A sequential, asynchronous reader of an attachment's content. It is

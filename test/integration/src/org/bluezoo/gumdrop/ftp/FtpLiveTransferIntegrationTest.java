@@ -288,7 +288,7 @@ public class FtpLiveTransferIntegrationTest {
         return b;
     }
 
-    // ── Passive downloads ──
+    // -- Passive downloads --
 
     @Test
     public void passiveRetrStreamsLargeFile() throws Exception {
@@ -386,7 +386,7 @@ public class FtpLiveTransferIntegrationTest {
         }
     }
 
-    // ── Passive listings ──
+    // -- Passive listings --
 
     private void prepareListing() throws IOException {
         Files.write(root.resolve("one.txt"), "1".getBytes(
@@ -437,7 +437,7 @@ public class FtpLiveTransferIntegrationTest {
         }
     }
 
-    // ── Passive uploads ──
+    // -- Passive uploads --
 
     private void upload(String command, byte[] body) throws Exception {
         Socket data = passive();
@@ -518,7 +518,7 @@ public class FtpLiveTransferIntegrationTest {
         }
     }
 
-    // ── Active mode ──
+    // -- Active mode --
 
     @Test
     public void activeRetrConnectsBackToClient() throws Exception {
@@ -639,7 +639,7 @@ public class FtpLiveTransferIntegrationTest {
         }
     }
 
-    // ── Failure paths ──
+    // -- Failure paths --
 
     @Test
     public void passiveTimeoutFailsTransfer() throws Exception {

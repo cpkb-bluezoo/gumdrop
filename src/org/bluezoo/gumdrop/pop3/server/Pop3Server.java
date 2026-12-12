@@ -39,7 +39,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 /**
- * POP3 protocol server — listeners, configuration, and session composition.
+ * POP3 protocol server - listeners, configuration, and session composition.
  *
  * <p>Do not subclass for application logic. Use {@link #compose()} with a
  * {@link Pop3ServerSessionProvider} (typically
@@ -79,7 +79,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
     private final List<Listener> listeners = new ArrayList<Listener>();
     private Pop3ServerSessionProvider sessionProvider;
 
-    // ── Service-level configuration ──
+    // -- Service-level configuration --
 
     private Realm realm;
     private MailboxFactory mailboxFactory;
@@ -90,7 +90,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
     private boolean requireTlsForAuth = true;
     private int maxLoginAttempts = 5;
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds a POP3 listener to this service.
@@ -106,7 +106,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Configuration accessors ──
+    // -- Configuration accessors --
 
     public Realm getRealm() {
         return realm;
@@ -212,7 +212,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         return this;
     }
 
-    // ── Handler creation ──
+    // -- Handler creation --
 
     @Override
     public ClientConnected openSession(TcpListener listener) {
@@ -231,7 +231,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         return openSession(endpoint);
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Initialises service resources before listeners are started.
@@ -311,7 +311,7 @@ public class Pop3Server implements Server, Pop3ServerSessionProvider {
         destroyService();
     }
 
-    // ── Internal wiring ──
+    // -- Internal wiring --
 
     /**
      * Pushes service-level configuration into a listener.

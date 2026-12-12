@@ -419,7 +419,7 @@ public class UpstreamRelayHandlerEncryptedTest {
         assertTrue(t.closed);
     }
 
-    // ── query IDs on a connection ──
+    // -- query IDs on a connection --
 
     private static int idOf(byte[] wire) {
         return ((wire[0] & 0xFF) << 8) | (wire[1] & 0xFF);
@@ -517,7 +517,7 @@ public class UpstreamRelayHandlerEncryptedTest {
         assertEquals("the held-back query failed", -1, outcome[0]);
     }
 
-    // ── one connection per loop ──
+    // -- one connection per loop --
 
     private Capture askOn(SelectorLoop on, int id, String name) {
         Capture c = new Capture();
@@ -626,7 +626,7 @@ public class UpstreamRelayHandlerEncryptedTest {
         assertEquals(1, seenB.size());
     }
 
-    // ── metrics ──
+    // -- metrics --
 
     private static long value(org.bluezoo.gumdrop.telemetry.TelemetryConfig tc, String name,
                               org.bluezoo.gumdrop.telemetry.metrics.Attributes attrs) {

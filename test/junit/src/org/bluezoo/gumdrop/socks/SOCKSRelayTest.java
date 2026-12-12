@@ -50,7 +50,7 @@ public class SOCKSRelayTest {
         service.acquireRelay();
     }
 
-    // ── Data relay ──
+    // -- Data relay --
 
     @Test
     public void testClientDataForwardedToUpstream() {
@@ -86,7 +86,7 @@ public class SOCKSRelayTest {
         assertEquals(1, clientEndpoint.getSentCount());
     }
 
-    // ── Data ignored before upstream connected ──
+    // -- Data ignored before upstream connected --
 
     @Test
     public void testClientDataIgnoredBeforeUpstreamConnected() {
@@ -94,7 +94,7 @@ public class SOCKSRelayTest {
         assertEquals(0, upstreamEndpoint.getSentCount());
     }
 
-    // ── Disconnect handling ──
+    // -- Disconnect handling --
 
     @Test
     public void testClientDisconnectClosesUpstream() {
@@ -149,7 +149,7 @@ public class SOCKSRelayTest {
         assertEquals(afterFirst, service.getActiveRelayCount());
     }
 
-    // ── Empty data ──
+    // -- Empty data --
 
     @Test
     public void testEmptyClientData() {
@@ -160,7 +160,7 @@ public class SOCKSRelayTest {
         assertEquals(0, upstreamEndpoint.getLastSent().length);
     }
 
-    // ── Upstream not open ──
+    // -- Upstream not open --
 
     @Test
     public void testClientDataIgnoredWhenUpstreamClosed() {

@@ -32,20 +32,20 @@ import java.util.List;
  * a {@link SyncRequestValue#toControl() Sync Request Control}.
  *
  * <p>For {@link SyncRequestMode#REFRESH_ONLY}, expect: zero or more
- * {@link #syncEntry} calls, then exactly one {@link #syncDone} call —
+ * {@link #syncEntry} calls, then exactly one {@link #syncDone} call -
  * the search then ends, the same as an ordinary search.
  *
  * <p>For {@link SyncRequestMode#REFRESH_AND_PERSIST}, expect: zero or
  * more {@link #syncEntry} calls (the refresh phase), then a
  * {@link #syncRefreshDelete}/{@link #syncRefreshPresent} announcing the
  * refresh phase is over, after which the search stays open indefinitely
- * — further {@link #syncEntry}/{@link #syncNewCookie}/{@link #syncIdSet}
+ * - further {@link #syncEntry}/{@link #syncNewCookie}/{@link #syncIdSet}
  * calls arrive as the directory changes, with no {@link #syncDone} call
  * unless the server ends the search (e.g. an error, or the client
  * abandons it).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533">RFC 4533 — LDAP Content Synchronization Operation</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533">RFC 4533 - LDAP Content Synchronization Operation</a>
  */
 public interface SyncReplHandler {
 

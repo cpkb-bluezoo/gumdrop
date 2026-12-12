@@ -261,7 +261,7 @@ public class FtpClientHandlerBranchTest {
         assertEquals(want, events);
     }
 
-    // ── construction and state ──
+    // -- construction and state --
 
     @Test(expected = NullPointerException.class)
     public void constructorRejectsNullGreeting() {
@@ -322,7 +322,7 @@ public class FtpClientHandlerBranchTest {
         assertNotNull(r);
     }
 
-    // ── sending ──
+    // -- sending --
 
     @Test
     public void commandWhenNotConnectedReportsError() {
@@ -351,7 +351,7 @@ public class FtpClientHandlerBranchTest {
         }
     }
 
-    // ── greeting and lexing ──
+    // -- greeting and lexing --
 
     @Test
     public void nonTwoTwentyGreetingIsServiceUnavailable() {
@@ -512,7 +512,7 @@ public class FtpClientHandlerBranchTest {
         assertEvents("closing:go away");
     }
 
-    // ── login replies ──
+    // -- login replies --
 
     @Test
     public void userReplyBranches() {
@@ -570,7 +570,7 @@ public class FtpClientHandlerBranchTest {
         assertEvents("tlsUnavailable");
     }
 
-    // ── authenticated commands ──
+    // -- authenticated commands --
 
     @Test
     public void pwdAndMkdFailureAndUnquotedForms() {
@@ -621,7 +621,7 @@ public class FtpClientHandlerBranchTest {
         assertEvents("ok", "ok", "path:n", "ok", "error:550:no", "ok", "ok", "ok", "ok");
     }
 
-    // ── a server that never ends a reply ──
+    // -- a server that never ends a reply --
 
     @Test
     public void replyLineWithoutAnEndIsRefused() {
@@ -648,7 +648,7 @@ public class FtpClientHandlerBranchTest {
         assertTrue(endpoint.closed);
     }
 
-    // ── PASV / EPSV ──
+    // -- PASV / EPSV --
 
     @Test
     public void pasvParsesTupleAnywhereInText() {
@@ -795,7 +795,7 @@ public class FtpClientHandlerBranchTest {
         assertEvents("error:500:no");
     }
 
-    // ── PORT / EPRT ──
+    // -- PORT / EPRT --
 
     @Test
     public void portOnIpv6LocalAddressIsRejectedLocally() throws Exception {
@@ -835,7 +835,7 @@ public class FtpClientHandlerBranchTest {
         assertEvents("ok");
     }
 
-    // ── PROT ──
+    // -- PROT --
 
     @Test
     public void protReplyBranches() {
@@ -848,7 +848,7 @@ public class FtpClientHandlerBranchTest {
         assertEvents("ok", "error:534:no");
     }
 
-    // ── transfers without a data connection ──
+    // -- transfers without a data connection --
 
     private static class Down implements RetrReplyHandler {
         final List<String> log;

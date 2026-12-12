@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * Handler for EHLO command response.
- * RFC 5321 §4.1.1.1 (250 EHLO reply).
+ * RFC 5321 section 4.1.1.1 (250 EHLO reply).
  *
  * <p>This handler receives the server's response to an EHLO command, including
  * the advertised SMTP extensions. On success, the handler receives detailed

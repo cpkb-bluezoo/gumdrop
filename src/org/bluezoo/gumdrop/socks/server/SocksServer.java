@@ -43,12 +43,12 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 
 /**
- * SOCKS proxy server — listeners, configuration, and session composition.
+ * SOCKS proxy server - listeners, configuration, and session composition.
  *
  * <p>A {@code SocksServer} manages one or more {@link SocksListener}
  * instances, an optional {@link Realm} for authentication, outbound
  * destination filtering, and relay lifecycle. Do not subclass for
- * application logic — use {@link #compose()} with a {@link
+ * application logic - use {@link #compose()} with a {@link
  * SocksServerSessionProvider}, or a bare {@code compose()} with no session
  * provider for an open proxy (see security warning below).
  *
@@ -67,7 +67,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * }</pre>
  *
  * <p><strong>Security warning:</strong> {@code SocksServer.compose()} with
- * no session provider is an <em>open proxy</em> — without a configured
+ * no session provider is an <em>open proxy</em> - without a configured
  * {@code realm} and destination filtering it must not be exposed to
  * untrusted networks.
  *
@@ -99,7 +99,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
 
     private final AtomicInteger activeRelayCount = new AtomicInteger(0);
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds a SOCKS listener to this service.
@@ -120,7 +120,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     /**
      * Returns the authentication realm for this service.
@@ -133,7 +133,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
 
     /**
      * Sets the authentication realm. When set, SOCKS5 clients are
-     * required to authenticate. RFC 1928 §3 method negotiation;
+     * required to authenticate. RFC 1928 section 3 method negotiation;
      * RFC 1929 username/password; RFC 1961 GSS-API. SOCKS4 clients
      * are not affected (the userid is passed through in the request).
      *
@@ -216,7 +216,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
         return relayIdleTimeoutMs;
     }
 
-    // ── Destination filtering ──
+    // -- Destination filtering --
 
     /**
      * Checks whether a connection to the given destination address is
@@ -248,7 +248,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
         return true;
     }
 
-    // ── Relay tracking ──
+    // -- Relay tracking --
 
     /**
      * Attempts to acquire a relay slot. Returns {@code false} if the
@@ -288,7 +288,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
         return activeRelayCount.get();
     }
 
-    // ── Session pipeline ──
+    // -- Session pipeline --
 
     /**
      * Opens the {@link SocksSessionHandler} for an incoming connection.
@@ -329,7 +329,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
         return handler;
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Initialises service resources before listeners are started.
@@ -462,7 +462,7 @@ public class SocksServer implements Server, SocksServerSessionProvider {
         /**
          * Creates the composed server. At least one listener is required;
          * a session provider is optional (its absence yields an open
-         * proxy — see the security warning on {@link SocksServer#compose()}).
+         * proxy - see the security warning on {@link SocksServer#compose()}).
          */
         public SocksServer server() {
             if (listeners.isEmpty()) {

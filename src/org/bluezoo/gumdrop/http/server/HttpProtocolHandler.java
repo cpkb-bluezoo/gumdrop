@@ -98,7 +98,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *     received in {@link #connected(Endpoint)}</li>
  * <li>Line parsing uses a streaming {@link HttpLineLexer} (issue #85):
  *     bytes are tokenised as they arrive rather than buffered into whole
- *     lines — see {@link org.bluezoo.gumdrop.ByteStreamLexer}. Content-Length and chunked
+ *     lines - see {@link org.bluezoo.gumdrop.ByteStreamLexer}. Content-Length and chunked
  *     bodies use {@link org.bluezoo.gumdrop.ByteStreamLexer#enterRaw(long)}; HTTP/2 framing,
  *     the h2c/prior-knowledge prefaces, the HTTP/1.0 until-close body, and
  *     WebSocket data are read entirely outside the lexer, unchanged</li>
@@ -486,7 +486,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         this.streamHandler = streamHandler;
     }
 
-    // ── ProtocolHandler implementation ──
+    // -- ProtocolHandler implementation --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -705,7 +705,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         closeEndpoint();
     }
 
-    // ── HttpConnectionLike implementation ──
+    // -- HttpConnectionLike implementation --
 
     @Override
     public String getScheme() {
@@ -1328,7 +1328,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
             // single stream *is* the whole connection, so upgrading means
             // the entire connection stops being parsed as HTTP), WebSocket
             // frames over HTTP/2 stay carried inside ordinary DATA frames
-            // on this one stream — HTTP/2 framing itself never stops, and
+            // on this one stream - HTTP/2 framing itself never stops, and
             // every other concurrent stream on this connection is
             // unaffected. Flipping the connection-wide `state` to
             // WEBSOCKET here (as the HTTP/1.1 branch below does) would
@@ -1336,7 +1336,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
             // receiveFrameData()/h2Parser entirely, silently breaking
             // every other stream multiplexed on this connection. Nothing
             // to do here: Stream.webSocketAdapter (already set by the
-            // caller before this method runs) is the only signal needed —
+            // caller before this method runs) is the only signal needed -
             // dataFrameReceived() -> Stream.receiveRequestBody() already
             // routes this stream's DATA frame payloads to it per-stream.
             return;
@@ -1368,7 +1368,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
         // May be called synchronously, from within the call stack of a
         // LINE token's dispatch (e.g. an app accepting a CONNECT-UDP
-        // tunnel as soon as headers complete) — if the current buffer
+        // tunnel as soon as headers complete) - if the current buffer
         // has more bytes after this point (a pipelined capsule), the
         // lexer must stop trying to tokenise them as HTTP lines and hand
         // them to receive()'s WEBSOCKET-state dispatch instead (that
@@ -1571,7 +1571,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
-    // ── Backpressure / flow control (HttpConnectionLike) ──
+    // -- Backpressure / flow control (HttpConnectionLike) --
 
     @Override
     public void onWritable(int streamId, Runnable callback) {
@@ -1631,7 +1631,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
-    // ── Private helpers ──
+    // -- Private helpers --
 
     // RFC 9112 section 9.6: close connection
     private void closeEndpoint() {
@@ -2195,7 +2195,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
-    // ── HTTP/1.x requests (RFC 9112), parsed by Http1Parser ──
+    // -- HTTP/1.x requests (RFC 9112), parsed by Http1Parser --
 
     /** RFC 9113 section 3.4: the octets every prior-knowledge cleartext HTTP/2 connection starts with. */
     private static final byte[] H2_PREFACE =
@@ -2998,7 +2998,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         h2Priority.clear();
     }
 
-    // ── H2FrameHandler implementation ──
+    // -- H2FrameHandler implementation --
 
     // RFC 9113 section 6.1: DATA frame reception
     @Override
@@ -3463,8 +3463,8 @@ public class HttpProtocolHandler extends HttpConnectionLike
     }
 
     // RFC 9113 section 5.4: error handling
-    // Section 5.4.1: connection errors → GOAWAY
-    // Section 5.4.2: stream errors → RST_STREAM
+    // Section 5.4.1: connection errors -> GOAWAY
+    // Section 5.4.2: stream errors -> RST_STREAM
     @Override
     public void frameError(int errorCode, int streamId, String message) {
         events().warn("warn.frame_error")
@@ -3480,7 +3480,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
-    // ── Flow-control pending data ──
+    // -- Flow-control pending data --
 
     /**
      * Buffered DATA payloads waiting for the send window to open.
@@ -3548,7 +3548,7 @@ public class HttpProtocolHandler extends HttpConnectionLike
         }
     }
 
-    // ── WritableByteChannel adapter for H2Writer ──
+    // -- WritableByteChannel adapter for H2Writer --
 
     private class EndpointChannel implements WritableByteChannel {
 

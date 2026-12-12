@@ -410,8 +410,8 @@ public class Http1ParserTest {
 
     @Test
     public void octetsAboveAsciiInAValueAreOpaqueNotMalformed() {
-        expectRequest("GET / HTTP/1.1\r\nX: cafÃ©\r\n\r\n",
-                "method GET", "target /", "version HTTP/1.1", "header x cafÃ©",
+        expectRequest("GET / HTTP/1.1\r\nX: caf\u00c3\u00a9\r\n\r\n",
+                "method GET", "target /", "version HTTP/1.1", "header x caf\u00c3\u00a9",
                 "endHeaders", "endMessage");
     }
 

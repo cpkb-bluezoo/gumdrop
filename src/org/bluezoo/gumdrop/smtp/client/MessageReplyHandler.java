@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for end-of-message response.
- * RFC 5321 §3.3 (250/4xx/5xx end-of-data).
+ * RFC 5321 section 3.3 (250/4xx/5xx end-of-data).
  *
  * <p>This handler receives the server's response after the message content
  * has been sent (after {@code endMessage()}). On success (250), the handler

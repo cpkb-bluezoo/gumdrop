@@ -25,7 +25,7 @@ import org.bluezoo.gumdrop.mime.rfc5322.EmailAddress;
 
 /**
  * Operations available in an established SMTP session.
- * RFC 5321 §4.1.1.2 (MAIL FROM), RFC 3207 (STARTTLS), RFC 4954 (AUTH).
+ * RFC 5321 section 4.1.1.2 (MAIL FROM), RFC 3207 (STARTTLS), RFC 4954 (AUTH).
  *
  * <p>This interface is provided to the handler after a successful EHLO or HELO
  * command, and represents the "ready" state where the client can:
@@ -72,7 +72,7 @@ public interface ClientSession {
 
     /**
      * RFC 6152 / RFC 3030 / RFC 6531 / RFC 3461 / RFC 8689 / RFC 6710 /
-     * RFC 4865 / RFC 2852 — begins a mail transaction with full extension
+     * RFC 4865 / RFC 2852 - begins a mail transaction with full extension
      * parameter support.
      *
      * @param sender the envelope sender address
@@ -109,7 +109,7 @@ public interface ClientSession {
     void auth(String mechanism, byte[] initialResponse, AuthReplyHandler callback);
 
     /**
-     * RFC 5321 §4.1.1.3 — RCPT TO command with DSN parameters (RFC 3461).
+     * RFC 5321 section 4.1.1.3 - RCPT TO command with DSN parameters (RFC 3461).
      *
      * @param recipient the envelope recipient
      * @param notify NOTIFY value (e.g. "NEVER" or "SUCCESS,FAILURE,DELAY"), or null
@@ -120,7 +120,7 @@ public interface ClientSession {
                 RcptToReplyHandler callback);
 
     /**
-     * RFC 5321 §4.1.1.6 — VRFY command.
+     * RFC 5321 section 4.1.1.6 - VRFY command.
      *
      * @param user the user string to verify
      * @param callback receives the server's response
@@ -128,7 +128,7 @@ public interface ClientSession {
     void vrfy(String user, ReplyHandler callback);
 
     /**
-     * RFC 5321 §4.1.1.7 — EXPN command.
+     * RFC 5321 section 4.1.1.7 - EXPN command.
      *
      * @param mailingList the mailing list name to expand
      * @param callback receives the server's response
@@ -143,39 +143,39 @@ public interface ClientSession {
      */
     void quit();
 
-    // ── EHLO capability query methods ──
+    // -- EHLO capability query methods --
 
-    /** RFC 6152 — returns true if the server advertised 8BITMIME. */
+    /** RFC 6152 - returns true if the server advertised 8BITMIME. */
     boolean has8BitMime();
 
-    /** RFC 6531 — returns true if the server advertised SMTPUTF8. */
+    /** RFC 6531 - returns true if the server advertised SMTPUTF8. */
     boolean hasSmtpUtf8();
 
-    /** RFC 3461 — returns true if the server advertised DSN. */
+    /** RFC 3461 - returns true if the server advertised DSN. */
     boolean hasDsn();
 
-    /** RFC 2034 — returns true if the server advertised ENHANCEDSTATUSCODES. */
+    /** RFC 2034 - returns true if the server advertised ENHANCEDSTATUSCODES. */
     boolean hasEnhancedStatusCodes();
 
-    /** RFC 3030 — returns true if the server advertised BINARYMIME. */
+    /** RFC 3030 - returns true if the server advertised BINARYMIME. */
     boolean hasBinaryMime();
 
-    /** RFC 8689 — returns true if the server advertised REQUIRETLS. */
+    /** RFC 8689 - returns true if the server advertised REQUIRETLS. */
     boolean hasRequireTls();
 
-    /** RFC 6710 — returns true if the server advertised MT-PRIORITY. */
+    /** RFC 6710 - returns true if the server advertised MT-PRIORITY. */
     boolean hasMtPriority();
 
-    /** RFC 4865 — returns true if the server advertised FUTURERELEASE. */
+    /** RFC 4865 - returns true if the server advertised FUTURERELEASE. */
     boolean hasFutureRelease();
 
-    /** RFC 2852 — returns true if the server advertised DELIVERBY. */
+    /** RFC 2852 - returns true if the server advertised DELIVERBY. */
     boolean hasDeliverBy();
 
-    /** RFC 9422 — returns the server's RCPTMAX limit, or 0 if not advertised. */
+    /** RFC 9422 - returns the server's RCPTMAX limit, or 0 if not advertised. */
     int getLimitsRcptMax();
 
-    /** RFC 9422 — returns the server's MAILMAX limit, or 0 if not advertised. */
+    /** RFC 9422 - returns the server's MAILMAX limit, or 0 if not advertised. */
     int getLimitsMailMax();
 
 }

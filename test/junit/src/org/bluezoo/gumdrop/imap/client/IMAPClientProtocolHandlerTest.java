@@ -136,7 +136,7 @@ public class IMAPClientProtocolHandlerTest {
         return line;
     }
 
-    // ── Greeting tests ──
+    // -- Greeting tests --
 
     @Test
     public void testGreetingOk() {
@@ -166,7 +166,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(greetingHandler.serviceUnavailable);
     }
 
-    // ── CAPABILITY tests ──
+    // -- CAPABILITY tests --
 
     @Test
     public void testCapabilitySuccess() {
@@ -203,7 +203,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(capHandler.errorReceived);
     }
 
-    // ── LOGIN tests ──
+    // -- LOGIN tests --
 
     @Test
     public void testLoginSuccess() {
@@ -257,7 +257,7 @@ public class IMAPClientProtocolHandlerTest {
                 loginHandler.authFailedMessage);
     }
 
-    // ── AUTHENTICATE (SASL) tests ──
+    // -- AUTHENTICATE (SASL) tests --
 
     @Test
     public void testAuthPlainSuccess() {
@@ -383,7 +383,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(authHandler.authFailed);
     }
 
-    // ── STARTTLS tests ──
+    // -- STARTTLS tests --
 
     @Test
     public void testStarttlsSuccess() {
@@ -418,7 +418,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(tlsHandler.tlsUnavailable);
     }
 
-    // ── SELECT tests ──
+    // -- SELECT tests --
 
     @Test
     public void testSelectSuccess() {
@@ -512,7 +512,7 @@ public class IMAPClientProtocolHandlerTest {
         assertFalse(selectHandler.mailboxInfo.isReadWrite());
     }
 
-    // ── LIST tests ──
+    // -- LIST tests --
 
     @Test
     public void testListSuccess() {
@@ -549,7 +549,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(listHandler.errorReceived);
     }
 
-    // ── STATUS tests ──
+    // -- STATUS tests --
 
     @Test
     public void testStatusSuccess() {
@@ -626,7 +626,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(statusHandler.errorReceived);
     }
 
-    // ── CREATE/DELETE/RENAME tests ──
+    // -- CREATE/DELETE/RENAME tests --
 
     @Test
     public void testCreateSuccess() {
@@ -671,7 +671,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(mbHandler.ok);
     }
 
-    // ── NAMESPACE tests ──
+    // -- NAMESPACE tests --
 
     @Test
     public void testNamespaceSuccess() {
@@ -691,7 +691,7 @@ public class IMAPClientProtocolHandlerTest {
         assertEquals("/", nsHandler.personalDelimiter);
     }
 
-    // ── SEARCH tests ──
+    // -- SEARCH tests --
 
     @Test
     public void testSearchSuccess() {
@@ -755,7 +755,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(searchHandler.errorReceived);
     }
 
-    // ── FETCH tests ──
+    // -- FETCH tests --
 
     @Test
     public void testFetchFlags() {
@@ -906,7 +906,7 @@ public class IMAPClientProtocolHandlerTest {
 
     // Streaming lexer conversion (issue #85): the FETCH-literal transcript
     // above, fed one byte at a time across many receive() calls, mirroring
-    // the real transport contract (TcpEndpoint.processInbound()) — a
+    // the real transport contract (TcpEndpoint.processInbound()) - a
     // single persistent buffer, compacted between calls so unconsumed
     // bytes from a partial token/raw run are preserved and physically
     // moved forward, not a fresh isolated buffer per chunk.
@@ -969,7 +969,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(fetchHandler.errorReceived);
     }
 
-    // ── STORE tests ──
+    // -- STORE tests --
 
     @Test
     public void testStoreSuccess() {
@@ -1005,7 +1005,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(storeHandler.errorReceived);
     }
 
-    // ── COPY/MOVE tests ──
+    // -- COPY/MOVE tests --
 
     @Test
     public void testCopySuccess() {
@@ -1057,7 +1057,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(copyHandler.errorReceived);
     }
 
-    // ── EXPUNGE tests ──
+    // -- EXPUNGE tests --
 
     @Test
     public void testExpungeSuccess() {
@@ -1093,7 +1093,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(expHandler.errorReceived);
     }
 
-    // ── CLOSE/UNSELECT tests ──
+    // -- CLOSE/UNSELECT tests --
 
     @Test
     public void testCloseSuccess() {
@@ -1126,7 +1126,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(closeHandler.closed);
     }
 
-    // ── APPEND tests ──
+    // -- APPEND tests --
 
     @Test
     public void testAppendSuccess() {
@@ -1177,7 +1177,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(appendHandler.failed);
     }
 
-    // ── IDLE tests ──
+    // -- IDLE tests --
 
     @Test
     public void testIdleSuccess() {
@@ -1237,7 +1237,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(idleHandler.idleComplete);
     }
 
-    // ── NOOP tests ──
+    // -- NOOP tests --
 
     @Test
     public void testNoopSuccess() {
@@ -1254,7 +1254,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(noopHandler.ok);
     }
 
-    // ── QUOTA tests (RFC 9208) ──
+    // -- QUOTA tests (RFC 9208) --
 
     @Test
     public void testGetQuotaSuccess() {
@@ -1342,7 +1342,7 @@ public class IMAPClientProtocolHandlerTest {
         assertEquals("Permission denied", quotaHandler.errorMessage);
     }
 
-    // ── UTF8=ACCEPT tests ──
+    // -- UTF8=ACCEPT tests --
 
     @Test
     public void testEnableUtf8AcceptThenUtf8OnWire() {
@@ -1368,7 +1368,7 @@ public class IMAPClientProtocolHandlerTest {
         assertTrue(new String(wire, StandardCharsets.UTF_8).contains(" NOOP"));
     }
 
-    // ── COMPRESS DEFLATE tests ──
+    // -- COMPRESS DEFLATE tests --
 
     @Test
     public void testCompressDeflateThenNoopOnWire() throws DataFormatException {
@@ -1505,7 +1505,7 @@ public class IMAPClientProtocolHandlerTest {
         server.close();
     }
 
-    // ── LOGOUT tests ──
+    // -- LOGOUT tests --
 
     @Test
     public void testLogout() {
@@ -1520,7 +1520,7 @@ public class IMAPClientProtocolHandlerTest {
                 tag + " OK LOGOUT completed");
     }
 
-    // ── Unsolicited event tests ──
+    // -- Unsolicited event tests --
 
     @Test
     public void testUnsolicitedExistsEvent() {
@@ -1548,7 +1548,7 @@ public class IMAPClientProtocolHandlerTest {
                 listener.recentCounts.get(0));
     }
 
-    // ── Full flow tests ──
+    // -- Full flow tests --
 
     @Test
     public void testFullGreetingLoginSelectSearchLogout() {
@@ -1597,7 +1597,7 @@ public class IMAPClientProtocolHandlerTest {
                 logoutTag + " OK LOGOUT completed");
     }
 
-    // ── isOpen / close tests ──
+    // -- isOpen / close tests --
 
     @Test
     public void testIsOpenAfterConnect() {
@@ -1622,7 +1622,7 @@ public class IMAPClientProtocolHandlerTest {
         }
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private void enterAuthenticatedState() {
         receiveResponse("* OK IMAP ready");
@@ -1653,9 +1653,9 @@ public class IMAPClientProtocolHandlerTest {
         greetingHandler.selectedState = selectHandler.selectedState;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub Endpoint
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubEndpoint implements Endpoint {
 
@@ -1753,9 +1753,9 @@ public class IMAPClientProtocolHandlerTest {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub SecurityInfo
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class StubSecurityInfo implements SecurityInfo {
         @Override public String getProtocol() {
@@ -1782,9 +1782,9 @@ public class IMAPClientProtocolHandlerTest {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Recording handlers
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class RecordingGreetingHandler
             implements RemoteGreeting {

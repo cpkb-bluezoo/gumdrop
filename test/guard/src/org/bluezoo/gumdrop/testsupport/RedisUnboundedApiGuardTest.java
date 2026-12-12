@@ -222,7 +222,7 @@ public class RedisUnboundedApiGuardTest {
                 || t.equals("InputStream") || t.equals("char[]");
     }
 
-    // ── reading the source ──
+    // -- reading the source --
 
     private static List<Method> readMethods() throws Exception {
         final List<Method> out = new ArrayList<Method>();

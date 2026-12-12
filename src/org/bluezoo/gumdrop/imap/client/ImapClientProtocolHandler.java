@@ -59,7 +59,7 @@ import java.util.zip.DataFormatException;
  *
  * <p>Line parsing uses a streaming {@link ImapClientLexer} (issue #85):
  * bytes are tokenised as they arrive rather than buffered into whole
- * lines — see {@link ByteStreamLexer}. Incoming literal data (FETCH body
+ * lines - see {@link ByteStreamLexer}. Incoming literal data (FETCH body
  * sections) is delivered via {@link ByteStreamLexer#enterRaw(long)} and
  * still tracked by the pre-existing, unchanged {@link LiteralTracker},
  * which is now driven from {@link #rawBytes(ByteBuffer)} instead of a
@@ -67,20 +67,20 @@ import java.util.zip.DataFormatException;
  *
  * <p>Supported features:
  * <ul>
- *   <li>STARTTLS — RFC 9051 section 6.2.1</li>
- *   <li>SASL AUTHENTICATE with initial response — RFC 4959</li>
- *   <li>IDLE — RFC 2177</li>
- *   <li>NAMESPACE — RFC 2342</li>
- *   <li>MOVE — RFC 6851</li>
+ *   <li>STARTTLS - RFC 9051 section 6.2.1</li>
+ *   <li>SASL AUTHENTICATE with initial response - RFC 4959</li>
+ *   <li>IDLE - RFC 2177</li>
+ *   <li>NAMESPACE - RFC 2342</li>
+ *   <li>MOVE - RFC 6851</li>
  *   <li>APPEND with literal streaming</li>
- *   <li>COMPRESS=DEFLATE — RFC 4978</li>
- *   <li>UTF8=ACCEPT — RFC 6855</li>
+ *   <li>COMPRESS=DEFLATE - RFC 4978</li>
+ *   <li>UTF8=ACCEPT - RFC 6855</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ProtocolHandler
  * @see RemoteGreeting
- * @see <a href="https://www.rfc-editor.org/rfc/rfc9051">RFC 9051 — IMAP4rev2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc9051">RFC 9051 - IMAP4rev2</a>
  */
 public final class ImapClientProtocolHandler
         implements ProtocolHandler, ByteStreamLexer.Handler<ImapClientLexer.Token>,
@@ -117,7 +117,7 @@ public final class ImapClientProtocolHandler
     // Streaming lexer (issue #85). No cap on structured tokens (this
     // client trusts the remote server, same principle as
     // Pop3ClientLexer/SmtpClientLexer) and no tag/args split is needed at
-    // this layer at all — KEYWORD and TEXT are just concatenated back into
+    // this layer at all - KEYWORD and TEXT are just concatenated back into
     // one reconstructed line for the existing ImapResponse.parse(String).
     private static final long DEFAULT_COMMAND_TIMEOUT_MS = 5 * 60 * 1000L;
     // A response line, and the capabilities a server lists, are bounded so a
@@ -143,7 +143,7 @@ public final class ImapClientProtocolHandler
     // Capabilities from CAPABILITY response or greeting
     private List<String> capabilities;
 
-    // RFC 4978 — DEFLATE on the wire (null until COMPRESS DEFLATE succeeds)
+    // RFC 4978 - DEFLATE on the wire (null until COMPRESS DEFLATE succeeds)
     private ImapDeflateLayer deflateLayer;
 
     /** Plaintext inflated before other connections get a turn. */
@@ -170,7 +170,7 @@ public final class ImapClientProtocolHandler
         }
     };
 
-    // RFC 6855 — UTF8=ACCEPT
+    // RFC 6855 - UTF8=ACCEPT
     private boolean utf8AcceptEnabled;
     private boolean notifyEnabled;
     private final List<String> pendingEnabled = new ArrayList<String>();
@@ -277,7 +277,7 @@ public final class ImapClientProtocolHandler
         this.mailboxEventListener = listener;
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint ep) {
@@ -410,10 +410,10 @@ public final class ImapClientProtocolHandler
         handler.onError(cause);
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
     // RFC 9051 section 7: KEYWORD [SP TEXT] CRLF. Unlike the server side,
-    // no tag/args split is needed here — KEYWORD and TEXT are just
+    // no tag/args split is needed here - KEYWORD and TEXT are just
     // concatenated back into one reconstructed line (identical to what
     // the old whole-line CharBuffer-free byte copy produced) and handed
     // to the existing, unchanged handleResponseLine()/ImapResponse.parse().
@@ -504,7 +504,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── LiteralTracker.Callback ──
+    // -- LiteralTracker.Callback --
 
     @Override
     public void literalContent(ByteBuffer data) {
@@ -556,7 +556,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── Connection state ──
+    // -- Connection state --
 
     public boolean isOpen() {
         return endpoint != null && endpoint.isOpen()
@@ -577,9 +577,9 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── ClientNotAuthenticatedState (RFC 9051 section 6.1–6.2) ──
+    // -- ClientNotAuthenticatedState (RFC 9051 section 6.1-6.2) --
 
-    // RFC 9051 section 6.1.1 — CAPABILITY command
+    // RFC 9051 section 6.1.1 - CAPABILITY command
     @Override
     public void capability(CapabilityReplyHandler callback) {
         this.currentCallback = callback;
@@ -587,7 +587,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand("CAPABILITY", ImapState.CAPABILITY_SENT);
     }
 
-    // RFC 9051 section 6.2.3 — LOGIN command
+    // RFC 9051 section 6.2.3 - LOGIN command
     @Override
     public void login(String username, String password,
                       LoginReplyHandler callback) {
@@ -599,7 +599,7 @@ public final class ImapClientProtocolHandler
                 + quoteString(password), ImapState.LOGIN_SENT);
     }
 
-    // RFC 9051 section 6.2.2 — AUTHENTICATE, RFC 4959 initial response
+    // RFC 9051 section 6.2.2 - AUTHENTICATE, RFC 4959 initial response
     @Override
     public void authenticate(String mechanism, byte[] initialResponse,
                              AuthReplyHandler callback) {
@@ -708,23 +708,23 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // RFC 9051 section 6.2.1 — STARTTLS command
+    // RFC 9051 section 6.2.1 - STARTTLS command
     @Override
     public void starttls(StarttlsReplyHandler callback) {
         this.currentCallback = callback;
         sendTaggedCommand("STARTTLS", ImapState.STARTTLS_SENT);
     }
 
-    // RFC 9051 section 6.1.3 — LOGOUT command
+    // RFC 9051 section 6.1.3 - LOGOUT command
     @Override
     public void logout() {
         sendTaggedCommand("LOGOUT", ImapState.LOGOUT_SENT);
     }
 
-    // ── ClientPostStarttls ──
+    // -- ClientPostStarttls --
     // capability, login, authenticate, logout already defined above
 
-    // ── ClientAuthExchange ──
+    // -- ClientAuthExchange --
 
     @Override
     public void respond(byte[] response,
@@ -740,9 +740,9 @@ public final class ImapClientProtocolHandler
         sendRawLine("*", ImapState.AUTH_ABORT_SENT);
     }
 
-    // ── ClientAuthenticatedState (RFC 9051 section 6.3) ──
+    // -- ClientAuthenticatedState (RFC 9051 section 6.3) --
 
-    // RFC 9051 section 6.3.1 — SELECT command
+    // RFC 9051 section 6.3.1 - SELECT command
     @Override
     public void select(String mailbox,
                        SelectReplyHandler callback) {
@@ -752,7 +752,7 @@ public final class ImapClientProtocolHandler
                 ImapState.SELECT_SENT);
     }
 
-    // RFC 9051 section 6.3.2 — EXAMINE command
+    // RFC 9051 section 6.3.2 - EXAMINE command
     @Override
     public void examine(String mailbox,
                         SelectReplyHandler callback) {
@@ -762,7 +762,7 @@ public final class ImapClientProtocolHandler
                 ImapState.EXAMINE_SENT);
     }
 
-    // RFC 9051 section 6.3.3 — CREATE command
+    // RFC 9051 section 6.3.3 - CREATE command
     @Override
     public void create(String mailbox,
                        MailboxReplyHandler callback) {
@@ -771,7 +771,7 @@ public final class ImapClientProtocolHandler
                 ImapState.CREATE_SENT);
     }
 
-    // RFC 9051 section 6.3.4 — DELETE command
+    // RFC 9051 section 6.3.4 - DELETE command
     @Override
     public void delete(String mailbox,
                        MailboxReplyHandler callback) {
@@ -780,7 +780,7 @@ public final class ImapClientProtocolHandler
                 ImapState.DELETE_SENT);
     }
 
-    // RFC 9051 section 6.3.5 — RENAME command
+    // RFC 9051 section 6.3.5 - RENAME command
     @Override
     public void rename(String from, String to,
                        MailboxReplyHandler callback) {
@@ -789,7 +789,7 @@ public final class ImapClientProtocolHandler
                 + quoteString(to), ImapState.RENAME_SENT);
     }
 
-    // RFC 9051 section 6.3.6 — SUBSCRIBE command
+    // RFC 9051 section 6.3.6 - SUBSCRIBE command
     @Override
     public void subscribe(String mailbox,
                           MailboxReplyHandler callback) {
@@ -798,7 +798,7 @@ public final class ImapClientProtocolHandler
                 ImapState.SUBSCRIBE_SENT);
     }
 
-    // RFC 9051 section 6.3.7 — UNSUBSCRIBE command
+    // RFC 9051 section 6.3.7 - UNSUBSCRIBE command
     @Override
     public void unsubscribe(String mailbox,
                             MailboxReplyHandler callback) {
@@ -807,7 +807,7 @@ public final class ImapClientProtocolHandler
                 ImapState.UNSUBSCRIBE_SENT);
     }
 
-    // RFC 9051 section 6.3.8 — LIST command
+    // RFC 9051 section 6.3.8 - LIST command
     @Override
     public void list(String reference, String pattern,
                      ListReplyHandler callback) {
@@ -816,7 +816,7 @@ public final class ImapClientProtocolHandler
                 + quoteString(pattern), ImapState.LIST_SENT);
     }
 
-    // RFC 9051 section 6.3.9 — LSUB command (deprecated)
+    // RFC 9051 section 6.3.9 - LSUB command (deprecated)
     @Override
     public void lsub(String reference, String pattern,
                      ListReplyHandler callback) {
@@ -825,7 +825,7 @@ public final class ImapClientProtocolHandler
                 + quoteString(pattern), ImapState.LSUB_SENT);
     }
 
-    // RFC 9051 section 6.3.11 — STATUS command
+    // RFC 9051 section 6.3.11 - STATUS command
     @Override
     public void status(String mailbox, String[] items,
                        StatusReplyHandler callback) {
@@ -844,7 +844,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand(cmd.toString(), ImapState.STATUS_SENT);
     }
 
-    // RFC 2342 — NAMESPACE command
+    // RFC 2342 - NAMESPACE command
     @Override
     public void namespace(NamespaceReplyHandler callback) {
         this.currentCallback = callback;
@@ -853,7 +853,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand("NAMESPACE", ImapState.NAMESPACE_SENT);
     }
 
-    // RFC 9208 — GETQUOTA command
+    // RFC 9208 - GETQUOTA command
     @Override
     public void getQuota(String quotaRoot,
                          QuotaReplyHandler callback) {
@@ -862,7 +862,7 @@ public final class ImapClientProtocolHandler
                 ImapState.GETQUOTA_SENT);
     }
 
-    // RFC 9208 — GETQUOTAROOT command
+    // RFC 9208 - GETQUOTAROOT command
     @Override
     public void getQuotaRoot(String mailbox,
                              QuotaReplyHandler callback) {
@@ -871,7 +871,7 @@ public final class ImapClientProtocolHandler
                 ImapState.GETQUOTAROOT_SENT);
     }
 
-    // RFC 9051 section 6.3.12 — APPEND command
+    // RFC 9051 section 6.3.12 - APPEND command
     @Override
     public void append(String mailbox, String[] flags, String date,
                        long size, AppendReplyHandler callback) {
@@ -895,7 +895,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand(cmd.toString(), ImapState.APPEND_SENT);
     }
 
-    // RFC 2177 — IDLE command
+    // RFC 2177 - IDLE command
     @Override
     public void idle(IdleEventHandler callback) {
         this.currentCallback = callback;
@@ -903,14 +903,14 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand("IDLE", ImapState.IDLE_SENT);
     }
 
-    // RFC 9051 section 6.1.2 — NOOP command
+    // RFC 9051 section 6.1.2 - NOOP command
     @Override
     public void noop(NoopReplyHandler callback) {
         this.currentCallback = callback;
         sendTaggedCommand("NOOP", ImapState.NOOP_SENT);
     }
 
-    // RFC 4978 — COMPRESS DEFLATE
+    // RFC 4978 - COMPRESS DEFLATE
     @Override
     public void compress(CompressReplyHandler callback) {
         if (deflateLayer != null) {
@@ -940,7 +940,7 @@ public final class ImapClientProtocolHandler
         return currentTag;
     }
 
-    // RFC 5161 / RFC 6855 — ENABLE
+    // RFC 5161 / RFC 6855 - ENABLE
     @Override
     public void enable(String[] extensions, EnableReplyHandler callback) {
         if (extensions == null || extensions.length == 0) {
@@ -957,7 +957,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand(cmd.toString(), ImapState.ENABLE_SENT);
     }
 
-    // RFC 5465 — NOTIFY
+    // RFC 5465 - NOTIFY
     @Override
     public void notifySet(String notifyArgs, NotifyReplyHandler callback) {
         if (notifyArgs == null || notifyArgs.trim().isEmpty()) {
@@ -1023,30 +1023,30 @@ public final class ImapClientProtocolHandler
         return utf8AcceptEnabled;
     }
 
-    // ── ClientSelectedState (RFC 9051 section 6.4) ──
+    // -- ClientSelectedState (RFC 9051 section 6.4) --
 
-    // RFC 9051 section 6.4.1 — CLOSE command
+    // RFC 9051 section 6.4.1 - CLOSE command
     @Override
     public void close(CloseReplyHandler callback) {
         this.currentCallback = callback;
         sendTaggedCommand("CLOSE", ImapState.CLOSE_SENT);
     }
 
-    // RFC 9051 section 6.4.2 — UNSELECT command
+    // RFC 9051 section 6.4.2 - UNSELECT command
     @Override
     public void unselect(CloseReplyHandler callback) {
         this.currentCallback = callback;
         sendTaggedCommand("UNSELECT", ImapState.UNSELECT_SENT);
     }
 
-    // RFC 9051 section 6.4.3 — EXPUNGE command
+    // RFC 9051 section 6.4.3 - EXPUNGE command
     @Override
     public void expunge(ExpungeReplyHandler callback) {
         this.currentCallback = callback;
         sendTaggedCommand("EXPUNGE", ImapState.EXPUNGE_SENT);
     }
 
-    // RFC 9051 section 6.4.4 — SEARCH command
+    // RFC 9051 section 6.4.4 - SEARCH command
     @Override
     public void search(String criteria,
                        SearchReplyHandler callback) {
@@ -1065,7 +1065,7 @@ public final class ImapClientProtocolHandler
                 ImapState.SEARCH_SENT);
     }
 
-    // RFC 5256 — SORT and UID SORT
+    // RFC 5256 - SORT and UID SORT
     @Override
     public void sort(String arguments, SearchReplyHandler callback) {
         this.currentCallback = callback;
@@ -1094,7 +1094,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand("UID THREAD " + arguments, ImapState.THREAD_SENT);
     }
 
-    // RFC 9051 section 6.4.5 — FETCH command
+    // RFC 9051 section 6.4.5 - FETCH command
     @Override
     public void fetch(String sequenceSet, String dataItems,
                       FetchReplyHandler callback) {
@@ -1111,7 +1111,7 @@ public final class ImapClientProtocolHandler
                 ImapState.FETCH_SENT);
     }
 
-    // RFC 9051 section 6.4.6 — STORE command
+    // RFC 9051 section 6.4.6 - STORE command
     @Override
     public void store(String sequenceSet, String action,
                       String[] flags,
@@ -1146,7 +1146,7 @@ public final class ImapClientProtocolHandler
         sendTaggedCommand(cmd.toString(), ImapState.STORE_SENT);
     }
 
-    // RFC 9051 section 6.4.7 — COPY command
+    // RFC 9051 section 6.4.7 - COPY command
     @Override
     public void copy(String sequenceSet, String mailbox,
                      CopyReplyHandler callback) {
@@ -1165,7 +1165,7 @@ public final class ImapClientProtocolHandler
                 + quoteString(mailbox), ImapState.COPY_SENT);
     }
 
-    // RFC 6851 — MOVE command
+    // RFC 6851 - MOVE command
     @Override
     public void move(String sequenceSet, String mailbox,
                      CopyReplyHandler callback) {
@@ -1184,14 +1184,14 @@ public final class ImapClientProtocolHandler
                 + quoteString(mailbox), ImapState.MOVE_SENT);
     }
 
-    // ── ClientIdleState ──
+    // -- ClientIdleState --
 
     @Override
     public void done() {
         sendRawLine("DONE", state);
     }
 
-    // ── ClientAppendState ──
+    // -- ClientAppendState --
 
     @Override
     public void writeContent(ByteBuffer data) {
@@ -1218,7 +1218,7 @@ public final class ImapClientProtocolHandler
         armTimer();
     }
 
-    // ── Command sending ──
+    // -- Command sending --
 
     private void sendTaggedCommand(String command,
                                    ImapState newState) {
@@ -1290,9 +1290,9 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── Response handling (RFC 9051 section 7) ──
+    // -- Response handling (RFC 9051 section 7) --
 
-    // RFC 9051 section 7 — server responses: tagged, untagged, continuation
+    // RFC 9051 section 7 - server responses: tagged, untagged, continuation
     private void handleResponseLine(String line) {
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("debug.received_imap_response"), line));
@@ -1318,7 +1318,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── Continuation dispatch ──
+    // -- Continuation dispatch --
 
     private void dispatchContinuation(ImapResponse response) {
         switch (state) {
@@ -1385,7 +1385,7 @@ public final class ImapClientProtocolHandler
         });
     }
 
-    // ── Untagged dispatch ──
+    // -- Untagged dispatch --
 
     private void dispatchUntagged(ImapResponse response,
                                   String rawLine) {
@@ -1460,7 +1460,7 @@ public final class ImapClientProtocolHandler
             return;
         }
 
-        // RFC 9208 — QUOTA / QUOTAROOT untagged responses
+        // RFC 9208 - QUOTA / QUOTAROOT untagged responses
         if (upper.startsWith("QUOTA ")) {
             dispatchQuotaLine(msg.substring(6));
             return;
@@ -1500,7 +1500,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // RFC 9051 section 7.1 — server greeting (OK, PREAUTH, BYE)
+    // RFC 9051 section 7.1 - server greeting (OK, PREAUTH, BYE)
     private void dispatchGreeting(ImapResponse response) {
         String msg = response.getMessage();
 
@@ -1648,7 +1648,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── FETCH parsing ──
+    // -- FETCH parsing --
 
     private void dispatchFetchLine(int messageNumber, String data,
                                    String rawLine) {
@@ -1829,7 +1829,7 @@ public final class ImapClientProtocolHandler
         return value;
     }
 
-    // ── LIST/LSUB parsing ──
+    // -- LIST/LSUB parsing --
 
     private void dispatchListLine(String msg) {
         if (!(currentCallback instanceof ListReplyHandler)) {
@@ -1861,7 +1861,7 @@ public final class ImapClientProtocolHandler
         callback.handleListEntry(attributes, delimiter, name);
     }
 
-    // ── STATUS parsing ──
+    // -- STATUS parsing --
 
     private void dispatchStatusLine(String msg) {
         // Format: "mailbox" (MESSAGES n RECENT n ...)
@@ -1926,7 +1926,7 @@ public final class ImapClientProtocolHandler
         statusMailboxId = null;
     }
 
-    // ── SEARCH parsing ──
+    // -- SEARCH parsing --
 
     private void dispatchSortLine(String msg) {
         String data = msg.length() > 4 ? msg.substring(4).trim() : "";
@@ -1956,7 +1956,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── NAMESPACE parsing ──
+    // -- NAMESPACE parsing --
 
     private void dispatchNamespaceLine(String data) {
         // Simplified: extract first namespace entry
@@ -1974,7 +1974,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── QUOTA / QUOTAROOT parsing (RFC 9208) ──
+    // -- QUOTA / QUOTAROOT parsing (RFC 9208) --
 
     private void dispatchQuotaLine(String data) {
         // Format: quotaroot (resource usage limit ...)
@@ -2054,7 +2054,7 @@ public final class ImapClientProtocolHandler
         return parts.toArray(new String[0]);
     }
 
-    // ── Tagged dispatch ──
+    // -- Tagged dispatch --
 
     private void dispatchTagged(ImapResponse response) {
         if (currentTag == null
@@ -2171,7 +2171,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── Tagged completion handlers ──
+    // -- Tagged completion handlers --
 
     private void dispatchCapabilityComplete(ImapResponse response) {
         CapabilityReplyHandler callback =
@@ -2348,7 +2348,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // RFC 9208 — GETQUOTA / GETQUOTAROOT completion
+    // RFC 9208 - GETQUOTA / GETQUOTAROOT completion
     private void dispatchQuotaComplete(ImapResponse response) {
         QuotaReplyHandler callback =
                 (QuotaReplyHandler) currentCallback;
@@ -2664,7 +2664,7 @@ public final class ImapClientProtocolHandler
         }
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private void sendWireBytes(byte[] plaintext) {
         if (deflateLayer != null) {

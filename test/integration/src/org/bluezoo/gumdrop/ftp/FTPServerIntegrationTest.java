@@ -70,13 +70,13 @@ import static org.junit.Assert.*;
  * has a real integration suite; this closes that gap for FTP. Driven by
  * the FTP client added for issue #104 ({@code FtpClientProtocolHandler})
  * rather than a hand-rolled raw-socket helper, the same way POP3's
- * integration tests use {@code POP3ClientHelper} — except here a full
+ * integration tests use {@code POP3ClientHelper} - except here a full
  * async client implementation already exists, so there is no need for a
  * blocking raw-socket helper at all.
  *
  * <p>Covers: greeting, USER/PASS auth flow (success and rejection),
  * PWD/CWD/MKD/RMD, PASV + LIST/RETR/STOR over a real data connection,
- * EPRT active-mode RETR/LIST, AUTH TLS upgrade, and QUIT — verifying both
+ * EPRT active-mode RETR/LIST, AUTH TLS upgrade, and QUIT - verifying both
  * the client-visible replies
  * and, where relevant, the server's actual on-disk file system state.
  *
@@ -140,9 +140,9 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         certManager.saveServerKeystore(new File(certsDir, "ftp-test-keystore.p12"), "testpass");
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Helper
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private static class FTPTestClient {
         private final TcpTransportFactory factory;
@@ -211,9 +211,9 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         void ready(ClientAuthenticatedState authenticated);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Greeting / login
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     @Test
     public void testGreetingAndLogin() throws Exception {
@@ -253,7 +253,7 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         client.connect(new TestGreeting(latch, error) {
             @Override
             public void handleGreeting(ClientLoginState login, String message) {
-                // Server rejects an empty username with 501 (RFC 959 §4.1.1).
+                // Server rejects an empty username with 501 (RFC 959 section 4.1.1).
                 login.user("", new TestUserHandler(latch, error) {
                     @Override
                     public void handleRejected(ClientLoginState login2, String msg) {
@@ -273,9 +273,9 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         assertNotNull("Server should have rejected the empty username", rejectMessage.get());
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // PWD / CWD / MKD / RMD
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     @Test
     public void testMkdCwdPwd() throws Exception {
@@ -351,9 +351,9 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         assertFalse("Directory should no longer exist on disk", dir.exists());
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // PASV + STOR/RETR/LIST — real data connection, verified on disk
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
+    // PASV + STOR/RETR/LIST - real data connection, verified on disk
+    // ---------------------------------------------------------------------
 
     @Test
     public void testStorWritesFileToDisk() throws Exception {
@@ -644,9 +644,9 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         assertTrue("Active-mode LIST should include uploaded file", sawFile);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // AUTH TLS
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     @Test
     public void testAuthTlsUpgrade() throws Exception {
@@ -706,7 +706,7 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
      * Regression test for the bug found while adding this suite: {@code
      * FtpDataConnectionCoordinator} accepted PROT P (setting the {@code
      * dataProtection} flag and replying 200) but never actually
-     * TLS-wrapped the data connection's {@code TcpEndpoint} — a silent
+     * TLS-wrapped the data connection's {@code TcpEndpoint} - a silent
      * downgrade where the client believes its transfer is encrypted but
      * it is not.
      *
@@ -717,7 +717,7 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
      * server's data connection were still plaintext, the client's TLS
      * ClientHello would arrive at the server as literal (mis-parsed) file
      * content instead of a handshake, and the round-tripped content would
-     * not match what was uploaded — so a content mismatch here is exactly
+     * not match what was uploaded - so a content mismatch here is exactly
      * what the unfixed bug would have produced, without needing to
      * inspect TLS handshake bytes directly.
      */
@@ -822,10 +822,10 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
                 content, downloaded.get());
     }
 
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
     // Test handler base classes (default: fail the test on any unexpected
     // callback)
-    // ─────────────────────────────────────────────────────────────────────
+    // ---------------------------------------------------------------------
 
     private abstract static class TestGreeting implements RemoteGreeting {
         final CountDownLatch latch;

@@ -43,7 +43,7 @@ public class WebDAVRequestParserSplitTest {
 
     private static final String DECL = "<?xml version=\"1.0\" encoding=\"utf-8\"?>";
     private static final String LOCK = "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:exclusive/></D:lockscope>"
-            + "<D:locktype><D:write/></D:locktype><D:owner>café €</D:owner></D:lockinfo>";
+            + "<D:locktype><D:write/></D:locktype><D:owner>caf\u00e9 \u20ac</D:owner></D:lockinfo>";
     private static final String PROPFIND = "<D:propfind xmlns:D=\"DAV:\"><D:prop><D:getetag/></D:prop></D:propfind>";
 
     private static byte[] utf8(String s) {
@@ -79,7 +79,7 @@ public class WebDAVRequestParserSplitTest {
 
     private static void checkLock(WebDAVRequestParser p, String what) {
         assertNotNull(what, p.getLockRequest());
-        assertEquals(what, "café €", p.getLockRequest().owner);
+        assertEquals(what, "caf\u00e9 \u20ac", p.getLockRequest().owner);
     }
 
     private static void checkPropfind(WebDAVRequestParser p, String what) {

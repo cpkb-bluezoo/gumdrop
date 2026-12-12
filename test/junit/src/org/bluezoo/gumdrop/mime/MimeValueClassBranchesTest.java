@@ -69,11 +69,11 @@ public class MimeValueClassBranchesTest {
         assertEquals("a=\"two words\"", new Parameter("a", "two words").toHeaderValue());
         assertEquals("a=\"q\\\"b\\\\s\"", new Parameter("a", "q\"b\\s").toHeaderValue());
         assertEquals("a=\"\"", new Parameter("a", "").toHeaderValue());
-        String allAttrChars = "é!#$&+-.^_`|~AZaz09";
+        String allAttrChars = "\u00e9!#$&+-.^_`|~AZaz09";
         assertEquals("n*=UTF-8''%C3%A9!#$&+-.^_`|~AZaz09",
             new Parameter("n", allAttrChars).toHeaderValue());
         assertEquals("n*=UTF-8''%C3%A9%20%25%2A%27%28%29%2C%3B%3D",
-            new Parameter("n", "é %*'(),;=").toHeaderValue());
+            new Parameter("n", "\u00e9 %*'(),;=").toHeaderValue());
         assertEquals("n=v", new Parameter("n", "v").toString());
     }
 
@@ -99,7 +99,7 @@ public class MimeValueClassBranchesTest {
             assertEquals("boundary " + (int) c, alnum || boundaryPunct.indexOf(c) >= 0,
                 MimeUtils.isBoundaryChar(c));
         }
-        assertFalse(MimeUtils.isTokenChar('é'));
+        assertFalse(MimeUtils.isTokenChar('\u00e9'));
     }
 
     @Test

@@ -466,7 +466,7 @@ public class AsyncDiskOffloadBoundaryTest {
         }
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static HttpRequestHandler newFileHandler(HttpResponse response, Path root,
             boolean allowWrite) throws Exception {

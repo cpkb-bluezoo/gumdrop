@@ -464,7 +464,7 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
         return goaway;
     }
 
-    // ── Request sending ──
+    // -- Request sending --
 
     /**
      * Sends an HTTP/3 request on a new stream.
@@ -970,7 +970,7 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
         return clientStream.getStreamId();
     }
 
-    // ── H3ControlStream.Listener (peer's control stream) ──
+    // -- H3ControlStream.Listener (peer's control stream) --
 
     @Override
     public void settingsReceived(long[] settings) {

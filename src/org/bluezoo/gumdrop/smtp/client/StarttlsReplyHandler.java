@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for STARTTLS command response.
- * RFC 3207 §4 (220/454/502).
+ * RFC 3207 section 4 (220/454/502).
  *
  * <p>This handler receives the server's response to a STARTTLS command.
  * If TLS is successfully established, the handler receives a

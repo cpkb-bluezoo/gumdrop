@@ -25,7 +25,7 @@ import java.nio.ByteBuffer;
 
 /**
  * Operations for writing message content.
- * RFC 5321 §4.1.1.4 (DATA content). RFC 3030 (BDAT).
+ * RFC 5321 section 4.1.1.4 (DATA content). RFC 3030 (BDAT).
  *
  * <p>This interface is provided to the handler in
  * {@link DataReplyHandler#handleReadyForData} when the connection

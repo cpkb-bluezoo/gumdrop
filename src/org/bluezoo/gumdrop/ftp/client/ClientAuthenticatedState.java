@@ -25,8 +25,8 @@ import java.net.InetSocketAddress;
 
 /**
  * Operations available once the FTP session is authenticated.
- * RFC 959 §4.1.2 (TYPE/STRU/MODE), §4.1.3 (CWD/CDUP/PWD/DELE/RMD/MKD/
- * RETR/STOR/APPE/LIST/NLST), RFC 2428 (EPSV), RFC 3659 §7 (MLSD).
+ * RFC 959 section 4.1.2 (TYPE/STRU/MODE), section 4.1.3 (CWD/CDUP/PWD/DELE/RMD/MKD/
+ * RETR/STOR/APPE/LIST/NLST), RFC 2428 (EPSV), RFC 3659 section 7 (MLSD).
  *
  * <p>PORT/EPRT (active mode) are added separately in a follow-up.
  *
@@ -39,7 +39,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a CWD command to change the working directory.
-     * RFC 959 §4.1.3.
+     * RFC 959 section 4.1.3.
      *
      * @param pathname the directory to change into
      * @param callback receives the server's response
@@ -48,7 +48,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a CDUP command to change to the parent directory.
-     * RFC 959 §4.1.3.
+     * RFC 959 section 4.1.3.
      *
      * @param callback receives the server's response
      */
@@ -56,7 +56,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a PWD command to query the current working directory.
-     * RFC 959 §4.1.3.
+     * RFC 959 section 4.1.3.
      *
      * @param callback receives the server's response
      */
@@ -64,7 +64,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a TYPE command to set the representation type.
-     * RFC 959 §4.1.2 (e.g. "A" for ASCII, "I" for image/binary).
+     * RFC 959 section 4.1.2 (e.g. "A" for ASCII, "I" for image/binary).
      *
      * @param type the representation type parameters, e.g. {@code "A"} or
      *      {@code "I"}
@@ -74,7 +74,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a STRU command to set the file structure.
-     * RFC 959 §4.1.2 (e.g. "F" for file, "R" for record, "P" for page).
+     * RFC 959 section 4.1.2 (e.g. "F" for file, "R" for record, "P" for page).
      *
      * @param structure the file structure code
      * @param callback receives the server's response
@@ -83,7 +83,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a MODE command to set the transfer mode.
-     * RFC 959 §4.1.2 (e.g. "S" for stream, "B" for block, "C" for
+     * RFC 959 section 4.1.2 (e.g. "S" for stream, "B" for block, "C" for
      * compressed).
      *
      * @param mode the transfer mode code
@@ -93,7 +93,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a DELE command to delete a remote file.
-     * RFC 959 §4.1.3.
+     * RFC 959 section 4.1.3.
      *
      * @param pathname the file to delete
      * @param callback receives the server's response
@@ -102,7 +102,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends an RMD command to remove a remote directory.
-     * RFC 959 §4.1.3.
+     * RFC 959 section 4.1.3.
      *
      * @param pathname the directory to remove
      * @param callback receives the server's response
@@ -111,7 +111,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends an MKD command to create a remote directory.
-     * RFC 959 §4.1.3.
+     * RFC 959 section 4.1.3.
      *
      * @param pathname the directory to create
      * @param callback receives the server's response
@@ -119,21 +119,21 @@ public interface ClientAuthenticatedState {
     void mkd(String pathname, MkdReplyHandler callback);
 
     /**
-     * Sends a PASV command to enter passive mode. RFC 959 §4.1.2.
+     * Sends a PASV command to enter passive mode. RFC 959 section 4.1.2.
      *
      * @param callback receives the data connection address
      */
     void pasv(PasvReplyHandler callback);
 
     /**
-     * Sends an EPSV command to enter extended passive mode. RFC 2428 §3.
+     * Sends an EPSV command to enter extended passive mode. RFC 2428 section 3.
      *
      * @param callback receives the data connection address
      */
     void epsv(EpsvReplyHandler callback);
 
     /**
-     * Sends a PORT command to switch to active mode. RFC 959 §4.1.2.
+     * Sends a PORT command to switch to active mode. RFC 959 section 4.1.2.
      *
      * <p>Opens a local listener and announces its address to the server.
      * On success, pass {@code null} as the {@code dataAddress} to {@link
@@ -146,8 +146,8 @@ public interface ClientAuthenticatedState {
     void port(PortReplyHandler callback);
 
     /**
-     * Sends an EPRT command to switch to active mode. RFC 2428 §2. See
-     * {@link #port} — used the same way, but supports IPv6.
+     * Sends an EPRT command to switch to active mode. RFC 2428 section 2. See
+     * {@link #port} - used the same way, but supports IPv6.
      *
      * @param callback receives the server's response
      */
@@ -156,7 +156,7 @@ public interface ClientAuthenticatedState {
     /**
      * Sends a PBSZ command to set the protection buffer size, required
      * before {@link #prot} on a TLS-secured control connection. RFC 4217
-     * §8. TLS data protection ignores the buffer size (always effectively
+     * section 8. TLS data protection ignores the buffer size (always effectively
      * 0); pass {@code 0}.
      *
      * @param size the protection buffer size (conventionally 0 for TLS)
@@ -166,8 +166,8 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a PROT command to set data connection protection. RFC 4217
-     * §9. Must follow a successful {@link #pbsz} call. {@code "P"}
-     * (private/TLS) applies to subsequent PASV/EPSV transfers only —
+     * section 9. Must follow a successful {@link #pbsz} call. {@code "P"}
+     * (private/TLS) applies to subsequent PASV/EPSV transfers only -
      * active-mode (PORT/EPRT) data connections do not yet support TLS
      * protection.
      *
@@ -178,7 +178,7 @@ public interface ClientAuthenticatedState {
     void prot(String level, SimpleReplyHandler callback);
 
     /**
-     * Sends a RETR command to download a file. RFC 959 §4.1.3.
+     * Sends a RETR command to download a file. RFC 959 section 4.1.3.
      *
      * <p>{@code dataAddress} is the address returned by a prior {@link
      * #pasv}/{@link #epsv} call, in which case the data connection is
@@ -196,7 +196,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a STOR command to upload a file, replacing it if it exists.
-     * RFC 959 §4.1.3. See {@link #retr} for {@code dataAddress}.
+     * RFC 959 section 4.1.3. See {@link #retr} for {@code dataAddress}.
      *
      * @param pathname the remote file to upload to
      * @param dataAddress the data connection address, or null to use a
@@ -207,7 +207,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends an APPE command to upload a file, appending to it if it
-     * exists. RFC 959 §4.1.3. See {@link #retr} for {@code dataAddress}.
+     * exists. RFC 959 section 4.1.3. See {@link #retr} for {@code dataAddress}.
      *
      * @param pathname the remote file to append to
      * @param dataAddress the data connection address, or null to use a
@@ -218,7 +218,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends a LIST command for a full (e.g. {@code ls -l}-style) directory
-     * listing. RFC 959 §4.1.3. See {@link #retr} for {@code dataAddress}.
+     * listing. RFC 959 section 4.1.3. See {@link #retr} for {@code dataAddress}.
      *
      * @param pathname the directory (or file) to list, or null/empty for
      *      the current directory
@@ -230,7 +230,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends an NLST command for a bare-filename directory listing.
-     * RFC 959 §4.1.3. See {@link #retr} for {@code dataAddress}.
+     * RFC 959 section 4.1.3. See {@link #retr} for {@code dataAddress}.
      *
      * @param pathname the directory to list, or null/empty for the
      *      current directory
@@ -242,7 +242,7 @@ public interface ClientAuthenticatedState {
 
     /**
      * Sends an MLSD command for a machine-readable directory listing.
-     * RFC 3659 §7. See {@link #retr} for {@code dataAddress}.
+     * RFC 3659 section 7. See {@link #retr} for {@code dataAddress}.
      *
      * @param pathname the directory to list, or null/empty for the
      *      current directory

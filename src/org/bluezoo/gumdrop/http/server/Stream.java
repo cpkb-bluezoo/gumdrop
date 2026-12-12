@@ -200,9 +200,9 @@ class Stream implements HttpResponse {
     private ContentEncoding.Decoder requestContentDecoder;
     private long requestDecodedBytesReceived;
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpResponse implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Response state for the event-based API.
@@ -1981,10 +1981,10 @@ class Stream implements HttpResponse {
                 HeaderFields.getValue(headers, "Sec-WebSocket-Version"));
     }
     
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpResponse.upgradeToWebSocket Implementation
     // RFC 9110 section 15.2.2: 101 Switching Protocols
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     
     // The active WebSocket connection adapter (set after upgrade)
     private WebSocketConnectionAdapter webSocketAdapter;
@@ -2002,7 +2002,7 @@ class Stream implements HttpResponse {
     /** The upgrade will not happen: the request is an ordinary one. */
     private boolean webSocketRefused;
     
-    /** RFC 6455 §9.1 — upgrade with negotiated extensions. */
+    /** RFC 6455 section 9.1 - upgrade with negotiated extensions. */
     @Override
     public void upgradeToWebSocket(String subprotocol,
                                    List<WebSocketExtension> extensions,
@@ -2106,10 +2106,10 @@ class Stream implements HttpResponse {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpResponse.acceptConnectUdp/acceptConnectIp Implementation
     // (RFC 9298, RFC 9484)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns whether this stream's request is Extended CONNECT for
@@ -2212,7 +2212,7 @@ class Stream implements HttpResponse {
             setServerMetrics(wsMetrics);
         }
         
-        // ─────────── WebSocketConnection abstract methods ───────────
+        // ----------- WebSocketConnection abstract methods -----------
         
         @Override
         protected void opened() {
@@ -2249,7 +2249,7 @@ class Stream implements HttpResponse {
             handler.error(cause);
         }
         
-        // ─────────── WebSocketSession interface (delegates to parent) ───────────
+        // ----------- WebSocketSession interface (delegates to parent) -----------
         // Note: sendText, sendBinary, sendPing, close, isOpen are already 
         // implemented in WebSocketConnection - we just expose them via the interface
         
@@ -2411,9 +2411,9 @@ class Stream implements HttpResponse {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpResponse implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public SocketAddress getRemoteAddress() {
@@ -2611,7 +2611,7 @@ class Stream implements HttpResponse {
         }
     }
 
-    // ── Backpressure / flow control ──
+    // -- Backpressure / flow control --
 
     private Runnable writableCallback;
 

@@ -118,7 +118,7 @@ public class POP3HandlerStatesTest {
         send(command);
     }
 
-    // ── Connection and authorisation states ──
+    // -- Connection and authorisation states --
 
     @Test
     public void testRejectedConnectionVariantsCloseEndpoint() {
@@ -160,7 +160,7 @@ public class POP3HandlerStatesTest {
         assertTrue(greeter.disconnected);
     }
 
-    // ── STAT and LIST ──
+    // -- STAT and LIST --
 
     @Test
     public void testStatReplies() {
@@ -189,7 +189,7 @@ public class POP3HandlerStatesTest {
         assertEquals("-ERR scripted failure", last());
     }
 
-    // ── RETR ──
+    // -- RETR --
 
     @Test
     public void testRetrAsyncContentIsDotStuffed() {
@@ -254,7 +254,7 @@ public class POP3HandlerStatesTest {
         assertEquals("-ERR scripted failure", last());
     }
 
-    // ── DELE and RSET ──
+    // -- DELE and RSET --
 
     @Test
     public void testDeleReplies() {
@@ -280,7 +280,7 @@ public class POP3HandlerStatesTest {
         assertEquals("-ERR scripted failure", last());
     }
 
-    // ── TOP ──
+    // -- TOP --
 
     @Test
     public void testTopReplies() {
@@ -301,7 +301,7 @@ public class POP3HandlerStatesTest {
         assertEquals("-ERR scripted failure", last());
     }
 
-    // ── UIDL ──
+    // -- UIDL --
 
     @Test
     public void testUidlReplies() {
@@ -319,7 +319,7 @@ public class POP3HandlerStatesTest {
         assertEquals("-ERR scripted failure", last());
     }
 
-    // ── QUIT ──
+    // -- QUIT --
 
     @Test
     public void testQuitCommitAndCloseVariants() {
@@ -373,7 +373,7 @@ public class POP3HandlerStatesTest {
         assertTrue(mailbox.closedWithExpunge);
     }
 
-    // ── Fixtures ──
+    // -- Fixtures --
 
     static class Greeter implements ClientConnected, AuthorizationHandler {
         String action = "accept";

@@ -98,7 +98,7 @@ public class OpenLdapClientIntegrationTest {
         return new LdapClient(OpenLdapTestSupport.HOST, OpenLdapTestSupport.PORT);
     }
 
-    // ── Plaintext bind + search ──
+    // -- Plaintext bind + search --
 
     @Test
     public void testAdminBindAndSearchFindsTestUser() throws Exception {
@@ -152,7 +152,7 @@ public class OpenLdapClientIntegrationTest {
         assertEquals("jdoe@test.gumdrop.local", entry.getAttributeStringValue("mail"));
     }
 
-    // ── Add / modify / delete round trip ──
+    // -- Add / modify / delete round trip --
 
     @Test
     public void testAddModifyDeleteRoundTrip() throws Exception {
@@ -216,7 +216,7 @@ public class OpenLdapClientIntegrationTest {
         }
     }
 
-    // ── StartTLS upgrade, then bind as the test user over the encrypted connection ──
+    // -- StartTLS upgrade, then bind as the test user over the encrypted connection --
 
     @Test
     public void testStartTlsThenBindAsTestUser() throws Exception {
@@ -260,7 +260,7 @@ public class OpenLdapClientIntegrationTest {
         assertTrue("TLS was never established", tlsEstablished.get());
     }
 
-    // ── Negative: wrong password ──
+    // -- Negative: wrong password --
 
     @Test
     public void testInvalidCredentialsRejected() throws Exception {
@@ -297,7 +297,7 @@ public class OpenLdapClientIntegrationTest {
         assertEquals(LdapResultCode.INVALID_CREDENTIALS, failureCode.get());
     }
 
-    // ── Shared plumbing ──
+    // -- Shared plumbing --
 
     private void fail(AtomicReference<Exception> error, CountDownLatch doneLatch, String message) {
         error.set(new RuntimeException(message));
@@ -319,7 +319,7 @@ public class OpenLdapClientIntegrationTest {
         throw new IllegalStateException("no X509TrustManager produced for the pinned ldap-test cert");
     }
 
-    // ── Test handler base classes (default: fail on unexpected callback) ──
+    // -- Test handler base classes (default: fail on unexpected callback) --
 
     private abstract class TestConnectionReady implements LdapConnectionReady {
         final AtomicReference<Exception> error;

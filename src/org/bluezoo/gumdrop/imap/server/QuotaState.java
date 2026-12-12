@@ -31,7 +31,7 @@ import java.util.Map;
  * @see AuthenticatedHandler#getQuota
  * @see AuthenticatedHandler#getQuotaRoot
  * @see AuthenticatedHandler#setQuota
- * @see <a href="https://www.rfc-editor.org/rfc/rfc9208">RFC 9208 — QUOTA</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc9208">RFC 9208 - QUOTA</a>
  */
 public interface QuotaState {
 

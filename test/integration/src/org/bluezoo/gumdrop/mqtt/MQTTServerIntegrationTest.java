@@ -173,7 +173,7 @@ public class MQTTServerIntegrationTest extends AbstractServerIntegrationTest {
         }
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private void connectClient(OutputStream out, InputStream in,
                                String clientId) throws Exception {

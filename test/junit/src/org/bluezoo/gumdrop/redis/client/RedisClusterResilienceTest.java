@@ -276,7 +276,7 @@ public class RedisClusterResilienceTest {
         connector.forAddress(address).get(index).listener.failed(new java.io.IOException("refused"));
     }
 
-    // ── commands in flight when a connection goes ──
+    // -- commands in flight when a connection goes --
 
     @Test
     public void commandsInFlightFailWhenTheConnectionDrops() {
@@ -343,7 +343,7 @@ public class RedisClusterResilienceTest {
         assertEquals("reconnects at once", 2, connector.forAddress(C).size());
     }
 
-    // ── backoff ──
+    // -- backoff --
 
     @Test
     public void aFailedConnectionIsNotRetriedAtOnce() {
@@ -448,7 +448,7 @@ public class RedisClusterResilienceTest {
         assertEquals(1, connector.forAddress(A).size());
     }
 
-    // ── topology refresh ──
+    // -- topology refresh --
 
     @Test
     public void movedRequestsARefresh() {
@@ -549,7 +549,7 @@ public class RedisClusterResilienceTest {
         assertTrue(exec.events.get(0), exec.events.get(0).startsWith("error:ERR EXEC without MULTI"));
     }
 
-    // ── a transaction on a lost connection ──
+    // -- a transaction on a lost connection --
 
     @Test
     public void aTransactionIsAbandonedWhenItsConnectionCloses() {
@@ -574,7 +574,7 @@ public class RedisClusterResilienceTest {
         assertTrue("another node can now be watched", w.events.isEmpty());
     }
 
-    // ── TRYAGAIN and CLUSTERDOWN ──
+    // -- TRYAGAIN and CLUSTERDOWN --
 
     @Test
     public void tryAgainIsRetriedAfterAShortDelay() {
@@ -689,7 +689,7 @@ public class RedisClusterResilienceTest {
         assertTrue(refresher.requests.isEmpty());
     }
 
-    // ── slow failovers: refresh while backing off, move what is waiting ──
+    // -- slow failovers: refresh while backing off, move what is waiting --
 
     /** Fails C twice, so that it is backing off for two seconds, and settles the refreshes. */
     private void backOffC() {
@@ -768,7 +768,7 @@ public class RedisClusterResilienceTest {
         assertTrue(waiting.events.toString(), waiting.events.isEmpty());
     }
 
-    // ── a cap on the reconnect backoff ──
+    // -- a cap on the reconnect backoff --
 
     @Test
     public void theBackoffCanBeCapped() {

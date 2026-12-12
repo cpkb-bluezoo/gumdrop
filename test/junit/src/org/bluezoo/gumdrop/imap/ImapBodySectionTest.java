@@ -182,8 +182,8 @@ public class ImapBodySectionTest extends ImapSessionHarness {
         ok("FETCH 1 (BINARY.SIZE[4])");
         assertRaw("* 1 FETCH (BINARY.SIZE[4] 11)");
         ok("FETCH 1 (BINARY.PEEK[2.2])");
-        assertRaw("BINARY[2.2] {17}\r\n<p>cafÃ© soft</p>)".replace(
-                "Ã©", "é"));
+        assertRaw("BINARY[2.2] {17}\r\n<p>caf\u00c3\u00a9 soft</p>)".replace(
+                "\u00c3\u00a9", "\u00e9"));
         ok("FETCH 1 (BINARY.SIZE[2.2])");
         assertRaw("BINARY.SIZE[2.2] 17)");
         ok("FETCH 1 (BINARY.PEEK[4]<6.5>)");
@@ -275,7 +275,7 @@ public class ImapBodySectionTest extends ImapSessionHarness {
         assertFalse(preview, preview.contains("  "));
         ok("FETCH 2 (PREVIEW)");
         assertRaw("PREVIEW {");
-        assertRaw("café \"quoted\" \\");
+        assertRaw("caf\u00e9 \"quoted\" \\");
         ok("FETCH 3 (PREVIEW)");
         assertRaw("PREVIEW NIL)");
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.2.2 — mail protocol facade layout (SMTP, IMAP, POP3)."""
+"""Workstream C.2.2 - mail protocol facade layout (SMTP, IMAP, POP3)."""
 
 from __future__ import annotations
 

@@ -935,7 +935,7 @@ public class ELEvaluator {
             }
         }
         
-        // Find and invoke method — restricted to the bean's own declared type
+        // Find and invoke method - restricted to the bean's own declared type
         Class<?> baseClass = base.getClass();
         Method method = resolveMethod(baseClass, methodName, args.size());
         try {

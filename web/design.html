@@ -126,7 +126,7 @@ not doing useful work</li>
 
 <p>
 Gumdrop's reactor inverts this model. A small, fixed pool of worker threads
-(default: 2× CPU cores) runs the event loop for every connection, inbound or
+(default: 2&#xD7; CPU cores) runs the event loop for every connection, inbound or
 outbound:
 </p>
 
@@ -226,7 +226,7 @@ duplicate server instances. See
 Any TCP-based listener can also bind to a UNIX domain socket by specifying a
 <code>path</code> instead of a <code>port</code>. This uses the standard NIO
 UNIX domain socket support (JEP 380, available on Java 25+). Once accepted,
-UNIX domain socket connections behave identically to TCP connections &mdash; the
+UNIX domain socket connections behave identically to TCP connections - the
 same <code>SocketChannel</code>, <code>TcpEndpoint</code>, and
 <code>ProtocolHandler</code> infrastructure is used unchanged.
 </p>
@@ -257,7 +257,7 @@ SmtpServer smtp = SmtpServer.compose()
 
 <p>
 Calling both <code>path</code> and <code>port(...)</code> on the same
-listener is a configuration error &mdash; they're mutually exclusive. Stale
+listener is a configuration error - they're mutually exclusive. Stale
 socket files from previous runs are automatically removed on bind, and the
 socket file is deleted on shutdown.
 </p>
@@ -348,8 +348,8 @@ gives protocol handlers explicit control over the rate of data transfer. This
 is a simpler, more efficient alternative to the Reactive Streams specification:
 instead of introducing <code>Publisher</code>/<code>Subscriber</code>
 abstractions and demand-based signalling, Gumdrop exposes three primitives
-directly on the transport &mdash; <code>pauseRead()</code>,
-<code>resumeRead()</code>, and <code>onWriteReady(Runnable)</code> &mdash; that
+directly on the transport - <code>pauseRead()</code>,
+<code>resumeRead()</code>, and <code>onWriteReady(Runnable)</code> - that
 manipulate the underlying I/O interest set. This provides complete
 backpressure with zero object allocation overhead and no additional threading.
 </p>
@@ -382,9 +382,9 @@ protocol processing into discrete stages, each with clear goals and decisions:
 </p>
 
 <ul>
-<li><b>Handler interfaces</b> define callbacks for each protocol stage—the events
+<li><b>Handler interfaces</b> define callbacks for each protocol stage - the events
 your code receives at that point in the conversation</li>
-<li><b>State interfaces</b> define the operations available to respond—the valid
+<li><b>State interfaces</b> define the operations available to respond - the valid
 transitions from that stage</li>
 <li><b>Type safety</b> ensures you can only perform operations valid for the
 current protocol state</li>
@@ -397,14 +397,14 @@ For example, an SMTP handler progresses through well-defined stages:
 </p>
 
 <pre>
-ClientConnected → HelloHandler → MailFromHandler → RecipientHandler → MessageDataHandler
+ClientConnected &#x2192; HelloHandler &#x2192; MailFromHandler &#x2192; RecipientHandler &#x2192; MessageDataHandler
 </pre>
 
 <p>
 At each stage, the handler receives protocol events (EHLO, MAIL FROM, RCPT TO)
 and uses the provided state interface to accept, reject, or make policy
-decisions. The protocol handler manages all protocol mechanics &mdash; SASL
-authentication challenges, TLS negotiation, command parsing &mdash; leaving
+decisions. The protocol handler manages all protocol mechanics - SASL
+authentication challenges, TLS negotiation, command parsing - leaving
 your session provider or handler to focus on business logic without managing
 sockets or framing.
 </p>

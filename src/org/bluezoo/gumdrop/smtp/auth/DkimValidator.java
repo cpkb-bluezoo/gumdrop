@@ -207,7 +207,7 @@ public class DkimValidator {
     }
 
     /**
-     * Verifies the DKIM signature asynchronously (RFC 6376 §6).
+     * Verifies the DKIM signature asynchronously (RFC 6376 section 6).
      *
      * <p>Uses {@link #getSignature()} from the message parser unless
      * {@link #verifyHeaderSignature} was called first for an ARC header.
@@ -340,7 +340,7 @@ public class DkimValidator {
 
     /**
      * Handles the DNS response for the public key lookup.
-     * RFC 6376 §6.1.2 — key retrieval via DNS TXT.
+     * RFC 6376 section 6.1.2 - key retrieval via DNS TXT.
      */
     private void handleKeyResponse(DnsMessage response, DkimCallback callback) {
         // Check for errors
@@ -434,7 +434,7 @@ public class DkimValidator {
             byte[] keyBytes = Base64.getDecoder().decode(keyData);
 
             if ("ed25519".equals(keyType)) {
-                // RFC 8463 §4 — Ed25519 public keys are raw 32-byte values.
+                // RFC 8463 section 4 - Ed25519 public keys are raw 32-byte values.
                 return parseEd25519PublicKey(keyBytes);
             } else {
                 X509EncodedKeySpec keySpec = new X509EncodedKeySpec(keyBytes);
@@ -448,13 +448,13 @@ public class DkimValidator {
     }
 
     /**
-     * RFC 8463 §4 — parses a raw Ed25519 public key.
+     * RFC 8463 section 4 - parses a raw Ed25519 public key.
      * The key in DNS is the raw 32-byte public point, which must be
      * converted into a Java EdECPublicKeySpec.
      */
     private PublicKey parseEd25519PublicKey(byte[] rawKey) throws Exception {
         if (rawKey.length == 32) {
-            // Raw 32-byte key per RFC 8463 — convert to EdECPublicKeySpec
+            // Raw 32-byte key per RFC 8463 - convert to EdECPublicKeySpec
             boolean xOdd = (rawKey[31] & 0x80) != 0;
             byte[] yBytes = rawKey.clone();
             yBytes[31] &= 0x7F; // clear sign bit
@@ -477,7 +477,7 @@ public class DkimValidator {
 
     /**
      * Verifies the signature using the public key.
-     * RFC 6376 §6.1 — extract and verify.
+     * RFC 6376 section 6.1 - extract and verify.
      */
     private boolean verifySignature(PublicKey publicKey) throws Exception {
         // Build the header hash
@@ -507,7 +507,7 @@ public class DkimValidator {
 
     /**
      * Builds the header data for signature verification.
-     * RFC 6376 §3.4 — canonicalization.
+     * RFC 6376 section 3.4 - canonicalization.
      *
      * <p>This uses the raw header bytes captured by {@link DkimMessageParser}
      * and applies the appropriate canonicalization (simple or relaxed).
@@ -550,7 +550,7 @@ public class DkimValidator {
 
     /**
      * Canonicalizes a raw header for signature verification.
-     * RFC 6376 §3.4 — canonicalization.
+     * RFC 6376 section 3.4 - canonicalization.
      *
      * @param rawHeader the raw header with captured bytes
      * @param relaxed true for relaxed canonicalization, false for simple

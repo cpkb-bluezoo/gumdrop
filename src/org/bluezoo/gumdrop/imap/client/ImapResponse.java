@@ -29,7 +29,7 @@ package org.bluezoo.gumdrop.imap.client;
  *   <li><b>Tagged:</b> {@code tag OK/NO/BAD [response-code] text}
  *       (RFC 9051 section 7.1)</li>
  *   <li><b>Untagged:</b> {@code * response-data}
- *       (RFC 9051 section 7.2–7.5)</li>
+ *       (RFC 9051 section 7.2-7.5)</li>
  *   <li><b>Continuation:</b> {@code + text}
  *       (RFC 9051 section 7.5)</li>
  * </ul>

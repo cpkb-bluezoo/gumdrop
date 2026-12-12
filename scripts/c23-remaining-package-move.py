@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.2.3 — remaining protocol facade layout (FTP, DNS, MQTT, …)."""
+"""Workstream C.2.3 - remaining protocol facade layout (FTP, DNS, MQTT, …)."""
 
 from __future__ import annotations
 

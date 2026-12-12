@@ -84,7 +84,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *     received in {@link #connected(Endpoint)}</li>
  * <li>Line parsing uses a streaming {@link FtpServerLexer} (issue #85):
  *     bytes are tokenised as they arrive rather than buffered into whole
- *     lines — see {@link ByteStreamLexer}</li>
+ *     lines - see {@link ByteStreamLexer}</li>
  * <li>TLS upgrade uses {@link Endpoint#startTLS()}</li>
  * <li>Security info uses {@link Endpoint#getSecurityInfo()}</li>
  * </ul>
@@ -114,7 +114,7 @@ public final class FtpProtocolHandler
 
     private static final int MAX_LINE_LENGTH = 1024;
 
-    // RFC 959/2228/2428/3659/etc. — recognised command verbs. Resolved
+    // RFC 959/2228/2428/3659/etc. - recognised command verbs. Resolved
     // once, directly from the KEYWORD token's bytes (issue #85), rather
     // than buffered as a String and re-compared later.
     private enum FtpCommand {
@@ -248,7 +248,7 @@ public final class FtpProtocolHandler
         this.lexer = new FtpServerLexer(this, MAX_LINE_LENGTH);
     }
 
-    // ── ProtocolHandler implementation ──
+    // -- ProtocolHandler implementation --
 
     @Override
     public void connected(Endpoint ep) {
@@ -385,7 +385,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
     // RFC 959 section 4: KEYWORD [SP TEXT] CRLF. TEXT is delivered in
     // zero-copy chunks by the lexer (see FtpServerLexer / ByteStreamLexer);
@@ -506,7 +506,7 @@ public final class FtpProtocolHandler
     /**
      * Matches a KEYWORD token's raw bytes against the known FTP verbs
      * (RFC 959 and extensions), case-insensitively, without decoding to a
-     * String — the command is resolved once, here, rather than deferred
+     * String - the command is resolved once, here, rather than deferred
      * to a string comparison at dispatch time. Each byte is read exactly
      * once and case-folded while packing into a single {@code int};
      * dispatch is then one {@code switch} on that packed value rather
@@ -649,7 +649,7 @@ public final class FtpProtocolHandler
         return b & 0xFF;
     }
 
-    // RFC 959 section 4 — a complete command line has been lexed; dispatch
+    // RFC 959 section 4 - a complete command line has been lexed; dispatch
     // it exactly as the pre-streaming lineRead(String) did.
     private void dispatchLine() {
         FtpCommand command = pendingCommand;
@@ -674,14 +674,14 @@ public final class FtpProtocolHandler
         }
     }
 
-    // ── FtpControlConnection implementation ──
+    // -- FtpControlConnection implementation --
 
     @Override
     public FtpListener getServer() {
         return server;
     }
 
-    // ── Transport helpers ──
+    // -- Transport helpers --
 
     private void send(ByteBuffer buffer) throws IOException {
         if (endpoint != null) {
@@ -702,7 +702,7 @@ public final class FtpProtocolHandler
         return "unknown";
     }
 
-    // ── Protocol helpers ──
+    // -- Protocol helpers --
 
     private FtpConnectionHandler activeConnectionHandler() {
         if (handler != null) {
@@ -767,9 +767,9 @@ public final class FtpProtocolHandler
      * Runs a blocking storage operation off the SelectorLoop and delivers
      * the outcome back on this control connection's loop thread.
      *
-     * <p>Filesystem metadata ({@code stat}/{@code readdir}/{@code open}/…)
+     * <p>Filesystem metadata ({@code stat}/{@code readdir}/{@code open}/...)
      * and {@link AsynchronousFileChannel#open} must use
-     * this helper — never run them directly on the loop.
+     * this helper - never run them directly on the loop.
      *
      * @param op the blocking work
      * @param callback outcome callback (invoked on the loop)
@@ -1061,12 +1061,12 @@ public final class FtpProtocolHandler
 
     // RFC 959 section 5.4: "The command codes themselves are not case
     // sensitive."  This dispatch uses exact-match which rejects lower-case
-    // commands — a compliance gap.
-    // RFC 959 section 4 — dispatch by command. `command` was already
+    // commands - a compliance gap.
+    // RFC 959 section 4 - dispatch by command. `command` was already
     // resolved from the KEYWORD token's raw bytes (see matchCommand());
     // this is a direct switch on the enum, not a re-parse of a string.
-    // Unlike POP3, no FTP command is gated by connection state — each
-    // doXxx method checks `authenticated` itself where required — so
+    // Unlike POP3, no FTP command is gated by connection state - each
+    // doXxx method checks `authenticated` itself where required - so
     // there is no nested state switch here.
     private void dispatchCommand(FtpCommand command, String unknownText, String args)
             throws IOException {
@@ -1247,7 +1247,7 @@ public final class FtpProtocolHandler
         send(buffer);
     }
 
-    // ── RFC 959 section 4.1.1 — ACCESS CONTROL COMMANDS ──
+    // -- RFC 959 section 4.1.1 - ACCESS CONTROL COMMANDS --
 
     // RFC 959 section 4.1.1: USER <SP> <username> <CRLF>
     private void doUser(String args) throws IOException {
@@ -1534,7 +1534,7 @@ public final class FtpProtocolHandler
         closeEndpoint();
     }
 
-    // ── RFC 959 section 4.1.2 — TRANSFER PARAMETER COMMANDS ──
+    // -- RFC 959 section 4.1.2 - TRANSFER PARAMETER COMMANDS --
 
     // RFC 959 section 4.1.2: PORT <SP> <host-port> <CRLF>
     // Format: h1,h2,h3,h4,p1,p2 (IPv4 address and port)
@@ -1772,7 +1772,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // RFC 959 section 3.1.1 — DATA TYPE
+    // RFC 959 section 3.1.1 - DATA TYPE
     // Format: TYPE <type-code> [<format-control>]
     // A(SCII) is the default and MUST be accepted.
     // I(MAGE) SHOULD be accepted by all implementations.
@@ -1798,7 +1798,7 @@ public final class FtpProtocolHandler
                 metadata.setTransferType(FtpConnectionMetadata.FtpTransferType.EBCDIC);
                 reply(200, L10N.getString("ftp.command_ok"));
                 break;
-            case 'L': { // RFC 959 section 3.1.1.4 — mandatory byte-size parameter
+            case 'L': { // RFC 959 section 3.1.1.4 - mandatory byte-size parameter
                 String rest = typeCode.substring(1).trim();
                 if (rest.isEmpty()) {
                     reply(501, L10N.getString("ftp.err.syntax_error_parameters"));
@@ -1824,7 +1824,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // RFC 959 section 3.1.2 — DATA STRUCTURES
+    // RFC 959 section 3.1.2 - DATA STRUCTURES
     // F(ile) is the default and MUST be accepted.
     // R(ecord) MUST be accepted for text files (ASCII, EBCDIC) per section 3.1.2.2.
     // P(age) is optional; 504 is appropriate.
@@ -1858,7 +1858,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // RFC 959 section 3.4 — TRANSMISSION MODES
+    // RFC 959 section 3.4 - TRANSMISSION MODES
     // S(tream) is the default and MUST be accepted.
     // B(lock) and C(ompressed) are optional; 504 is appropriate.
     private void doMode(String args) throws IOException {
@@ -1883,7 +1883,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // ── RFC 959 section 4.1.3 — FTP SERVICE COMMANDS ──
+    // -- RFC 959 section 4.1.3 - FTP SERVICE COMMANDS --
 
     // RFC 959 section 4.1.3: RETR <SP> <pathname> <CRLF>
     private void doRetr(String args) throws IOException {
@@ -1953,7 +1953,7 @@ public final class FtpProtocolHandler
         @Override
         public void transferFailed(IOException cause) {
             try {
-                // 150 already sent; setup/open failure → 450 (not mid-transfer 426)
+                // 150 already sent; setup/open failure -> 450 (not mid-transfer 426)
                 reply(450, L10N.getString("ftp.err.file_system_error"));
             } catch (IOException e) {
                 events().warn("warn.failed_send_retr_error").thrown(e).emit();
@@ -2948,7 +2948,7 @@ public final class FtpProtocolHandler
         reply(200, L10N.getString("ftp.no_operation"));
     }
 
-    // ── RFC 4217 — FTP Security Extensions ──
+    // -- RFC 4217 - FTP Security Extensions --
 
     // RFC 4217 section 4: AUTH <SP> <mechanism> <CRLF>
     // AUTH TLS initiates explicit TLS on the control connection.
@@ -3028,7 +3028,7 @@ public final class FtpProtocolHandler
 
     // RFC 4217 section 9: PROT <SP> <level> <CRLF>
     // C = Clear (no protection), P = Private (TLS on data channel).
-    // S (Safe) and E (Confidential) are not supported — 536 is correct.
+    // S (Safe) and E (Confidential) are not supported - 536 is correct.
     // PBSZ must be issued before PROT (RFC 4217 section 9).
     private void doProt(String args) throws IOException {
         if (!endpoint.isSecure()) {
@@ -3082,7 +3082,7 @@ public final class FtpProtocolHandler
         reply(533, L10N.getString("ftp.err.ccc_not_supported"));
     }
 
-    // ── RFC 3659 — Extensions to FTP ──
+    // -- RFC 3659 - Extensions to FTP --
 
     // RFC 3659 section 4: SIZE <SP> <pathname> <CRLF>
     // Returns the transfer size of the file identified by <pathname>.
@@ -3256,7 +3256,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // ── RFC 2640 — Internationalization of FTP ──
+    // -- RFC 2640 - Internationalization of FTP --
 
     // RFC 2640: OPTS <SP> <command> [<SP> <parameter>] <CRLF>
     // Handles OPTS UTF8 ON to enable UTF-8 on the control connection.
@@ -3364,7 +3364,7 @@ public final class FtpProtocolHandler
         return dataProtection;
     }
 
-    // ── Telemetry ──
+    // -- Telemetry --
 
     private void initConnectionTrace() {
         TelemetryConfig config = endpoint != null ? endpoint.getTelemetryConfig() : null;
@@ -3514,7 +3514,7 @@ public final class FtpProtocolHandler
         }
     }
 
-    // ── Staged handler state (server SPI) ──
+    // -- Staged handler state (server SPI) --
 
     @Override
     public void acceptConnection(String greeting,

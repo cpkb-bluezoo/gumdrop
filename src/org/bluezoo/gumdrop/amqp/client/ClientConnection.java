@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.amqp.client;
 
 /**
  * An open AMQP connection. Open one or more channels to do anything
- * useful — the connection itself carries no traffic other than channel
+ * useful - the connection itself carries no traffic other than channel
  * management, heartbeats, and shutdown.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

@@ -143,7 +143,7 @@ public class TopicTreeTest {
         assertFalse(tree.matchWithMaxQoS("a/b").containsKey("c1"));
     }
 
-    // ─── Reverse-index / pruning regression tests (issue #144) ──────────
+    // --- Reverse-index / pruning regression tests (issue #144) ----------
 
     @Test
     public void testUnsubscribeThenResubscribeSameFilter() {
@@ -210,7 +210,7 @@ public class TopicTreeTest {
         assertTrue(tree.matchWithMaxQoS("a/b").containsKey("c1"));
     }
 
-    // ─── Publish-routing result map (issue #327) ────────────────────────
+    // --- Publish-routing result map (issue #327) ------------------------
 
     @Test
     public void testMatchWithMaxQoSReturnsPlainHashMap() {

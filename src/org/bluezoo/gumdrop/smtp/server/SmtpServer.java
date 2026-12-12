@@ -48,7 +48,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *
  * <p>Stateless protocols (HTTP, DNS) do not use {@link
  * org.bluezoo.gumdrop.ServerSessionProvider}; they compose with request or
- * query handlers instead — see {@code web/configuration.html}.
+ * query handlers instead - see {@code web/configuration.html}.
  *
  * <p>New applications should use {@link #compose()} rather than subclassing
  * {@code SmtpServer} or configuring XML services.
@@ -100,7 +100,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
 
     private final List<Listener> listeners = new ArrayList<Listener>();
 
-    // ── Service-level configuration ──
+    // -- Service-level configuration --
 
     private Realm realm;
     private MailboxFactory mailboxFactory;
@@ -110,7 +110,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
     private boolean authRequired = false;
     private List<String> senderDomains;
 
-    // ── Listener management ──
+    // -- Listener management --
 
     /**
      * Adds an SMTP listener to this service.
@@ -126,7 +126,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Configuration accessors ──
+    // -- Configuration accessors --
 
     public Realm getRealm() {
         return realm;
@@ -194,7 +194,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         return this;
     }
 
-    // ── Handler creation ──
+    // -- Handler creation --
 
     /**
      * Opens the staged handler pipeline for an incoming SMTP connection on
@@ -220,7 +220,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         return openSession(endpoint);
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Initialises service resources before listeners are started.
@@ -288,7 +288,7 @@ public abstract class SmtpServer implements Server, SmtpServerSessionProvider {
         destroyService();
     }
 
-    // ── Internal wiring ──
+    // -- Internal wiring --
 
     /**
      * Pushes service-level configuration into a listener so that the

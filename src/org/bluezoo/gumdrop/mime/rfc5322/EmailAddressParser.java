@@ -52,7 +52,7 @@ import java.util.ResourceBundle;
  * <p>This class cannot be instantiated. All methods are static.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-3.4">RFC 5322 §3.4</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-3.4">RFC 5322 section 3.4</a>
  * @deprecated to be removed in the next major version: it holds the whole header; address headers are streamed by {@link MessageParser}.
  */
 @Deprecated(since = "3.2", forRemoval = true)
@@ -305,7 +305,7 @@ public final class EmailAddressParser {
 	 * comments. When smtputf8 is true, UTF-8 characters are permitted in
 	 * the local-part and domain per RFC 6531 (Internationalized Email).
 	 *
-	 * @param value the envelope address (e.g., "user@example.com" or "用户@例え.jp")
+	 * @param value the envelope address (e.g., "user@example.com" or an internationalised one)
 	 * @param smtputf8 if true, allow UTF-8 characters per RFC 6531
 	 * @return the parsed EmailAddress, or null if invalid
 	 */

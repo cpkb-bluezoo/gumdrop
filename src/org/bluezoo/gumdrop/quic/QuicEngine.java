@@ -358,7 +358,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         this.connectionAcceptedHandler = handler;
     }
 
-    // ── ChannelHandler ──
+    // -- ChannelHandler --
 
     @Override
     public Type getChannelType() {
@@ -385,7 +385,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         this.selectorLoop = loop;
     }
 
-    // ── Datagram I/O ──
+    // -- Datagram I/O --
 
     /**
      * Called by {@link SelectorLoop} when the underlying socket has a
@@ -1189,7 +1189,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         return id;
     }
 
-    // ── MultiplexedEndpoint ──
+    // -- MultiplexedEndpoint --
 
     @Override
     public Endpoint openStream(ProtocolHandler handler) {
@@ -1207,7 +1207,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         return clientConnection.openUnidirectionalStream(handler);
     }
 
-    // ── Endpoint ──
+    // -- Endpoint --
 
     @Override
     public void send(ByteBuffer data) {

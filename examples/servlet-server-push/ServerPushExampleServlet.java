@@ -111,9 +111,9 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    <script src='?demo=js'></script>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>🚀 Basic HTTP/2 Server Push</h1>");
+            out.println("    <h1>\ud83d\ude80 Basic HTTP/2 Server Push</h1>");
             if (pushBuilder != null) {
-                out.println("    <div class='success'>✅ Server push is supported on this connection!</div>");
+                out.println("    <div class='success'>\u2705 Server push is supported on this connection!</div>");
                 out.println("    <p>This page's resources were pushed by the server:</p>");
                 out.println("    <ul>");
                 out.println("        <li><strong>CSS stylesheet</strong> - Pushed before HTML parsing</li>");
@@ -121,7 +121,7 @@ public class ServerPushExampleServlet extends HttpServlet {
                 out.println("        <li><strong>Image</strong> - Pushed before HTML parsing</li>");
                 out.println("    </ul>");
             } else {
-                out.println("    <div class='warning'>⚠️ Server push is not supported on this connection (requires HTTP/2)</div>");
+                out.println("    <div class='warning'>\u26a0\ufe0f Server push is not supported on this connection (requires HTTP/2)</div>");
                 out.println("    <p>Resources will be loaded normally via HTTP requests.</p>");
             }
             out.println("    <h2>Performance Benefits</h2>");
@@ -133,7 +133,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("        <li>Faster page load times</li>");
             out.println("    </ol>");
             out.println("    <img src='?demo=image' alt='Pushed Image' class='demo-image'>");
-            out.println("    <p><a href='?demo=conditional'>Next: Conditional Push →</a></p>");
+            out.println("    <p><a href='?demo=conditional'>Next: Conditional Push \u2192</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -177,7 +177,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    <script src='?demo=js'></script>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>🎯 Conditional HTTP/2 Server Push</h1>");
+            out.println("    <h1>\ud83c\udfaf Conditional HTTP/2 Server Push</h1>");
             
             if (pushBuilder != null) {
                 String ifModifiedSince = request.getHeader("If-Modified-Since");
@@ -186,14 +186,14 @@ public class ServerPushExampleServlet extends HttpServlet {
                 out.println("    <div class='info'>");
                 out.println("        <h3>Push Strategy Applied:</h3>");
                 if (hasCache) {
-                    out.println("        <p>✅ Client has cached CSS - <strong>CSS not pushed</strong></p>");
+                    out.println("        <p>\u2705 Client has cached CSS - <strong>CSS not pushed</strong></p>");
                 } else {
-                    out.println("        <p>🚀 Fresh client - <strong>CSS pushed</strong></p>");
+                    out.println("        <p>\ud83d\ude80 Fresh client - <strong>CSS pushed</strong></p>");
                 }
-                out.println("        <p>🚀 Critical JavaScript - <strong>Always pushed</strong></p>");
+                out.println("        <p>\ud83d\ude80 Critical JavaScript - <strong>Always pushed</strong></p>");
                 out.println("    </div>");
             } else {
-                out.println("    <div class='warning'>⚠️ Server push not supported</div>");
+                out.println("    <div class='warning'>\u26a0\ufe0f Server push not supported</div>");
             }
             
             out.println("    <h2>Conditional Push Logic</h2>");
@@ -213,7 +213,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    </pre>");
             
             out.println("    <p>Refresh this page to see caching behaviour!</p>");
-            out.println("    <p><a href='?demo=multiple'>Next: Multiple Resources →</a></p>");
+            out.println("    <p><a href='?demo=multiple'>Next: Multiple Resources \u2192</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -259,19 +259,19 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    <script src='?demo=js'></script>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>📦 Multiple Resource Server Push</h1>");
+            out.println("    <h1>\ud83d\udce6 Multiple Resource Server Push</h1>");
             
             if (pushBuilder != null) {
                 out.println("    <div class='success'>");
-                out.println("        <h3>🚀 Resources Pushed:</h3>");
+                out.println("        <h3>\ud83d\ude80 Resources Pushed:</h3>");
                 out.println("        <ul>");
-                out.println("            <li>✅ CSS stylesheet (cached 1 hour)</li>");
-                out.println("            <li>✅ JavaScript file (cached 1 hour)</li>");
-                out.println("            <li>✅ Hero image (cached 24 hours)</li>");
+                out.println("            <li>\u2705 CSS stylesheet (cached 1 hour)</li>");
+                out.println("            <li>\u2705 JavaScript file (cached 1 hour)</li>");
+                out.println("            <li>\u2705 Hero image (cached 24 hours)</li>");
                 out.println("        </ul>");
                 out.println("    </div>");
             } else {
-                out.println("    <div class='warning'>⚠️ Server push not supported</div>");
+                out.println("    <div class='warning'>\u26a0\ufe0f Server push not supported</div>");
             }
             
             out.println("    <h2>PushBuilder Reuse Pattern</h2>");
@@ -301,7 +301,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("        <p><em>This image was delivered via server push before the HTML was fully parsed!</em></p>");
             out.println("    </div>");
             
-            out.println("    <p><a href='?'>← Back to Index</a></p>");
+            out.println("    <p><a href='?'>\u2190 Back to Index</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -391,10 +391,10 @@ public class ServerPushExampleServlet extends HttpServlet {
         
         try (PrintWriter out = response.getWriter()) {
             out.println("/* Server Push Demo JavaScript */");
-            out.println("console.log('🚀 JavaScript loaded via HTTP/2 Server Push!');");
+            out.println("console.log('\ud83d\ude80 JavaScript loaded via HTTP/2 Server Push!');");
             out.println("");
             out.println("document.addEventListener('DOMContentLoaded', function() {");
-            out.println("    console.log('📄 DOM Content Loaded');");
+            out.println("    console.log('\ud83d\udcc4 DOM Content Loaded');");
             out.println("    ");
             out.println("    // Add push notification");
             out.println("    const pushNotification = document.createElement('div');");
@@ -406,7 +406,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("        transform: translateX(100%); transition: transform 0.3s ease;");
             out.println("    `;");
             out.println("    pushNotification.innerHTML = `");
-            out.println("        <strong>⚡ Server Push Active!</strong><br>");
+            out.println("        <strong>\u26a1 Server Push Active!</strong><br>");
             out.println("        This JavaScript was delivered before HTML parsing completed.");
             out.println("    `;");
             out.println("    ");
@@ -426,7 +426,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    // Log resource loading times");
             out.println("    if (window.performance && window.performance.getEntriesByType) {");
             out.println("        const resources = window.performance.getEntriesByType('resource');");
-            out.println("        console.log('📊 Resource Loading Performance:');");
+            out.println("        console.log('\ud83d\udcca Resource Loading Performance:');");
             out.println("        resources.forEach(resource => {");
             out.println("            if (resource.name.includes('serverpush')) {");
             out.println("                console.log(`  ${resource.name}: ${resource.duration.toFixed(2)}ms`);");
@@ -438,7 +438,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("// Demonstrate server push timing");
             out.println("window.serverPushDemo = {");
             out.println("    logTiming: function() {");
-            out.println("        console.log('⏱️ Server Push Timing:');");
+            out.println("        console.log('\u23f1\ufe0f Server Push Timing:');");
             out.println("        console.log('  - PUSH_PROMISE sent before HTML parsing');");
             out.println("        console.log('  - Resources delivered in parallel with HTML');");
             out.println("        console.log('  - Browser cache populated before resource requests');");
@@ -497,25 +497,25 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    </style>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>🚀 HTTP/2 Server Push Demonstration</h1>");
+            out.println("    <h1>\ud83d\ude80 HTTP/2 Server Push Demonstration</h1>");
             out.println("    <p>This demonstration shows Servlet 4.0 HTTP/2 server push support in Gumdrop server.</p>");
             
             // Check if server push is supported
             PushBuilder pushBuilder = request.newPushBuilder();
             if (pushBuilder != null) {
                 out.println("    <div style='background: #d4edda; border: 1px solid #c3e6cb; color: #155724; padding: 15px; border-radius: 8px; margin: 20px 0;'>");
-                out.println("        ✅ <strong>Server Push is SUPPORTED</strong> on this connection!");
+                out.println("        \u2705 <strong>Server Push is SUPPORTED</strong> on this connection!");
                 out.println("        <br>You're using HTTP/2 and can see server push in action.");
                 out.println("    </div>");
             } else {
                 out.println("    <div style='background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; padding: 15px; border-radius: 8px; margin: 20px 0;'>");
-                out.println("        ⚠️ <strong>Server Push is NOT SUPPORTED</strong> on this connection.");
+                out.println("        \u26a0\ufe0f <strong>Server Push is NOT SUPPORTED</strong> on this connection.");
                 out.println("        <br>You may be using HTTP/1.x. Try accessing via HTTPS with an HTTP/2-capable browser.");
                 out.println("    </div>");
             }
             
             out.println("    <div class='protocol-info'>");
-            out.println("        <h3>📋 Connection Information</h3>");
+            out.println("        <h3>\ud83d\udccb Connection Information</h3>");
             out.println("        <ul>");
             out.println("            <li><strong>Protocol:</strong> " + request.getProtocol() + "</li>");
             out.println("            <li><strong>Scheme:</strong> " + request.getScheme() + "</li>");
@@ -523,28 +523,28 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("        </ul>");
             out.println("    </div>");
             
-            out.println("    <h2>📚 Available Demonstrations</h2>");
+            out.println("    <h2>\ud83d\udcda Available Demonstrations</h2>");
             
             out.println("    <a href='?demo=basic' class='demo-link'>");
-            out.println("        🚀 Basic Server Push");
+            out.println("        \ud83d\ude80 Basic Server Push");
             out.println("        <br><small>Push CSS, JavaScript, and images with HTML response</small>");
             out.println("    </a>");
             
             out.println("    <a href='?demo=conditional' class='demo-link'>");
-            out.println("        🎯 Conditional Server Push");
+            out.println("        \ud83c\udfaf Conditional Server Push");
             out.println("        <br><small>Smart pushing based on client cache status</small>");
             out.println("    </a>");
             
             out.println("    <a href='?demo=multiple' class='demo-link'>");
-            out.println("        📦 Multiple Resource Push");
+            out.println("        \ud83d\udce6 Multiple Resource Push");
             out.println("        <br><small>Push multiple resources with PushBuilder reuse</small>");
             out.println("    </a>");
             
-            out.println("    <h2>💡 What is HTTP/2 Server Push?</h2>");
+            out.println("    <h2>\ud83d\udca1 What is HTTP/2 Server Push?</h2>");
             out.println("    <p>HTTP/2 Server Push allows the server to proactively send resources to the client ");
             out.println("    that it knows the client will need, eliminating round-trip latency.</p>");
             
-            out.println("    <h3>🎯 Benefits</h3>");
+            out.println("    <h3>\ud83c\udfaf Benefits</h3>");
             out.println("    <ul>");
             out.println("        <li><strong>Reduced Latency:</strong> Resources delivered before client requests them</li>");
             out.println("        <li><strong>Improved Performance:</strong> Critical resources available immediately</li>");
@@ -552,7 +552,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("        <li><strong>Network Efficiency:</strong> Fewer round trips required</li>");
             out.println("    </ul>");
             
-            out.println("    <h2>🔧 Implementation</h2>");
+            out.println("    <h2>\ud83d\udd27 Implementation</h2>");
             out.println("    <div class='code'>");
             out.println("    <strong>Servlet 4.0 Server Push API:</strong><br>");
             out.println("    PushBuilder pushBuilder = request.newPushBuilder();<br>");
@@ -563,7 +563,7 @@ public class ServerPushExampleServlet extends HttpServlet {
             out.println("    }");
             out.println("    </div>");
             
-            out.println("    <h2>🌐 Browser Support</h2>");
+            out.println("    <h2>\ud83c\udf10 Browser Support</h2>");
             out.println("    <ul>");
             out.println("        <li><strong>Requirements:</strong> HTTP/2 connection + Server Push support</li>");
             out.println("        <li><strong>Supported:</strong> Chrome, Firefox, Safari, Edge (modern versions)</li>");

@@ -174,9 +174,9 @@ public class ImapCommandEdgeBranchTest extends ImapSessionHarness {
     @Test(timeout = 30000)
     public void nonAsciiRequiresUtf8Accept() throws Exception {
         login();
-        bad("SELECT éclair");
+        bad("SELECT \u00e9clair");
         ok("ENABLE UTF8=ACCEPT");
-        no("SELECT éclair");
+        no("SELECT \u00e9clair");
     }
 
     @Test(timeout = 30000)

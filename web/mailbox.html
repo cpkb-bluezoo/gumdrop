@@ -85,7 +85,7 @@ per session for isolation</li>
 <h3 id="encoding">Mailbox Name Encoding</h3>
 
 <p>
-Mailbox names may contain Unicode characters (e.g., "Données", "日本語") and
+Mailbox names may contain Unicode characters (e.g., "Donn&#xE9;es", "&#x65E5;&#x672C;&#x8A9E;") and
 special characters that are problematic on certain filesystems. Gumdrop uses
 a modified Quoted-Printable encoding based on RFC 2047 to ensure mailbox names
 are safely stored on all platforms.
@@ -111,9 +111,9 @@ Examples:
 </p>
 
 <pre>
-"Données/été"   → "Donn=C3=A9es=2F=C3=A9t=C3=A9"
-"Reports:2025"  → "Reports=3A2025"
-"日本語"        → "=E6=97=A5=E6=9C=AC=E8=AA=9E"
+"Donn&#xE9;es/&#xE9;t&#xE9;"   &#x2192; "Donn=C3=A9es=2F=C3=A9t=C3=A9"
+"Reports:2025"  &#x2192; "Reports=3A2025"
+"&#x65E5;&#x672C;&#x8A9E;"        &#x2192; "=E6=97=A5=E6=9C=AC=E8=AA=9E"
 </pre>
 
 <h4>Filesystem Compatibility</h4>
@@ -453,7 +453,7 @@ Example: <code>1704067200.12345.mail.example.com,S=4096:2,S</code>
 
 <p>
 Flag characters: S=Seen, R=Replied, F=Flagged, T=Trashed, D=Draft.
-This allows flag changes without modifying file contents—only a rename is
+This allows flag changes without modifying file contents - only a rename is
 required.
 </p>
 
@@ -527,7 +527,7 @@ Maildir is recommended for:
 <p>
 Both mbox and Maildir implementations include a search indexing facility that
 dramatically accelerates IMAP SEARCH operations. Without indexing, each search
-requires parsing every message in the mailbox—a prohibitively slow operation
+requires parsing every message in the mailbox - a prohibitively slow operation
 for large mailboxes. The index pre-extracts searchable metadata, enabling
 most searches to complete without touching the underlying message files.
 </p>
@@ -553,7 +553,7 @@ The search index (<code>.gidx</code> file) stores the following for each message
 
 <p>
 All string values are stored in lowercase for case-insensitive searching.
-Structured data is extracted using the RFC 5322 message parser—for example,
+Structured data is extracted using the RFC 5322 message parser - for example,
 <code>EmailAddress</code> objects provide just the address without display
 names or angle brackets.
 </p>
@@ -664,7 +664,7 @@ The index includes multiple layers of corruption detection:
 
 <p>
 If corruption is detected, the index is discarded and rebuilt from the
-mailbox contents. No data is lost—the index is purely a cache of derived
+mailbox contents. No data is lost - the index is purely a cache of derived
 information.
 </p>
 

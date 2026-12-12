@@ -119,9 +119,9 @@ public class SMTPClientIntegrationTest extends AbstractServerIntegrationTest {
         return acceptAllService;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Helper Methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Helper that wraps ClientEndpoint + SmtpClientProtocolHandler for v2 API.
@@ -199,9 +199,9 @@ public class SMTPClientIntegrationTest extends AbstractServerIntegrationTest {
         );
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Basic SMTP Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testSimpleMessage() throws Exception {
@@ -462,9 +462,9 @@ public class SMTPClientIntegrationTest extends AbstractServerIntegrationTest {
                      messages.get(0).getSender().getAddress());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // SMTPS (Implicit TLS) Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testSmtpsConnection() throws Exception {
@@ -539,9 +539,9 @@ public class SMTPClientIntegrationTest extends AbstractServerIntegrationTest {
                 messages.get(0).isTlsActive());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // STARTTLS Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testStarttlsUpgrade() throws Exception {
@@ -653,9 +653,9 @@ public class SMTPClientIntegrationTest extends AbstractServerIntegrationTest {
                 messages.get(0).isTlsActive());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Multiple Messages Test
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testMultipleMessagesPerSession() throws Exception {
@@ -802,9 +802,9 @@ public class SMTPClientIntegrationTest extends AbstractServerIntegrationTest {
                 messages.get(0).getSender());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Test Handler Base Classes
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Base handler for tests with default error handling.

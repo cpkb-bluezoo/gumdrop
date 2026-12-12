@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 /**
- * Workstream C.3 — {@link DnsServer} composition API.
+ * Workstream C.3 - {@link DnsServer} composition API.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class DnsServerCompositionTest {

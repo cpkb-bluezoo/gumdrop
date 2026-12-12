@@ -66,7 +66,7 @@ public class RFC2047DecoderTest {
 		// =XX hex escapes in Q-encoding
 		String encoded = "=?UTF-8?Q?Caf=C3=A9?=";
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("Café", decoded);
+		assertEquals("Caf\u00e9", decoded);
 	}
 
 	@Test
@@ -99,7 +99,7 @@ public class RFC2047DecoderTest {
 		// ISO-8859-1 encoded word
 		String encoded = "=?ISO-8859-1?Q?Caf=E9?=";
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("Café", decoded);
+		assertEquals("Caf\u00e9", decoded);
 	}
 
 	@Test
@@ -114,10 +114,10 @@ public class RFC2047DecoderTest {
 	@Test
 	public void testDecodeJapanese() {
 		// Japanese text in UTF-8 Base64
-		// "日本語" = E6 97 A5 E6 9C AC E8 AA 9E
+		// U+65E5 U+672C U+8A9E = E6 97 A5 E6 9C AC E8 AA 9E
 		String encoded = "=?UTF-8?B?5pel5pys6Kqe?=";
 		String decoded = Rfc2047Decoder.decodeEncodedWords(encoded);
-		assertEquals("日本語", decoded);
+		assertEquals("\u65e5\u672c\u8a9e", decoded);
 	}
 
 	@Test
@@ -186,7 +186,7 @@ public class RFC2047DecoderTest {
 		// Japanese filename in RFC 2231
 		String param = "filename*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E.txt";
 		String decoded = Rfc2047Decoder.decodeRFC2231Parameter(param);
-		assertEquals("日本語.txt", decoded);
+		assertEquals("\u65e5\u672c\u8a9e.txt", decoded);
 	}
 
 	@Test

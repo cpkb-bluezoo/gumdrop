@@ -292,7 +292,7 @@ public class NntpStreamingUploadTest {
         return HEADERS.getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    // ── attachments, in constant memory ──
+    // -- attachments, in constant memory --
 
     @Test
     public void testLargeAttachmentIsStreamedInConstantMemory() {
@@ -460,7 +460,7 @@ public class NntpStreamingUploadTest {
         assertTrue("read only " + source.produced, source.produced < 1024 * 1024);
     }
 
-    // ── the stream itself ──
+    // -- the stream itself --
 
     /** Writes the pieces it is given and finishes. */
     private static final class Pieces implements NntpPoster {

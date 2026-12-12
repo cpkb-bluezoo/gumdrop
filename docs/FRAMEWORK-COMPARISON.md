@@ -32,16 +32,16 @@ This document compares deployment size, dependencies, and startup characteristic
 For a pure async microservice without servlets:
 
 **Required (Gumdrop modules):**
-- `gumdrop-core.jar` — reactor, endpoints, in-tree TLS/QUIC (1,569,024 bytes)
-- `gumdrop-http.jar` — HTTP/1.x, HTTP/2, HTTP/3 (732,418 bytes)
-- `gumdrop-mime.jar` — MIME and header parsing (101,820 bytes)
-- `gumdrop-telemetry.jar` — OpenTelemetry tracing, metrics, and logs (110,321 bytes)
+- `gumdrop-core.jar` - reactor, endpoints, in-tree TLS/QUIC (1,569,024 bytes)
+- `gumdrop-http.jar` - HTTP/1.x, HTTP/2, HTTP/3 (732,418 bytes)
+- `gumdrop-mime.jar` - MIME and header parsing (101,820 bytes)
+- `gumdrop-telemetry.jar` - OpenTelemetry tracing, metrics, and logs (110,321 bytes)
 
 **Required (libraries the modules depend on):**
-- `gonzalez-core-1.4.0.jar` — XML parsing (149,662 bytes)
-- `jsonparser-2.0.0.jar` — JSON parsing (38,745 bytes)
-- `jprotobuf-1.1.1.jar` — protobuf for OTLP export (16,941 bytes)
-- `micula-1.1.0.jar` — Brotli, for HTTP content encoding and TLS certificate compression (437,500 bytes)
+- `gonzalez-core-1.4.0.jar` - XML parsing (149,662 bytes)
+- `jsonparser-2.0.0.jar` - JSON parsing (38,745 bytes)
+- `jprotobuf-1.1.1.jar` - protobuf for OTLP export (16,941 bytes)
+- `micula-1.1.0.jar` - Brotli, for HTTP content encoding and TLS certificate compression (437,500 bytes)
 
 **Total:** ~2.5 MB of Gumdrop modules plus ~0.6 MB of libraries, ~3.1 MB overall. The module descriptors declare all four libraries as `requires`, so they are needed on the module path even if your service only uses JSON or only XML. Add further protocol modules (`gumdrop-smtp`, `gumdrop-mqtt`, ...) only if you use them.
 
@@ -49,12 +49,12 @@ For a pure async microservice without servlets:
 - jsonparser: https://repo1.maven.org/maven2/org/bluezoo/jsonparser/2.0.0/jsonparser-2.0.0.jar
 - gonzalez-core: https://repo1.maven.org/maven2/org/bluezoo/gonzalez-core/1.4.0/gonzalez-core-1.4.0.jar
 
-**Build:** `ant dist` — downloads jars from Maven Central, compiles, produces the `gumdrop-*.jar` module jars in `dist/` (plus an aggregate `gumdrop.jar`). No Maven/Gradle required for build.
+**Build:** `ant dist` - downloads jars from Maven Central, compiles, produces the `gumdrop-*.jar` module jars in `dist/` (plus an aggregate `gumdrop.jar`). No Maven/Gradle required for build.
 
 #### Option B: Servlet Web Application (Fat JAR)
 
 **Required:**
-- `gumdrop-container.jar` — self-contained fat JAR (7.3 MB)
+- `gumdrop-container.jar` - self-contained fat JAR (7.3 MB)
 
 **Bundled inside fat JAR:**
 - gumdrop.jar (aggregate of all modules, 5.5 MB)
@@ -71,7 +71,7 @@ For a pure async microservice without servlets:
 
 **Total:** Single 7.3 MB JAR. No external runtime dependencies.
 
-**Startup:** `java -cp gumdrop-core.jar:gumdrop-http.jar:... com.example.MyMain`, a compiled `main` that composes servers in Java (see [web/configuration.html](../web/configuration.html)). Fast startup — no reflection-heavy DI/config parsing at all.
+**Startup:** `java -cp gumdrop-core.jar:gumdrop-http.jar:... com.example.MyMain`, a compiled `main` that composes servers in Java (see [web/configuration.html](../web/configuration.html)). Fast startup - no reflection-heavy DI/config parsing at all.
 
 ### Gumdrop Measurements (from this repo)
 
@@ -92,7 +92,7 @@ For a pure async microservice without servlets:
 
 ### Sample Composition
 
-**HttpServer** — async HttpServer, no servlet container:
+**HttpServer** - async HttpServer, no servlet container:
 
 ```java
 TlsConfig tls = TlsConfig.keystore(Path.of("myserver.p12"), "tlspassword");
@@ -128,7 +128,7 @@ Run either with `java -cp gumdrop-core.jar:gumdrop-http.jar:... com.example.MyMa
 
 ### Deployment Model
 
-Netty is a **low-level NIO framework** — there is no servlet container. You implement HTTP via `ChannelInboundHandler` and decode/encode HTTP with `HttpServerCodec`.
+Netty is a **low-level NIO framework** - there is no servlet container. You implement HTTP via `ChannelInboundHandler` and decode/encode HTTP with `HttpServerCodec`.
 
 ### Feature-matched deployment
 
@@ -158,13 +158,13 @@ Netty with only HTTP/1.1 and no telemetry is much smaller (about 2.3 MB with `ne
 Netty includes codec modules for both:
 
 **XML** (`netty-codec-xml`):
-- `XmlDecoder` — async, non-blocking XML parser based on [Aalto XML](https://github.com/FasterXML/aalto-xml) (FasterXML)
-- `XmlFrameDecoder` — frames fragmented XML streams
-- Emits `XmlElementStart`, `XmlElementEnd`, `XmlAttribute`, etc. — EventLoop-safe
+- `XmlDecoder` - async, non-blocking XML parser based on [Aalto XML](https://github.com/FasterXML/aalto-xml) (FasterXML)
+- `XmlFrameDecoder` - frames fragmented XML streams
+- Emits `XmlElementStart`, `XmlElementEnd`, `XmlAttribute`, etc. - EventLoop-safe
 - Transitive deps: `com.fasterxml:aalto-xml`, `com.google.code.gson:gson`
 
 **JSON** (`netty-codec`, included by `netty-codec-http`):
-- `JsonObjectDecoder` — splits byte stream into individual JSON objects/arrays by brace/bracket matching
+- `JsonObjectDecoder` - splits byte stream into individual JSON objects/arrays by brace/bracket matching
 - Does **not** parse to POJOs; a downstream handler must do that (Jackson, Gson, or Jackson’s `NonBlockingByteBufferJsonParser` for true async on the EventLoop)
 
 ### What You Build
@@ -176,7 +176,7 @@ Netty includes codec modules for both:
 
 ### Configuration
 
-Netty has **no configuration files**. You write your own hardcoded bootstrap configuration in Java — ports, TLS settings, pipeline handlers, and routing are all defined in code. To change listeners, endpoints, or behaviour you must edit the source and recompile. Gumdrop 3 takes the same approach (composition in Java, no config file); the comparison below is against Jetty/Tomcat/Spring Boot, which do use `application.properties` or `server.xml`.
+Netty has **no configuration files**. You write your own hardcoded bootstrap configuration in Java - ports, TLS settings, pipeline handlers, and routing are all defined in code. To change listeners, endpoints, or behaviour you must edit the source and recompile. Gumdrop 3 takes the same approach (composition in Java, no config file); the comparison below is against Jetty/Tomcat/Spring Boot, which do use `application.properties` or `server.xml`.
 
 ---
 
@@ -298,7 +298,7 @@ Spring Boot wraps an embedded servlet container (Tomcat by default) and adds:
 
 ## Sample Configuration: Deploying myservice.war
 
-Below are the configuration files required to deploy a web application `myservice.war` on each framework. Gumdrop 3 has no configuration file — like Netty, contexts are added in Java; Jetty and Tomcat use XML with drop-in WAR auto-deploy; Spring Boot uses properties plus Java code for external WARs.
+Below are the configuration files required to deploy a web application `myservice.war` on each framework. Gumdrop 3 has no configuration file - like Netty, contexts are added in Java; Jetty and Tomcat use XML with drop-in WAR auto-deploy; Spring Boot uses properties plus Java code for external WARs.
 
 ### Gumdrop
 
@@ -308,7 +308,7 @@ container.addContext(new Context(container, "/myservice",
 ```
 
 Changing the path or WAR root means editing this line and restarting the
-process (no drop-in auto-deploy) — hot deploy (`container.hotDeploy(true)`)
+process (no drop-in auto-deploy) - hot deploy (`container.hotDeploy(true)`)
 picks up in-place changes to an already-deployed WAR's contents without a
 restart, but adding or removing a context is a code change.
 
@@ -325,7 +325,7 @@ Place `myservice.war` in `$JETTY_BASE/webapps/`. For a custom context path, add 
 </Configure>
 ```
 
-Or simply copy `myservice.war` to `webapps/` — it auto-deploys at `/myservice` (WAR name minus `.war`). Jetty also uses `jetty.xml`, `start.ini`, and module configs in `$JETTY_BASE/` for the server itself.
+Or simply copy `myservice.war` to `webapps/` - it auto-deploys at `/myservice` (WAR name minus `.war`). Jetty also uses `jetty.xml`, `start.ini`, and module configs in `$JETTY_BASE/` for the server itself.
 
 ### Tomcat (standalone distribution)
 
@@ -370,7 +370,7 @@ server.port=8080
 # Optional: server.ssl.* for HTTPS
 ```
 
-**Java configuration** (required to add external WAR — no config file equivalent):
+**Java configuration** (required to add external WAR - no config file equivalent):
 
 ```java
 @Configuration

@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 /**
- * Unit tests for SmtpClientProtocolHandler — items 84-87:
+ * Unit tests for SmtpClientProtocolHandler - items 84-87:
  * EHLO capability parsing, MAIL FROM extension parameters,
  * RCPT TO DSN parameters, and VRFY/EXPN commands.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -82,7 +82,7 @@ public class SMTPClientProtocolHandlerTest {
         simulateResponse("220 mail.example.com ESMTP\r\n");
     }
 
-    // ── EHLO Capability Parsing (item 84) ──
+    // -- EHLO Capability Parsing (item 84) --
 
     @Test
     public void testEhloBasicCapabilities() {
@@ -199,7 +199,7 @@ public class SMTPClientProtocolHandlerTest {
         assertEquals(10, handler.getLimitsMailMax());
     }
 
-    // ── MAIL FROM Extension Parameters (item 85) ──
+    // -- MAIL FROM Extension Parameters (item 85) --
 
     @Test
     public void testMailFromWithParams() {
@@ -265,7 +265,7 @@ public class SMTPClientProtocolHandlerTest {
         assertTrue(lastCmd.contains(" SIZE=512"));
     }
 
-    // ── RCPT TO DSN Parameters (item 86) ──
+    // -- RCPT TO DSN Parameters (item 86) --
 
     @Test
     public void testRcptToWithDsnParams() {
@@ -318,7 +318,7 @@ public class SMTPClientProtocolHandlerTest {
         assertEquals("RCPT TO:<rcpt@example.com>", lastCmd.trim());
     }
 
-    // ── VRFY/EXPN Commands (item 87) ──
+    // -- VRFY/EXPN Commands (item 87) --
 
     @Test
     public void testVrfyCommand() {
@@ -338,7 +338,7 @@ public class SMTPClientProtocolHandlerTest {
         assertEquals("EXPN admins", lastCmd.trim());
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private void setupConnectedState() {
         handler.ehlo("myhost", new TestEhloHandler(null));
@@ -385,7 +385,7 @@ public class SMTPClientProtocolHandlerTest {
                 address.substring(at + 1), true);
     }
 
-    // ── Stub Implementations ──
+    // -- Stub Implementations --
 
     static class StubEndpoint implements Endpoint {
         private final List<String> sentCommands;

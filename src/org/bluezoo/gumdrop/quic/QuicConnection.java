@@ -892,7 +892,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
-    // ── qlog (draft-ietf-quic-qlog-quic-events) ──
+    // -- qlog (draft-ietf-quic-qlog-quic-events) --
 
     boolean isServerSide() {
         return isServer;
@@ -1338,7 +1338,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         this.addressValidated = true;
     }
 
-    // ── Identity / accessors ──
+    // -- Identity / accessors --
 
     QuicEngine getEngine() {
         return engine;
@@ -1640,7 +1640,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
-    // ── Stream lifecycle ──
+    // -- Stream lifecycle --
 
     /**
      * Opens a new locally-initiated bidirectional stream.
@@ -2178,7 +2178,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         });
     }
 
-    // ── Receive path ──
+    // -- Receive path --
 
     /**
      * Processes a received datagram: one or more coalesced QUIC packets
@@ -3734,7 +3734,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
-    // ── Send path ──
+    // -- Send path --
 
     /**
      * Builds one packet per encryption level with pending data and sends
@@ -4067,7 +4067,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
-    // ── Connection migration (RFC 9000 section 9) ──
+    // -- Connection migration (RFC 9000 section 9) --
 
     // Bundles what used to be four connection-level fields (one
     // outstanding challenge's nonce, deadline, and retry timer) into a
@@ -5644,7 +5644,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         return packet;
     }
 
-    // ── Timers ──
+    // -- Timers --
 
     private boolean receivedHandshakeAck;
 
@@ -5759,7 +5759,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         scheduleLossDetectionTimer();
     }
 
-    // ── Close ──
+    // -- Close --
 
     /** RFC 9000 section 20.1: the endpoint encountered an internal error and cannot continue. */
     private static final long TRANSPORT_ERROR_INTERNAL_ERROR = 0x1;
@@ -5987,7 +5987,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         engine.sendPacket(this, packet);
     }
 
-    // ── QuicTlsEngineListener ──
+    // -- QuicTlsEngineListener --
 
     @Override
     public void cryptoDataReady(EncryptionLevel level, long offset, byte[] data) {

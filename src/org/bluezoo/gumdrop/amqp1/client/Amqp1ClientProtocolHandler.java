@@ -197,7 +197,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         this.parser = new Amqp1FrameParser(this);
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint ep) {
@@ -235,7 +235,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         handler.onError(cause);
     }
 
-    // ── sending ──
+    // -- sending --
 
     private void send(ByteBuffer data) {
         lastSendNanos = clock.nanoTime();
@@ -256,7 +256,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         send(Amqp1Frame.encode(Amqp1Frame.TYPE_AMQP, channel, body));
     }
 
-    // ── Amqp1FrameHandler ──
+    // -- Amqp1FrameHandler --
 
     @Override
     public void protocolHeader(int protocolId, int major, int minor, int revision) {
@@ -359,7 +359,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         fail(Amqp1Error.FRAMING_ERROR, message);
     }
 
-    // ── dispatch ──
+    // -- dispatch --
 
     private void dispatch(Performative p) {
         if (frameType == Amqp1Frame.TYPE_SASL) {
@@ -418,7 +418,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         }
     }
 
-    // ── SASL ──
+    // -- SASL --
 
     private void handleSaslMechanisms(SaslMechanisms m) {
         if (state != State.SASL_MECHANISMS) {
@@ -578,7 +578,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         });
     }
 
-    // ── open / close ──
+    // -- open / close --
 
     private void sendOpen(Open open, Amqp1OpenHandler oh) {
         if (state != State.AMQP || localOpen != null) {
@@ -660,7 +660,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         sendAmqp(0, new Close(error));
     }
 
-    // ── sessions ──
+    // -- sessions --
 
     private void beginSession(Begin begin, Amqp1SessionHandler sh) {
         if (state != State.OPEN || closeSent) {
@@ -739,7 +739,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         }
     }
 
-    // ── services for sessions and links ──
+    // -- services for sessions and links --
 
     /** Sends a performative on an AMQP channel, checking it fits the peer's frame size. */
     void sendPerformative(int channel, Performative p) {
@@ -795,7 +795,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         }
     };
 
-    // ── idle timeouts (core specification 2.4.5) ──
+    // -- idle timeouts (core specification 2.4.5) --
 
     /**
      * Keeps the peer's idle timeout from expiring: an empty frame is
@@ -861,7 +861,7 @@ public final class Amqp1ClientProtocolHandler implements ProtocolHandler, Amqp1F
         }
     }
 
-    // ── failure ──
+    // -- failure --
 
     /**
      * A violation by the peer, or a timeout: close the connection with

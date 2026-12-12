@@ -40,11 +40,11 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 
 /**
- * MQTT protocol server — listeners, configuration, and session composition.
+ * MQTT protocol server - listeners, configuration, and session composition.
  *
  * <p>Owns the broker components (subscription manager, will manager) shared
  * across all listeners and one or more {@link MqttListener} instances. Do
- * not subclass for application logic — use {@link #compose()} with an
+ * not subclass for application logic - use {@link #compose()} with an
  * {@link MqttServerSessionProvider}, or a bare {@code compose()} with no
  * session provider for an open broker (see security warning below).
  *
@@ -60,7 +60,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * }</pre>
  *
  * <p><strong>Security warning:</strong> {@code MqttServer.compose()} with no
- * session provider is an <em>open broker</em> — any client that can reach
+ * session provider is an <em>open broker</em> - any client that can reach
  * the listener port may connect, publish, and subscribe without
  * authentication (a {@link Realm} still gates username/password if
  * configured). Supply an {@link MqttServerSessionProvider} before exposing
@@ -89,7 +89,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
     private Realm realm;
     private int maxPacketSize = 1_048_576;
 
-    // ── Listener management ──
+    // -- Listener management --
 
     public void addListener(MqttListener listener) {
         listeners.add(listener);
@@ -105,7 +105,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
         return Collections.unmodifiableList(listeners);
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     public Realm getRealm() {
         return realm;
@@ -125,7 +125,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
         return this;
     }
 
-    // ── Broker components ──
+    // -- Broker components --
 
     public SubscriptionManager getSubscriptionManager() {
         return subscriptionManager;
@@ -139,7 +139,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
         return messageStore;
     }
 
-    // ── Message store ──
+    // -- Message store --
 
     /**
      * Creates the message store used for PUBLISH payload storage.
@@ -153,7 +153,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
         return new InMemoryMessageStore();
     }
 
-    // ── Session pipeline ──
+    // -- Session pipeline --
 
     /**
      * Opens the {@link ConnectHandler} for an incoming MQTT connection.
@@ -191,7 +191,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
         return handler;
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     protected void initService() {
         MqttServerSessionProvider provider = getSessionProvider();
@@ -303,7 +303,7 @@ public class MqttServer implements Server, MqttServerSessionProvider {
         /**
          * Creates the composed server. At least one listener is required;
          * a session provider is optional (its absence yields an open
-         * broker — see the security warning on {@link MqttServer#compose()}).
+         * broker - see the security warning on {@link MqttServer#compose()}).
          */
         public MqttServer server() {
             if (listeners.isEmpty()) {

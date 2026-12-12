@@ -194,7 +194,7 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         this.state = State.OPEN;
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -447,7 +447,7 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         responseHandler.failed(new IOException("HTTP Datagram error"));
     }
 
-    // ── H3FrameHandler ──
+    // -- H3FrameHandler --
 
     @Override
     public void headersFrameReceived(ByteBuffer encodedFieldSection) {
@@ -514,7 +514,7 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
             }
 
             // RFC 9114 section 4.1 / RFC 9110 section 15.2:
-            // informational 1xx responses are interim — consume
+            // informational 1xx responses are interim - consume
             // headers and return to OPEN to await the final response.
             // RFC 9220/9298 don't define an interim response for
             // Extended CONNECT, but delivering these via header() is

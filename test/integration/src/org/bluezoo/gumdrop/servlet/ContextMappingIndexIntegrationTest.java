@@ -134,7 +134,7 @@ public class ContextMappingIndexIntegrationTest {
         return match;
     }
 
-    // ── servlet mapping priority ──
+    // -- servlet mapping priority --
 
     @Test
     public void testExactMatchWins() {
@@ -272,7 +272,7 @@ public class ContextMappingIndexIntegrationTest {
 
 
 
-    // ── index invalidation across reset() ──
+    // -- index invalidation across reset() --
 
     @Test
     public void testResetDiscardsThePreviousIndex() {
@@ -308,7 +308,7 @@ public class ContextMappingIndexIntegrationTest {
                 + "freshly-rebuilt index", after, match("/thing").servletDef);
     }
 
-    // ── filter mapping ──
+    // -- filter mapping --
 
     private RequestDispatcher dispatch(String path) {
         return context.getRequestDispatcher(path);
@@ -389,7 +389,7 @@ public class ContextMappingIndexIntegrationTest {
         assertSame(second, matches.get(1).filterDef);
     }
 
-    // ── concurrency: no serialization between concurrent readers ──
+    // -- concurrency: no serialization between concurrent readers --
 
 
 }

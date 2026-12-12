@@ -153,7 +153,7 @@ public class SMTPScramCredentialsOffloadTest {
 
     }
 
-    // ── RFC 5802 §3 client-side proof computation ──
+    // -- RFC 5802 section 3 client-side proof computation --
 
     private static byte[] computeClientProof(String password, byte[] salt, int iterations,
             String authMessage) throws Exception {
@@ -176,7 +176,7 @@ public class SMTPScramCredentialsOffloadTest {
         return proof;
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static void sendLine(org.bluezoo.gumdrop.ProtocolHandler handler,
             String command) {

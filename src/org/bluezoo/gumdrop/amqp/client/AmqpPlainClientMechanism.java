@@ -39,7 +39,7 @@ import org.bluezoo.gumdrop.auth.SaslClientMechanism;
  * drives it identically.
  *
  * <p>The response is a single {@link FieldTable} (no outer length prefix
- * of its own — {@code connection.start-ok} already length-prefixes the
+ * of its own - {@code connection.start-ok} already length-prefixes the
  * whole response) with two {@code longstr} entries, {@code LOGIN} and
  * {@code PASSWORD}, in place of the plain {@code \0user\0pass} encoding
  * that {@code PLAIN} uses.

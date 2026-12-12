@@ -113,7 +113,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *     received in {@link #connected(Endpoint)}</li>
  * <li>Line parsing uses a streaming {@link SmtpServerLexer} (issue #85):
  *     bytes are tokenised as they arrive rather than buffered into whole
- *     lines — see {@link ByteStreamLexer}. DATA (RFC 5321 §4.5.2) and BDAT
+ *     lines - see {@link ByteStreamLexer}. DATA (RFC 5321 section 4.5.2) and BDAT
  *     (RFC 3030) message content bypass the lexer entirely; {@link
  *     #receive(ByteBuffer)} checks state before calling {@link
  *     SmtpServerLexer#feed}, exactly as before this conversion</li>
@@ -124,7 +124,7 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * <p>Supported SMTP extensions:
  * <ul>
  *   <li>STARTTLS (RFC 3207)</li>
- *   <li>AUTH (RFC 4954) &mdash; PLAIN, LOGIN, SCRAM-SHA-256, OAUTHBEARER, EXTERNAL</li>
+ *   <li>AUTH (RFC 4954) - PLAIN, LOGIN, SCRAM-SHA-256, OAUTHBEARER, EXTERNAL</li>
  *   <li>SIZE (RFC 1870)</li>
  *   <li>8BITMIME (RFC 6152)</li>
  *   <li>SMTPUTF8 (RFC 6531)</li>
@@ -189,7 +189,7 @@ public final class SmtpProtocolHandler
         NORMAL, SAW_CR, SAW_CRLF, SAW_DOT, SAW_DOT_CR
     }
 
-    // RFC 5321 §4.1.1, RFC 3030, RFC 4954, Postfix XCLIENT — recognised
+    // RFC 5321 section 4.1.1, RFC 3030, RFC 4954, Postfix XCLIENT - recognised
     // command verbs. Resolved once, directly from the KEYWORD token's
     // bytes (issue #85), rather than buffered as a String and re-compared
     // later at dispatch time.
@@ -312,9 +312,9 @@ public final class SmtpProtocolHandler
         this.lexer = new SmtpServerLexer(this, MAX_COMMAND_LINE_LENGTH);
     }
 
-    // ── ProtocolHandler implementation ──
+    // -- ProtocolHandler implementation --
 
-    /** RFC 5321 §4.2 — server greeting (220) on connection. */
+    /** RFC 5321 section 4.2 - server greeting (220) on connection. */
     @Override
     public void connected(Endpoint ep) {
         this.endpoint = ep;
@@ -329,7 +329,7 @@ public final class SmtpProtocolHandler
         sendGreeting();
     }
 
-    /** RFC 5321 §2.3.8 — line-oriented command processing; DATA/BDAT binary. */
+    /** RFC 5321 section 2.3.8 - line-oriented command processing; DATA/BDAT binary. */
     @Override
     public void receive(ByteBuffer buf) {
         if (closing) {
@@ -406,8 +406,8 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 3207 §4.2 — post-STARTTLS, state resets and client must re-EHLO.
-     * RFC 8314 — implicit TLS (port 465): greeting sent after TLS established.
+     * RFC 3207 section 4.2 - post-STARTTLS, state resets and client must re-EHLO.
+     * RFC 8314 - implicit TLS (port 465): greeting sent after TLS established.
      */
     @Override
     public void securityEstablished(SecurityInfo info) {
@@ -426,9 +426,9 @@ public final class SmtpProtocolHandler
         }
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
-    // RFC 5321 §2.3.8: KEYWORD [SP TEXT] CRLF. TEXT is delivered in
+    // RFC 5321 section 2.3.8: KEYWORD [SP TEXT] CRLF. TEXT is delivered in
     // zero-copy chunks by the lexer (see SmtpServerLexer / ByteStreamLexer);
     // this dispatcher accumulates only what it needs to retain (the args
     // string) and enforces the combined line-length budget itself, since
@@ -451,7 +451,7 @@ public final class SmtpProtocolHandler
         switch (type) {
             case KEYWORD:
                 lineByteCount = window.remaining();
-                // RFC 6531 §3.4 — MAIL FROM addresses may need UTF-8; this
+                // RFC 6531 section 3.4 - MAIL FROM addresses may need UTF-8; this
                 // mirrors the pre-conversion isMailCommandPrefix() peek: a
                 // 4-byte "MAIL" keyword can never itself contain non-ASCII
                 // bytes, so this check is purely a byte comparison, no
@@ -570,7 +570,7 @@ public final class SmtpProtocolHandler
 
     /**
      * Matches a KEYWORD token's raw bytes against the known SMTP verbs
-     * (RFC 5321 §4.1.1, RFC 3030, RFC 4954, Postfix XCLIENT), case-
+     * (RFC 5321 section 4.1.1, RFC 3030, RFC 4954, Postfix XCLIENT), case-
      * insensitively, without decoding to a String.
      *
      * @param window the KEYWORD token's bytes
@@ -647,11 +647,11 @@ public final class SmtpProtocolHandler
         return b & 0xFF;
     }
 
-    // RFC 5321 §2.3.8 — a complete command/continuation line has been
+    // RFC 5321 section 2.3.8 - a complete command/continuation line has been
     // lexed; the command was already resolved to an enum at the KEYWORD
     // token, so dispatch is a direct switch, not a re-parse of a string.
     // requestStop() is checked here, fresh, after dispatchCommand()
-    // returns — not eagerly inside data()/bdat() — so that a BDAT with
+    // returns - not eagerly inside data()/bdat() - so that a BDAT with
     // chunkSize==0 (which synchronously completes and may revert state
     // back to RCPT within the same call) is correctly NOT stopped,
     // exactly replicating continueLineProcessing()'s per-line-fresh-check
@@ -720,7 +720,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    // ── Transport helpers ──
+    // -- Transport helpers --
 
     private void reply(int code, String message) {
         sendResponse(code, message);
@@ -877,7 +877,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    // RFC 6531 §3.4 — a KEYWORD token that literally spells MAIL (any
+    // RFC 6531 section 3.4 - a KEYWORD token that literally spells MAIL (any
     // case), tested purely on raw bytes: a 4-byte match here can never
     // itself contain non-ASCII, so no decode is needed to test this.
     private static boolean isMailKeyword(ByteBuffer window) {
@@ -888,7 +888,7 @@ public final class SmtpProtocolHandler
         return pack4(window, base) == (('M' << 24) | ('A' << 16) | ('I' << 8) | 'L');
     }
 
-    // RFC 5321 §4.5.1 — command dispatch and sequencing. `command` was
+    // RFC 5321 section 4.5.1 - command dispatch and sequencing. `command` was
     // already resolved from the KEYWORD token's raw bytes (see
     // matchCommand()); SASL continuation routing happens earlier, in
     // dispatchLine(), before this is ever called.
@@ -963,7 +963,7 @@ public final class SmtpProtocolHandler
 
     // A command may reach the "unknown" branch either because it truly
     // didn't match any verb (unknownText holds its decoded text) or
-    // because STARTTLS matched but its dispatch guard failed — in which
+    // because STARTTLS matched but its dispatch guard failed - in which
     // case the enum's own name is already the exact uppercased text, with
     // no decode needed.
     private static String unknownCommandText(SmtpCommand command, String unknownText) {
@@ -1255,7 +1255,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.5.2 — DATA content dot-unstuffing state machine. */
+    /** RFC 5321 section 4.5.2 - DATA content dot-unstuffing state machine. */
     private void processDataBuffer(ByteBuffer buf) {
         int chunkStart = buf.position();
         while (buf.hasRemaining()) {
@@ -1366,7 +1366,7 @@ public final class SmtpProtocolHandler
         checkMessageHandlerBackPressure();
     }
 
-    /** RFC 3030 §3 — BDAT chunk content processing. */
+    /** RFC 3030 section 3 - BDAT chunk content processing. */
     private void handleBdatContent(ByteBuffer buf) {
         while (buf.hasRemaining() && bdatBytesRemaining > 0) {
             int available = buf.remaining();
@@ -1470,7 +1470,7 @@ public final class SmtpProtocolHandler
         return false;
     }
 
-    /** RFC 5321 §4.1.1.1 — HELO command. */
+    /** RFC 5321 section 4.1.1.1 - HELO command. */
     // The name a client gives goes into replies, logs and Received headers.
     // It is not checked against DNS, and underscores and the like are let
     // through, but nothing that has a meaning in a header.
@@ -1515,7 +1515,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.1.1.1 — EHLO command with extension negotiation. */
+    /** RFC 5321 section 4.1.1.1 - EHLO command with extension negotiation. */
     private void ehlo(String hostname) {
         if (hostname == null || hostname.trim().isEmpty()) {
             reply(501, "5.0.0 Syntax: EHLO hostname");
@@ -1540,7 +1540,7 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 5321 §4.1.1.1 — EHLO 250 multi-line response advertising extensions.
+     * RFC 5321 section 4.1.1.1 - EHLO 250 multi-line response advertising extensions.
      * Each keyword references its defining RFC.
      */
     private void sendEhloResponse() {
@@ -1590,7 +1590,7 @@ public final class SmtpProtocolHandler
                     }
                     authLine.append(" ").append(mech.getMechanismName());
                 }
-                // RFC 4752 — advertise GSSAPI when configured
+                // RFC 4752 - advertise GSSAPI when configured
                 if (server.getGSSAPIServer() != null) {
                     authLine.append(" GSSAPI");
                 }
@@ -1600,7 +1600,7 @@ public final class SmtpProtocolHandler
         sendResponse(250, "HELP");
     }
 
-    /** RFC 3207 §4 — STARTTLS command. */
+    /** RFC 3207 section 4 - STARTTLS command. */
     private void starttls(String args) {
         if (endpoint.isSecure()) {
             reply(454, "4.7.0 TLS already active");
@@ -1617,7 +1617,7 @@ public final class SmtpProtocolHandler
         doStarttls();
     }
 
-    /** RFC 3207 §4.2 — 220 response, start TLS, reset SMTP state. */
+    /** RFC 3207 section 4.2 - 220 response, start TLS, reset SMTP state. */
     private void doStarttls() {
         try {
             reply(220, "2.0.0 Ready to start TLS");
@@ -1644,7 +1644,7 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 4954 — AUTH command.
+     * RFC 4954 - AUTH command.
      * Supported mechanisms: PLAIN (RFC 4616), LOGIN,
      * SCRAM-SHA-256 (RFC 5802/7677), OAUTHBEARER (RFC 7628),
      * EXTERNAL (RFC 4422).
@@ -1725,7 +1725,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 4616 — SASL PLAIN mechanism (authzid NUL authcid NUL password). */
+    /** RFC 4616 - SASL PLAIN mechanism (authzid NUL authcid NUL password). */
     private void handleAuthPlain(String initialResponse) {
         try {
             String credentials;
@@ -1786,7 +1786,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 4422 — SASL EXTERNAL mechanism using TLS client certificate. */
+    /** RFC 4422 - SASL EXTERNAL mechanism using TLS client certificate. */
     private void handleAuthExternal(String initialResponse) {
         String authzid = null;
         if (initialResponse != null && !initialResponse.isEmpty()
@@ -1824,7 +1824,7 @@ public final class SmtpProtocolHandler
         });
     }
 
-    /** draft-murchison-sasl-login — SASL LOGIN mechanism (username/password). */
+    /** draft-murchison-sasl-login - SASL LOGIN mechanism (username/password). */
     private void handleAuthLogin(String initialResponse) {
         try {
             if (initialResponse != null && !initialResponse.equals("=")) {
@@ -1856,8 +1856,8 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 5802 / RFC 7677 — SCRAM-SHA-256 mechanism.
-     * Multi-round: client-first → server-first → client-final → server-final.
+     * RFC 5802 / RFC 7677 - SCRAM-SHA-256 mechanism.
+     * Multi-round: client-first -&gt; server-first -&gt; client-final -&gt; server-final.
      */
     private void handleAuthScramSHA256(String initialResponse) {
         try {
@@ -1875,7 +1875,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 5802 §5 — parse the SCRAM client-first-message and reply with server-first. */
+    /** RFC 5802 section 5 - parse the SCRAM client-first-message and reply with server-first. */
     private void processScramClientFirst(String encoded) {
         final String clientFirstBare;
         final String username;
@@ -1961,7 +1961,7 @@ public final class SmtpProtocolHandler
         });
     }
 
-    /** RFC 5802 §5 — process SCRAM client-final-message and verify proof. */
+    /** RFC 5802 section 5 - process SCRAM client-final-message and verify proof. */
     private void processScramClientFinal(String encoded) {
         final String clientFinal;
         try {
@@ -1996,7 +1996,7 @@ public final class SmtpProtocolHandler
                 }
                 String serverFinal = "v=" + Base64.getEncoder().encodeToString(serverSignature);
                 notifyAuthenticationSuccess(scramUser, "SCRAM-SHA-256");
-                // RFC 5802 §5: server-final appended to the 235 response
+                // RFC 5802 section 5: server-final appended to the 235 response
                 reply(235, "2.7.0 " + Base64.getEncoder().encodeToString(serverFinal.getBytes(UTF_8)));
                 resetAuthState();
             }
@@ -2011,7 +2011,7 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 7628 — OAUTHBEARER mechanism.
+     * RFC 7628 - OAUTHBEARER mechanism.
      * Client sends a single message containing the Bearer token.
      */
     private void handleAuthOAuthBearer(String initialResponse) {
@@ -2030,7 +2030,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 7628 §3.1 — validate the OAUTHBEARER initial client response. */
+    /** RFC 7628 section 3.1 - validate the OAUTHBEARER initial client response. */
     private void processOAuthBearerResponse(String encoded) {
         String decoded = new String(Base64.getDecoder().decode(encoded), UTF_8);
         Map<String, String> oauthParams = SaslUtils.parseOAuthBearerCredentials(decoded);
@@ -2047,7 +2047,7 @@ public final class SmtpProtocolHandler
             @Override
             public void completed(Realm.TokenValidationResult result) {
                 if (result == null || !result.valid || result.isExpired()) {
-                    // RFC 7628 §3.2.2 — server sends JSON error on failure
+                    // RFC 7628 section 3.2.2 - server sends JSON error on failure
                     String errorJson = "{\"status\":\"invalid_token\"}";
                     String errorEncoded = Base64.getEncoder()
                             .encodeToString(errorJson.getBytes(UTF_8));
@@ -2078,7 +2078,7 @@ public final class SmtpProtocolHandler
         }));
     }
 
-    /** RFC 4752 — SASL GSSAPI mechanism (Kerberos V5). */
+    /** RFC 4752 - SASL GSSAPI mechanism (Kerberos V5). */
     private void handleAuthGSSAPI(String initialResponse) {
         GssapiServer gssapiServer = server.getGSSAPIServer();
         if (gssapiServer == null) {
@@ -2101,7 +2101,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 4752 §3.1 — processes a GSSAPI token exchange step. */
+    /** RFC 4752 section 3.1 - processes a GSSAPI token exchange step. */
     private void processGSSAPIToken(String line) {
         try {
             byte[] clientToken = Base64.getDecoder().decode(line);
@@ -2133,7 +2133,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 4752 §3.1 para 7-8 — processes the security layer response. */
+    /** RFC 4752 section 3.1 para 7-8 - processes the security layer response. */
     private void processGSSAPISecurityLayer(String line) {
         try {
             byte[] wrapped = Base64.getDecoder().decode(line);
@@ -2183,11 +2183,11 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 4954 §4 — process AUTH continuation data.
+     * RFC 4954 section 4 - process AUTH continuation data.
      * If the client sends "*", the exchange is aborted (501).
      */
     private void handleAuthData(String data) {
-        // RFC 4954 §4 — "*" aborts the authentication exchange
+        // RFC 4954 section 4 - "*" aborts the authentication exchange
         if ("*".equals(data)) {
             reply(501, "5.0.0 Authentication aborted");
             resetAuthState();
@@ -2295,7 +2295,7 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 7628 §3.2.2 — handle OAUTHBEARER continuation (either initial or error ack). */
+    /** RFC 7628 section 3.2.2 - handle OAUTHBEARER continuation (either initial or error ack). */
     private void handleOAuthDataResponse(String data) {
         // the first response to the empty challenge; an empty one gives up
         String decoded = new String(Base64.getDecoder().decode(data), UTF_8);
@@ -2434,7 +2434,7 @@ public final class SmtpProtocolHandler
         reply(535, "5.7.8 Authentication credentials invalid");
     }
 
-    /** RFC 5321 §4.1.1.10 — QUIT command; reply 221 and close. */
+    /** RFC 5321 section 4.1.1.10 - QUIT command; reply 221 and close. */
     private void quit(String args) {
         endSessionSpan("QUIT");
         notifyQuit();
@@ -2458,12 +2458,12 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.1.1.9 — NOOP command; reply 250. */
+    /** RFC 5321 section 4.1.1.9 - NOOP command; reply 250. */
     private void noop(String args) {
         reply(250, "2.0.0 Ok");
     }
 
-    /** RFC 5321 §4.1.1.8 — HELP command; reply 214. */
+    /** RFC 5321 section 4.1.1.8 - HELP command; reply 214. */
     private void help(String args) {
         if (args == null || args.trim().isEmpty()) {
             replyMultiline(214, "2.0.0 Gumdrop SMTP server - supported commands:");
@@ -2517,18 +2517,18 @@ public final class SmtpProtocolHandler
         }
     }
 
-    /** RFC 5321 §4.1.1.6 — VRFY command; 252 per §7.3 (information hiding). */
+    /** RFC 5321 section 4.1.1.6 - VRFY command; 252 per section 7.3 (information hiding). */
     private void vrfy(String args) {
         reply(252, "2.5.2 Cannot VRFY user, but will accept message and attempt delivery");
     }
 
-    /** RFC 5321 §4.1.1.7 — EXPN command; 502 (not implemented, optional). */
+    /** RFC 5321 section 4.1.1.7 - EXPN command; 502 (not implemented, optional). */
     private void expn(String args) {
         reply(502, "5.5.1 EXPN not implemented");
     }
 
     /**
-     * RFC 1985 — ETRN command (Remote Message Queue Starting).
+     * RFC 1985 - ETRN command (Remote Message Queue Starting).
      * Optional; returns 502 since this server does not support on-demand relay.
      */
     private void etrn(String args) {
@@ -2575,7 +2575,7 @@ public final class SmtpProtocolHandler
         return sb.toString();
     }
 
-    /** Postfix XCLIENT extension — override client connection attributes. */
+    /** Postfix XCLIENT extension - override client connection attributes. */
     private void xclient(String args) {
         if (!isXclientAuthorized()) {
             reply(550, "5.7.0 XCLIENT not authorized");
@@ -2748,7 +2748,7 @@ public final class SmtpProtocolHandler
         startSessionSpan();
     }
 
-    /** RFC 5321 §4.1.1.5 — RSET command; reset transaction state, reply 250. */
+    /** RFC 5321 section 4.1.1.5 - RSET command; reset transaction state, reply 250. */
     private void rset(String args) {
         endSessionSpan("RSET");
         abortMessage();
@@ -2764,7 +2764,7 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 5321 §4.1.1.2 — MAIL FROM command.
+     * RFC 5321 section 4.1.1.2 - MAIL FROM command.
      * Parameters: SIZE (RFC 1870), BODY (RFC 6152 / RFC 3030),
      * SMTPUTF8 (RFC 6531), RET/ENVID (RFC 3461), REQUIRETLS (RFC 8689),
      * MT-PRIORITY (RFC 6710), HOLDFOR/HOLDUNTIL (RFC 4865), BY (RFC 2852).
@@ -3118,8 +3118,8 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 5321 §4.1.1.3 — RCPT TO command.
-     * Parameters: NOTIFY/ORCPT (RFC 3461 §4.1–4.2).
+     * RFC 5321 section 4.1.1.3 - RCPT TO command.
+     * Parameters: NOTIFY/ORCPT (RFC 3461 section 4.1-4.2).
      */
     private void rcpt(String args) {
         if (state != SmtpState.MAIL && state != SmtpState.RCPT) {
@@ -3255,8 +3255,8 @@ public final class SmtpProtocolHandler
     }
 
     /**
-     * RFC 5321 §4.1.1.4 — DATA command; §4.5.2 dot transparency.
-     * RFC 3030 — BODY=BINARYMIME requires BDAT, not DATA.
+     * RFC 5321 section 4.1.1.4 - DATA command; section 4.5.2 dot transparency.
+     * RFC 3030 - BODY=BINARYMIME requires BDAT, not DATA.
      */
     private void data(String args) {
         // RFC 3030 section 3: DATA and BDAT cannot be mixed
@@ -3289,7 +3289,7 @@ public final class SmtpProtocolHandler
         reply(354, "Start mail input; end with <CRLF>.<CRLF>");
     }
 
-    /** RFC 3030 §3 — BDAT command for chunked content transfer. */
+    /** RFC 3030 section 3 - BDAT command for chunked content transfer. */
     private void bdat(String args) {
         // The chunk's octets follow whatever the answer is, so they must be
         // counted off before anything can be refused (RFC 3030 section 2)
@@ -3451,9 +3451,9 @@ public final class SmtpProtocolHandler
         reply(550, "5.7.0 " + message);
     }
 
-    // ── ConnectedState implementation (RFC 5321 §4.2 — greeting) ──
+    // -- ConnectedState implementation (RFC 5321 section 4.2 - greeting) --
 
-    /** RFC 5321 §4.2 — 220 greeting. */
+    /** RFC 5321 section 4.2 - 220 greeting. */
     @Override
     public void acceptConnection(String greeting, HelloHandler handler) {
         this.helloHandler = handler;
@@ -3467,7 +3467,7 @@ public final class SmtpProtocolHandler
         rejectConnection("Connection rejected");
     }
 
-    /** RFC 5321 §4.2 — 554 connection refused. */
+    /** RFC 5321 section 4.2 - 554 connection refused. */
     @Override
     public void rejectConnection(String message) {
         this.state = SmtpState.REJECTED;
@@ -3475,9 +3475,9 @@ public final class SmtpProtocolHandler
         closeEndpoint();
     }
 
-    // ── HelloState implementation (RFC 5321 §4.1.1.1) ──
+    // -- HelloState implementation (RFC 5321 section 4.1.1.1) --
 
-    /** RFC 5321 §4.1.1.1 — 250 EHLO/HELO accepted. */
+    /** RFC 5321 section 4.1.1.1 - 250 EHLO/HELO accepted. */
     @Override
     public void acceptHello(MailFromHandler handler) {
         this.mailFromHandler = handler;
@@ -3511,9 +3511,9 @@ public final class SmtpProtocolHandler
         closeEndpoint();
     }
 
-    // ── AuthenticateState implementation (RFC 4954) ──
+    // -- AuthenticateState implementation (RFC 4954) --
 
-    /** RFC 4954 — 235 authentication successful. */
+    /** RFC 4954 - 235 authentication successful. */
     @Override
     public void accept(MailFromHandler handler) {
         this.authenticated = true;
@@ -3523,7 +3523,7 @@ public final class SmtpProtocolHandler
         reply(235, "2.7.0 Authentication successful");
     }
 
-    /** RFC 4954 — 535 authentication credentials invalid. */
+    /** RFC 4954 - 535 authentication credentials invalid. */
     @Override
     public void reject(HelloHandler handler) {
         this.helloHandler = handler;
@@ -3549,9 +3549,9 @@ public final class SmtpProtocolHandler
         closeEndpoint();
     }
 
-    // ── MailFromState implementation (RFC 5321 §4.1.1.2) ──
+    // -- MailFromState implementation (RFC 5321 section 4.1.1.2) --
 
-    /** RFC 5321 §4.1.1.2 — 250 sender accepted. */
+    /** RFC 5321 section 4.1.1.2 - 250 sender accepted. */
     @Override
     public void acceptSender(RecipientHandler handler) {
         this.recipientHandler = handler;
@@ -3617,9 +3617,9 @@ public final class SmtpProtocolHandler
         reply(501, "5.1.3 Invalid sender address format");
     }
 
-    // ── RecipientState implementation (RFC 5321 §4.1.1.3) ──
+    // -- RecipientState implementation (RFC 5321 section 4.1.1.3) --
 
-    /** RFC 5321 §4.1.1.3 — 250 recipient accepted. */
+    /** RFC 5321 section 4.1.1.3 - 250 recipient accepted. */
     @Override
     public DsnRecipientParameters getRecipientDsnParameters() {
         return pendingRecipientDSN;
@@ -3644,7 +3644,7 @@ public final class SmtpProtocolHandler
         reply(250, "2.1.5 " + addr + "... Recipient ok");
     }
 
-    /** RFC 5321 §4.1.1.3 — 251 user not local; will forward. */
+    /** RFC 5321 section 4.1.1.3 - 251 user not local; will forward. */
     @Override
     public void acceptRecipientForward(String forwardPath, RecipientHandler handler) {
         this.recipientHandler = handler;
@@ -3714,18 +3714,18 @@ public final class SmtpProtocolHandler
         reply(553, "5.7.1 " + message);
     }
 
-    // ── MessageStartState implementation (RFC 5321 §4.1.1.4) ──
+    // -- MessageStartState implementation (RFC 5321 section 4.1.1.4) --
 
-    /** RFC 5321 §4.1.1.4 — 354 start mail input. */
+    /** RFC 5321 section 4.1.1.4 - 354 start mail input. */
     @Override
     public void acceptMessage(MessageDataHandler handler) {
         this.messageHandler = handler;
         doAcceptMessage();
     }
 
-    // ── MessageEndState implementation (RFC 5321 §3.3) ──
+    // -- MessageEndState implementation (RFC 5321 section 3.3) --
 
-    /** RFC 5321 §3.3 — 250 message accepted for delivery. */
+    /** RFC 5321 section 3.3 - 250 message accepted for delivery. */
     @Override
     public void acceptMessageDelivery(String queueId, MailFromHandler handler) {
         this.mailFromHandler = handler;
@@ -3762,9 +3762,9 @@ public final class SmtpProtocolHandler
         endDelivery();
     }
 
-    // ── ResetState implementation (RFC 5321 §4.1.1.5) ──
+    // -- ResetState implementation (RFC 5321 section 4.1.1.5) --
 
-    /** RFC 5321 §4.1.1.5 — 250 reset OK. */
+    /** RFC 5321 section 4.1.1.5 - 250 reset OK. */
     @Override
     public void acceptReset(MailFromHandler handler) {
         this.mailFromHandler = handler;
@@ -3772,7 +3772,7 @@ public final class SmtpProtocolHandler
         reply(250, "2.0.0 Reset OK");
     }
 
-    // ── SmtpConnectionMetadata implementation (RFC 5321 / RFC 3461 / RFC 8689) ──
+    // -- SmtpConnectionMetadata implementation (RFC 5321 / RFC 3461 / RFC 8689) --
 
     @Override
     public InetSocketAddress getClientAddress() {

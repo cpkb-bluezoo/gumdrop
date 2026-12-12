@@ -36,7 +36,7 @@ import static org.junit.Assert.*;
  * Unit tests for {@link HttpLineLexer}. Unlike every other lexer in this
  * conversion, this one emits a single token type ({@link
  * HttpLineLexer.Token#LINE}) spanning a whole line <em>including its
- * CRLF</em> — deliberately matching {@code LineParser}'s buffer contract
+ * CRLF</em> - deliberately matching {@code LineParser}'s buffer contract
  * so {@code HttpProtocolHandler}'s existing whole-line decode methods
  * needed no changes.
  *
@@ -103,7 +103,7 @@ public class HttpLineLexerTest {
 
     @Test
     public void testBareEmptyLineEmittedUnconditionally() {
-        // Unlike every other lexer here, an empty line is NOT suppressed —
+        // Unlike every other lexer here, an empty line is NOT suppressed -
         // LineParser delivered every CRLF-terminated span the same way,
         // including the blank line that terminates a header section, and
         // processHeaderLine()/processTrailerLine() already handle a

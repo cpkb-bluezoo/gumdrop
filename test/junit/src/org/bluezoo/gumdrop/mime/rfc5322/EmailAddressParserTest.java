@@ -121,63 +121,63 @@ public class EmailAddressParserTest {
     @Test
     public void testParseEnvelopeAddressUtf8LocalPart() {
         // Without SMTPUTF8, UTF-8 in local-part should fail
-        assertNull(EmailAddressParser.parseEnvelopeAddress("用户@example.com", false));
+        assertNull(EmailAddressParser.parseEnvelopeAddress("\u7528\u6237@example.com", false));
         
         // With SMTPUTF8, UTF-8 in local-part should succeed
-        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("用户@example.com", true);
+        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("\u7528\u6237@example.com", true);
         assertNotNull(addr);
-        assertEquals("用户", addr.getLocalPart());
+        assertEquals("\u7528\u6237", addr.getLocalPart());
         assertEquals("example.com", addr.getDomain());
     }
 
     @Test
     public void testParseEnvelopeAddressUtf8Domain() {
         // Without SMTPUTF8, UTF-8 in domain should fail
-        assertNull(EmailAddressParser.parseEnvelopeAddress("user@例え.jp", false));
+        assertNull(EmailAddressParser.parseEnvelopeAddress("user@\u4f8b\u3048.jp", false));
         
         // With SMTPUTF8, UTF-8 in domain (U-label) should succeed
-        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("user@例え.jp", true);
+        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("user@\u4f8b\u3048.jp", true);
         assertNotNull(addr);
         assertEquals("user", addr.getLocalPart());
-        assertEquals("例え.jp", addr.getDomain());
+        assertEquals("\u4f8b\u3048.jp", addr.getDomain());
     }
 
     @Test
     public void testParseEnvelopeAddressUtf8Both() {
         // Full internationalized email address
-        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("用户@例え.jp", true);
+        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("\u7528\u6237@\u4f8b\u3048.jp", true);
         
         assertNotNull(addr);
-        assertEquals("用户", addr.getLocalPart());
-        assertEquals("例え.jp", addr.getDomain());
+        assertEquals("\u7528\u6237", addr.getLocalPart());
+        assertEquals("\u4f8b\u3048.jp", addr.getDomain());
     }
 
     @Test
     public void testParseEnvelopeAddressUtf8Cyrillic() {
-        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("почта@пример.рф", true);
+        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("\u043f\u043e\u0447\u0442\u0430@\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444", true);
         
         assertNotNull(addr);
-        assertEquals("почта", addr.getLocalPart());
-        assertEquals("пример.рф", addr.getDomain());
+        assertEquals("\u043f\u043e\u0447\u0442\u0430", addr.getLocalPart());
+        assertEquals("\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444", addr.getDomain());
     }
 
     @Test
     public void testParseEnvelopeAddressUtf8Arabic() {
-        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("بريد@مثال.مصر", true);
+        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("\u0628\u0631\u064a\u062f@\u0645\u062b\u0627\u0644.\u0645\u0635\u0631", true);
         
         assertNotNull(addr);
-        assertEquals("بريد", addr.getLocalPart());
-        assertEquals("مثال.مصر", addr.getDomain());
+        assertEquals("\u0628\u0631\u064a\u062f", addr.getLocalPart());
+        assertEquals("\u0645\u062b\u0627\u0644.\u0645\u0635\u0631", addr.getDomain());
     }
 
     @Test
     public void testParseEnvelopeAddressUtf8MixedScript() {
         // Mixed ASCII and UTF-8
-        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("user用户@example例え.com", true);
+        EmailAddress addr = EmailAddressParser.parseEnvelopeAddress("user\u7528\u6237@example\u4f8b\u3048.com", true);
         
         assertNotNull(addr);
-        assertEquals("user用户", addr.getLocalPart());
-        assertEquals("example例え.com", addr.getDomain());
+        assertEquals("user\u7528\u6237", addr.getLocalPart());
+        assertEquals("example\u4f8b\u3048.com", addr.getDomain());
     }
 
     // ========== parseEmailAddress tests ==========
@@ -276,30 +276,30 @@ public class EmailAddressParserTest {
     @Test
     public void testParseEmailAddressListUtf8() {
         List<EmailAddress> addrs = EmailAddressParser.parseEmailAddressList(
-            "用户 <用户@例え.jp>, почта@пример.рф", true);
+            "\u7528\u6237 <\u7528\u6237@\u4f8b\u3048.jp>, \u043f\u043e\u0447\u0442\u0430@\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444", true);
         
         assertNotNull(addrs);
         assertEquals(2, addrs.size());
         
         // First address with display name
-        assertEquals("用户", addrs.get(0).getDisplayName());
-        assertEquals("用户", addrs.get(0).getLocalPart());
-        assertEquals("例え.jp", addrs.get(0).getDomain());
+        assertEquals("\u7528\u6237", addrs.get(0).getDisplayName());
+        assertEquals("\u7528\u6237", addrs.get(0).getLocalPart());
+        assertEquals("\u4f8b\u3048.jp", addrs.get(0).getDomain());
         
         // Second address without display name
-        assertEquals("почта", addrs.get(1).getLocalPart());
-        assertEquals("пример.рф", addrs.get(1).getDomain());
+        assertEquals("\u043f\u043e\u0447\u0442\u0430", addrs.get(1).getLocalPart());
+        assertEquals("\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444", addrs.get(1).getDomain());
     }
 
     @Test
     public void testParseEmailAddressListUtf8DisplayName() {
         // UTF-8 display name with ASCII email
         List<EmailAddress> addrs = EmailAddressParser.parseEmailAddressList(
-            "日本語名前 <user@example.com>", true);
+            "\u65e5\u672c\u8a9e\u540d\u524d <user@example.com>", true);
         
         assertNotNull(addrs);
         assertEquals(1, addrs.size());
-        assertEquals("日本語名前", addrs.get(0).getDisplayName());
+        assertEquals("\u65e5\u672c\u8a9e\u540d\u524d", addrs.get(0).getDisplayName());
         assertEquals("user", addrs.get(0).getLocalPart());
         assertEquals("example.com", addrs.get(0).getDomain());
     }
@@ -308,7 +308,7 @@ public class EmailAddressParserTest {
     public void testParseEmailAddressListUtf8Fails_Without_Flag() {
         // Without SMTPUTF8 flag, UTF-8 addresses should fail to parse
         List<EmailAddress> addrs = EmailAddressParser.parseEmailAddressList(
-            "用户@例え.jp", false);
+            "\u7528\u6237@\u4f8b\u3048.jp", false);
         
         // Parser returns null on failure (not an empty list)
         assertNull(addrs);

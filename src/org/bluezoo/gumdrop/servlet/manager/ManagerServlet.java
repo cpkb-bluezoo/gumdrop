@@ -306,7 +306,7 @@ public class ManagerServlet extends HttpServlet {
             if (mappings.length() > 0) {
                 mappings.append(" ");
             }
-            mappings.append("→").append(servletName);
+            mappings.append("\u2192").append(servletName);
         }
         for (String urlPattern : fd.getUrlPatternMappings()) {
             if (mappings.length() > 0) {

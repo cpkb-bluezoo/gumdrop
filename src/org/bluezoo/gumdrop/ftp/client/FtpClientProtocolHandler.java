@@ -56,8 +56,8 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  *
  * <p>Reply parsing uses a streaming {@link FtpClientLexer} (issue #85):
  * bytes are tokenised as they arrive rather than buffered into whole
- * lines — see {@link ByteStreamLexer}. FTP replies share SMTP's {@code
- * CODE SEP TEXT CRLF} grammar (RFC 959 §4.2), including multi-line
+ * lines - see {@link ByteStreamLexer}. FTP replies share SMTP's {@code
+ * CODE SEP TEXT CRLF} grammar (RFC 959 section 4.2), including multi-line
  * continuation via a dash after the code.
  *
  * <p>This handler covers the control-connection-only commands: USER, PASS,
@@ -111,10 +111,10 @@ public final class FtpClientProtocolHandler
     private boolean inMultiLineResponse;
     private int multiLineCode;
 
-    // Data connection coordination (RFC 959 §3.2). Only one transfer can
+    // Data connection coordination (RFC 959 section 3.2). Only one transfer can
     // be active at a time (FTP's command sequencing is strictly serial),
     // so this is tracked with plain fields rather than a per-transfer
-    // object — see FtpClientDataConnectionCoordinator's class Javadoc and
+    // object - see FtpClientDataConnectionCoordinator's class Javadoc and
     // the *DataHandler inner classes below.
     private FtpClientDataConnectionCoordinator dataCoordinator;
 
@@ -137,7 +137,7 @@ public final class FtpClientProtocolHandler
     private final java.io.ByteArrayOutputStream listingBuffer = new java.io.ByteArrayOutputStream();
     private List<FtpFileEntry> pendingListEntries;
 
-    // RFC 4217 §9 (PROT). The client credentials are supplied by FtpClient
+    // RFC 4217 section 9 (PROT). The client credentials are supplied by FtpClient
     // (the same ones used for AUTH TLS on the control connection) so data
     // connections can present the same client certificate too; remembered
     // here since PROT is sent well after connect().
@@ -190,7 +190,7 @@ public final class FtpClientProtocolHandler
 
     /**
      * Sets the client credentials to present on TLS-protected data
-     * connections (RFC 4217 §9, PROT P). Typically the same credentials
+     * connections (RFC 4217 section 9, PROT P). Typically the same credentials
      * configured for the control connection's AUTH TLS.
      *
      * @param clientCredentials the client's own credentials, or null for none
@@ -199,7 +199,7 @@ public final class FtpClientProtocolHandler
         this.dataClientCredentials = clientCredentials;
     }
 
-    // ── ProtocolHandler (RFC 959 §4.1.1 — session initiation) ──
+    // -- ProtocolHandler (RFC 959 section 4.1.1 - session initiation) --
 
     @Override
     public void connected(Endpoint ep) {
@@ -221,7 +221,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.2 — replies are line-oriented: code SP text CRLF. */
+    /** RFC 959 section 4.2 - replies are line-oriented: code SP text CRLF. */
     @Override
     public void receive(ByteBuffer data) {
         if (state == FtpState.ERROR) {
@@ -241,7 +241,7 @@ public final class FtpClientProtocolHandler
         handler.onDisconnected();
     }
 
-    /** RFC 4217 §4 — TLS handshake complete on the control connection. */
+    /** RFC 4217 section 4 - TLS handshake complete on the control connection. */
     @Override
     public void securityEstablished(SecurityInfo info) {
         if (LOGGER.isLoggable(Level.FINE)) {
@@ -262,10 +262,10 @@ public final class FtpClientProtocolHandler
         handleError(new FtpException("Connection error", cause));
     }
 
-    // ── ByteStreamLexer.Handler implementation (issue #85) ──
+    // -- ByteStreamLexer.Handler implementation (issue #85) --
 
-    // RFC 959 §4.2: CODE [SEP TEXT] CRLF, identical grammar to SMTP (RFC
-    // 5321 §4.2) — see SmtpClientProtocolHandler.token() for the mirrored
+    // RFC 959 section 4.2: CODE [SEP TEXT] CRLF, identical grammar to SMTP (RFC
+    // 5321 section 4.2) - see SmtpClientProtocolHandler.token() for the mirrored
     // implementation this is based on.
     @Override
     public boolean token(FtpClientLexer.Token type, ByteBuffer window) {
@@ -325,8 +325,8 @@ public final class FtpClientProtocolHandler
 
     @Override
     public void rawBytes(ByteBuffer slice) {
-        // The FTP control connection never carries raw binary content —
-        // file content flows over the separate data connection — so the
+        // The FTP control connection never carries raw binary content -
+        // file content flows over the separate data connection - so the
         // lexer never enters a raw escape and this is structurally
         // unreachable.
         events().warn("warn.unexpected_raw_bytes_client").emit();
@@ -369,7 +369,7 @@ public final class FtpClientProtocolHandler
         replyTextBuilder.setLength(0);
     }
 
-    // RFC 959 §4.2 — a complete reply line has been lexed; the code was
+    // RFC 959 section 4.2 - a complete reply line has been lexed; the code was
     // already resolved from the CODE token's bytes.
     private void dispatchLine() {
         boolean hasCode = pendingHasCode;
@@ -381,11 +381,11 @@ public final class FtpClientProtocolHandler
         resetLineState();
 
         if (!hasCode) {
-            // A bare CRLF with no reply code at all — silently ignored.
+            // A bare CRLF with no reply code at all - silently ignored.
             return;
         }
 
-        // RFC 959 §4.2: inside a multi-line reply only the line that repeats
+        // RFC 959 section 4.2: inside a multi-line reply only the line that repeats
         // the opening code followed by a space ends it; any other line, with
         // or without a leading code, is free-form body text.
         if (inMultiLineResponse && (error != null || code != multiLineCode)) {
@@ -440,7 +440,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    // ── Connection state ──
+    // -- Connection state --
 
     /**
      * Returns whether the connection is in a usable state.
@@ -479,126 +479,126 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    // ── ClientLoginState (RFC 959 §4.1.1 / RFC 4217 §4) ──
+    // -- ClientLoginState (RFC 959 section 4.1.1 / RFC 4217 section 4) --
 
-    /** RFC 959 §4.1.1 — USER command. */
+    /** RFC 959 section 4.1.1 - USER command. */
     @Override
     public void user(String username, UserReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("USER " + username, FtpState.USER_SENT);
     }
 
-    /** RFC 4217 §4 — AUTH TLS command. */
+    /** RFC 4217 section 4 - AUTH TLS command. */
     @Override
     public void authTls(AuthTlsReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("AUTH TLS", FtpState.AUTH_TLS_SENT);
     }
 
-    /** RFC 959 §4.1.1 — QUIT command. */
+    /** RFC 959 section 4.1.1 - QUIT command. */
     @Override
     public void quit() {
         sendCommand("QUIT", FtpState.QUIT_SENT);
     }
 
-    // ── ClientPasswordState (RFC 959 §4.1.1 — PASS after USER) ──
+    // -- ClientPasswordState (RFC 959 section 4.1.1 - PASS after USER) --
 
-    /** RFC 959 §4.1.1 — PASS command. */
+    /** RFC 959 section 4.1.1 - PASS command. */
     @Override
     public void pass(String password, PassReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("PASS " + password, FtpState.PASS_SENT);
     }
 
-    // ── ClientAccountState (RFC 959 §4.1.1 — ACCT after 332) ──
+    // -- ClientAccountState (RFC 959 section 4.1.1 - ACCT after 332) --
 
-    /** RFC 959 §4.1.1 — ACCT command. */
+    /** RFC 959 section 4.1.1 - ACCT command. */
     @Override
     public void acct(String account, AcctReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("ACCT " + account, FtpState.ACCT_SENT);
     }
 
-    // ── ClientAuthenticatedState (RFC 959 §4.1.2 / §4.1.3) ──
+    // -- ClientAuthenticatedState (RFC 959 section 4.1.2 / section 4.1.3) --
 
-    /** RFC 959 §4.1.3 — CWD command. */
+    /** RFC 959 section 4.1.3 - CWD command. */
     @Override
     public void cwd(String pathname, CwdReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("CWD " + pathname, FtpState.CWD_SENT);
     }
 
-    /** RFC 959 §4.1.3 — CDUP command. */
+    /** RFC 959 section 4.1.3 - CDUP command. */
     @Override
     public void cdup(SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("CDUP", FtpState.CDUP_SENT);
     }
 
-    /** RFC 959 §4.1.3 — PWD command. */
+    /** RFC 959 section 4.1.3 - PWD command. */
     @Override
     public void pwd(PwdReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("PWD", FtpState.PWD_SENT);
     }
 
-    /** RFC 959 §4.1.2 — TYPE command. */
+    /** RFC 959 section 4.1.2 - TYPE command. */
     @Override
     public void type(String type, SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("TYPE " + type, FtpState.TYPE_SENT);
     }
 
-    /** RFC 959 §4.1.2 — STRU command. */
+    /** RFC 959 section 4.1.2 - STRU command. */
     @Override
     public void stru(String structure, SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("STRU " + structure, FtpState.STRU_SENT);
     }
 
-    /** RFC 959 §4.1.2 — MODE command. */
+    /** RFC 959 section 4.1.2 - MODE command. */
     @Override
     public void mode(String mode, SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("MODE " + mode, FtpState.MODE_SENT);
     }
 
-    /** RFC 959 §4.1.3 — DELE command. */
+    /** RFC 959 section 4.1.3 - DELE command. */
     @Override
     public void dele(String pathname, SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("DELE " + pathname, FtpState.DELE_SENT);
     }
 
-    /** RFC 959 §4.1.3 — RMD command. */
+    /** RFC 959 section 4.1.3 - RMD command. */
     @Override
     public void rmd(String pathname, SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("RMD " + pathname, FtpState.RMD_SENT);
     }
 
-    /** RFC 959 §4.1.3 — MKD command. */
+    /** RFC 959 section 4.1.3 - MKD command. */
     @Override
     public void mkd(String pathname, MkdReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("MKD " + pathname, FtpState.MKD_SENT);
     }
 
-    /** RFC 959 §4.1.2 — PASV command. */
+    /** RFC 959 section 4.1.2 - PASV command. */
     @Override
     public void pasv(PasvReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("PASV", FtpState.PASV_SENT);
     }
 
-    /** RFC 2428 §3 — EPSV command. */
+    /** RFC 2428 section 3 - EPSV command. */
     @Override
     public void epsv(EpsvReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("EPSV", FtpState.EPSV_SENT);
     }
 
-    /** RFC 959 §4.1.2 — PORT command. Opens the local active-mode listener first. */
+    /** RFC 959 section 4.1.2 - PORT command. Opens the local active-mode listener first. */
     @Override
     public void port(PortReplyHandler callback) {
         this.currentCallback = callback;
@@ -620,7 +620,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 2428 §2 — EPRT command. Opens the local active-mode listener first. */
+    /** RFC 2428 section 2 - EPRT command. Opens the local active-mode listener first. */
     @Override
     public void eprt(PortReplyHandler callback) {
         this.currentCallback = callback;
@@ -636,14 +636,14 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 4217 §8 — PBSZ command. */
+    /** RFC 4217 section 8 - PBSZ command. */
     @Override
     public void pbsz(int size, SimpleReplyHandler callback) {
         this.currentCallback = callback;
         sendCommand("PBSZ " + size, FtpState.PBSZ_SENT);
     }
 
-    /** RFC 4217 §9 — PROT command. */
+    /** RFC 4217 section 9 - PROT command. */
     @Override
     public void prot(String level, SimpleReplyHandler callback) {
         this.currentCallback = callback;
@@ -652,7 +652,7 @@ public final class FtpClientProtocolHandler
     }
 
     /**
-     * RFC 959 §4.1.3 — RETR command. In passive mode ({@code dataAddress}
+     * RFC 959 section 4.1.3 - RETR command. In passive mode ({@code dataAddress}
      * non-null) the data connection is opened first, and RETR is sent
      * once it connects (see {@link DownloadDataHandler}); in active mode
      * ({@code dataAddress == null}, following a successful {@link #port}/
@@ -674,7 +674,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — STOR command. See {@link #retr}. */
+    /** RFC 959 section 4.1.3 - STOR command. See {@link #retr}. */
     @Override
     public void stor(String pathname, InetSocketAddress dataAddress,
             StorReplyHandler callback) {
@@ -690,7 +690,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — APPE command. See {@link #retr}. */
+    /** RFC 959 section 4.1.3 - APPE command. See {@link #retr}. */
     @Override
     public void appe(String pathname, InetSocketAddress dataAddress,
             StorReplyHandler callback) {
@@ -706,7 +706,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — LIST command. See {@link #retr}. */
+    /** RFC 959 section 4.1.3 - LIST command. See {@link #retr}. */
     @Override
     public void list(String pathname, InetSocketAddress dataAddress,
             ListReplyHandler callback) {
@@ -722,7 +722,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — NLST command. See {@link #retr}. */
+    /** RFC 959 section 4.1.3 - NLST command. See {@link #retr}. */
     @Override
     public void nlst(String pathname, InetSocketAddress dataAddress,
             ListReplyHandler callback) {
@@ -738,7 +738,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 3659 §7 — MLSD command. See {@link #retr}. */
+    /** RFC 3659 section 7 - MLSD command. See {@link #retr}. */
     @Override
     public void mlsd(String pathname, InetSocketAddress dataAddress,
             ListReplyHandler callback) {
@@ -771,7 +771,7 @@ public final class FtpClientProtocolHandler
         this.pendingListEntries = null;
     }
 
-    // ── Command sending ──
+    // -- Command sending --
 
     private static void rejectCrlf(String text) {
         if (text != null && (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0
@@ -802,9 +802,9 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    // ── Response handling ──
+    // -- Response handling --
 
-    /** RFC 959 §4.2 — 421 service not available, closing control connection. */
+    /** RFC 959 section 4.2 - 421 service not available, closing control connection. */
     private void handle421ServiceClosing(String message) {
         state = FtpState.CLOSED;
 
@@ -902,7 +902,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.2 — 220 greeting or service unavailable. */
+    /** RFC 959 section 4.2 - 220 greeting or service unavailable. */
     private void dispatchGreeting(int code, String message) {
         if (code == 220) {
             state = FtpState.CONNECTED;
@@ -915,7 +915,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.1 — 230 logged in, 331 need password, 332 need account. */
+    /** RFC 959 section 4.1.1 - 230 logged in, 331 need password, 332 need account. */
     private void dispatchUserReply(int code, String message) {
         UserReplyHandler callback = (UserReplyHandler) currentCallback;
         currentCallback = null;
@@ -935,7 +935,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.1 — 230 logged in, 332 need account, else rejected. */
+    /** RFC 959 section 4.1.1 - 230 logged in, 332 need account, else rejected. */
     private void dispatchPassReply(int code, String message) {
         PassReplyHandler callback = (PassReplyHandler) currentCallback;
         currentCallback = null;
@@ -952,7 +952,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.1 — 230 logged in, else rejected. */
+    /** RFC 959 section 4.1.1 - 230 logged in, else rejected. */
     private void dispatchAcctReply(int code, String message) {
         AcctReplyHandler callback = (AcctReplyHandler) currentCallback;
         currentCallback = null;
@@ -966,7 +966,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 4217 §4 — 234 ready for TLS, else unavailable. */
+    /** RFC 4217 section 4 - 234 ready for TLS, else unavailable. */
     private void dispatchAuthTlsReply(int code, String message) {
         AuthTlsReplyHandler callback = (AuthTlsReplyHandler) currentCallback;
 
@@ -985,7 +985,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — 250 directory changed, else error. */
+    /** RFC 959 section 4.1.3 - 250 directory changed, else error. */
     private void dispatchCwdReply(int code, String message) {
         CwdReplyHandler callback = (CwdReplyHandler) currentCallback;
         currentCallback = null;
@@ -998,7 +998,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — 257 "pathname" [commentary]. */
+    /** RFC 959 section 4.1.3 - 257 "pathname" [commentary]. */
     private void dispatchPwdReply(int code, String message) {
         PwdReplyHandler callback = (PwdReplyHandler) currentCallback;
         currentCallback = null;
@@ -1011,7 +1011,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.3 — 257 "pathname" [commentary]. */
+    /** RFC 959 section 4.1.3 - 257 "pathname" [commentary]. */
     private void dispatchMkdReply(int code, String message) {
         MkdReplyHandler callback = (MkdReplyHandler) currentCallback;
         currentCallback = null;
@@ -1024,7 +1024,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.2 — 227 Entering Passive Mode (h1,h2,h3,h4,p1,p2). */
+    /** RFC 959 section 4.1.2 - 227 Entering Passive Mode (h1,h2,h3,h4,p1,p2). */
     private void dispatchPasvReply(int code, String message) {
         PasvReplyHandler callback = (PasvReplyHandler) currentCallback;
         currentCallback = null;
@@ -1041,7 +1041,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 2428 §3 — 229 Entering Extended Passive Mode (|||port|). */
+    /** RFC 2428 section 3 - 229 Entering Extended Passive Mode (|||port|). */
     private void dispatchEpsvReply(int code, String message) {
         EpsvReplyHandler callback = (EpsvReplyHandler) currentCallback;
         currentCallback = null;
@@ -1061,7 +1061,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** RFC 959 §4.1.2 — PORT/EPRT: 2xx accepted, else rejected. */
+    /** RFC 959 section 4.1.2 - PORT/EPRT: 2xx accepted, else rejected. */
     private void dispatchPortReply(int code, String message) {
         PortReplyHandler callback = (PortReplyHandler) currentCallback;
         currentCallback = null;
@@ -1076,7 +1076,7 @@ public final class FtpClientProtocolHandler
     }
 
     /**
-     * RFC 4217 §9 — PROT: 2xx accepted (arms/disarms data-connection TLS
+     * RFC 4217 section 9 - PROT: 2xx accepted (arms/disarms data-connection TLS
      * protection for subsequent passive-mode transfers), else rejected.
      */
     private void dispatchProtReply(int code, String message) {
@@ -1095,9 +1095,9 @@ public final class FtpClientProtocolHandler
     }
 
     /**
-     * RFC 959 §4.2 — the control-connection side of a RETR/STOR/APPE/
+     * RFC 959 section 4.2 - the control-connection side of a RETR/STOR/APPE/
      * LIST/NLST/MLSD transfer: 1xx is a preliminary "starting" reply
-     * (ignored — the data connection itself is what matters), 2xx is the
+     * (ignored - the data connection itself is what matters), 2xx is the
      * final success reply, anything else fails the transfer.
      */
     private void dispatchTransferControlReply(int code, String message) {
@@ -1190,7 +1190,7 @@ public final class FtpClientProtocolHandler
 
     /**
      * Parses a 227 reply's port: {@code (h1,h2,h3,h4,p1,p2)} anywhere in
-     * the reply text (RFC 959 §4.1.2 does not fix the surrounding wording,
+     * the reply text (RFC 959 section 4.1.2 does not fix the surrounding wording,
      * only the parenthesised tuple). The address fields are checked but
      * not used.
      */
@@ -1220,7 +1220,7 @@ public final class FtpClientProtocolHandler
 
     /**
      * Parses a 229 reply's port: {@code (d net-prt d net-addr d tcp-port
-     * d)} per RFC 2428 §3, where {@code d} is a delimiter byte and
+     * d)} per RFC 2428 section 3, where {@code d} is a delimiter byte and
      * net-prt/net-addr are conventionally empty for EPSV's own reply,
      * e.g. {@code (|||6446|)}. Tolerant of any delimiter character and of
      * non-empty net-prt/net-addr fields, taking the last non-empty
@@ -1293,7 +1293,7 @@ public final class FtpClientProtocolHandler
         return entries;
     }
 
-    // ── Data connection handlers ──
+    // -- Data connection handlers --
 
     /** Handles the data connection for a RETR (download). */
     private class DownloadDataHandler implements ProtocolHandler {
@@ -1367,7 +1367,7 @@ public final class FtpClientProtocolHandler
                 callback.handleReadyToSend(this);
             }
             // If secure (RFC 4217 PROT P), connected() fires as soon as the
-            // raw TCP connection completes — before the TLS handshake does.
+            // raw TCP connection completes - before the TLS handshake does.
             // Signalling ready here would let the caller write()+finish()
             // (i.e. close()) before the handshake finishes, aborting it
             // mid-flight and silently discarding the write. Wait for
@@ -1398,7 +1398,7 @@ public final class FtpClientProtocolHandler
             failActiveTransfer(0, cause.getMessage());
         }
 
-        // ── ClientDataSink ──
+        // -- ClientDataSink --
 
         @Override
         public void write(ByteBuffer data) {
@@ -1487,7 +1487,7 @@ public final class FtpClientProtocolHandler
         }
     }
 
-    /** CDUP/TYPE/STRU/MODE/DELE/RMD — plain 2xx success, else error. */
+    /** CDUP/TYPE/STRU/MODE/DELE/RMD - plain 2xx success, else error. */
     private void dispatchSimpleReply(int code, String message) {
         SimpleReplyHandler callback = (SimpleReplyHandler) currentCallback;
         currentCallback = null;
@@ -1501,7 +1501,7 @@ public final class FtpClientProtocolHandler
     }
 
     /**
-     * Parses a 257 reply's quoted pathname, undoing RFC 959 §4.1.3's
+     * Parses a 257 reply's quoted pathname, undoing RFC 959 section 4.1.3's
      * doubled-quote escaping (a literal {@code "} inside the pathname is
      * sent as {@code ""}). Any trailing commentary after the closing quote
      * is discarded.
@@ -1534,7 +1534,7 @@ public final class FtpClientProtocolHandler
         return sb.toString();
     }
 
-    // ── Error handling ──
+    // -- Error handling --
 
     private void handleError(FtpException error) {
         events().warn("warn.ftp_client_error").attr("reason", error.getMessage()).emit();

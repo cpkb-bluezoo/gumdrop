@@ -70,7 +70,7 @@ public final class GssapiServer {
     private static final ResourceBundle L10N =
             ResourceBundle.getBundle("org.bluezoo.gumdrop.auth.L10N");
 
-    /** RFC 4752 §3.1 — security layer bitmask: no security layer */
+    /** RFC 4752 section 3.1 - security layer bitmask: no security layer */
     private static final byte SECURITY_LAYER_NONE = 0x01;
 
     private static final Oid KRB5_OID;
@@ -109,7 +109,7 @@ public final class GssapiServer {
      * @throws IOException if the keytab cannot be read or credentials
      *         cannot be acquired
      * @see <a href="https://www.rfc-editor.org/rfc/rfc4752#section-3.2">
-     *      RFC 4752 §3.2 — Service Name</a>
+     *      RFC 4752 section 3.2 - Service Name</a>
      */
     public GssapiServer(Path keytabPath, String servicePrincipal)
             throws IOException {
@@ -218,7 +218,7 @@ public final class GssapiServer {
      * <p>All methods are CPU-bound and safe for the NIO event loop.
      *
      * @see <a href="https://www.rfc-editor.org/rfc/rfc4752#section-3.1">
-     *      RFC 4752 §3.1 — GSSAPI Exchange</a>
+     *      RFC 4752 section 3.1 - GSSAPI Exchange</a>
      */
     public final class GssapiExchange {
 
@@ -230,7 +230,7 @@ public final class GssapiServer {
         }
 
         /**
-         * RFC 4752 §3.1 — processes a client GSS-API token and returns
+         * RFC 4752 section 3.1 - processes a client GSS-API token and returns
          * the server response token.
          *
          * <p>This wraps {@code GSSContext.acceptSecContext()} within
@@ -275,7 +275,7 @@ public final class GssapiServer {
         }
 
         /**
-         * RFC 4752 §3.1 — generates the security layer challenge.
+         * RFC 4752 section 3.1 - generates the security layer challenge.
          *
          * <p>After context establishment, the server wraps a 4-byte
          * message offering the available security layers. Gumdrop only
@@ -286,7 +286,7 @@ public final class GssapiServer {
          * @return the wrapped security layer challenge
          * @throws IOException if wrapping fails
          * @see <a href="https://www.rfc-editor.org/rfc/rfc4752#section-3.1">
-         *      RFC 4752 §3.1 para 6</a>
+         *      RFC 4752 section 3.1 para 6</a>
          */
         public byte[] generateSecurityLayerChallenge() throws IOException {
             byte[] offer = new byte[4];
@@ -313,7 +313,7 @@ public final class GssapiServer {
         }
 
         /**
-         * RFC 4752 §3.1 — validates the client's security layer response
+         * RFC 4752 section 3.1 - validates the client's security layer response
          * and extracts the authorization identity.
          *
          * <p>The client's response is a wrapped 4-byte message: the first
@@ -326,7 +326,7 @@ public final class GssapiServer {
          * @throws IOException if the response is invalid or the client
          *         chose an unsupported security layer
          * @see <a href="https://www.rfc-editor.org/rfc/rfc4752#section-3.1">
-         *      RFC 4752 §3.1 para 7-8</a>
+         *      RFC 4752 section 3.1 para 7-8</a>
          */
         public String validateSecurityLayerResponse(byte[] wrapped)
                 throws IOException {

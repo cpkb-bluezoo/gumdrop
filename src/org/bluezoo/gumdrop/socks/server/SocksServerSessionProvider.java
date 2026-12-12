@@ -24,13 +24,13 @@ package org.bluezoo.gumdrop.socks.server;
 import org.bluezoo.gumdrop.ServerSessionProvider;
 
 /**
- * SOCKS server composition SPI — mints a {@link SocksSessionHandler} per
+ * SOCKS server composition SPI - mints a {@link SocksSessionHandler} per
  * accepted connection.
  *
  * <p>{@link SocksServer} implements this interface directly; with no
  * provider configured, {@link SocksServer#openSession} returns {@code null}
  * and every CONNECT/BIND request that passes destination filtering and
- * relay limits is accepted (open proxy — see the security warning on
+ * relay limits is accepted (open proxy - see the security warning on
  * {@link SocksServer#compose()}).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

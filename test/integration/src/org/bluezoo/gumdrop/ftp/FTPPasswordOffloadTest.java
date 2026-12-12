@@ -140,7 +140,7 @@ public class FTPPasswordOffloadTest {
         }
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static void sendLine(org.bluezoo.gumdrop.ProtocolHandler handler,
             String command) {

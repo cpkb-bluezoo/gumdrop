@@ -142,7 +142,7 @@ final class Dtls12DirectionalKeys {
 
     byte[] sealAppendTag(byte[] nonce, byte[] aad, byte[] plaintext, int offset, int length)
             throws GeneralSecurityException {
-        // Per-record AEAD nonce (RFC 6347 §4.1.2 / RFC 7905 §2): unique per
+        // Per-record AEAD nonce (RFC 6347 section 4.1.2 / RFC 7905 section 2): unique per
         // sequence via explicit nonce or seq XOR; nonceScratch is a reusable
         // buffer, not one IV reused across records.
         // codeql[java/static-initialization-vector]

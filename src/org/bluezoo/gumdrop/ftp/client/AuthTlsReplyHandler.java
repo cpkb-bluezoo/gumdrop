@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.ftp.client;
 
 /**
- * Handler for AUTH TLS command response. RFC 4217 §4.
+ * Handler for AUTH TLS command response. RFC 4217 section 4.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ClientLoginState#authTls

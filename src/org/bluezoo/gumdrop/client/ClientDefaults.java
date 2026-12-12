@@ -26,16 +26,16 @@ import org.bluezoo.gumdrop.dns.client.DnsResolver;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 
 /**
- * Process-wide outbound client defaults until {@code Runtime} (§C.4) replaces
+ * Process-wide outbound client defaults until {@code Runtime} (section C.4) replaces
  * the {@link org.bluezoo.gumdrop.Gumdrop} singleton for this role.
  *
  * <p>TLS: without explicit {@link TlsConfig} material on the client or
- * here, connections are <strong>plaintext only</strong> — {@code secure(true)}
+ * here, connections are <strong>plaintext only</strong> - {@code secure(true)}
  * alone does not enable TLS.
  *
  * <p>DNS: {@link #dnsResolver(SelectorLoop, DnsResolver)} uses the per-client
  * override when set; otherwise {@link DnsResolver#forLoop} ({@code resolv.conf},
- * then Cloudflare → Quad9 → Google public fallbacks).
+ * then Cloudflare -&gt; Quad9 -&gt; Google public fallbacks).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class ClientDefaults {

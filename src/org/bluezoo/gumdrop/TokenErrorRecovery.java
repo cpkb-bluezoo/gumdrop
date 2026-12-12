@@ -106,9 +106,9 @@ public final class TokenErrorRecovery<T extends Enum<T>> {
      * Call from a parser's token dispatch for every token received.
      *
      * <p>If discard mode is not active, does nothing and returns
-     * {@code false} — the caller should dispatch the token normally. If
+     * {@code false} - the caller should dispatch the token normally. If
      * discard mode is active, consumes the token and returns {@code true}
-     * — the caller should do nothing else with it, except that when this
+     * - the caller should do nothing else with it, except that when this
      * call also ends discard mode (the token was CRLF), the caller should
      * send its error reply immediately afterwards (check {@link
      * #isDiscarding()} after this call to tell the two cases apart).

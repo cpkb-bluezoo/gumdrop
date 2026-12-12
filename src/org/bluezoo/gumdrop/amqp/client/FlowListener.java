@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.amqp.client;
 /**
  * Notified when the broker sends {@code channel.flow} on this channel,
  * asking the client to pause or resume sending content (typically
- * {@code basic.publish}) — e.g. because the broker is under memory
+ * {@code basic.publish}) - e.g. because the broker is under memory
  * pressure. The client automatically acknowledges with {@code
  * channel.flow-ok} regardless of whether a listener is registered;
  * actually pausing publishes is the application's responsibility (this

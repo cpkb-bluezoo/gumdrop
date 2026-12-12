@@ -63,13 +63,13 @@ public class Pop3Listener extends TcpListener {
 
     /**
      * The default POP3 port (cleartext or with STARTTLS).
-     * RFC 1939 — standard POP3 port.
+     * RFC 1939 - standard POP3 port.
      */
     protected static final int POP3_DEFAULT_PORT = 110;
 
     /**
      * The default POP3S port (implicit TLS).
-     * RFC 8314 section 3.3 — implicit TLS for POP3.
+     * RFC 8314 section 3.3 - implicit TLS for POP3.
      */
     protected static final int POP3S_DEFAULT_PORT = 995;
 
@@ -83,10 +83,10 @@ public class Pop3Listener extends TcpListener {
     protected boolean requireTlsForAuth = true;
     protected int maxLoginAttempts = 5;
 
-    // RFC 2449 section 6.5 — message retention policy (-1 = don't advertise)
+    // RFC 2449 section 6.5 - message retention policy (-1 = don't advertise)
     protected int expireDays = -1;
 
-    // RFC 4752 — GSSAPI/Kerberos authentication
+    // RFC 4752 - GSSAPI/Kerberos authentication
     protected GssapiServer gssapiServer;
 
     // Back-reference to the owning server (null when used standalone)
@@ -572,7 +572,7 @@ public class Pop3Listener extends TcpListener {
 
     /**
      * Checks if SSL/TLS context is available for STARTTLS.
-     * RFC 2595 section 4 — STLS command availability.
+     * RFC 2595 section 4 - STLS command availability.
      *
      * @return true if STARTTLS is supported, false otherwise
      */

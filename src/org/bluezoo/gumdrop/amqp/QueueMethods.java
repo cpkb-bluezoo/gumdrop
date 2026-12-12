@@ -25,7 +25,7 @@ import java.nio.ByteBuffer;
 
 /**
  * Encode/decode for {@code queue} class (50) method arguments used by
- * this client. Only {@code declare} and {@code bind} are implemented —
+ * this client. Only {@code declare} and {@code bind} are implemented -
  * queue administration ({@code unbind}, {@code purge}, {@code delete})
  * is explicitly out of scope for this client (issue #154).
  *
@@ -36,7 +36,7 @@ public final class QueueMethods {
     private QueueMethods() {
     }
 
-    /** {@code queue.declare} (50,10) — sent by the client. */
+    /** {@code queue.declare} (50,10) - sent by the client. */
     public static ByteBuffer encodeDeclare(String queue, boolean passive, boolean durable,
             boolean exclusive, boolean autoDelete, boolean noWait, FieldTable arguments) {
         FieldTable args = (arguments != null) ? arguments : new FieldTable();
@@ -58,7 +58,7 @@ public final class QueueMethods {
         return buf;
     }
 
-    /** {@code queue.declare-ok} (50,11) — sent by the server. */
+    /** {@code queue.declare-ok} (50,11) - sent by the server. */
     public static final class DeclareOk {
         public final String queue;
         public final long messageCount;
@@ -90,7 +90,7 @@ public final class QueueMethods {
         return buf;
     }
 
-    /** Decoded {@code queue.declare} arguments — used by a server-side implementation. */
+    /** Decoded {@code queue.declare} arguments - used by a server-side implementation. */
     public static final class Declare {
         public final String queue;
         public final boolean durable;
@@ -117,7 +117,7 @@ public final class QueueMethods {
         return new Declare(queue, durable, exclusive, autoDelete);
     }
 
-    /** {@code queue.bind} (50,20) — sent by the client. */
+    /** {@code queue.bind} (50,20) - sent by the client. */
     public static ByteBuffer encodeBind(String queue, String exchange, String routingKey,
             boolean noWait, FieldTable arguments) {
         FieldTable args = (arguments != null) ? arguments : new FieldTable();
@@ -143,7 +143,7 @@ public final class QueueMethods {
         return buf;
     }
 
-    /** {@code queue.bind-ok} (50,21) — sent by the server; no arguments. */
+    /** {@code queue.bind-ok} (50,21) - sent by the server; no arguments. */
     public static void decodeBindOk(ByteBuffer payload) {
         // No arguments.
     }
@@ -156,7 +156,7 @@ public final class QueueMethods {
         return buf;
     }
 
-    /** Decoded {@code queue.bind} arguments — used by a server-side implementation. */
+    /** Decoded {@code queue.bind} arguments - used by a server-side implementation. */
     public static final class Bind {
         public final String queue;
         public final String exchange;

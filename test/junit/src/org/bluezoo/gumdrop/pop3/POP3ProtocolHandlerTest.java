@@ -185,9 +185,9 @@ public class POP3ProtocolHandlerTest {
         sendCommand("PASS testpass");
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Greeting tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testPlaintextGreeting() {
@@ -211,11 +211,11 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("+OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // Streaming lexer tests (issue #85) — sliced-boundary and golden
+    // ===================================================================
+    // Streaming lexer tests (issue #85) - sliced-boundary and golden
     // transcript coverage, proving the Pop3ServerLexer conversion from
     // buffered-line parsing preserves identical semantic dispatch.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     // Mirrors the real transport contract (TcpEndpoint.processInbound()):
     // a single persistent buffer, compacted between receive() calls so
@@ -287,7 +287,7 @@ public class POP3ProtocolHandlerTest {
         // without processing the rest of the buffer, exactly like the
         // pre-streaming LineParser.parse() also returned immediately on
         // lineTooLong() (see LineParser.parse()'s cap-exceeded branch).
-        // This is not a regression — a too-long line's tail, and anything
+        // This is not a regression - a too-long line's tail, and anything
         // pipelined after it in the SAME read, only gets processed on a
         // subsequent receive() call, once the transport's compact() has
         // preserved it. Model that here with a persistent buffer and two
@@ -345,9 +345,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("+OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // CAPA tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testCAPAIncludesBasicCapabilities() {
@@ -529,9 +529,9 @@ public class POP3ProtocolHandlerTest {
                 all.contains("[AUTH]"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // NOOP tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testNOOP() {
@@ -541,9 +541,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("+OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // USER/PASS authentication tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testUSERAccepted() {
@@ -616,9 +616,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // STLS tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testSTLSWhenNotSupported() {
@@ -652,9 +652,9 @@ public class POP3ProtocolHandlerTest {
                 endpoint.startTLSCalled);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // UTF8 tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testUTF8Enabled() {
@@ -675,9 +675,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // AUTH PLAIN tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testAuthPlainWithInitialResponse() {
@@ -714,9 +714,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // AUTH LOGIN tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testAuthLoginSuccess() {
@@ -763,9 +763,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // AUTH abort tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testAuthAbortWithStar() {
@@ -778,9 +778,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().contains("aborted"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // AUTH mechanism listing
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testAuthListMechanisms() {
@@ -794,9 +794,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().equals("."));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Unknown command tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testUnknownCommandInAuthorizationState() {
@@ -816,9 +816,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().contains("Unknown command"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // STAT tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testSTAT() {
@@ -839,9 +839,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // LIST tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testLISTAll() {
@@ -891,9 +891,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // RETR tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testRETR() {
@@ -939,9 +939,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // DELE tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testDELE() {
@@ -985,9 +985,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // RSET tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testRSET() {
@@ -1018,9 +1018,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // TOP tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testTOP() {
@@ -1073,9 +1073,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // UIDL tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testUIDLAll() {
@@ -1227,9 +1227,9 @@ public class POP3ProtocolHandlerTest {
         assertEquals("1 msg-uid-1", responses.get(1));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // QUIT tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testQUITInAuthorizationState() {
@@ -1260,9 +1260,9 @@ public class POP3ProtocolHandlerTest {
                 mbox.closedWithExpunge);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Dot-stuffing on RETR tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testRETRKeepsEightBitBytes() {
@@ -1292,9 +1292,9 @@ public class POP3ProtocolHandlerTest {
                 all.contains("..This starts with dot"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Disconnection tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testDisconnectedClosesMailbox() {
@@ -1316,9 +1316,9 @@ public class POP3ProtocolHandlerTest {
                 store.closed);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Error handling tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testTransportError() {
@@ -1328,9 +1328,9 @@ public class POP3ProtocolHandlerTest {
                 endpoint.open);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // ConnectedState handler tests (via Pop3Server)
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testRejectConnectionViaHandler() {
@@ -1381,9 +1381,9 @@ public class POP3ProtocolHandlerTest {
         assertFalse("Endpoint should be closed", endpoint.open);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // TransactionHandler delegation tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testTransactionHandlerDelegatesSTAT() {
@@ -1491,9 +1491,9 @@ public class POP3ProtocolHandlerTest {
                 txHandler.quitCalled);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Full session flow tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testFullRetrieveAndDeleteSession() {
@@ -1546,9 +1546,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("+OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // AuthorizationHandler delegation tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testAuthorizationHandlerRejectsAuth() {
@@ -1586,9 +1586,9 @@ public class POP3ProtocolHandlerTest {
                 lastResponse().startsWith("+OK"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // AUTH GSSAPI not available
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testAuthGSSAPINotAvailable() {
@@ -1599,9 +1599,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().contains("not available"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Negative message number tests
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testNegativeMessageNumber() {
@@ -1619,9 +1619,9 @@ public class POP3ProtocolHandlerTest {
         assertTrue(lastResponse().startsWith("-ERR"));
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Stub implementations
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class TestPOP3Listener extends Pop3Listener {
         boolean starttlsAvailable = false;
@@ -2026,9 +2026,9 @@ public class POP3ProtocolHandlerTest {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Recording handler implementations
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     static class RecordingClientHandler
             implements ClientConnected, AuthorizationHandler {

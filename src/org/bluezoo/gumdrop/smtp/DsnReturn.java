@@ -25,7 +25,7 @@ import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
 /**
- * DSN return type as defined in RFC 3461 §4.3 (RET parameter).
+ * DSN return type as defined in RFC 3461 section 4.3 (RET parameter).
  *
  * <p>This value is specified in the MAIL FROM command via the RET parameter
  * and indicates how much of the original message should be included in
@@ -40,7 +40,7 @@ import java.util.ResourceBundle;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc3461">RFC 3461 - SMTP DSN</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc3461#section-4.3">RFC 3461 §4.3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc3461#section-4.3">RFC 3461 section 4.3</a>
  */
 public enum DsnReturn {
 

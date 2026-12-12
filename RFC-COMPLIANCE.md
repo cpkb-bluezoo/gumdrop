@@ -31,9 +31,9 @@
 
 ---
 
-### RFC 1035 — Domain Names: Implementation and Specification
+### RFC 1035 - Domain Names: Implementation and Specification
 
-#### Section 3 — Domain Name Space and RR Definitions
+#### Section 3 - Domain Name Space and RR Definitions
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -53,7 +53,7 @@
 | Total name length limit (255 octets) | 2.3.4 | Compliant | Validated in `encodeName()` and `decodeName()` |
 | Case-insensitive name comparison | 2.3.3 | Compliant | `DnsQuestion.equals()`, `DnsResourceRecord.equals()`, `CacheKey` |
 
-#### Section 4 — Messages
+#### Section 4 - Messages
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -74,7 +74,7 @@
 | Unknown type handling | 4.1.3 | Compliant | RFC 3597: raw type/class values preserved in `DnsResourceRecord` |
 | Unknown class handling | 4.1.3 | Compliant | RFC 3597: raw type/class values preserved in `DnsResourceRecord` |
 
-#### Section 6 — Name Server Implementation
+#### Section 6 - Name Server Implementation
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -82,7 +82,7 @@
 | OPCODE validation | 6.2 | Compliant | Non-query opcodes return NOTIMP |
 | RCODE responses | 6.2 | Compliant | FORMERR, SERVFAIL, NXDOMAIN used appropriately |
 
-#### Section 7 — Resolver Implementation
+#### Section 7 - Resolver Implementation
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -100,7 +100,7 @@
 
 ---
 
-### RFC 5452 — Measures for Making DNS More Resilient against Forged Answers
+### RFC 5452 - Measures for Making DNS More Resilient against Forged Answers
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -108,7 +108,7 @@
 
 ---
 
-### RFC 2782 — A DNS RR for specifying the location of services (SRV)
+### RFC 2782 - A DNS RR for specifying the location of services (SRV)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -117,7 +117,7 @@
 
 ---
 
-### RFC 7766 — DNS Transport over TCP
+### RFC 7766 - DNS Transport over TCP
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -127,19 +127,19 @@
 
 ---
 
-### RFC 7873 — Domain Name System (DNS) Cookies
+### RFC 7873 - Domain Name System (DNS) Cookies
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
-| Client cookie (8 octets) in EDNS0 option 10 | 4, 5.1 | Compliant | `DnsCookie.getClientCookie()` — 8-byte random value included in queries |
-| Server cookie generation via HMAC | 5.2 | Compliant | `DnsCookie.generateServerCookie()` — HMAC-SHA256 of client IP + client cookie |
+| Client cookie (8 octets) in EDNS0 option 10 | 4, 5.1 | Compliant | `DnsCookie.getClientCookie()` - 8-byte random value included in queries |
+| Server cookie generation via HMAC | 5.2 | Compliant | `DnsCookie.generateServerCookie()` - HMAC-SHA256 of client IP + client cookie |
 | Server cookie validation | 5.2 | Compliant | `DnsCookie.validateServerCookie()` |
 | Client caches server cookie per server | 5.1 | Compliant | `DnsCookie.processResponseCookie()` per-server cache |
 | EDNS0 option parsing | 4 | Compliant | `DnsCookie.findEdnsOption()` |
 
 ---
 
-### RFC 7858 — DNS over TLS (DoT)
+### RFC 7858 - DNS over TLS (DoT)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -158,7 +158,7 @@
 
 ---
 
-### RFC 9250 — DNS over Dedicated QUIC Connections (DoQ)
+### RFC 9250 - DNS over Dedicated QUIC Connections (DoQ)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -179,7 +179,7 @@
 
 ---
 
-### RFC 8484 — DNS Queries over HTTPS (DoH)
+### RFC 8484 - DNS Queries over HTTPS (DoH)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -191,7 +191,7 @@
 
 ---
 
-### RFC 2308 — Negative Caching of DNS Queries
+### RFC 2308 - Negative Caching of DNS Queries
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -201,7 +201,7 @@
 
 ---
 
-### RFC 8767 — Serving Stale DNS Data
+### RFC 8767 - Serving Stale DNS Data
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -209,22 +209,22 @@
 | Serve stale when refresh fails | 4 | Compliant | `UpstreamRelayHandler.tryServeStale()` on upstream timeout/error |
 | Cap stale answer TTL | 4 | Compliant | Default 30s via `staleAnswerTtl` / `lookupStale()` |
 | Background refresh after stale serve | 4 | Compliant | `scheduleBackgroundRefresh()` |
-| Configurable policy | — | Compliant | `ServeStalePolicy`, builder toggles; metric `dns.server.cache.stale_served` |
+| Configurable policy | - | Compliant | `ServeStalePolicy`, builder toggles; metric `dns.server.cache.stale_served` |
 
 ---
 
-### RFC 8198 — Aggressive Use of DNSSEC-Validated Cache
+### RFC 8198 - Aggressive Use of DNSSEC-Validated Cache
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Cache validated NSEC/NSEC3 proofs | 5 | Compliant | `DnsNsecProofCache` keyed by signer zone; populated after `DnssecChainValidator` reports SECURE |
 | Synthesise NXDOMAIN/NODATA before upstream | 5 | Compliant | `UpstreamRelayHandler.tryAggressiveNsec()`; `DnsNsecSynthesisCollector` builds wire response from events |
 | Requires DNSSEC validation | 5 | Compliant | Only when `dnssecEnabled`; proofs ingested via `DnsNsecProofIngester` |
-| Configurable policy | — | Compliant | `AggressiveNsecPolicy`, builder toggles; metric `dns.server.cache.aggressive_nsec` |
+| Configurable policy | - | Compliant | `AggressiveNsecPolicy`, builder toggles; metric `dns.server.cache.aggressive_nsec` |
 
 ---
 
-### RFC 6891 — Extension Mechanisms for DNS (EDNS0)
+### RFC 6891 - Extension Mechanisms for DNS (EDNS0)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -235,7 +235,7 @@
 
 ---
 
-### RFC 4033 — DNS Security Introduction and Requirements
+### RFC 4033 - DNS Security Introduction and Requirements
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -244,7 +244,7 @@
 
 ---
 
-### RFC 4034 — Resource Records for the DNS Security Extensions
+### RFC 4034 - Resource Records for the DNS Security Extensions
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -254,14 +254,14 @@
 | DS record type (43) | 5 | Compliant | `DnsType.DS`, key tag/algorithm/digest type/digest accessors |
 | Key tag computation | Appendix B | Compliant | `DnsResourceRecord.computeKeyTag()` running sum algorithm |
 | Canonical DNS name ordering | 6.1 | Compliant | `DnssecValidator.compareCanonical()` label-by-label from root |
-| Canonical RRset form | 6.3 | Compliant | `DnssecValidator.buildCanonicalRRset()` — lowercase, original TTL, sorted |
-| RRSIG verification | 3.1.8.1 | Compliant | `DnssecValidator.verifyRRSIG()` — signed data = RRSIG header + canonical RRset |
-| DS verification | 5.2 | Compliant | `DnssecValidator.verifyDS()` — hash(owner name + DNSKEY RDATA) |
-| Type bit map encoding | 4.1.2 | Compliant | `DnsResourceRecord.parseTypeBitMaps()` — window block + bitmap |
+| Canonical RRset form | 6.3 | Compliant | `DnssecValidator.buildCanonicalRRset()` - lowercase, original TTL, sorted |
+| RRSIG verification | 3.1.8.1 | Compliant | `DnssecValidator.verifyRRSIG()` - signed data = RRSIG header + canonical RRset |
+| DS verification | 5.2 | Compliant | `DnssecValidator.verifyDS()` - hash(owner name + DNSKEY RDATA) |
+| Type bit map encoding | 4.1.2 | Compliant | `DnsResourceRecord.parseTypeBitMaps()` - window block + bitmap |
 
 ---
 
-### RFC 4035 — Protocol Modifications for the DNS Security Extensions
+### RFC 4035 - Protocol Modifications for the DNS Security Extensions
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -269,21 +269,21 @@
 | AD flag (Authenticated Data) | 3.2.3 | Compliant | `DnsMessage.FLAG_AD`, `isAuthenticatedData()` |
 | CD flag (Checking Disabled) | 3.2.2 | Compliant | `DnsMessage.FLAG_CD`, `isCheckingDisabled()` |
 | RRSIG signature validation | 5.3 | Compliant | RSA-SHA256/512, ECDSA P-256/P-384, Ed25519, Ed448 via JCA |
-| Chain of trust validation | 5.3.1 | Compliant | `DnssecChainValidator` — async DNSKEY/DS fetching to trust anchor |
+| Chain of trust validation | 5.3.1 | Compliant | `DnssecChainValidator` - async DNSKEY/DS fetching to trust anchor |
 | Validating caching forwarder | 5.3 | Compliant | `UpstreamRelayHandler` validates upstream responses when `dnssecEnabled`; BOGUS → SERVFAIL, SECURE sets AD |
-| NSEC denial-of-existence | 5.4 | Compliant | `DnssecValidator.verifyNSEC()` — name-between and type absence |
+| NSEC denial-of-existence | 5.4 | Compliant | `DnssecValidator.verifyNSEC()` - name-between and type absence |
 | Strip DNSSEC records when DO not set | 3.2.1 | Compliant | `DnsServer.stripDNSSECRecords()` |
 
 ---
 
-### RFC 5155 — DNSSEC Hashed Authenticated Denial of Existence
+### RFC 5155 - DNSSEC Hashed Authenticated Denial of Existence
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | NSEC3 record type (50) | 3 | Compliant | `DnsType.NSEC3`, full RDATA accessors |
 | NSEC3PARAM record type (51) | 4 | Compliant | `DnsType.NSEC3PARAM`, RDATA accessors |
-| NSEC3 hash computation | 5 | Compliant | `DnssecValidator.nsec3Hash()` — iterated SHA-1 with salt |
-| NSEC3 denial-of-existence | 8 | Compliant | `DnssecValidator.verifyNSEC3()` — hash comparison |
+| NSEC3 hash computation | 5 | Compliant | `DnssecValidator.nsec3Hash()` - iterated SHA-1 with salt |
+| NSEC3 denial-of-existence | 8 | Compliant | `DnssecValidator.verifyNSEC3()` - hash comparison |
 | Base32hex encoding | 3.3 | Compliant | `DnssecValidator.base32HexEncode()` (RFC 4648 section 7) |
 
 ---
@@ -318,7 +318,7 @@ practices.
 | RFC 9180 | Hybrid Public Key Encryption (HPKE) | Implemented (base mode for ECH: DHKEM(X25519, HKDF-SHA256) + HKDF-SHA256 with AES-128-GCM, AES-256-GCM or ChaCha20Poly1305) |
 | RFC 9849 | TLS Encrypted Client Hello (ECH) | Partial |
 
-### TLS 1.3 — RFC 8446
+### TLS 1.3 - RFC 8446
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -341,7 +341,7 @@ practices.
 | Certificate compression | RFC 8879 | Compliant | `compress_certificate` extension; Brotli (micula) and zlib (`Deflater`/`Inflater`); `CompressedCertificate` handshake message; TLS 1.3+ only (RFC 8879 section 3) |
 | Encrypted Client Hello (ECH) | RFC 9849 | Partial | `HandshakeEngine` client offer and server decrypt (X25519 + HKDF-SHA256 with AES-128-GCM, AES-256-GCM or ChaCha20Poly1305, selected from `ECHConfig.cipher_suites` by `EchConfig.selectHpkeCipherSuite`; other KEMs/KDFs unsupported); acceptance confirmations; HelloRetryRequest follow-up; multiple configs and keys (opened by `config_id`, `ech-private-key-file` may list several keys for rotation); rejection via `retry_configs` (full published list with GREASE list prefix) and `ech_required` alert; client `TlsConfig.clientEchRequired` aborts with `ech_required` after authenticating the offered `public_name`, trusts `retry_configs` only after that and never retries automatically; client GREASE ECH; QUIC/TCP listener `ech-config-list-file` / `ech-private-key-file` in `server.xml`; DTLS 1.3 UDP listeners load the same server keys and `ech-required` (`UdpTransportFactory`); outbound clients apply DNS HTTPS `ech` (HTTP-family clients always; SMTP/IMAP/POP3/FTP/Redis/LDAP/MQTT when `TlsConfig.clientEchDnsDiscovery` is set, via `ClientConnect.discoverEch`) and optional `TlsConfig.clientEchConfigListFile` (fallback when DNS supplies none) on HTTP/3 and TCP |
 
-### TLS 1.2 — RFC 5246 (profile)
+### TLS 1.2 - RFC 5246 (profile)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -358,7 +358,7 @@ practices.
 | Configurable ECDHE curves | RFC 8422 | Partial | `named-groups` selects x25519 and/or secp256r1 (default x25519 first); secp384r1, X448 and hybrids are TLS 1.3 only |
 | Certificate compression | RFC 8879 | **N/A** | Extension MUST be ignored on TLS 1.2 (RFC 8879 section 3); no `CompressedCertificate` message |
 
-### DTLS 1.2 — RFC 6347
+### DTLS 1.2 - RFC 6347
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -369,7 +369,7 @@ practices.
 | Flight retransmission | 4.2.4 | Compliant | `DtlsRetransmitState` in session |
 | Underlying TLS 1.2 handshake | 4 | Compliant | `Tls12HandshakeEngine` profile above |
 
-### DTLS 1.3 — RFC 9147
+### DTLS 1.3 - RFC 9147
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -404,9 +404,9 @@ practices.
 
 ---
 
-### RFC 959 — File Transfer Protocol
+### RFC 959 - File Transfer Protocol
 
-#### Section 3 — Data Types, Structures, and Modes
+#### Section 3 - Data Types, Structures, and Modes
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -414,17 +414,17 @@ practices.
 | TYPE I (Image/Binary) SHOULD be accepted | 3.1.1.3 | Compliant | Mapped to `BINARY` enum |
 | TYPE E (EBCDIC) | 3.1.1.2 | Accepted | Type set in metadata but no actual EBCDIC conversion |
 | TYPE L requires mandatory byte-size parameter | 3.1.1.4 | Compliant | `doType()` parses byte-size, stores in `FtpConnectionMetadata.localByteSize`; 501 if missing |
-| Format control parameter (N/T/C) for ASCII/EBCDIC | 3.1.1.5 | Partial | Not parsed; NON-PRINT assumed — acceptable as it is the default |
+| Format control parameter (N/T/C) for ASCII/EBCDIC | 3.1.1.5 | Partial | Not parsed; NON-PRINT assumed - acceptable as it is the default |
 | STRU F (File, default) MUST be accepted | 3.1.2.1 | Compliant | Default in `doStru()` |
 | STRU R (Record) MUST be accepted for text types | 3.1.2.2 | Compliant | Accepted (200) when transfer type is ASCII or EBCDIC; 504 for IMAGE/LOCAL |
-| STRU P (Page) — optional | 3.1.2.3 | Not implemented | 504 correct for optional feature |
+| STRU P (Page) - optional | 3.1.2.3 | Not implemented | 504 correct for optional feature |
 | MODE S (Stream, default) MUST be accepted | 3.4.1 | Compliant | Default in `FtpConnectionMetadata` |
-| MODE B (Block) — optional | 3.4.2 | Not implemented | 504 correct |
-| MODE C (Compressed) — optional | 3.4.3 | Not implemented | 504 correct |
+| MODE B (Block) - optional | 3.4.2 | Not implemented | 504 correct |
+| MODE C (Compressed) - optional | 3.4.3 | Not implemented | 504 correct |
 | ASCII transfer CRLF line endings | 3.1.1.1 | Compliant | `FtpAsciiLineEndings`: bare LF expanded to CRLF on download, CR stripped on upload; wired into the async download/upload handlers |
 | Stream mode EOF by closing connection | 3.4.1 | Compliant | Data connection closed after transfer |
 
-#### Section 4.1.1 — Access Control Commands
+#### Section 4.1.1 - Access Control Commands
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -438,7 +438,7 @@ practices.
 | QUIT command | 4.1.1 | Compliant | Sends 221 and closes |
 | Commands case-insensitive | 5.4 | Compliant | `lineRead()` uppercases before dispatch |
 
-#### Section 4.1.2 — Transfer Parameter Commands
+#### Section 4.1.2 - Transfer Parameter Commands
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -448,7 +448,7 @@ practices.
 | STRU command | 4.1.2 | Compliant | F always accepted; R accepted for text types (ASCII/EBCDIC) |
 | MODE command | 4.1.2 | Compliant | Stream only; Block/Compressed correctly return 504 |
 
-#### Section 4.1.3 — FTP Service Commands
+#### Section 4.1.3 - FTP Service Commands
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -474,7 +474,7 @@ practices.
 | HELP command | 4.1.3 | Compliant | |
 | NOOP command | 4.1.3 | Compliant | |
 
-#### Section 4.2 — FTP Replies
+#### Section 4.2 - FTP Replies
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -482,7 +482,7 @@ practices.
 | Multi-line format "code-text" | 4.2 | Compliant | `replyMultiLine()` method |
 | All reply codes per spec | 4.2 | Compliant | 150, 200, 220, 221, 226, 227, 230, 250, 257, 331, 350, 421, 425, 500–553 |
 
-#### Section 3.2 — Data Connection Management
+#### Section 3.2 - Data Connection Management
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -493,7 +493,7 @@ practices.
 
 ---
 
-### RFC 4217 — Securing FTP with TLS
+### RFC 4217 - Securing FTP with TLS
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -504,16 +504,16 @@ practices.
 | PROT C (Clear) | 9 | Compliant | Disables data channel TLS |
 | PROT P (Private) | 9 | Compliant | Enables data channel TLS |
 | PROT S/E not required | 9 | Compliant | Returns 536 |
-| CCC — server MAY refuse | 6 | Compliant | Returns 533 |
+| CCC - server MAY refuse | 6 | Compliant | Returns 533 |
 | PBSZ required before PROT | 9 | Compliant | `doProt()` checks `pbszSet` flag |
 | AUTH requires TLS availability | 4 | Compliant | Checks `server.isSTARTTLSAvailable()` |
 | Certificate-based authentication | 10 | Compliant | `securityEstablished()` uses `SaslUtils.authenticateExternal()` |
 | Data connection IP verification | 10 | Compliant | `acceptDataConnection()` rejects connections whose source IP differs from the control connection |
-| Implicit FTPS on port 990 | — | Compliant | `FtpListener.getPort()` returns 990 when `secure=true` and no explicit port set |
+| Implicit FTPS on port 990 | - | Compliant | `FtpListener.getPort()` returns 990 when `secure=true` and no explicit port set |
 
 ---
 
-### RFC 2428 — FTP Extensions for IPv6 and NATs
+### RFC 2428 - FTP Extensions for IPv6 and NATs
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -527,7 +527,7 @@ practices.
 
 ---
 
-### RFC 2389 — Feature Negotiation
+### RFC 2389 - Feature Negotiation
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -537,7 +537,7 @@ practices.
 
 ---
 
-### RFC 3659 — Extensions to FTP
+### RFC 3659 - Extensions to FTP
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -550,7 +550,7 @@ practices.
 | MLST fact advertisement in FEAT | 7.8 | Compliant | `MLST size*;modify*;type*;perm*;` advertised in FEAT response |
 | Time values in UTC | 2.3 | Compliant | `DateTimeFormatter` with `ZoneOffset.UTC` |
 
-### RFC 2640 — Internationalization of FTP
+### RFC 2640 - Internationalization of FTP
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -574,9 +574,9 @@ practices.
 
 ---
 
-### RFC 9112 — HTTP/1.1 Message Syntax and Routing
+### RFC 9112 - HTTP/1.1 Message Syntax and Routing
 
-#### Section 2-3 — Message Format and Request Line
+#### Section 2-3 - Message Format and Request Line
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -588,7 +588,7 @@ practices.
 | 505 HTTP Version Not Supported | 3 | Compliant | `HttpVersion.UNKNOWN` case |
 | HTTP-version parsing | 2.3 | Compliant | `HttpVersion.fromString()` |
 
-#### Section 5 — Field Syntax
+#### Section 5 - Field Syntax
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -602,7 +602,7 @@ practices.
 | Case-insensitive header name lookup | 5.1 | Compliant | `HeaderFields.getValue()` uses `equalsIgnoreCase()` |
 | Token character validation | 5.6.2 | Compliant | `HttpUtils.TOKEN_CHARS` lookup table (updated to RFC 9110) |
 
-#### Section 6-7 — Message Body and Transfer Coding
+#### Section 6-7 - Message Body and Transfer Coding
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -615,14 +615,14 @@ practices.
 | Request with neither Content-Length nor Transfer-Encoding has no body | 6.3 | Compliant | `streamEndHeaders()` resolves the length to zero for any method; 411 is not sent |
 | Reject requests with both Transfer-Encoding and Content-Length | 6.3 | Compliant | `streamEndHeaders()` detects both TE and CL present and sends 400 Bad Request |
 
-#### Section 4 — Status Line
+#### Section 4 - Status Line
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | status-line = HTTP-version SP status-code SP reason-phrase CRLF | 4 | Compliant | `writeStatusLineAndHeaders()` |
 | Reason phrases per RFC 9110 | 4 | Compliant | `HttpConstants.messages` (updated to RFC 9110 section 15) |
 
-#### Section 9 — Connection Management
+#### Section 9 - Connection Management
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -636,9 +636,9 @@ practices.
 
 ---
 
-### RFC 9110 — HTTP Semantics
+### RFC 9110 - HTTP Semantics
 
-#### Section 5 — Fields
+#### Section 5 - Fields
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -646,7 +646,7 @@ practices.
 | token = 1*tchar | 5.6.2 | Compliant | `HttpUtils.TOKEN_CHARS` (updated reference from RFC 7230) |
 | field-value validation | 5.5 | Compliant | `HttpUtils.HEADER_VALUE_CHARS` |
 
-#### Section 6.6 — Date and Server
+#### Section 6.6 - Date and Server
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -655,7 +655,7 @@ practices.
 | IMF-fixdate format for Date header | 5.6.7 | Compliant | `HttpDateFormat` outputs "GMT" (fixed from numeric offset) |
 | Parse all three date formats | 5.6.7 | Compliant | IMF-fixdate, RFC 850, asctime all parsed |
 
-#### Section 9 — Methods
+#### Section 9 - Methods
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -672,19 +672,19 @@ practices.
 | TRACE: echo request as message/http | 9.3.8 | Compliant | `handleTrace()` echoes request with Content-Type `message/http`; disabled by default for security |
 | 501 for unrecognised methods | 15.6.2 | Compliant | |
 
-#### Section 10 — Request Header Fields
+#### Section 10 - Request Header Fields
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Expect: 100-continue | 10.1.1 | Compliant | `streamEndHeaders()` sends `100 Continue` interim response when Expect header present |
 
-#### Section 8.6 — Content-Length
+#### Section 8.6 - Content-Length
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Content-Length SHOULD be sent when known | 8.6 | Compliant | `sendResponseHeaders()` logs FINE warning when response lacks both Content-Length and Transfer-Encoding |
 
-#### Section 11 — Authentication
+#### Section 11 - Authentication
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -693,7 +693,7 @@ practices.
 | Digest authentication | 11.7.1 | Compliant | RFC 7616 |
 | Bearer authentication | 11.7.1 | Compliant | RFC 6750 |
 
-#### Section 7.8 — Upgrade
+#### Section 7.8 - Upgrade
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -702,7 +702,7 @@ practices.
 | h2c upgrade | 7.8 | Compliant | `completeH2cUpgrade()` in `HttpProtocolHandler` |
 | WebSocket upgrade (RFC 6455) | 7.8 | Compliant | `Stream.upgradeToWebSocket()` |
 
-#### Section 15 — Status Codes
+#### Section 15 - Status Codes
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -713,21 +713,21 @@ practices.
 
 ---
 
-## HTTP/2 — RFC 9113 (obsoletes RFC 7540)
+## HTTP/2 - RFC 9113 (obsoletes RFC 7540)
 
-### HPACK — RFC 7541
+### HPACK - RFC 7541
 
-#### Section 3 — Starting HTTP/2
+#### Section 3 - Starting HTTP/2
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | ALPN negotiation with "h2" | 3.2 | Compliant | `Http2Listener.configureTransportFactory()` sets ALPN |
-| h2c cleartext upgrade | 3.1 | Compliant | `completeH2cUpgrade()` — deprecated by RFC 9113, intentionally retained |
+| h2c cleartext upgrade | 3.1 | Compliant | `completeH2cUpgrade()` - deprecated by RFC 9113, intentionally retained |
 | Prior knowledge (cleartext) | 3.3 | Compliant | PRI preface parsed in `processRequestLine()` |
 | Client connection preface (24-octet magic) | 3.4 | Compliant | Validated in `receivePri()` and `receiveFrameData()` |
 | Server connection preface (SETTINGS) | 3.4 | Compliant | Sent in `securityEstablished()` and `receivePri()` |
 
-#### Section 4 — Frame Format
+#### Section 4 - Frame Format
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -736,7 +736,7 @@ practices.
 | Unknown frame types MUST be ignored | 4.1 | Compliant | Default case in `H2Parser.dispatchFrame()` |
 | Field block fragmentation (HEADERS + CONTINUATION) | 4.3 | Compliant | `sendResponseHeaders()` fragments; parser tracks `continuationExpectedStream` |
 
-#### Section 5 — Streams and Multiplexing
+#### Section 5 - Streams and Multiplexing
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -750,7 +750,7 @@ practices.
 | WINDOW_UPDATE increments | 5.2.2 | Compliant | `H2FlowControl.onDataReceived()` / `onWindowUpdate()` |
 | Priority signaling deprecated | 5.3 | Compliant | `StreamPriorityTree` and `StreamPriorityScheduler` annotated `@Deprecated`; not wired into handler |
 
-#### Section 5.4 and 7 — Error Handling
+#### Section 5.4 and 7 - Error Handling
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -759,7 +759,7 @@ practices.
 | Stream errors → RST_STREAM | 5.4.2 | Compliant | `sendRstStream()` |
 | All 14 error codes (0x0–0xd) defined | 7 | Compliant | `H2FrameHandler` constants |
 
-#### Section 6 — Frame Definitions
+#### Section 6 - Frame Definitions
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -781,7 +781,7 @@ practices.
 | SETTINGS_INITIAL_WINDOW_SIZE adjusts all streams | 6.9.2 | Compliant | `H2FlowControl.onSettingsInitialWindowSize()` |
 | CONTINUATION frame parsing | 6.10 | Compliant | Locked to same stream; `continuationExpectedStream` |
 
-#### RFC 7541 — HPACK
+#### RFC 7541 - HPACK
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -796,7 +796,7 @@ practices.
 | Literal without indexing (0x00) | 6.2.2 | Compliant | |
 | Literal never indexed (0x10) | 6.2.3 | Compliant | |
 
-#### Section 8 — HTTP Message Semantics
+#### Section 8 - HTTP Message Semantics
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -811,7 +811,7 @@ practices.
 | TE only with "trailers" value | 8.2.2 | Compliant | Validated in `validateH2Headers()` |
 | Server push via PUSH_PROMISE | 8.4 | Compliant | `Stream.startPushPromise()` / `endPushPromise()` + `sendPushPromise()` both gated by `isEnablePush()` |
 
-#### Section 9 — Connection Management and TLS
+#### Section 9 - Connection Management and TLS
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -821,11 +821,11 @@ practices.
 | ALPN configured in Http2Listener | 3.2 | Compliant | `setApplicationProtocols("h2", "http/1.1")` |
 | Idle connection timeout (server) | 9.1 | Compliant | Graceful GOAWAY for HTTP/2; configurable via `idleTimeoutMs` |
 
-## HTTP/2 Client — RFC 9113
+## HTTP/2 Client - RFC 9113
 
-### HTTP/1.1 Client — RFC 9112, RFC 9110
+### HTTP/1.1 Client - RFC 9112, RFC 9110
 
-#### Request Sending — RFC 9112 sections 3 and 7
+#### Request Sending - RFC 9112 sections 3 and 7
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -835,7 +835,7 @@ practices.
 | Final zero-length chunk terminates body | 9112 s7.1 | Compliant | `endHTTP11Data()` sends `0\r\n\r\n` |
 | Connection: keep-alive header | 9112 s9.6 | Compliant | Sent when no explicit Connection header |
 
-#### Response Parsing — RFC 9112 sections 4-7
+#### Response Parsing - RFC 9112 sections 4-7
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -850,7 +850,7 @@ practices.
 | Chunk extensions stripped | 9112 s7.1.1 | Compliant | Semicolon and after removed |
 | Trailer section parsing | 9112 s7.1.2 | Compliant | `parseChunkTrailer()` delivers to handler |
 
-#### HTTP Semantics — RFC 9110
+#### HTTP Semantics - RFC 9110
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -860,18 +860,18 @@ practices.
 | 1xx informational responses | 9110 s15.2 | Compliant | `parseHeaders()` detects 1xx status, discards headers, and resets to STATUS_LINE for the final response |
 | 101 Switching Protocols (h2c, WebSocket) | 9110 s15.2.2 | Compliant | `handleProtocolSwitch()` hook |
 | Content-Length validation (multiple values, negative) | 9110 s8.6 | Compliant | `validateContentLength()` rejects differing multiples and negatives |
-| 401 + WWW-Authenticate triggers auth retry | 9110 s11.6.1 | Compliant | `attemptAuthentication()` via `startBodyDiscard()` — response body (including chunked) fully consumed before retry |
+| 401 + WWW-Authenticate triggers auth retry | 9110 s11.6.1 | Compliant | `attemptAuthentication()` via `startBodyDiscard()` - response body (including chunked) fully consumed before retry |
 | 407 + Proxy-Authenticate triggers auth retry | 9110 s11.7.1 | Compliant | Parallel code path using `Proxy-Authorization` header |
 | Max response header size protection | 9112 s5 | Compliant | Configurable `maxResponseHeaderSize` (default 1 MB); connection closed when exceeded |
 
-#### Connection Management — RFC 9112 section 9
+#### Connection Management - RFC 9112 section 9
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Persistent connections default for HTTP/1.1 | 9112 s9.3 | Compliant | `Connection: keep-alive` sent |
 | Response `Connection: close` handling | 9112 s9.6 | Compliant | `completeResponse()` detects `Connection: close` and closes the connection |
 
-#### Authentication — RFC 7617, RFC 7616
+#### Authentication - RFC 7617, RFC 7616
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -880,7 +880,7 @@ practices.
 | Digest SHA-256/SHA-256-sess | RFC 7616 s3.4 | Compliant | `MessageDigest` maps algorithm name; `userhash` parameter supported |
 | 407 Proxy-Authenticate | RFC 9110 s11.7.1 | Compliant | `Proxy-Authorization` sent for 407 responses |
 
-### HTTP/2 Client Connection Startup — RFC 9113 section 3
+### HTTP/2 Client Connection Startup - RFC 9113 section 3
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -890,7 +890,7 @@ practices.
 | Client connection preface (24-octet magic + SETTINGS) | 3.4 | Compliant | `sendConnectionPreface()` |
 | HTTP2-Settings header (Base64url SETTINGS payload) | 3.1 | Compliant | `createHTTP2SettingsHeaderValue()` |
 
-### HTTP/2 Client Frame Handling — RFC 9113 section 6
+### HTTP/2 Client Frame Handling - RFC 9113 section 6
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -907,7 +907,7 @@ practices.
 | WINDOW_UPDATE reception | 6.9 | Compliant | Updates flow control; overflow → GOAWAY/RST_STREAM |
 | WINDOW_UPDATE overflow detection | 6.9.1 | Compliant | Connection-level → GOAWAY; stream-level → RST_STREAM |
 
-### HTTP/2 Client Stream Management — RFC 9113 section 5
+### HTTP/2 Client Stream Management - RFC 9113 section 5
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -917,14 +917,14 @@ practices.
 | Error handling: GOAWAY for connection errors | 5.4.1 | Compliant | `sendGoaway()` reports highest server-initiated stream ID / `frameError()` |
 | Error handling: RST_STREAM for stream errors | 5.4.2 | Compliant | `sendRstStream()` / `frameError()` |
 
-### HTTP/2 Client Connection Management — RFC 9113 section 9
+### HTTP/2 Client Connection Management - RFC 9113 section 9
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Idle connection timeout | 9.1 | Compliant | Configurable `idleTimeoutMs`; fires GOAWAY NO_ERROR on expiry |
 | TLS 1.2 cipher suite blocklist | 9.2.2 | Compliant | `isBlockedH2CipherSuite()` rejects non-AEAD suites; GOAWAY INADEQUATE_SECURITY |
 
-### HTTP/2 Client Message Semantics — RFC 9113 section 8
+### HTTP/2 Client Message Semantics - RFC 9113 section 8
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -939,7 +939,7 @@ practices.
 
 ---
 
-## HTTP/3 Server — RFC 9114
+## HTTP/3 Server - RFC 9114
 
 The HTTP/3 implementation is pure Java: HTTP/3 framing (RFC 9114 section 7),
 QPACK header compression (RFC 9204), and QUIC transport (RFC 9000) are
@@ -947,7 +947,7 @@ implemented in `org.bluezoo.gumdrop.http.h3` and `org.bluezoo.gumdrop.quic`,
 with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 `QuicTlsClientEngine`/`QuicTlsServerEngine`.
 
-### HTTP/3 Server Connection Setup — RFC 9114 section 3
+### HTTP/3 Server Connection Setup - RFC 9114 section 3
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -959,7 +959,7 @@ with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 | QPACK dynamic table capacity | RFC 9204 3.2.3 | Compliant | `DEFAULT_QPACK_MAX_TABLE_CAPACITY = 4096` in `H3ControlStream` |
 | Unidirectional control streams | 6.2 | Compliant | `H3ControlStream` and QPACK encoder/decoder streams |
 
-### HTTP/3 Server Request Handling — RFC 9114 section 4
+### HTTP/3 Server Request Handling - RFC 9114 section 4
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -972,7 +972,7 @@ with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 | Trailer headers (subsequent HEADERS) | 4.1 | Compliant | `H3Stream.headersFrameReceived()` delivers post-body HEADERS as `header` events (typed like header fields; framing, routing and authentication fields dropped; a pseudo-header is malformed) |
 | Request body backpressure | 4.1 | Compliant | `H3Stream.pauseRequestBody()` / `resumeRequestBody()` with deferred read set |
 
-### HTTP/3 Server Response Sending — RFC 9114 section 4
+### HTTP/3 Server Response Sending - RFC 9114 section 4
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1002,14 +1002,14 @@ with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 | Extensible priorities (server) | RFC 9218 4 | Compliant | `Priority` header passed through to handler in request headers |
 | QUIC transport parameter tuning | RFC 9000 18 | Compliant | `Http3Listener` exposes `setQuicMax*()` setters that delegate to `QuicTransportFactory` |
 | Authentication | RFC 9110 11 | Compliant | `H3Stream.onHeaders()` checks Authorization header via `HttpAuthenticationProvider` |
-| Telemetry / tracing | — | Compliant | `H3Stream.initTelemetrySpan()` / `endTelemetrySpan()` with OpenTelemetry attributes |
+| Telemetry / tracing | - | Compliant | `H3Stream.initTelemetrySpan()` / `endTelemetrySpan()` with OpenTelemetry attributes |
 | HTTP Datagrams | RFC 9297 | Compliant | `SETTINGS_H3_DATAGRAM=1`; quarter-stream-ID demux of QUIC DATAGRAM; Capsule Protocol (`DATAGRAM` capsule + `Capsule-Protocol`) on H1/H2/H3 data streams |
 
 ---
 
-## HTTP/3 Client — RFC 9114
+## HTTP/3 Client - RFC 9114
 
-### HTTP/3 Client Connection Setup — RFC 9114 section 3
+### HTTP/3 Client Connection Setup - RFC 9114 section 3
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1021,7 +1021,7 @@ with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 | QPACK dynamic table capacity | RFC 9204 3.2.3 | Compliant | `DEFAULT_QPACK_MAX_TABLE_CAPACITY = 4096` in `H3ControlStream` |
 | Alt-Svc discovery | 3.1 | Compliant | `HttpClient.altSvcReceived()` parses `h3="host:port"` and initiates QUIC connection |
 
-### HTTP/3 Client Request Sending — RFC 9114 section 4
+### HTTP/3 Client Request Sending - RFC 9114 section 4
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1032,7 +1032,7 @@ with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 | GOAWAY rejection of new requests | 5.2 | Compliant | `sendRequest()` returns -1 with IOException when goaway is set |
 | Priority (RFC 9218) | RFC 9218 4, 5, 7, 10 | Compliant | `Priority` header and `PRIORITY_UPDATE` frames; HTTP/2 advertises `SETTINGS_NO_RFC7540_PRIORITIES`; response DATA scheduled by urgency with non-incremental serialisation |
 
-### HTTP/3 Client Response Parsing — RFC 9114 section 4
+### HTTP/3 Client Response Parsing - RFC 9114 section 4
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1050,18 +1050,18 @@ with TLS 1.3 handled by the in-tree `org.bluezoo.gumdrop.tls` engine via
 |-------------|---------|--------|-------|
 | GOAWAY reception | 5.2 | Compliant | Validates client-initiated bidi stream ID and monotonicity (`H3_ID_ERROR`); fails unprocessed streams (ID > last) with retryable IOException |
 | Connection readiness callback | 3 | Compliant | `Http3ClientHandler.onConnectionReady()` fires readyCallback then polls |
-| Resource cleanup | — | Compliant | `close()` resets all streams and closes the QUIC connection |
+| Resource cleanup | - | Compliant | `close()` resets all streams and closes the QUIC connection |
 
 ---
 
-## QUIC Transport — RFC 9000
+## QUIC Transport - RFC 9000
 
 The QUIC transport layer is pure Java (`org.bluezoo.gumdrop.quic`): packet
 protection, loss detection, congestion control, and stream management are
 implemented in Java, with TLS 1.3 integrated via the in-tree engine
 (`QuicTlsClientEngine`/`QuicTlsServerEngine`).
 
-### QUIC Connection Management — RFC 9000
+### QUIC Connection Management - RFC 9000
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1081,7 +1081,7 @@ implemented in Java, with TLS 1.3 integrated via the in-tree engine
 | Idle timeout | 10.1 | Compliant | `QuicConnection` idle timeout handling |
 | Immediate close (CONNECTION_CLOSE) | 10.2 | Compliant | `QuicConnection.close()` sends CONNECTION_CLOSE with H3_NO_ERROR (0x100) or NO_ERROR (0x0) and flushes |
 
-### QUIC Stream Management — RFC 9000 section 2
+### QUIC Stream Management - RFC 9000 section 2
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1089,9 +1089,9 @@ implemented in Java, with TLS 1.3 integrated via the in-tree engine
 | Unidirectional streams | 2.1 | Compliant | Used by HTTP/3 for control and QPACK streams |
 | Stream ID assignment | 2.1 | Compliant | `findNextStreamId()` uses even IDs for client-initiated |
 | Flow control | 4 | Compliant | `QuicConnection` connection and stream-level flow control |
-| Stream accept handler | — | Compliant | `QuicConnection.acceptStream()` for server-side new streams |
+| Stream accept handler | - | Compliant | `QuicConnection.acceptStream()` for server-side new streams |
 
-### QUIC Transport Parameters — RFC 9000 section 18
+### QUIC Transport Parameters - RFC 9000 section 18
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1102,12 +1102,12 @@ implemented in Java, with TLS 1.3 integrated via the in-tree engine
 | initial_max_stream_data_uni | 18.2 | Compliant | `DEFAULT_MAX_STREAM_DATA = 1_000_000` |
 | initial_max_streams_bidi | 18.2 | Compliant | `DEFAULT_MAX_STREAMS_BIDI = 100` |
 | initial_max_streams_uni | 18.2 | Compliant | `DEFAULT_MAX_STREAMS_UNI = 100` |
-| Congestion control algorithm | — | Compliant | CUBIC (RFC 9438: beta 0.7, cubic window function with the Reno-friendly region and fast convergence), the default, or NewReno (RFC 9002 section 7), chosen per factory with `setCongestionControl()` |
+| Congestion control algorithm | - | Compliant | CUBIC (RFC 9438: beta 0.7, cubic window function with the Reno-friendly region and fast convergence), the default, or NewReno (RFC 9002 section 7), chosen per factory with `setCongestionControl()` |
 | Slow start exit | RFC 9406 | Compliant | HyStart++: conservative slow start on a sustained RTT rise of an eighth (4 to 16 ms) over eight or more samples, exit after five conservative rounds, resume on a fall back; no per-ACK growth limit since sends are paced |
 | Pacing | RFC 9002 7.7 | Compliant | Stream data paced at 1.25 windows per RTT (2 in slow start), bursts capped at the initial window or one millisecond of credit; ACKs, probes and close unpaced |
 | Receive window tuning | 4.2 | Compliant | Window doubles, up to a configurable ceiling, when half of it is filled within two round trips |
 
-### QUIC Unreliable Datagrams — RFC 9221
+### QUIC Unreliable Datagrams - RFC 9221
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1117,9 +1117,9 @@ implemented in Java, with TLS 1.3 integrated via the in-tree engine
 | DATAGRAM only in 1-RTT packets | 5 | Compliant | Receipt in Initial/Handshake/0-RTT is `PROTOCOL_VIOLATION` |
 | Receipt without advertising support → PROTOCOL_VIOLATION | 4 | Compliant | Same if the received frame exceeds the advertised max |
 | Ack-eliciting, congestion-controlled, not retransmitted | 5 | Compliant | Packed into 1-RTT packets; lost DATAGRAMs are not requeued |
-| Application API | — | Compliant | `Endpoint.sendDatagram` / `QuicConnection.sendDatagram`; `ProtocolHandler.datagramReceived` via `QuicConnection.setDatagramHandler` |
+| Application API | - | Compliant | `Endpoint.sendDatagram` / `QuicConnection.sendDatagram`; `ProtocolHandler.datagramReceived` via `QuicConnection.setDatagramHandler` |
 
-### QUIC ACK Frequency — draft-ietf-quic-ack-frequency-14
+### QUIC ACK Frequency - draft-ietf-quic-ack-frequency-14
 
 The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender side is on by default and switchable with `QuicTransportFactory.setAckFrequencyEnabled`; it never affects what this endpoint accepts.
 
@@ -1134,7 +1134,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | Send `IMMEDIATE_ACK` | 6 | Compliant | In Probe Timeout packets, and in any 1-RTT packet sent when no ACK has arrived for more than a smoothed RTT while ack-eliciting data is in flight (once per silence) |
 | Recovery follows the requested delay | 6 | Compliant | Until the latest frame is acknowledged the larger of the old and new value is used for the Probe Timeout and the RTT ACK Delay clamp, then the requested value; the delay term is left out of the Probe Timeout while more packets than the threshold are in flight. Reordering Threshold 0 is never requested, so the rule that it needs a Probe Timeout above the peer's `max_ack_delay` has nothing to act on |
 
-### HTTP Datagrams and Capsule Protocol — RFC 9297
+### HTTP Datagrams and Capsule Protocol - RFC 9297
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -1146,7 +1146,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | Capsule Protocol | 3 | Compliant | `Capsule-Protocol: ?1` (`?1` / `1` / `true`) parses DATA as capsules; `DATAGRAM` capsule type 0x00; other types via `capsuleReceived`; truncated capsule on FIN is a stream error |
 | Send path | 2.1 / 3.5 | Compliant | HTTP/3 uses QUIC DATAGRAM when the peer advertised SETTINGS; otherwise a DATAGRAM capsule if capsule mode is on. HTTP/1.1 and HTTP/2 send capsules only |
 
-## IMAP Server — RFC 9051
+## IMAP Server - RFC 9051
 
 ### Connection and State Model
 
@@ -1178,7 +1178,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | SASL LOGIN | draft-murchison | Compliant | `handleAuthLOGIN()` |
 | SASL SCRAM-SHA-* | RFC 5802 | Compliant | `handleAuthSCRAM()` |
 | SASL OAUTHBEARER | RFC 7628 | Compliant | `handleAuthOAUTHBEARER()` |
-| SASL GSSAPI | RFC 4752 | Compliant | `handleAuthGSSAPI()` — §3.1 token exchange, §3.1 security layer (no-layer only), §3.2 service name, §3.3 mutual auth |
+| SASL GSSAPI | RFC 4752 | Compliant | `handleAuthGSSAPI()` - §3.1 token exchange, §3.1 security layer (no-layer only), §3.2 service name, §3.3 mutual auth |
 | SASL EXTERNAL | RFC 4422 App A | Compliant | `handleAuthEXTERNAL()`, TLS client cert |
 
 ### Authenticated Commands
@@ -1196,8 +1196,8 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | LSUB (deprecated) | 6.3.9 | Compliant | `handleLsub()`, backward compatibility |
 | NAMESPACE | RFC 2342 | Compliant | `handleNamespace()`, gated by `enableNAMESPACE` |
 | STATUS | 6.3.11 | Compliant | `handleStatus()`, parses all StatusItem values |
-| APPEND | 6.3.12 | Compliant | `handleAppend()` — `parseInternalDate()` parses IMAP date-time format `dd-Mon-yyyy HH:mm:ss ±hhmm` |
-| IDLE | RFC 2177 | Compliant | `handleIdle()` — periodic timer polls mailbox and pushes untagged EXISTS/EXPUNGE during IDLE |
+| APPEND | 6.3.12 | Compliant | `handleAppend()` - `parseInternalDate()` parses IMAP date-time format `dd-Mon-yyyy HH:mm:ss ±hhmm` |
+| IDLE | RFC 2177 | Compliant | `handleIdle()` - periodic timer polls mailbox and pushes untagged EXISTS/EXPUNGE during IDLE |
 | GETQUOTA | RFC 9208 §3.1 | Compliant | `handleGetQuota()`, gated by `enableQUOTA` |
 | GETQUOTAROOT | RFC 9208 §3.2 | Compliant | `handleGetQuotaRoot()` |
 | SETQUOTA | RFC 9208 §3.3 | Compliant | `handleSetQuota()` |
@@ -1231,7 +1231,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | Capability | RFC | Status | Notes |
 |-------------|---------|--------|-------|
 | IMAP4rev2 | RFC 9051 | Compliant | Always advertised |
-| IDLE | RFC 2177 | Compliant | `handleIdle()` — periodic timer polls mailbox and pushes untagged EXISTS/EXPUNGE during IDLE |
+| IDLE | RFC 2177 | Compliant | `handleIdle()` - periodic timer polls mailbox and pushes untagged EXISTS/EXPUNGE during IDLE |
 | NAMESPACE | RFC 2342 | Compliant | Personal, shared, and other-users namespaces |
 | MOVE | RFC 6851 | Compliant | Atomic move with EXPUNGE |
 | QUOTA | RFC 9208 | Compliant | GETQUOTA/GETQUOTAROOT/SETQUOTA |
@@ -1250,7 +1250,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | THREAD | RFC 5256 | Compliant | `THREAD=ORDEREDSUBJECT`, `THREAD=REFERENCES`; `THREAD` / `UID THREAD`, untagged `THREAD` |
 | I18NLEVEL=1 | RFC 5255 | Compliant | Advertised with SORT; string sort keys use `i;unicode-casemap` |
 
-## IMAP Client — RFC 9051
+## IMAP Client - RFC 9051
 
 ### Connection Setup
 
@@ -1326,7 +1326,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 
 ---
 
-## POP3 Server — RFC 1939
+## POP3 Server - RFC 1939
 
 ### Connection and State Model
 
@@ -1344,13 +1344,13 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 
 | Requirement | RFC Section | Status | Notes |
 |---|---|---|---|
-| USER command | 1939 §7 | Compliant | `handleUSER()` — stores username |
-| PASS command (requires prior USER) | 1939 §7 | Compliant | `handlePASS()` — enforces USER→PASS sequence |
-| AUTH (SASL authentication) | 5034 §4 | Compliant | `handleAUTH()` — dispatches to mechanism handlers |
+| USER command | 1939 §7 | Compliant | `handleUSER()` - stores username |
+| PASS command (requires prior USER) | 1939 §7 | Compliant | `handlePASS()` - enforces USER→PASS sequence |
+| AUTH (SASL authentication) | 5034 §4 | Compliant | `handleAUTH()` - dispatches to mechanism handlers |
 | AUTH initial response in same command | 5034 §4 | Compliant | Parsed from space-separated argument |
 | AUTH cancellation with "*" | 5034 §4 | Compliant | `handleAuthContinuation()` checks for "*" |
-| STLS (STARTTLS upgrade) | 2595 §4 | Compliant | `handleSTLS()` — rejects if already secure |
-| UTF8 command | 6816 §2 | Compliant | `handleUTF8()` — configurable via `enableUTF8` |
+| STLS (STARTTLS upgrade) | 2595 §4 | Compliant | `handleSTLS()` - rejects if already secure |
+| UTF8 command | 6816 §2 | Compliant | `handleUTF8()` - configurable via `enableUTF8` |
 
 ### SASL Mechanisms
 
@@ -1360,21 +1360,21 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | LOGIN | draft-murchison-sasl-login | Compliant | `handleAuthLOGIN()` |
 | SCRAM-SHA-256 | 5802/7677 | Compliant | `handleAuthSCRAM()` |
 | OAUTHBEARER | 7628 | Compliant | `handleAuthOAUTHBEARER()` |
-| GSSAPI | 4752 | Compliant | `handleAuthGSSAPI()` — §3.1 token exchange + security layer, §3.2 service name |
-| EXTERNAL | 4422 App A | Compliant | `handleAuthEXTERNAL()` — TLS client cert |
+| GSSAPI | 4752 | Compliant | `handleAuthGSSAPI()` - §3.1 token exchange + security layer, §3.2 service name |
+| EXTERNAL | 4422 App A | Compliant | `handleAuthEXTERNAL()` - TLS client cert |
 
 ### TRANSACTION Commands
 
 | Requirement | RFC Section | Status | Notes |
 |---|---|---|---|
 | STAT (message count + total size) | 1939 §5 | Compliant | `handleSTAT()` |
-| LIST (all messages or single) | 1939 §5 | Compliant | `handleLIST()` — multi-line or single-line |
-| RETR (retrieve message) | 1939 §5 | Compliant | `handleRETR()` — chunked async write with dot-stuffing |
-| DELE (mark for deletion) | 1939 §5 | Compliant | `handleDELE()` — checks already-deleted |
+| LIST (all messages or single) | 1939 §5 | Compliant | `handleLIST()` - multi-line or single-line |
+| RETR (retrieve message) | 1939 §5 | Compliant | `handleRETR()` - chunked async write with dot-stuffing |
+| DELE (mark for deletion) | 1939 §5 | Compliant | `handleDELE()` - checks already-deleted |
 | NOOP | 1939 §5 | Compliant | `handleNOOP()` |
 | RSET (undelete all) | 1939 §5 | Compliant | `handleRSET()` |
-| TOP (headers + n lines of body) | 1939 §7 | Compliant | `handleTOP()` — optional command |
-| UIDL (unique-id listing) | 1939 §7 | Compliant | `handleUIDL()` — optional command |
+| TOP (headers + n lines of body) | 1939 §7 | Compliant | `handleTOP()` - optional command |
+| UIDL (unique-id listing) | 1939 §7 | Compliant | `handleUIDL()` - optional command |
 
 ### UPDATE State
 
@@ -1388,7 +1388,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 
 | Requirement | RFC Section | Status | Notes |
 |---|---|---|---|
-| CAPA command | 2449 §5 | Compliant | `handleCAPA()` — multi-line capability listing |
+| CAPA command | 2449 §5 | Compliant | `handleCAPA()` - multi-line capability listing |
 | USER capability advertised | 2449 §6.3 | Compliant | Always advertised |
 | UIDL capability advertised | 2449 §6.3 | Compliant | Always advertised |
 | TOP capability advertised | 2449 §6.3 | Compliant | Always advertised |
@@ -1409,11 +1409,11 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | Implicit TLS (POP3S, port 995) | 8314 §3.3 | Compliant | `Pop3Listener` secure mode |
 | STLS before authentication | 2595 §4 | Compliant | STLS only in AUTHORIZATION state |
 | SASL TLS-only mechanism gating | 5034 | Compliant | `mech.requiresTLS()` check in CAPA and AUTH |
-| Login delay after failed auth | — | Compliant | `enforceLoginDelay()` with configurable delay |
+| Login delay after failed auth | - | Compliant | `enforceLoginDelay()` with configurable delay |
 
 ---
 
-## POP3 Client — RFC 1939
+## POP3 Client - RFC 1939
 
 ### Connection Setup
 
@@ -1430,7 +1430,7 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | USER / PASS | 1939 §7 | Compliant | `user()` / `pass()` |
 | AUTH (SASL) | 5034 §4 | Compliant | `auth()` with initial response support |
 | SASL continuation (+ challenge) | 5034 §4 | Compliant | `respond()` / `abort()` |
-| CAPA (capability discovery) | 2449 §5 | Compliant | `capa()` — parses multi-line response |
+| CAPA (capability discovery) | 2449 §5 | Compliant | `capa()` - parses multi-line response |
 
 ### Mailbox Operations
 
@@ -1438,10 +1438,10 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 |---|---|---|---|
 | STAT | 1939 §5 | Compliant | `stat()` |
 | LIST (all or single) | 1939 §5 | Compliant | `list()` / `list(msgNum)` |
-| RETR (retrieve message) | 1939 §5 | Compliant | `retr()` — streaming via DotUnstuffer |
+| RETR (retrieve message) | 1939 §5 | Compliant | `retr()` - streaming via DotUnstuffer |
 | DELE | 1939 §5 | Compliant | `dele()` |
 | RSET | 1939 §5 | Compliant | `rset()` |
-| TOP (headers + n lines) | 1939 §7 | Compliant | `top()` — streaming via DotUnstuffer |
+| TOP (headers + n lines) | 1939 §7 | Compliant | `top()` - streaming via DotUnstuffer |
 | UIDL (all or single) | 1939 §7 | Compliant | `uidl()` / `uidl(msgNum)` |
 | NOOP | 1939 §5 | Compliant | `noop()` |
 | QUIT | 1939 §6 | Compliant | `quit()` |
@@ -1454,12 +1454,12 @@ The draft is not an RFC. Codepoints are kept in `AckFrequencyDraft`. The sender 
 | -ERR status indicator | 1939 §3 | Compliant | `Pop3Response.parse()` |
 | SASL continuation (+ ...) | 5034 §4 | Compliant | `Pop3Response.parse()` |
 | Multi-line response termination | 1939 §3 | Compliant | `DotUnstuffer` state machine |
-| Dot-unstuffing | 1939 §3 | Compliant | `DotUnstuffer` — handles cross-buffer splits |
-| Streaming content delivery | — | Compliant | `RetrReplyHandler.handleMessageContent()` with backpressure |
+| Dot-unstuffing | 1939 §3 | Compliant | `DotUnstuffer` - handles cross-buffer splits |
+| Streaming content delivery | - | Compliant | `RetrReplyHandler.handleMessageContent()` with backpressure |
 
 ---
 
-## NNTP Server — RFC 3977
+## NNTP Server - RFC 3977
 
 Reader mode only. Streaming of articles and the line-oriented command channel
 follow the other mail protocols; see `NntpProtocolHandler`.
@@ -1499,7 +1499,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | AUTHINFO SASL | 4643 §2.4 | Partial | PLAIN, LOGIN and EXTERNAL (secure connections only) and SCRAM-SHA-256; 383 challenges, `=` and `*`, 283 with final data, 504, 483 |
 | Implicit TLS (NNTPS, port 563) | 8143 | Compliant | `NntpListener` secure mode |
 
-## NNTP Client — RFC 3977
+## NNTP Client - RFC 3977
 
 `NntpClient` and `NntpSession`: one command at a time, in the order issued.
 
@@ -1519,7 +1519,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Any other command | 3977 | Compliant | `command()`, with an optional multi-line block |
 | Implicit TLS (NNTPS, port 563) | 8143 | Compliant | `NntpClient.secure(true)` |
 
-## LDAP Client — RFC 4511
+## LDAP Client - RFC 4511
 
 ### Connection and Message Envelope
 
@@ -1527,7 +1527,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 |---|---|---|---|
 | LDAPv3 protocol version | 4511 §4.2 | Compliant | `bind()` sends version=3 |
 | BER encoding (ITU-T X.690) | 4511 §5.1 | Compliant | `BerEncoder` / `BerDecoder` |
-| LDAPMessage envelope (messageID + protocolOp) | 4511 §4.2 | Compliant | `processMessage()` — decode sequence, extract messageID and tag |
+| LDAPMessage envelope (messageID + protocolOp) | 4511 §4.2 | Compliant | `processMessage()` - decode sequence, extract messageID and tag |
 | Message ID correlation | 4511 §4.1.1 | Compliant | `pendingCallbacks` map keyed by messageID |
 | Incremental message IDs | 4511 §4.1.1.1 | Compliant | `AtomicInteger nextMessageId` |
 | LDAPS (implicit TLS, port 636) | 4513 §3.1.3 | Compliant | `LdapClient.secure(true)` → `TcpTransportFactory.setSecure()` |
@@ -1538,123 +1538,123 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Requirement | RFC | Status | Implementation |
 |---|---|---|---|
-| Simple bind (DN + password) | 4511 §4.2, 4513 §5.1 | Compliant | `bind()` — context tag 0 (simple auth) |
-| Anonymous bind | 4511 §4.2.1 | Compliant | `bindAnonymous()` — empty DN and password |
-| BindResponse handling | 4511 §4.2.2 | Compliant | `handleBindResponse()` — dispatches success/failure; handles `serverSaslCreds` [7] |
+| Simple bind (DN + password) | 4511 §4.2, 4513 §5.1 | Compliant | `bind()` - context tag 0 (simple auth) |
+| Anonymous bind | 4511 §4.2.1 | Compliant | `bindAnonymous()` - empty DN and password |
+| BindResponse handling | 4511 §4.2.2 | Compliant | `handleBindResponse()` - dispatches success/failure; handles `serverSaslCreds` [7] |
 | Rebind on existing connection | 4511 §4.2 | Compliant | `rebind()` / `rebindSASL()` delegate to `bind()` / `bindSASL()` |
-| SASL bind | 4513 §5.2 | Compliant | `bindSASL(SaslClientMechanism)` — context tag [3], multi-step `SASL_BIND_IN_PROGRESS` (code 14) handled internally via native `SaslUtils` crypto (non-blocking); GSSAPI (RFC 4752) supported with worker-thread offloading for KDC contact |
+| SASL bind | 4513 §5.2 | Compliant | `bindSASL(SaslClientMechanism)` - context tag [3], multi-step `SASL_BIND_IN_PROGRESS` (code 14) handled internally via native `SaslUtils` crypto (non-blocking); GSSAPI (RFC 4752) supported with worker-thread offloading for KDC contact |
 
 ### Search Operations
 
 | Requirement | RFC | Status | Implementation |
 |---|---|---|---|
-| SearchRequest encoding | 4511 §4.5.1 | Compliant | `search()` — BER-encodes all fields (baseDN, scope, deref, limits, filter, attrs) |
+| SearchRequest encoding | 4511 §4.5.1 | Compliant | `search()` - BER-encodes all fields (baseDN, scope, deref, limits, filter, attrs) |
 | Search scope (base/one/subtree) | 4511 §4.5.1.2 | Compliant | `SearchScope` enum with values 0/1/2 |
 | Deref aliases (never/searching/finding/always) | 4511 §4.5.1.3 | Compliant | `DerefAliases` enum with values 0–3 |
-| Size and time limits | 4511 §4.5.1 | Compliant | `SearchRequest` — `sizeLimit` / `timeLimit` fields |
+| Size and time limits | 4511 §4.5.1 | Compliant | `SearchRequest` - `sizeLimit` / `timeLimit` fields |
 | Types-only flag | 4511 §4.5.1 | Compliant | `SearchRequest.typesOnly` |
-| Filter encoding — equality (=) | 4515 §3 | Compliant | `encodeFilter()` — equality match |
-| Filter encoding — substring (*) | 4515 §3 | Compliant | `encodeFilter()` — initial/any/final substrings |
-| Filter encoding — presence (=*) | 4515 §3 | Compliant | `encodeFilter()` — present filter |
-| Filter encoding — >=, <= | 4515 §3 | Compliant | `encodeFilter()` — greaterOrEqual / lessOrEqual |
-| Filter encoding — AND (&), OR (\|), NOT (!) | 4515 §3 | Compliant | `encodeFilter()` — compound filters |
-| Filter encoding — approximate (~=) | 4515 §4 | Compliant | `encodeFilter()` — context tag 8, AttributeValueAssertion |
-| Filter encoding — extensible match (:=) | 4515 §4 | Compliant | `encodeExtensibleMatchFilter()` — context tag 9, MatchingRuleAssertion |
-| SearchResultEntry handling | 4511 §4.5.2 | Compliant | `handleSearchResultEntry()` — parses DN + attributes |
-| SearchResultDone handling | 4511 §4.5.2 | Compliant | `handleSearchResultDone()` — parses LdapResult |
-| SearchResultReference handling | 4511 §4.5.3 | Compliant | `handleSearchResultReference()` — parses referral URLs |
+| Filter encoding - equality (=) | 4515 §3 | Compliant | `encodeFilter()` - equality match |
+| Filter encoding - substring (*) | 4515 §3 | Compliant | `encodeFilter()` - initial/any/final substrings |
+| Filter encoding - presence (=*) | 4515 §3 | Compliant | `encodeFilter()` - present filter |
+| Filter encoding - >=, <= | 4515 §3 | Compliant | `encodeFilter()` - greaterOrEqual / lessOrEqual |
+| Filter encoding - AND (&), OR (\|), NOT (!) | 4515 §3 | Compliant | `encodeFilter()` - compound filters |
+| Filter encoding - approximate (~=) | 4515 §4 | Compliant | `encodeFilter()` - context tag 8, AttributeValueAssertion |
+| Filter encoding - extensible match (:=) | 4515 §4 | Compliant | `encodeExtensibleMatchFilter()` - context tag 9, MatchingRuleAssertion |
+| SearchResultEntry handling | 4511 §4.5.2 | Compliant | `handleSearchResultEntry()` - parses DN + attributes |
+| SearchResultDone handling | 4511 §4.5.2 | Compliant | `handleSearchResultDone()` - parses LdapResult |
+| SearchResultReference handling | 4511 §4.5.3 | Compliant | `handleSearchResultReference()` - parses referral URLs |
 
 ### Modify Operations
 
 | Requirement | RFC | Status | Implementation |
 |---|---|---|---|
-| ModifyRequest encoding | 4511 §4.6 | Compliant | `modify()` — encodes modifications list (op + attr + values) |
+| ModifyRequest encoding | 4511 §4.6 | Compliant | `modify()` - encodes modifications list (op + attr + values) |
 | Modification operations (add/delete/replace) | 4511 §4.6 | Compliant | `Modification.Operation` enum |
 | ModifyResponse handling | 4511 §4.6 | Compliant | `handleModifyResponse()` |
-| AddRequest encoding | 4511 §4.7 | Compliant | `add()` — encodes DN + attribute list |
+| AddRequest encoding | 4511 §4.7 | Compliant | `add()` - encodes DN + attribute list |
 | AddResponse handling | 4511 §4.7 | Compliant | `handleAddResponse()` |
-| DelRequest encoding | 4511 §4.8 | Compliant | `delete()` — application tag 10, primitive |
+| DelRequest encoding | 4511 §4.8 | Compliant | `delete()` - application tag 10, primitive |
 | DelResponse handling | 4511 §4.8 | Compliant | `handleDeleteResponse()` |
-| CompareRequest encoding | 4511 §4.10 | Compliant | `compare()` — encodes DN + AttributeValueAssertion |
-| CompareResponse handling (TRUE/FALSE) | 4511 §4.10 | Compliant | `handleCompareResponse()` — dispatches compareTrue/compareFalse |
-| ModifyDNRequest encoding | 4511 §4.9 | Compliant | `modifyDN()` — encodes DN, newRDN, deleteOldRDN, optional newSuperior |
+| CompareRequest encoding | 4511 §4.10 | Compliant | `compare()` - encodes DN + AttributeValueAssertion |
+| CompareResponse handling (TRUE/FALSE) | 4511 §4.10 | Compliant | `handleCompareResponse()` - dispatches compareTrue/compareFalse |
+| ModifyDNRequest encoding | 4511 §4.9 | Compliant | `modifyDN()` - encodes DN, newRDN, deleteOldRDN, optional newSuperior |
 | ModifyDNResponse handling | 4511 §4.9 | Compliant | `handleModifyDNResponse()` |
 
 ### Extended Operations
 
 | Requirement | RFC | Status | Implementation |
 |---|---|---|---|
-| ExtendedRequest encoding | 4511 §4.12 | Compliant | `extended()` — application tag 23, context tags 0/1 |
-| ExtendedResponse handling | 4511 §4.12 | Compliant | `handleExtendedResponse()` — parses responseName/responseValue |
+| ExtendedRequest encoding | 4511 §4.12 | Compliant | `extended()` - application tag 23, context tags 0/1 |
+| ExtendedResponse handling | 4511 §4.12 | Compliant | `handleExtendedResponse()` - parses responseName/responseValue |
 | STARTTLS ExtendedRequest | 4511 §4.14 | Compliant | `startTLS()` → `extended(OID_STARTTLS)` |
-| UnbindRequest | 4511 §4.3 | Compliant | `unbind()` — application tag 2, no response expected |
+| UnbindRequest | 4511 §4.3 | Compliant | `unbind()` - application tag 2, no response expected |
 
 ### LdapResult Parsing
 
 | Requirement | RFC | Status | Implementation |
 |---|---|---|---|
-| Result code | 4511 §4.1.9 | Compliant | `parseResult()` — maps to `LdapResultCode` enum |
-| Matched DN | 4511 §4.1.9 | Compliant | `parseResult()` — extracted from response |
-| Diagnostic message | 4511 §4.1.9 | Compliant | `parseResult()` — extracted from response |
-| Referrals | 4511 §4.1.9 | Compliant | `parseResult()` — context tag 3, parsed as URL list |
+| Result code | 4511 §4.1.9 | Compliant | `parseResult()` - maps to `LdapResultCode` enum |
+| Matched DN | 4511 §4.1.9 | Compliant | `parseResult()` - extracted from response |
+| Diagnostic message | 4511 §4.1.9 | Compliant | `parseResult()` - extracted from response |
+| Referrals | 4511 §4.1.9 | Compliant | `parseResult()` - context tag 3, parsed as URL list |
 
 ### Abandon, Controls, Notifications
 
 | Requirement | RFC | Status | Implementation |
 |---|---|---|---|
-| AbandonRequest | 4511 §4.11 | Compliant | `abandon()` — application tag 16, removes pending callback |
-| Controls (request) | 4511 §4.1.11 | Compliant | `setRequestControls()` — encoded as context tag 0 in LDAPMessage |
-| Controls (response) | 4511 §4.1.11 | Compliant | `parseControls()` / `getResponseControls()` — parsed from message envelope |
-| IntermediateResponse | 4511 §4.13 | Compliant | `handleIntermediateResponse()` — dispatched to `IntermediateResponseHandler` |
-| Unsolicited Notification (messageID 0) | 4511 §4.4 | Compliant | `handleUnsolicitedNotification()` — Notice of Disconnection triggers close |
+| AbandonRequest | 4511 §4.11 | Compliant | `abandon()` - application tag 16, removes pending callback |
+| Controls (request) | 4511 §4.1.11 | Compliant | `setRequestControls()` - encoded as context tag 0 in LDAPMessage |
+| Controls (response) | 4511 §4.1.11 | Compliant | `parseControls()` / `getResponseControls()` - parsed from message envelope |
+| IntermediateResponse | 4511 §4.13 | Compliant | `handleIntermediateResponse()` - dispatched to `IntermediateResponseHandler` |
+| Unsolicited Notification (messageID 0) | 4511 §4.4 | Compliant | `handleUnsolicitedNotification()` - Notice of Disconnection triggers close |
 
 ---
 
-## Redis Client — RESP Protocol
+## Redis Client - RESP Protocol
 
 ### RESP Wire Format
 
 | Requirement | Spec | Status | Implementation |
 |---|---|---|---|
-| Command encoding (array of bulk strings) | RESP spec — Sending commands | Compliant | `RespEncoder.encodeCommand()` — `*N\r\n$len\r\narg\r\n...`; a streamed argument is `encodeStreamedHead()`, its bytes, then `encodeStreamedTail()` |
-| Simple String response (`+`) | RESP spec — Simple Strings | Compliant | `RespDecoder` reports `+...\r\n` as `simpleString()` |
-| Error response (`-`) | RESP spec — Errors | Compliant | `RespDecoder` reports `-...\r\n` as `error()`; an error that is the whole reply is only `handleComplete(error)` |
-| Integer response (`:`) | RESP spec — Integers | Compliant | `RespDecoder` reports `:N\r\n` as `integer()` (signed 64-bit) |
-| Bulk String response (`$`) | RESP spec — Bulk Strings | Compliant | `RespDecoder` reports `$len\r\ndata\r\n` as `beginString()`, `stringChunk()`s and `endString()`; no payload is held |
-| Array response (`*`) | RESP spec — Arrays | Compliant | `RespDecoder` reports `*N\r\n...` as `beginAggregate()`, its elements and `endAggregate()`, with an explicit stack of counts (no recursion) |
-| Null Bulk String (`$-1\r\n`) | RESP spec — Bulk Strings | Compliant | `RespDecoder` reports `nullValue()`; `BulkResultHandler.handleNull()` |
-| Null Array (`*-1\r\n`) | RESP spec — Arrays | Compliant | `RespDecoder` reports `nullValue()` |
+| Command encoding (array of bulk strings) | RESP spec - Sending commands | Compliant | `RespEncoder.encodeCommand()` - `*N\r\n$len\r\narg\r\n...`; a streamed argument is `encodeStreamedHead()`, its bytes, then `encodeStreamedTail()` |
+| Simple String response (`+`) | RESP spec - Simple Strings | Compliant | `RespDecoder` reports `+...\r\n` as `simpleString()` |
+| Error response (`-`) | RESP spec - Errors | Compliant | `RespDecoder` reports `-...\r\n` as `error()`; an error that is the whole reply is only `handleComplete(error)` |
+| Integer response (`:`) | RESP spec - Integers | Compliant | `RespDecoder` reports `:N\r\n` as `integer()` (signed 64-bit) |
+| Bulk String response (`$`) | RESP spec - Bulk Strings | Compliant | `RespDecoder` reports `$len\r\ndata\r\n` as `beginString()`, `stringChunk()`s and `endString()`; no payload is held |
+| Array response (`*`) | RESP spec - Arrays | Compliant | `RespDecoder` reports `*N\r\n...` as `beginAggregate()`, its elements and `endAggregate()`, with an explicit stack of counts (no recursion) |
+| Null Bulk String (`$-1\r\n`) | RESP spec - Bulk Strings | Compliant | `RespDecoder` reports `nullValue()`; `BulkResultHandler.handleNull()` |
+| Null Array (`*-1\r\n`) | RESP spec - Arrays | Compliant | `RespDecoder` reports `nullValue()` |
 | Incremental decode (partial data) | RESP spec | Compliant | `RespDecoder.receive()` consumes the buffer it is given in any split; only an unfinished header line (at most `maxLine`) is kept |
-| Pipelining (multiple commands in-flight) | RESP spec — Pipelining | Compliant | FIFO `pendingCommands` queue correlates replies to handlers; each reply is routed as it is read |
-| RESP3 Map (`%`) | RESP3 spec — Map | Compliant | `RespDecoder` reports `%N\r\n...` as an aggregate of kind `RespType.MAP` (N counts pairs); `MapResultHandler` takes a map or flat pairs |
-| RESP3 Set (`~`) | RESP3 spec — Set | Compliant | `RespDecoder` reports `~N\r\n...` as an aggregate of kind `RespType.SET` |
-| RESP3 Double (`,`) | RESP3 spec — Double | Compliant | `RespDecoder` reports `,value\r\n` as `doubleValue()` including inf/nan |
-| RESP3 Boolean (`#`) | RESP3 spec — Boolean | Compliant | `RespDecoder` reports `#t`/`#f` as `booleanValue()` |
-| RESP3 Null (`_`) | RESP3 spec — Null | Compliant | `RespDecoder` reports `_\r\n` as `nullValue()` |
-| RESP3 Push (`>`) | RESP3 spec — Push | Compliant | `RespDecoder` reports `>N\r\n...` as a reply with `push` true; `PubSubReader` sends deliveries to the `MessageHandler`, other pushes to the `PushHandler` |
-| RESP3 Verbatim String (`=`) | RESP3 spec — Verbatim String | Compliant | `RespDecoder` reports `=len\r\nenc:data\r\n` as a string with its three-letter format; a string with no format is refused |
-| RESP3 Big Number (`(`) | RESP3 spec — Big Number | Compliant | `RespDecoder` reports `(value\r\n` as `bigNumber()` |
-| RESP3 Blob Error (`!`) | RESP3 spec — Blob Error | Compliant | `RespDecoder` reports `!len\r\ndata\r\n` as a string of kind `RespType.BLOB_ERROR`; the connection reads it as an error, truncated to the maximum field length |
-| RESP3 Streamed strings (`$?`, `;N`) | RESP3 spec — Streamed strings | Compliant | `RespDecoder` reports a string of unknown length and its chunks |
-| RESP3 Streamed aggregates (`*?`, `%?`, `~?`, `.`) | RESP3 spec — Streamed aggregates | Compliant | `RespDecoder` reports an aggregate of unknown length closed by `endAggregate()` |
-| RESP3 Attributes (`\|`) | RESP3 spec — Attribute | Compliant | `RespDecoder` reads and drops them, counted against the skip limit |
+| Pipelining (multiple commands in-flight) | RESP spec - Pipelining | Compliant | FIFO `pendingCommands` queue correlates replies to handlers; each reply is routed as it is read |
+| RESP3 Map (`%`) | RESP3 spec - Map | Compliant | `RespDecoder` reports `%N\r\n...` as an aggregate of kind `RespType.MAP` (N counts pairs); `MapResultHandler` takes a map or flat pairs |
+| RESP3 Set (`~`) | RESP3 spec - Set | Compliant | `RespDecoder` reports `~N\r\n...` as an aggregate of kind `RespType.SET` |
+| RESP3 Double (`,`) | RESP3 spec - Double | Compliant | `RespDecoder` reports `,value\r\n` as `doubleValue()` including inf/nan |
+| RESP3 Boolean (`#`) | RESP3 spec - Boolean | Compliant | `RespDecoder` reports `#t`/`#f` as `booleanValue()` |
+| RESP3 Null (`_`) | RESP3 spec - Null | Compliant | `RespDecoder` reports `_\r\n` as `nullValue()` |
+| RESP3 Push (`>`) | RESP3 spec - Push | Compliant | `RespDecoder` reports `>N\r\n...` as a reply with `push` true; `PubSubReader` sends deliveries to the `MessageHandler`, other pushes to the `PushHandler` |
+| RESP3 Verbatim String (`=`) | RESP3 spec - Verbatim String | Compliant | `RespDecoder` reports `=len\r\nenc:data\r\n` as a string with its three-letter format; a string with no format is refused |
+| RESP3 Big Number (`(`) | RESP3 spec - Big Number | Compliant | `RespDecoder` reports `(value\r\n` as `bigNumber()` |
+| RESP3 Blob Error (`!`) | RESP3 spec - Blob Error | Compliant | `RespDecoder` reports `!len\r\ndata\r\n` as a string of kind `RespType.BLOB_ERROR`; the connection reads it as an error, truncated to the maximum field length |
+| RESP3 Streamed strings (`$?`, `;N`) | RESP3 spec - Streamed strings | Compliant | `RespDecoder` reports a string of unknown length and its chunks |
+| RESP3 Streamed aggregates (`*?`, `%?`, `~?`, `.`) | RESP3 spec - Streamed aggregates | Compliant | `RespDecoder` reports an aggregate of unknown length closed by `endAggregate()` |
+| RESP3 Attributes (`\|`) | RESP3 spec - Attribute | Compliant | `RespDecoder` reads and drops them, counted against the skip limit |
 
 ### Connection and Authentication
 
 | Requirement | Spec | Status | Implementation |
 |---|---|---|---|
-| AUTH (legacy, password-only) | Redis command — AUTH | Compliant | `auth(password, handler)` |
-| AUTH (ACL, username + password) | Redis 6+ — AUTH | Compliant | `auth(username, password, handler)` |
-| PING | Redis command — PING | Compliant | `ping(handler)` and `ping(message, handler)` |
-| SELECT (database index) | Redis command — SELECT | Compliant | `select(index, handler)` |
-| ECHO | Redis command — ECHO | Compliant | `echo(message, handler)` |
-| QUIT | Redis command — QUIT | Compliant | `quit()` — sends QUIT then closes |
+| AUTH (legacy, password-only) | Redis command - AUTH | Compliant | `auth(password, handler)` |
+| AUTH (ACL, username + password) | Redis 6+ - AUTH | Compliant | `auth(username, password, handler)` |
+| PING | Redis command - PING | Compliant | `ping(handler)` and `ping(message, handler)` |
+| SELECT (database index) | Redis command - SELECT | Compliant | `select(index, handler)` |
+| ECHO | Redis command - ECHO | Compliant | `echo(message, handler)` |
+| QUIT | Redis command - QUIT | Compliant | `quit()` - sends QUIT then closes |
 | TLS connection | Redis 6+ TLS | Compliant | `RedisClient.secure(true)` → `TcpTransportFactory.setSecure()` |
-| HELLO (RESP3 negotiation) | Redis 6+ — HELLO | Compliant | `hello(protover, handler)` and `hello(protover, user, pass, handler)` |
-| CLIENT SETNAME | Redis command — CLIENT SETNAME | Compliant | `clientSetName(name, handler)` |
-| CLIENT GETNAME | Redis command — CLIENT GETNAME | Compliant | `clientGetName(handler)` |
-| CLIENT ID | Redis command — CLIENT ID | Compliant | `clientId(handler)` |
-| RESET | Redis 6.2+ — RESET | Compliant | `reset(handler)` — clears Pub/Sub state and sends RESET |
+| HELLO (RESP3 negotiation) | Redis 6+ - HELLO | Compliant | `hello(protover, handler)` and `hello(protover, user, pass, handler)` |
+| CLIENT SETNAME | Redis command - CLIENT SETNAME | Compliant | `clientSetName(name, handler)` |
+| CLIENT GETNAME | Redis command - CLIENT GETNAME | Compliant | `clientGetName(handler)` |
+| CLIENT ID | Redis command - CLIENT ID | Compliant | `clientId(handler)` |
+| RESET | Redis 6.2+ - RESET | Compliant | `reset(handler)` - clears Pub/Sub state and sends RESET |
 
 ### String Commands
 
@@ -1676,7 +1676,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | EXPIRE / PEXPIRE / EXPIREAT | Redis command | Compliant | `expire()`, `pexpire()`, `expireat()` |
 | TTL / PTTL / PERSIST | Redis command | Compliant | `ttl()`, `pttl()`, `persist()` |
 | KEYS / RENAME / RENAMENX / TYPE | Redis command | Compliant | `keys()`, `rename()`, `renamenx()`, `type()` |
-| SCAN / HSCAN / SSCAN / ZSCAN | Redis command — SCAN | Compliant | `scan()`, `hscan()`, `sscan()`, `zscan()` with MATCH/COUNT via `ScanResultHandler` |
+| SCAN / HSCAN / SSCAN / ZSCAN | Redis command - SCAN | Compliant | `scan()`, `hscan()`, `sscan()`, `zscan()` with MATCH/COUNT via `ScanResultHandler` |
 
 ### Hash Commands
 
@@ -1696,8 +1696,8 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | LPOP / RPOP | Redis command | Compliant | `lpop()`, `rpop()` |
 | LRANGE / LLEN / LINDEX | Redis command | Compliant | `lrange()`, `llen()`, `lindex()` |
 | LSET / LTRIM / LREM | Redis command | Compliant | `lset()`, `ltrim()`, `lrem()` |
-| BLPOP / BRPOP | Redis command — BLPOP/BRPOP | Compliant | `blpop()`, `brpop()` with timeout and multiple keys |
-| BLMOVE | Redis 6.2+ — BLMOVE | Compliant | `blmove(source, dest, whereFrom, whereTo, timeout, handler)` |
+| BLPOP / BRPOP | Redis command - BLPOP/BRPOP | Compliant | `blpop()`, `brpop()` with timeout and multiple keys |
+| BLMOVE | Redis 6.2+ - BLMOVE | Compliant | `blmove(source, dest, whereFrom, whereTo, timeout, handler)` |
 
 ### Set Commands
 
@@ -1719,11 +1719,11 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Requirement | Spec | Status | Implementation |
 |---|---|---|---|
-| SUBSCRIBE / PSUBSCRIBE | RESP spec — Pub/Sub | Compliant | `subscribe()`, `psubscribe()` — enters Pub/Sub mode |
-| UNSUBSCRIBE / PUNSUBSCRIBE | RESP spec — Pub/Sub | Compliant | `unsubscribe()`, `punsubscribe()` — exits when count=0 |
-| PUBLISH | Redis command — PUBLISH | Compliant | `publish()` (string + byte[] overloads) |
-| message push dispatch | RESP spec — Pub/Sub | Compliant | `handlePubSubMessage()` — message, pmessage, subscribe, unsubscribe |
-| Pattern message dispatch | RESP spec — Pub/Sub | Compliant | `handlePubSubMessage()` — psubscribe, punsubscribe |
+| SUBSCRIBE / PSUBSCRIBE | RESP spec - Pub/Sub | Compliant | `subscribe()`, `psubscribe()` - enters Pub/Sub mode |
+| UNSUBSCRIBE / PUNSUBSCRIBE | RESP spec - Pub/Sub | Compliant | `unsubscribe()`, `punsubscribe()` - exits when count=0 |
+| PUBLISH | Redis command - PUBLISH | Compliant | `publish()` (string + byte[] overloads) |
+| message push dispatch | RESP spec - Pub/Sub | Compliant | `handlePubSubMessage()` - message, pmessage, subscribe, unsubscribe |
+| Pattern message dispatch | RESP spec - Pub/Sub | Compliant | `handlePubSubMessage()` - psubscribe, punsubscribe |
 
 ### Transactions
 
@@ -1736,8 +1736,8 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Requirement | Spec | Status | Implementation |
 |---|---|---|---|
-| EVAL | Redis command — EVAL | Compliant | `eval(script, numKeys, keys, args, handler)` |
-| EVALSHA | Redis command — EVALSHA | Compliant | `evalsha(sha1, numKeys, keys, args, handler)` |
+| EVAL | Redis command - EVAL | Compliant | `eval(script, numKeys, keys, args, handler)` |
+| EVALSHA | Redis command - EVALSHA | Compliant | `evalsha(sha1, numKeys, keys, args, handler)` |
 
 ### Server Commands
 
@@ -1746,24 +1746,24 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | INFO / DBSIZE | Redis command | Compliant | `info()`, `info(section)`, `dbsize()` |
 | FLUSHDB / FLUSHALL | Redis command | Compliant | `flushdb()`, `flushall()` |
 | TIME | Redis command | Compliant | `time()` |
-| Generic command passthrough | — | Compliant | `command(handler, cmd, args)` — string and byte[] overloads |
+| Generic command passthrough | - | Compliant | `command(handler, cmd, args)` - string and byte[] overloads |
 
 ### Stream Commands
 
 | Requirement | Spec | Status | Implementation |
 |---|---|---|---|
-| XADD | Redis command — XADD | Compliant | `xadd(key, id, handler, fieldsAndValues...)` |
-| XLEN | Redis command — XLEN | Compliant | `xlen(key, handler)` |
-| XRANGE / XREVRANGE | Redis command — XRANGE | Compliant | `xrange()`, `xrevrange()` with optional COUNT |
-| XREAD | Redis command — XREAD | Compliant | `xread(count, blockMillis, handler, keysAndIds...)` with COUNT and BLOCK |
-| XTRIM | Redis command — XTRIM | Compliant | `xtrim(key, maxLen, handler)` |
-| XACK | Redis command — XACK | Compliant | `xack(key, group, handler, ids...)` |
-| XGROUP CREATE / DESTROY | Redis command — XGROUP | Compliant | `xgroupCreate()`, `xgroupDestroy()` with MKSTREAM |
-| XPENDING | Redis command — XPENDING | Compliant | `xpending(key, group, handler)` |
+| XADD | Redis command - XADD | Compliant | `xadd(key, id, handler, fieldsAndValues...)` |
+| XLEN | Redis command - XLEN | Compliant | `xlen(key, handler)` |
+| XRANGE / XREVRANGE | Redis command - XRANGE | Compliant | `xrange()`, `xrevrange()` with optional COUNT |
+| XREAD | Redis command - XREAD | Compliant | `xread(count, blockMillis, handler, keysAndIds...)` with COUNT and BLOCK |
+| XTRIM | Redis command - XTRIM | Compliant | `xtrim(key, maxLen, handler)` |
+| XACK | Redis command - XACK | Compliant | `xack(key, group, handler, ids...)` |
+| XGROUP CREATE / DESTROY | Redis command - XGROUP | Compliant | `xgroupCreate()`, `xgroupDestroy()` with MKSTREAM |
+| XPENDING | Redis command - XPENDING | Compliant | `xpending(key, group, handler)` |
 
 ---
 
-## SMTP Server — RFC 5321
+## SMTP Server - RFC 5321
 
 ### Core Commands
 
@@ -1820,7 +1820,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 ---
 
-## SMTP Client — RFC 5321
+## SMTP Client - RFC 5321
 
 ### Core Client Operations
 
@@ -1881,7 +1881,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 ---
 
-## SPF — RFC 7208
+## SPF - RFC 7208
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
@@ -1902,7 +1902,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 ---
 
-## DKIM — RFC 6376
+## DKIM - RFC 6376
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
@@ -1915,13 +1915,13 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | RSA-SHA256 algorithm | §3.3 | **Compliant** | Default algorithm |
 | Raw header byte capture | §3.4 | **Compliant** | DkimMessageParser |
 | Body hash computation | §3.7 | **Compliant** | From raw bytes |
-| DKIM signing | §5 | **Compliant** | DkimSigner — full signing with body/header canonicalization |
+| DKIM signing | §5 | **Compliant** | DkimSigner - full signing with body/header canonicalization |
 | Ed25519-SHA256 | RFC 8463 | **Compliant** | Signing and verification; raw 32-byte key parsing (§4) |
 | Result codes | §6.1 | **Compliant** | PASS, FAIL, NONE, TEMPERROR, PERMERROR, POLICY, NEUTRAL |
 
 ---
 
-## ARC — RFC 8617
+## ARC - RFC 8617
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
@@ -1931,12 +1931,12 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Chain validation (`cv=`) | §5.2 | **Compliant** | Instances verified in order; `ArcCvResult` |
 | Intermediary sealing | §5.1 | **Compliant** | `ArcSealer` emits AAR, AMS, AS for a new hop |
 | `ARC-Authentication-Results` | §5.1.1 | **Compliant** | `ArcAuthenticationResults` (RFC 8601 format) |
-| AuthPipeline integration | — | **Compliant** | ARC at end-of-data before DKIM; result to `DmarcValidator` |
+| AuthPipeline integration | - | **Compliant** | ARC at end-of-data before DKIM; result to `DmarcValidator` |
 | DMARC identifier override | §4.2 | **Compliant** | Optional `ArcDmarcPolicy` when chain `cv=pass` |
 
 ---
 
-## DMARC — RFC 7489
+## DMARC - RFC 7489
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
@@ -1949,14 +1949,14 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Policy evaluation / verdict | §6.3 | **Compliant** | PASS, FAIL, NONE, TEMPERROR, PERMERROR |
 | Policy actions | §6.3 | **Compliant** | NONE, QUARANTINE, REJECT |
 | From domain extraction | §6 | **Compliant** | DmarcMessageHandler |
-| AuthPipeline integration | — | **Compliant** | SPF at MAIL FROM; optional ARC then DKIM/DMARC at end-of-data |
+| AuthPipeline integration | - | **Compliant** | SPF at MAIL FROM; optional ARC then DKIM/DMARC at end-of-data |
 | ARC-aware alignment | RFC 8617 §4.2 | **Compliant** | `ArcDmarcPolicy` when validated chain present |
-| Aggregate reporting (rua=) | §7.1 | **Compliant** | DmarcAggregateReport — XML report per Appendix C schema |
-| Forensic / failure reporting | §7.2 | **Compliant** | DmarcForensicReport — ARF format per RFC 5965/6591; fo=/rf= parsing |
+| Aggregate reporting (rua=) | §7.1 | **Compliant** | DmarcAggregateReport - XML report per Appendix C schema |
+| Forensic / failure reporting | §7.2 | **Compliant** | DmarcForensicReport - ARF format per RFC 5965/6591; fo=/rf= parsing |
 
 ---
 
-## WebDAV Server — RFC 4918
+## WebDAV Server - RFC 4918
 
 ### HTTP Methods (RFC 9110)
 
@@ -1976,10 +1976,10 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
-| PROPFIND — allprop | §9.1 | **Compliant** | All live + dead properties |
-| PROPFIND — propname | §9.1 | **Compliant** | Property name enumeration (live + dead) |
-| PROPFIND — named props | §9.1 | **Compliant** | Requested properties (live + dead) |
-| PROPPATCH — set/remove | §9.2 | **Compliant** | Per-property set/remove with 200/403 status via DeadPropertyStore |
+| PROPFIND - allprop | §9.1 | **Compliant** | All live + dead properties |
+| PROPFIND - propname | §9.1 | **Compliant** | Property name enumeration (live + dead) |
+| PROPFIND - named props | §9.1 | **Compliant** | Requested properties (live + dead) |
+| PROPPATCH - set/remove | §9.2 | **Compliant** | Per-property set/remove with 200/403 status via DeadPropertyStore |
 | MKCOL | §9.3 | **Compliant** | Parent-must-exist, 409, 415 if body |
 | COPY (files) | §9.8 | **Compliant** | Destination, Overwrite |
 | COPY (collections) | §9.8 | **Compliant** | Recursive with Depth |
@@ -1997,7 +1997,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Depth | §10.2 | **Compliant** | 0, 1, infinity |
 | Destination | §10.3 | **Compliant** | URI resolution and validation |
 | If (basic) | §10.4 | **Compliant** | Full grammar: tagged-list, no-tag-list, Not, state-tokens, ETags |
-| If (tagged-list / ETag) | §10.4 | **Compliant** | IfHeaderParser — OR/AND semantics, weak ETag comparison |
+| If (tagged-list / ETag) | §10.4 | **Compliant** | IfHeaderParser - OR/AND semantics, weak ETag comparison |
 | Lock-Token | §10.5 | **Compliant** | opaquelocktoken: scheme |
 | Overwrite | §10.6 | **Compliant** | T (default) / F |
 | Timeout | §10.7 | **Compliant** | Second-N, Infinite, max cap |
@@ -2033,9 +2033,9 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 ---
 
-## WebSocket Server and Client — RFC 6455
+## WebSocket Server and Client - RFC 6455
 
-### Opening Handshake — Server (§4.2)
+### Opening Handshake - Server (§4.2)
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
@@ -2048,7 +2048,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Sec-WebSocket-Protocol negotiation | §4.2.2 | **Compliant** | Via WebSocketServer.selectSubprotocol() |
 | Sec-WebSocket-Extensions | §9.1 | **Compliant** | Extension negotiation framework; permessage-deflate (RFC 7692) |
 
-### Opening Handshake — Client (§4.1)
+### Opening Handshake - Client (§4.1)
 
 | Feature | RFC Section | Status | Notes |
 |---------|-------------|--------|-------|
@@ -2128,7 +2128,7 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 ---
 
-## MIME — RFC 2045 / 2046 / 2047 / 2183 / 2231 / 5322
+## MIME - RFC 2045 / 2046 / 2047 / 2183 / 2231 / 5322
 
 ### Core Parsing (RFC 2045 / RFC 2046)
 
@@ -2138,12 +2138,12 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Content-Type header parsing | RFC 2045 §5 | **Compliant** | `MimeParser.handleContentTypeHeader()` → `ContentTypeParser` |
 | Content-Type parameter list (token, quoted-string) | RFC 2045 §5.1 | **Compliant** | `ContentTypeParser.parseParameterList()` with `MimeUtils.isToken()` |
 | Content-Transfer-Encoding header | RFC 2045 §6.1 | **Compliant** | `MimeParser.handleContentTransferEncodingHeader()` handles 7bit/8bit/binary/base64/qp |
-| Quoted-Printable decoding | RFC 2045 §6.7 | **Compliant** | `QuotedPrintableDecoder.decode()` — soft line breaks, hex escape, end-of-stream |
-| Base64 decoding | RFC 2045 §6.8 | **Compliant** | `Base64Decoder.decode()` — streaming, handles incomplete quads, skips whitespace |
+| Quoted-Printable decoding | RFC 2045 §6.7 | **Compliant** | `QuotedPrintableDecoder.decode()` - soft line breaks, hex escape, end-of-stream |
+| Base64 decoding | RFC 2045 §6.8 | **Compliant** | `Base64Decoder.decode()` - streaming, handles incomplete quads, skips whitespace |
 | Base64 line length validation | RFC 2045 §6.8 | **Compliant** | Optional strict mode rejects lines exceeding 76 characters |
 | Content-ID header | RFC 2045 §7 | **Compliant** | `MimeParser.handleContentIDHeader()` → `ContentID` / `ContentIDParser` |
 | Content-Description header | RFC 2045 §8 | **Compliant** | `MimeParser.handleContentDescriptionHeader()` with RFC 2047 decoding |
-| Multipart boundary detection | RFC 2046 §5.1.1 | **Compliant** | `MimeParser.detectBoundary()` / `checkBoundary()` — delimiter, close-delimiter, LWSP after |
+| Multipart boundary detection | RFC 2046 §5.1.1 | **Compliant** | `MimeParser.detectBoundary()` / `checkBoundary()` - delimiter, close-delimiter, LWSP after |
 | Boundary validation (1–70 chars) | RFC 2046 §5.1.1 | **Compliant** | `MimeUtils.isValidBoundary()` |
 | Multipart preamble/epilogue | RFC 2046 §5.1.1 | **Compliant** | `MimeHandler.unexpectedContent()` delivers preamble/epilogue to handler |
 | Nested multipart entities | RFC 2046 §5.1 | **Compliant** | `MimeParser` tracks boundary stack, `startEntity()`/`endEntity()` lifecycle |
@@ -2153,8 +2153,8 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Requirement | Section | Status | Notes |
 |---|---|---|---|
-| Content-Type structured value | RFC 2045 §5.1 | **Compliant** | `ContentType` — type, subtype, parameters |
-| Content-Disposition structured value | RFC 2183 | **Compliant** | `ContentDisposition` — disposition-type, parameters |
+| Content-Type structured value | RFC 2045 §5.1 | **Compliant** | `ContentType` - type, subtype, parameters |
+| Content-Disposition structured value | RFC 2183 | **Compliant** | `ContentDisposition` - disposition-type, parameters |
 | Content-ID structured value | RFC 2045 §7 / RFC 5322 §3.6.4 | **Compliant** | `ContentID` with `ContentIDParser` |
 | Parameter continuations (name*0, name*1) | RFC 2231 §3 | **Compliant** | `ContentTypeParser.parseParameterList()` with RFC 2231 decoding |
 | Extended parameter values (charset''encoded) | RFC 2231 §4 | **Compliant** | `ContentTypeParser.parseParameterList()` / `Rfc2231Decoder` |
@@ -2163,8 +2163,8 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Requirement | Section | Status | Notes |
 |---|---|---|---|
-| Encoded-word decoding (=?charset?encoding?text?=) | RFC 2047 §2 | **Compliant** | `Rfc2047Decoder` — B and Q encodings |
-| Encoded-word encoding | RFC 2047 §2 | **Compliant** | `Rfc2047Encoder` — encoded-words limited to 75 characters per RFC 2047 §2 |
+| Encoded-word decoding (=?charset?encoding?text?=) | RFC 2047 §2 | **Compliant** | `Rfc2047Decoder` - B and Q encodings |
+| Encoded-word encoding | RFC 2047 §2 | **Compliant** | `Rfc2047Encoder` - encoded-words limited to 75 characters per RFC 2047 §2 |
 | RFC 2231 language in encoded words | RFC 2231 §5 | **Compliant** | `Rfc2047Decoder` handles `=?charset*lang?...?=` |
 
 ### Internet Message Format (RFC 5322)
@@ -2172,26 +2172,26 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 | Requirement | Section | Status | Notes |
 |---|---|---|---|
 | Email message parsing (headers + body) | RFC 5322 §2 | **Compliant** | `MessageParser` extends `MimeParser` |
-| Email address parsing (addr-spec, name-addr) | RFC 5322 §3.4 | **Compliant** | `EmailAddressParser` — mailbox, group, display-name |
+| Email address parsing (addr-spec, name-addr) | RFC 5322 §3.4 | **Compliant** | `EmailAddressParser` - mailbox, group, display-name |
 | Group email addresses | RFC 5322 §3.4 | **Compliant** | `GroupEmailAddress` |
 | Date/time formatting | RFC 5322 §3.3 | **Compliant** | `MessageDateTimeFormatter` |
 | Message-ID parsing | RFC 5322 §3.6.4 | **Compliant** | `MessageIDParser` |
-| Obsolete syntax tolerance | RFC 5322 §4 | **Compliant** | `ObsoleteParserUtils` — obsolete addresses, message-IDs |
+| Obsolete syntax tolerance | RFC 5322 §4 | **Compliant** | `ObsoleteParserUtils` - obsolete addresses, message-IDs |
 
 ---
 
-## Auth/SASL — RFC 4422
+## Auth/SASL - RFC 4422
 
 ### SASL Mechanisms
 
 | Requirement | Section | Status | Notes |
 |---|---|---|---|
 | SASL mechanism enumeration | RFC 4422 | **Compliant** | `SaslMechanism` enum; `Realm.getSupportedSASLMechanisms()`. CRAM-MD5 and DIGEST-MD5 (historic per RFC 6331) are intentionally unsupported |
-| PLAIN mechanism | RFC 4616 §2 | **Compliant** | `SaslUtils.parsePlainCredentials()` — authzid NUL authcid NUL password |
+| PLAIN mechanism | RFC 4616 §2 | **Compliant** | `SaslUtils.parsePlainCredentials()` - authzid NUL authcid NUL password |
 | LOGIN mechanism | draft-murchison-sasl-login | **Compliant** | `SaslMechanism.LOGIN` declared; server handlers support it |
 | SCRAM-SHA-256 mechanism | RFC 5802 §5 / RFC 7677 | **Compliant** | `SaslUtils.generateScramServerFirst()`; `Realm.getScramCredentials()` with PBKDF2 derivation |
-| OAUTHBEARER mechanism | RFC 7628 §3.1 | **Compliant** | `SaslUtils.parseOAuthBearerCredentials()` — GS2 header + Bearer token |
-| EXTERNAL mechanism | RFC 4422 Appendix A | **Compliant** | `SaslUtils.authenticateExternal()` — certificate extraction + authzid handling |
+| OAUTHBEARER mechanism | RFC 7628 §3.1 | **Compliant** | `SaslUtils.parseOAuthBearerCredentials()` - GS2 header + Bearer token |
+| EXTERNAL mechanism | RFC 4422 Appendix A | **Compliant** | `SaslUtils.authenticateExternal()` - certificate extraction + authzid handling |
 | Proxy authorisation (authzid) | RFC 4422 §4.2 | **Compliant** | `Realm.authorizeAs()` |
 
 ### Cryptographic Primitives
@@ -2206,24 +2206,24 @@ follow the other mail protocols; see `NntpProtocolHandler`.
 
 | Requirement | Section | Status | Notes |
 |---|---|---|---|
-| BasicRealm — XML-based credential store | — | **Compliant** | Supports PLAIN, LOGIN, SCRAM-SHA-256, EXTERNAL; HTTP Digest (SHA-256) via `getDigestHA1()`; password hash formats {PBKDF2}, {SHA256}, {SSHA256} ({SHA} and {SSHA} are not supported) |
-| LdapRealm — LDAP simple bind | RFC 4513 §5.1.1 | **Compliant** | `LdapRealm.passwordMatch()` performs search-then-bind |
-| LdapRealm — LDAP search filter | RFC 4515 | **Compliant** | `LdapRealm.userFilter()` with placeholder substitution |
-| LdapRealm — SASL bind | RFC 4513 §5.2 | **Compliant** | `saslMechanism()` enables SASL for service and user binds via `SaslUtils.createClient()` (PLAIN, EXTERNAL, GSSAPI; CRAM-MD5 and DIGEST-MD5 are rejected) |
+| BasicRealm - XML-based credential store | - | **Compliant** | Supports PLAIN, LOGIN, SCRAM-SHA-256, EXTERNAL; HTTP Digest (SHA-256) via `getDigestHA1()`; password hash formats {PBKDF2}, {SHA256}, {SSHA256} ({SHA} and {SSHA} are not supported) |
+| LdapRealm - LDAP simple bind | RFC 4513 §5.1.1 | **Compliant** | `LdapRealm.passwordMatch()` performs search-then-bind |
+| LdapRealm - LDAP search filter | RFC 4515 | **Compliant** | `LdapRealm.userFilter()` with placeholder substitution |
+| LdapRealm - SASL bind | RFC 4513 §5.2 | **Compliant** | `saslMechanism()` enables SASL for service and user binds via `SaslUtils.createClient()` (PLAIN, EXTERNAL, GSSAPI; CRAM-MD5 and DIGEST-MD5 are rejected) |
 
 ---
 
-## OAuth 2.0 — RFC 6749 / RFC 7662 / RFC 6750
+## OAuth 2.0 - RFC 6749 / RFC 7662 / RFC 6750
 
 | Requirement | Section | Status | Notes |
 |---|---|---|---|
-| Token introspection request | RFC 7662 §2.1 | **Compliant** | `OAuthRealm.validateOAuthToken()` — POST with token + client credentials |
-| Token introspection response parsing | RFC 7662 §2.2 | **Compliant** | `IntrospectionResponseHandler` — active, username, sub, scope, exp |
+| Token introspection request | RFC 7662 §2.1 | **Compliant** | `OAuthRealm.validateOAuthToken()` - POST with token + client credentials |
+| Token introspection response parsing | RFC 7662 §2.2 | **Compliant** | `IntrospectionResponseHandler` - active, username, sub, scope, exp |
 | Bearer token validation | RFC 6750 §2.1 | **Compliant** | `OAuthRealm.validateBearerToken()` delegates to introspection |
 | Scope checking | RFC 6749 §3.3 | **Compliant** | `OAuthRealm.hasRequiredScopes()` / `hasRoleByScopes()` with configurable scope-to-role mapping |
-| Token caching | — | **Compliant** | Configurable TTL cache with size limits and cleanup |
+| Token caching | - | **Compliant** | Configurable TTL cache with size limits and cleanup |
 | Client credential authentication to introspection endpoint | RFC 7662 §2.1 | **Compliant** | Basic auth with client_id / client_secret |
-| Local JWT validation | RFC 7519 | **Compliant** | `OAuthRealm.validateJWT()` — HS256, RS256, ES256; exp/nbf/iss/aud claims |
+| Local JWT validation | RFC 7519 | **Compliant** | `OAuthRealm.validateJWT()` - HS256, RS256, ES256; exp/nbf/iss/aud claims |
 | Token expiration check | RFC 7662 §2.2 (exp field) | **Compliant** | `TokenValidationResult.isExpired()` checks exp timestamp |
 
 ### Out of scope (documented non-goals)
@@ -2249,27 +2249,27 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 | RFC 1928 | SOCKS Protocol Version 5 | Core |
 | RFC 1929 | Username/Password Authentication for SOCKS V5 | Implemented |
 | RFC 1961 | GSS-API Authentication Method for SOCKS Version 5 | Implemented |
-| — | SOCKS4 Protocol (de facto standard) | Implemented |
-| — | SOCKS4a Extension (de facto standard) | Implemented |
+| - | SOCKS4 Protocol (de facto standard) | Implemented |
+| - | SOCKS4a Extension (de facto standard) | Implemented |
 
 ---
 
-### RFC 1928 — SOCKS Protocol Version 5
+### RFC 1928 - SOCKS Protocol Version 5
 
-#### Section 3 — Procedure for TCP-based Clients (Method Negotiation)
+#### Section 3 - Procedure for TCP-based Clients (Method Negotiation)
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Client sends VER + NMETHODS + METHODS | §3 | **Compliant** | `SocksProtocolHandler.handleSOCKS5MethodNegotiation()` parses client greeting; `SocksClientHandler.sendSOCKS5MethodRequest()` sends it |
 | Server selects one method and responds VER + METHOD | §3 | **Compliant** | `SocksProtocolHandler.sendSOCKS5MethodSelection()` |
 | VER must be 0x05 | §3 | **Compliant** | `handleVersionDetect()` checks first byte |
-| Method 0x00 — NO AUTHENTICATION REQUIRED | §3 | **Compliant** | `SOCKS5_AUTH_NONE` accepted when no Realm configured |
-| Method 0x01 — GSSAPI | §3 | **Compliant** | `SOCKS5_AUTH_GSSAPI` selected when GssapiServer available; see RFC 1961 |
-| Method 0x02 — USERNAME/PASSWORD | §3 | **Compliant** | `SOCKS5_AUTH_USERNAME_PASSWORD` selected when Realm configured; see RFC 1929 |
-| Method 0xFF — NO ACCEPTABLE METHODS | §3 | **Compliant** | Sent when no client-offered methods are supported |
+| Method 0x00 - NO AUTHENTICATION REQUIRED | §3 | **Compliant** | `SOCKS5_AUTH_NONE` accepted when no Realm configured |
+| Method 0x01 - GSSAPI | §3 | **Compliant** | `SOCKS5_AUTH_GSSAPI` selected when GssapiServer available; see RFC 1961 |
+| Method 0x02 - USERNAME/PASSWORD | §3 | **Compliant** | `SOCKS5_AUTH_USERNAME_PASSWORD` selected when Realm configured; see RFC 1929 |
+| Method 0xFF - NO ACCEPTABLE METHODS | §3 | **Compliant** | Sent when no client-offered methods are supported |
 | Method selection priority | §3 | **Compliant** | GSSAPI > USERNAME/PASSWORD > NONE (mirrors server security preference) |
 
-#### Section 4 — Requests
+#### Section 4 - Requests
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2280,7 +2280,7 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 | RSV byte MUST be 0x00 | §4 | **Compliant** | Consumed and ignored on parse; set to 0x00 on send |
 | Reply after CONNECT success: relay data bidirectionally | §4 | **Compliant** | `SocksRelay` handles bidirectional forwarding after success reply |
 
-#### Section 4 — BIND procedure
+#### Section 4 - BIND procedure
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2291,32 +2291,32 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 | After second reply: bidirectional relay | §4 | **Compliant** | Standard `SocksRelay` handles data forwarding with backpressure and metrics |
 | Server validates incoming peer IP against DST.ADDR | §4 | **Compliant** | `SocksBindRelay.accepted()` validates source IP unless DST.ADDR was 0.0.0.0 |
 
-#### Section 5 — Addressing
+#### Section 5 - Addressing
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
-| ATYP 0x01 — IPv4 (4 octets) | §5 | **Compliant** | Server and client both handle IPv4 addresses |
-| ATYP 0x03 — DOMAINNAME (1-octet length + FQDN) | §5 | **Compliant** | Server resolves via async `DnsResolver`; client sends for proxy-side resolution |
-| ATYP 0x04 — IPv6 (16 octets) | §5 | **Compliant** | Server and client both handle IPv6 addresses |
+| ATYP 0x01 - IPv4 (4 octets) | §5 | **Compliant** | Server and client both handle IPv4 addresses |
+| ATYP 0x03 - DOMAINNAME (1-octet length + FQDN) | §5 | **Compliant** | Server resolves via async `DnsResolver`; client sends for proxy-side resolution |
+| ATYP 0x04 - IPv6 (16 octets) | §5 | **Compliant** | Server and client both handle IPv6 addresses |
 | Unrecognized ATYP | §5 | **Compliant** | Server replies REP=0x08 (address type not supported); client reports error |
 
-#### Section 6 — Replies
+#### Section 6 - Replies
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Reply format: VER + REP + RSV + ATYP + BND.ADDR + BND.PORT | §6 | **Compliant** | `SocksProtocolHandler.sendSOCKS5Reply()` constructs full reply |
-| REP 0x00 — succeeded | §6 | **Compliant** | Sent after upstream connection established |
-| REP 0x01 — general SOCKS server failure | §6 | **Compliant** | Used when max relays exceeded or upstream I/O error |
-| REP 0x02 — connection not allowed by ruleset | §6 | **Compliant** | Used when CIDR destination filter blocks the request |
-| REP 0x03 — network unreachable | §6 | **Defined** | Constant defined in `SocksConstants` |
-| REP 0x04 — host unreachable | §6 | **Compliant** | Used when DNS resolution fails |
-| REP 0x05 — connection refused | §6 | **Compliant** | Used when upstream connect fails |
-| REP 0x06 — TTL expired | §6 | **Defined** | Constant defined in `SocksConstants` |
-| REP 0x07 — command not supported | §6 | **Compliant** | Used for unrecognized command values |
-| REP 0x08 — address type not supported | §6 | **Compliant** | Used for unrecognized ATYP values |
+| REP 0x00 - succeeded | §6 | **Compliant** | Sent after upstream connection established |
+| REP 0x01 - general SOCKS server failure | §6 | **Compliant** | Used when max relays exceeded or upstream I/O error |
+| REP 0x02 - connection not allowed by ruleset | §6 | **Compliant** | Used when CIDR destination filter blocks the request |
+| REP 0x03 - network unreachable | §6 | **Defined** | Constant defined in `SocksConstants` |
+| REP 0x04 - host unreachable | §6 | **Compliant** | Used when DNS resolution fails |
+| REP 0x05 - connection refused | §6 | **Compliant** | Used when upstream connect fails |
+| REP 0x06 - TTL expired | §6 | **Defined** | Constant defined in `SocksConstants` |
+| REP 0x07 - command not supported | §6 | **Compliant** | Used for unrecognized command values |
+| REP 0x08 - address type not supported | §6 | **Compliant** | Used for unrecognized ATYP values |
 | BND.ADDR + BND.PORT in success reply | §6 | **Compliant** | Server-bound address and port included in reply |
 
-#### Section 7 — Procedure for UDP-based clients
+#### Section 7 - Procedure for UDP-based clients
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2332,9 +2332,9 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 
 ---
 
-### RFC 1929 — Username/Password Authentication for SOCKS V5
+### RFC 1929 - Username/Password Authentication for SOCKS V5
 
-#### Section 2 — Sub-negotiation
+#### Section 2 - Sub-negotiation
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2349,17 +2349,17 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 
 ---
 
-### RFC 1961 — GSS-API Authentication Method for SOCKS Version 5
+### RFC 1961 - GSS-API Authentication Method for SOCKS Version 5
 
-#### Section 3 — GSS-API Authentication Message Format
+#### Section 3 - GSS-API Authentication Message Format
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Frame format: VER(0x01) + MTYP + LEN(2) + TOKEN(var) | §3 | **Compliant** | `SocksProtocolHandler.handleSOCKS5GSSAPI()` parses; `sendSOCKS5GSSAPIToken()` constructs |
-| MTYP 0x01 — authentication message | §3 | **Compliant** | `SOCKS5_GSSAPI_MSG_AUTH = 0x01` |
-| MTYP 0x02 — per-message encapsulation | §3, §5 | **Defined** | Constant defined for completeness; per-message encapsulation intentionally unsupported (see §5 below) |
+| MTYP 0x01 - authentication message | §3 | **Compliant** | `SOCKS5_GSSAPI_MSG_AUTH = 0x01` |
+| MTYP 0x02 - per-message encapsulation | §3, §5 | **Defined** | Constant defined for completeness; per-message encapsulation intentionally unsupported (see §5 below) |
 
-#### Section 4 — Security Context Establishment
+#### Section 4 - Security Context Establishment
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2368,7 +2368,7 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 | Failure indicated by 0xFF status | §4 | **Compliant** | `sendSOCKS5GSSAPIFailure()` sends VER + 0xFF + LEN=0 |
 | Principal extracted after context establishment | §4 | **Compliant** | `Realm.mapKerberosPrincipal()` maps GSS principal to local user |
 
-#### Section 5 — Per-message Encapsulation
+#### Section 5 - Per-message Encapsulation
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2393,10 +2393,10 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Reply: VN(0x00) + CD + DSTPORT(2) + DSTIP(4) | §Reply | **Compliant** | `SocksProtocolHandler.sendSOCKS4Reply()` |
-| CD=0x5a (90) — request granted | §Reply | **Compliant** | Sent after successful upstream connection |
-| CD=0x5b (91) — request rejected or failed | §Reply | **Compliant** | Used for all error cases |
-| CD=0x5c (92) — identd not reachable | §Reply | **Defined** | Constant defined in `SocksConstants`; not sent (no identd integration) |
-| CD=0x5d (93) — identd userid mismatch | §Reply | **Defined** | Constant defined in `SocksConstants`; not sent (no identd integration) |
+| CD=0x5a (90) - request granted | §Reply | **Compliant** | Sent after successful upstream connection |
+| CD=0x5b (91) - request rejected or failed | §Reply | **Compliant** | Used for all error cases |
+| CD=0x5c (92) - identd not reachable | §Reply | **Defined** | Constant defined in `SocksConstants`; not sent (no identd integration) |
+| CD=0x5d (93) - identd userid mismatch | §Reply | **Defined** | Constant defined in `SocksConstants`; not sent (no identd integration) |
 
 ---
 
@@ -2404,10 +2404,10 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
-| DSTIP = 0.0.0.x (x != 0) triggers server-side DNS | — | **Compliant** | `handleSOCKS4Request()` detects magic IP; hostname follows after userid NULL |
-| Hostname appended after USERID NULL terminator | — | **Compliant** | `readNullTerminatedString()` reads hostname |
-| Server resolves hostname before connecting | — | **Compliant** | Async resolution via `DnsResolver.forLoop()` |
-| Client sends 0.0.0.1 + hostname for domain targets | — | **Compliant** | `SocksClientHandler.sendSOCKS4Connect()` uses SOCKS4a for unresolvable/IPv6 destinations |
+| DSTIP = 0.0.0.x (x != 0) triggers server-side DNS | - | **Compliant** | `handleSOCKS4Request()` detects magic IP; hostname follows after userid NULL |
+| Hostname appended after USERID NULL terminator | - | **Compliant** | `readNullTerminatedString()` reads hostname |
+| Server resolves hostname before connecting | - | **Compliant** | Async resolution via `DnsResolver.forLoop()` |
+| Client sends 0.0.0.1 + hostname for domain targets | - | **Compliant** | `SocksClientHandler.sendSOCKS4Connect()` uses SOCKS4a for unresolvable/IPv6 destinations |
 
 ---
 
@@ -2421,11 +2421,11 @@ extensions below. This is intentional; see `web/security.html#oauth-non-goals`.
 | Client reply parsing (SOCKS5) | RFC 1928 §6 | **Compliant** | `SocksClientHandler.handleSOCKS5Reply()` handles all ATYP variants |
 | Client CONNECT request (SOCKS4/4a) | SOCKS4 §Request | **Compliant** | `SocksClientHandler.sendSOCKS4Connect()` with SOCKS4a fallback |
 | Client reply parsing (SOCKS4) | SOCKS4 §Reply | **Compliant** | `SocksClientHandler.handleSOCKS4Reply()` checks CD=0x5a |
-| Composable handler wrapping | — | **Compliant** | `SocksClientHandler` wraps any `ProtocolHandler` for transparent tunneling |
+| Composable handler wrapping | - | **Compliant** | `SocksClientHandler` wraps any `ProtocolHandler` for transparent tunneling |
 
 ---
 
-## MASQUE — Proxying UDP in HTTP (RFC 9298)
+## MASQUE - Proxying UDP in HTTP (RFC 9298)
 
 ### Applicable RFCs
 
@@ -2440,9 +2440,9 @@ high-level `ConnectUdpClient` facade, which negotiates the transport
 automatically (DNS HTTPS-record discovery, cached Alt-Svc, HTTP/2 ALPN,
 HTTP/1.1 fallback) the same way `WebSocketClient` does for WebSocket.
 
-### RFC 9298 — Proxying UDP in HTTP
+### RFC 9298 - Proxying UDP in HTTP
 
-#### Section 3 — UDP Proxying Request
+#### Section 3 - UDP Proxying Request
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2454,7 +2454,7 @@ HTTP/1.1 fallback) the same way `WebSocketClient` does for WebSocket.
 | `Capsule-Protocol: ?1` request header required | §3 | **Compliant** | `Capsule.capsuleProtocolEnabled()`; missing/false header rejected with `400` |
 | Non-2xx / malformed request rejected | §3 | **Compliant** | `ConnectUdpRequestHandler.rejectRequest()`: `400` (malformed), `403` (policy-denied target), `502` (DNS failure or upstream socket error) |
 
-#### Section 3 — Client
+#### Section 3 - Client
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2463,30 +2463,30 @@ HTTP/1.1 fallback) the same way `WebSocketClient` does for WebSocket.
 | HTTP/1.1: HTTP Upgrade request (`Upgrade: connect-udp`, RFC 9110 §7.8) | §3 | **Compliant** | `ConnectUdpClientProtocolHandler.handleProtocolSwitch()`, mirroring `WebSocketClientProtocolHandler`'s use of the same extension hook |
 | `Capsule-Protocol: ?1` request header | §3 | **Compliant** | Sent on every transport's request |
 | `2xx`/`101` response accepted, rejection reported as a failure | §3 | **Compliant** | `H3ClientConnectUdpResponseHandler`/`H2ConnectUdpResponseHandler` (ordinary `HttpResponseHandler`s), `ConnectUdpClientProtocolHandler` (H1.1) |
-| Automatic transport negotiation | §3 | **Compliant** | `ConnectUdpClient`: DNS HTTPS-record discovery, cached Alt-Svc, HTTP/2 ALPN, HTTP/1.1 fallback — mirrors `WebSocketClient` |
+| Automatic transport negotiation | §3 | **Compliant** | `ConnectUdpClient`: DNS HTTPS-record discovery, cached Alt-Svc, HTTP/2 ALPN, HTTP/1.1 fallback - mirrors `WebSocketClient` |
 
-#### Section 4 — Context IDs and Capsules
+#### Section 4 - Context IDs and Capsules
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Context ID prefix on every HTTP Datagram | §4 | **Compliant** | `HttpDatagramContext.encode()`/`.decode()` (see also RFC 9297) |
 | Context ID 0 reserved for UDP payloads (no capsule type) | §4 | **Compliant** | `HttpDatagramContext.REGISTERED_CONTEXT_ID`; non-zero context IDs dropped |
 
-#### Section 5 — UDP Proxying
+#### Section 5 - UDP Proxying
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Client-to-target datagram relay | §5 | **Compliant** | `ConnectUdpRelay.receiveDatagram()` forwards decoded payload to a connected `UdpEndpoint` |
 | Target-to-client datagram relay | §5 | **Compliant** | `ConnectUdpRelay.UpstreamHandler.receive()` re-encodes with Context ID 0 and calls `HttpResponse.sendDatagram()` |
-| Client-side outbound datagrams | §5 | **Compliant** | `ConnectUdpSession.sendDatagram()`, capsule-framed (RFC 9297 §3.5) on every transport — for HTTP/3 this works whether or not native QUIC DATAGRAM is negotiated |
-| Client-side inbound datagrams | §5 | **Compliant** | `H3ClientConnectUdpResponseHandler`/`H2ConnectUdpResponseHandler`/`ConnectUdpClientProtocolHandler`'s `datagramReceived()`; HTTP/3 delivers via either native QUIC DATAGRAM or the capsule fallback — `H3ClientStream` dispatches both identically |
+| Client-side outbound datagrams | §5 | **Compliant** | `ConnectUdpSession.sendDatagram()`, capsule-framed (RFC 9297 §3.5) on every transport - for HTTP/3 this works whether or not native QUIC DATAGRAM is negotiated |
+| Client-side inbound datagrams | §5 | **Compliant** | `H3ClientConnectUdpResponseHandler`/`H2ConnectUdpResponseHandler`/`ConnectUdpClientProtocolHandler`'s `datagramReceived()`; HTTP/3 delivers via either native QUIC DATAGRAM or the capsule fallback - `H3ClientStream` dispatches both identically |
 | Target address/port fixed for the life of the request (single target, not per-datagram) | §5 | **Compliant** | One `UdpTransportFactory.connect()` upstream socket per accepted request |
 | Idle relay teardown | §5 | **Compliant** (implementation choice, not RFC-mandated) | `ConnectUdpRelay` closes after a configurable idle timeout (default 5 minutes) with no traffic in either direction |
-| Target approval before relaying | §9 (Security Considerations) | **Compliant** | `ConnectUdpPolicy` — deliberately no permissive default implementation, to avoid an open relay by default |
+| Target approval before relaying | §9 (Security Considerations) | **Compliant** | `ConnectUdpPolicy` - deliberately no permissive default implementation, to avoid an open relay by default |
 
 ---
 
-## MASQUE — Proxying IP in HTTP (RFC 9484)
+## MASQUE - Proxying IP in HTTP (RFC 9484)
 
 ### Applicable RFCs
 
@@ -2500,28 +2500,28 @@ client is available both as a low-level API per transport
 high-level `ConnectIpClient` facade, which negotiates the transport
 automatically the same way `ConnectUdpClient`/`WebSocketClient` do.
 
-### RFC 9484 — Proxying IP in HTTP
+### RFC 9484 - Proxying IP in HTTP
 
-#### Section 3/4.6 — IP Proxying URI Template
+#### Section 3/4.6 - IP Proxying URI Template
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | URI Template `/.well-known/masque/ip/{target}/{ipproto}/` | §3 | **Compliant** | `ConnectIpTarget.parse()` / `.encode()` |
-| Wildcard (`"*"`) target/ipproto for "unspecified" | §4.6 | **Compliant** | `ConnectIpTarget.WILDCARD`, `isTargetUnspecified()`/`isIpProtoUnspecified()` — the common case for IP proxying, unlike RFC 9298's always-concrete target |
-| IPv6 prefix colons percent-encoded; prefix length's `"/"` percent-encoded as `"%2F"` | §4.6 | **Compliant** | `UriSegmentCodec` (shared with `ConnectUdpTarget`) — encodes/decodes any non-unreserved character, so both rules fall out of the same codec with no CONNECT-IP-specific logic |
+| Wildcard (`"*"`) target/ipproto for "unspecified" | §4.6 | **Compliant** | `ConnectIpTarget.WILDCARD`, `isTargetUnspecified()`/`isIpProtoUnspecified()` - the common case for IP proxying, unlike RFC 9298's always-concrete target |
+| IPv6 prefix colons percent-encoded; prefix length's `"/"` percent-encoded as `"%2F"` | §4.6 | **Compliant** | `UriSegmentCodec` (shared with `ConnectUdpTarget`) - encodes/decodes any non-unreserved character, so both rules fall out of the same codec with no CONNECT-IP-specific logic |
 | `ipproto` as decimal Internet Protocol Number `[0, 255]` | §4.6 | **Compliant** | `ConnectIpTarget` validates range; `target` itself is decoded but not further interpreted (a policy/forwarding-layer concern) |
 
-#### Section 4.4/4.2 — Extended CONNECT / HTTP Upgrade Request
+#### Section 4.4/4.2 - Extended CONNECT / HTTP Upgrade Request
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
-| HTTP/2 and HTTP/3: Extended CONNECT (`:method: CONNECT`, `:protocol: connect-ip`) | §4.4/§4.5 | **Compliant** | `Stream.acceptConnectIp()` (H2), `H3Stream.acceptConnectIp()` (H3) — both share their implementation with `acceptConnectUdp()`, differing only in the `:protocol`/`Upgrade` token |
+| HTTP/2 and HTTP/3: Extended CONNECT (`:method: CONNECT`, `:protocol: connect-ip`) | §4.4/§4.5 | **Compliant** | `Stream.acceptConnectIp()` (H2), `H3Stream.acceptConnectIp()` (H3) - both share their implementation with `acceptConnectUdp()`, differing only in the `:protocol`/`Upgrade` token |
 | HTTP/1.1: HTTP Upgrade with `Upgrade: connect-ip` (RFC 9110 §7.8) | §4.2 | **Compliant** | `Stream.acceptConnectIp()` HTTP/1.1 branch sends `101 Switching Protocols` and calls `HttpConnectionLike.switchToStreamTunnelMode()` |
 | 2xx response accepts the request (H2/H3) | §4.4/§4.5 | **Compliant** | `200` sent via `sendResponseHeaders`/`flushHeaders` before any packet forwarding begins |
 | `Capsule-Protocol: ?1` request header required | §4.2–4.5 | **Compliant** | `Capsule.capsuleProtocolEnabled()`; missing/false header rejected with `400` |
 | Non-2xx / malformed request rejected | §4 | **Compliant** | `ConnectIpRequestHandler`: `400` (malformed), `403` (policy-denied target) |
 
-#### Section 4 — Client
+#### Section 4 - Client
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2530,9 +2530,9 @@ automatically the same way `ConnectUdpClient`/`WebSocketClient` do.
 | HTTP/1.1: HTTP Upgrade request (`Upgrade: connect-ip`) | §4.2 | **Compliant** | `ConnectIpClientProtocolHandler.handleProtocolSwitch()`, mirroring `ConnectUdpClientProtocolHandler`'s use of the same extension hook |
 | `Capsule-Protocol: ?1` request header | §4.2–4.5 | **Compliant** | Sent on every transport's request |
 | `2xx`/`101` response accepted, rejection reported as a failure | §4 | **Compliant** | `H3ClientConnectIpResponseHandler`/`H2ConnectIpResponseHandler` (ordinary `HttpResponseHandler`s), `ConnectIpClientProtocolHandler` (H1.1) |
-| Automatic transport negotiation | §4 | **Compliant** | `ConnectIpClient`: DNS HTTPS-record discovery, cached Alt-Svc, HTTP/2 ALPN, HTTP/1.1 fallback — mirrors `ConnectUdpClient`/`WebSocketClient` |
+| Automatic transport negotiation | §4 | **Compliant** | `ConnectIpClient`: DNS HTTPS-record discovery, cached Alt-Svc, HTTP/2 ALPN, HTTP/1.1 fallback - mirrors `ConnectUdpClient`/`WebSocketClient` |
 
-#### Section 4.7 — Capsules
+#### Section 4.7 - Capsules
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
@@ -2544,19 +2544,19 @@ automatically the same way `ConnectUdpClient`/`WebSocketClient` do.
 | Client-side `ADDRESS_ASSIGN`/`ROUTE_ADVERTISEMENT` delivery | §4.7.1/§4.7.3 | **Compliant** | `H3ClientConnectIpResponseHandler.capsuleReceived()` (via `H3ClientStream`'s already-generic per-capsule dispatch), `H2ConnectIpResponseHandler`/`ConnectIpClientProtocolHandler` (manual `CapsuleParser`, since H1.1/H2 have no such generic dispatch) |
 | Client-side `ADDRESS_REQUEST` sending | §4.7.2 | **Compliant** | `ConnectIpClientSession.sendAddressRequest()` on every transport |
 
-#### Section 6 — HTTP Datagram Payload Format
+#### Section 6 - HTTP Datagram Payload Format
 
 | Requirement | Section | Status | Notes |
 |-------------|---------|--------|-------|
 | Context ID 0 carries a full IP packet (IPv4 or IPv6) | §6 | **Compliant** | `HttpDatagramContext.REGISTERED_CONTEXT_ID`; shared codec with RFC 9298 (RFC 9484 §5 references RFC 9298 §5's Context ID mechanism directly) |
 | Client-to-server packet delivery | §6 | **Compliant** | `ConnectIpRequestHandler.datagramReceived()` decodes and forwards to `IpPacketHandler.packetReceived()` |
 | Server-to-client packet delivery | §6 | **Compliant** | `ConnectIpSession.sendPacket()` |
-| Client-side outbound packets | §6 | **Compliant** | `ConnectIpClientSession.sendPacket()`, capsule-framed (RFC 9297 §3.5) on every transport — for HTTP/3 this works whether or not native QUIC DATAGRAM is negotiated |
-| Client-side inbound packets | §6 | **Compliant** | `H3ClientConnectIpResponseHandler`/`H2ConnectIpResponseHandler`/`ConnectIpClientProtocolHandler`'s `datagramReceived()`/`packetReceived()`; HTTP/3 delivers via either native QUIC DATAGRAM or the capsule fallback — `H3ClientStream` dispatches both identically |
+| Client-side outbound packets | §6 | **Compliant** | `ConnectIpClientSession.sendPacket()`, capsule-framed (RFC 9297 §3.5) on every transport - for HTTP/3 this works whether or not native QUIC DATAGRAM is negotiated |
+| Client-side inbound packets | §6 | **Compliant** | `H3ClientConnectIpResponseHandler`/`H2ConnectIpResponseHandler`/`ConnectIpClientProtocolHandler`'s `datagramReceived()`/`packetReceived()`; HTTP/3 delivers via either native QUIC DATAGRAM or the capsule fallback - `H3ClientStream` dispatches both identically |
 
 #### Forwarding backend
 
 | Requirement | Status | Notes |
 |-------------|--------|-------|
-| Pluggable IP packet forwarding, no built-in kernel TUN/raw-socket dependency | **Compliant** (design choice per the filed issue) | `IpPacketHandler` is a pure SPI — gumdrop core supplies the HTTP-level tunnel accept/capsule/datagram plumbing only; a test echo, userspace forwarder, or out-of-tree TUN/raw-socket adapter all implement the same interface |
-| Target scope approval before accepting | §9 (Security Considerations, by analogy with RFC 9298 §9) | **Compliant** | `ConnectIpPolicy` — deliberately no permissive default implementation |
+| Pluggable IP packet forwarding, no built-in kernel TUN/raw-socket dependency | **Compliant** (design choice per the filed issue) | `IpPacketHandler` is a pure SPI - gumdrop core supplies the HTTP-level tunnel accept/capsule/datagram plumbing only; a test echo, userspace forwarder, or out-of-tree TUN/raw-socket adapter all implement the same interface |
+| Target scope approval before accepting | §9 (Security Considerations, by analogy with RFC 9298 §9) | **Compliant** | `ConnectIpPolicy` - deliberately no permissive default implementation |

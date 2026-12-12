@@ -56,7 +56,7 @@ public class FTPDataConnectionCoordinatorTest {
                 new FtpDataConnectionCoordinator(new StubControlConnection());
         InetAddress addr = InetAddress.getByName("192.168.1.100");
         coordinator.setControlClientAddress(addr);
-        // No exception means success — actual IP matching is tested
+        // No exception means success - actual IP matching is tested
         // at the integration level when real socket connections are used
     }
 

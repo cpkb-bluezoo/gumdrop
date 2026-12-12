@@ -92,7 +92,7 @@ public class WebSocketReassemblyGrowthTest {
         byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
         assertTrue("test fragments must stay under the 126-byte 1-byte-length "
                 + "encoding for simplicity", bytes.length < 126);
-        // RFC 6455 §5.3: frames a server receives must be masked
+        // RFC 6455 section 5.3: frames a server receives must be masked
         byte[] key = {0x01, 0x02, 0x03, 0x04};
         ByteBuffer buf = ByteBuffer.allocate(6 + bytes.length);
         buf.put((byte) ((fin ? 0x80 : 0x00) | opcode));
@@ -150,7 +150,7 @@ public class WebSocketReassemblyGrowthTest {
         // Exact-fit growth (the bug) reallocates on literally every
         // fragment after the first: fragmentCount - 2 reallocations for
         // this loop. Geometric (doubling) growth reallocates roughly
-        // log2(total size / initial size) times — a small constant here,
+        // log2(total size / initial size) times - a small constant here,
         // nowhere near linear in the fragment count.
         assertTrue("buffer growth must be geometric, not exact-fit per "
                         + "fragment (saw " + reallocations + " reallocations "

@@ -32,7 +32,7 @@ import org.bluezoo.gumdrop.amqp.FieldTable;
  *
  * <p>Administration operations ({@code exchange.delete}, {@code
  * queue.unbind}, {@code queue.purge}, {@code queue.delete}) are
- * deliberately not exposed — this client targets publish/consume
+ * deliberately not exposed - this client targets publish/consume
  * workloads, not broker administration (issue #154).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -98,7 +98,7 @@ public interface ClientChannel {
     /**
      * Publishes a message. AMQP has no delivery acknowledgement for a
      * plain publish (that's what publisher confirms, a follow-up
-     * feature, are for) — this returns the streaming body writer
+     * feature, are for) - this returns the streaming body writer
      * directly rather than taking a reply-handler callback.
      *
      * @param exchange the exchange to publish to ({@code ""} for the
@@ -106,10 +106,10 @@ public interface ClientChannel {
      * @param routingKey the routing key
      * @param mandatory ask the broker to {@code basic.return} the
      *      message if it can't be routed to any queue (not yet surfaced
-     *      to the application — logged if it occurs)
+     *      to the application - logged if it occurs)
      * @param properties content-header properties, or {@code null} for none
      * @param bodySize the total number of body bytes that will be
-     *      written via the returned {@link PublishBody} — AMQP requires
+     *      written via the returned {@link PublishBody} - AMQP requires
      *      this declared up front, but not materialised as one buffer;
      *      see {@link PublishBody}
      * @return the streaming body writer for this publish
@@ -120,7 +120,7 @@ public interface ClientChannel {
     /**
      * Registers a consumer. Deliveries stream to {@code deliveryHandler}
      * for the consumer's lifetime (until {@link #basicCancel} or this
-     * channel/the connection closes) — see {@link DeliveryHandler}.
+     * channel/the connection closes) - see {@link DeliveryHandler}.
      *
      * @param queue the queue to consume from
      * @param consumerTag a tag identifying this consumer, or {@code ""}
@@ -150,7 +150,7 @@ public interface ClientChannel {
     /** Rejects a single delivery. */
     void basicReject(long deliveryTag, boolean requeue);
 
-    // ── transactions ──
+    // -- transactions --
 
     /**
      * Makes this channel transactional. Publishes and acks/nacks/rejects
@@ -165,14 +165,14 @@ public interface ClientChannel {
     /** Rolls back the current transaction. Requires a prior {@link #txSelect}. */
     void txRollback(TxRollbackHandler handler);
 
-    // ── flow control ──
+    // -- flow control --
 
     /**
      * Registers a listener for broker-initiated {@code channel.flow}
      * (asking this client to pause/resume sending). Replaces any
      * previously registered listener. The client always acknowledges
      * with {@code channel.flow-ok} whether or not a listener is set;
-     * this is purely a notification — pausing is left to the application.
+     * this is purely a notification - pausing is left to the application.
      */
     void setFlowListener(FlowListener listener);
 
@@ -184,7 +184,7 @@ public interface ClientChannel {
      */
     void flow(boolean active, FlowHandler handler);
 
-    // ── publisher confirms ──
+    // -- publisher confirms --
 
     /**
      * Puts this channel into publisher confirm mode (RabbitMQ extension):

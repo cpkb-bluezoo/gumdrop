@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.ftp.client;
 
 /**
- * Handler for CWD command response. RFC 959 §4.1.3.
+ * Handler for CWD command response. RFC 959 section 4.1.3.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ClientAuthenticatedState#cwd

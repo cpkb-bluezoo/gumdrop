@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for DATA command response.
- * RFC 5321 §4.1.1.4 (354/4xx/5xx).
+ * RFC 5321 section 4.1.1.4 (354/4xx/5xx).
  *
  * <p>This handler receives the server's response to a DATA command. On success
  * (354), the handler receives a {@link ClientMessageData} interface for writing

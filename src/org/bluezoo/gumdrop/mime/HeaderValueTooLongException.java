@@ -27,7 +27,7 @@ package org.bluezoo.gumdrop.mime;
  * header lines (RFC 5322 allows folding; receivers may enforce limits).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-2.2">RFC 5322 §2.2</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-2.2">RFC 5322 section 2.2</a>
  */
 public class HeaderValueTooLongException extends MimeParseException {
 

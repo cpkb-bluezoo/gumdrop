@@ -233,7 +233,7 @@ final class MockAmqp1Broker implements AutoCloseable {
         }
     }
 
-    // ── per-session and per-link state ──
+    // -- per-session and per-link state --
 
     private static final class LinkState {
         final long handle;
@@ -268,7 +268,7 @@ final class MockAmqp1Broker implements AutoCloseable {
         }
     }
 
-    // ── one client connection ──
+    // -- one client connection --
 
     private final class BrokerConnection implements Runnable, Amqp1FrameHandler {
 
@@ -349,7 +349,7 @@ final class MockAmqp1Broker implements AutoCloseable {
             write(Amqp1Frame.encode(Amqp1Frame.TYPE_AMQP, channel, p.encode()));
         }
 
-        // ── Amqp1FrameHandler ──
+        // -- Amqp1FrameHandler --
 
         @Override
         public void protocolHeader(int protocolId, int major, int minor, int revision) {
@@ -417,7 +417,7 @@ final class MockAmqp1Broker implements AutoCloseable {
             abort();
         }
 
-        // ── performatives ──
+        // -- performatives --
 
         private void handle(Performative p) {
             if (p instanceof SaslInit) {

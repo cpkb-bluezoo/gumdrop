@@ -142,7 +142,7 @@ public class ProtoStreamingFieldsTest {
     @Test
     public void testStreamedStringDeliversUtf8Bytes() throws Exception {
         ProtoFile protoFile = ProtoFileParser.parse(PROTO);
-        ByteBuffer wire = blob(new byte[0], "héllo");
+        ByteBuffer wire = blob(new byte[0], "h\u00e9llo");
         final ByteArrayOutputStream content = new ByteArrayOutputStream();
         final List<String> events = new ArrayList<>();
         ProtoDefaultHandler handler = new ProtoDefaultHandler() {
@@ -165,6 +165,6 @@ public class ProtoStreamingFieldsTest {
         parser.close();
         adapter.endRootMessage();
         assertEquals("[start note 6]", events.toString());
-        assertEquals("héllo", new String(content.toByteArray(), StandardCharsets.UTF_8));
+        assertEquals("h\u00e9llo", new String(content.toByteArray(), StandardCharsets.UTF_8));
     }
 }

@@ -33,8 +33,8 @@ import java.util.Map;
  * parses the inverse of those two formats, plus NLST's bare-name lines.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc959">RFC 959</a> §4.1.3 (LIST/NLST)
- * @see <a href="https://www.rfc-editor.org/rfc/rfc3659">RFC 3659</a> §7 (MLSD)
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc959">RFC 959</a> section 4.1.3 (LIST/NLST)
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc3659">RFC 3659</a> section 7 (MLSD)
  */
 public final class FtpFileEntry {
 
@@ -86,7 +86,7 @@ public final class FtpFileEntry {
     }
 
     /**
-     * Returns an MLSD fact value (RFC 3659 §7.5.1), e.g. {@code "modify"},
+     * Returns an MLSD fact value (RFC 3659 section 7.5.1), e.g. {@code "modify"},
      * {@code "perm"}, {@code "type"}. Empty for LIST/NLST entries, which
      * carry no structured facts.
      *
@@ -112,7 +112,7 @@ public final class FtpFileEntry {
     }
 
     /**
-     * Parses a bare NLST line (RFC 959 §4.1.3) — just a filename, with no
+     * Parses a bare NLST line (RFC 959 section 4.1.3) - just a filename, with no
      * size, type, or other metadata.
      *
      * @param line the NLST line
@@ -127,7 +127,7 @@ public final class FtpFileEntry {
     }
 
     /**
-     * Parses one MLSD entry (RFC 3659 §7.3): {@code fact=value;
+     * Parses one MLSD entry (RFC 3659 section 7.3): {@code fact=value;
      * fact=value; ... SPACE filename}.
      *
      * @param line the MLSD line
@@ -174,7 +174,7 @@ public final class FtpFileEntry {
      * Best-effort parse of one Unix-style LIST line, e.g.:
      * {@code -rw-r--r-- 1 owner group 1234 Jan 01 00:00 name}.
      *
-     * <p>LIST's format is not standardised by RFC 959 — this handles the
+     * <p>LIST's format is not standardised by RFC 959 - this handles the
      * common {@code ls -l}-style output that most FTP servers (including
      * this project's own {@code FtpFileInfo.formatAsListingLine()})
      * produce, but is not guaranteed to parse every server's format.
@@ -194,8 +194,8 @@ public final class FtpFileEntry {
 
         // Split on runs of whitespace: perms links owner group size month
         // day time/year name... (name may itself contain spaces, so once
-        // 8 fields are consumed the remainder — untrimmed except for the
-        // single separating space — is the name).
+        // 8 fields are consumed the remainder - untrimmed except for the
+        // single separating space - is the name).
         String[] parts = Tokens.split(line, 9);
         long size = -1;
         String name = line;

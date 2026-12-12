@@ -172,9 +172,9 @@ public class IMAPScramCredentialsOffloadTest {
 
     }
 
-    // ── RFC 5802 §3 client-side proof computation (mirrors the server's
+    // -- RFC 5802 section 3 client-side proof computation (mirrors the server's
     //    own verification math, exercised independently in
-    //    SMTPServerAuthTest#testVerifyScramClientFinalAcceptsValidProof) ──
+    //    SMTPServerAuthTest#testVerifyScramClientFinalAcceptsValidProof) --
 
     private static byte[] computeClientProof(String password, byte[] salt, int iterations,
             String authMessage) throws Exception {
@@ -197,7 +197,7 @@ public class IMAPScramCredentialsOffloadTest {
         return proof;
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static void sendLine(org.bluezoo.gumdrop.ProtocolHandler handler,
             String command) {

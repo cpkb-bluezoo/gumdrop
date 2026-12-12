@@ -77,7 +77,7 @@ public class Amqp1ClientProtocolHandlerTest {
         handler = new Amqp1ClientProtocolHandler(ready, clock);
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private void feed(ByteBuffer... parts) {
         handler.receive(ByteBuffer.wrap(MockAmqp1Peer.concat(parts)));
@@ -134,7 +134,7 @@ public class Amqp1ClientProtocolHandlerTest {
         return k;
     }
 
-    // ── handshake ──
+    // -- handshake --
 
     @Test
     public void testConnectSendsSaslHeaderFirst() {
@@ -399,7 +399,7 @@ public class Amqp1ClientProtocolHandlerTest {
         assertTrue(ready.securityEstablished);
     }
 
-    // ── open parameters ──
+    // -- open parameters --
 
     @Test(expected = IllegalArgumentException.class)
     public void testMaxFrameSizeBelowMinimumRejected() {
@@ -456,7 +456,7 @@ public class Amqp1ClientProtocolHandlerTest {
         return out.get(out.size() - 1);
     }
 
-    // ── sessions ──
+    // -- sessions --
 
     @Test
     public void testBeginSessionSendsBeginOnChannelZero() {
@@ -611,7 +611,7 @@ public class Amqp1ClientProtocolHandlerTest {
         }
     }
 
-    // ── close ──
+    // -- close --
 
     @Test
     public void testClosingConnectionAwaitsPeerClose() {
@@ -694,7 +694,7 @@ public class Amqp1ClientProtocolHandlerTest {
         }
     }
 
-    // ── idle timeouts ──
+    // -- idle timeouts --
 
     @Test
     public void testHeartbeatSentWhenPeerIdleTimeoutWouldExpire() {
@@ -774,7 +774,7 @@ public class Amqp1ClientProtocolHandlerTest {
         assertNull(ready.error);
     }
 
-    // ── malformed input ──
+    // -- malformed input --
 
     @Test
     public void testUnsupportedPerformativeIsAnError() {
@@ -844,7 +844,7 @@ public class Amqp1ClientProtocolHandlerTest {
         new Amqp1ClientProtocolHandler(null);
     }
 
-    // ── test doubles ──
+    // -- test doubles --
 
     /** A clock the test advances by hand. */
     private static final class TestClock implements Amqp1ClientProtocolHandler.NanoClock {

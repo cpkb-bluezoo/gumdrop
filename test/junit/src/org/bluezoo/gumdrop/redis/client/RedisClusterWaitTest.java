@@ -187,7 +187,7 @@ public class RedisClusterWaitTest {
         r.listener.closed();
     }
 
-    // ── WAIT follows the write ──
+    // -- WAIT follows the write --
 
     @Test
     public void waitIsSentRightAfterTheWriteOnTheSameConnection() {
@@ -255,7 +255,7 @@ public class RedisClusterWaitTest {
         assertTrue(wait.events.isEmpty());
     }
 
-    // ── what a WAIT must never be answered by ──
+    // -- what a WAIT must never be answered by --
 
     @Test
     public void ifTheWriteIsRedirectedTheWaitIsFailedAndItsLateReplyIgnored() {
@@ -364,7 +364,7 @@ public class RedisClusterWaitTest {
         assertTrue("nothing was scheduled to try again", scheduler.tasks.isEmpty());
     }
 
-    // ── timeouts and limits ──
+    // -- timeouts and limits --
 
     @Test
     public void theClientDeadlineIsTheCommandTimeoutPlusTheWaitTimeout() {
@@ -424,7 +424,7 @@ public class RedisClusterWaitTest {
         assertTrue(wait.events.get(0), wait.events.get(0).startsWith("error:OVERLOAD"));
     }
 
-    // ── transactions ──
+    // -- transactions --
 
     @Test
     public void aWaitInsideMultiFailsAtOnce() {
@@ -441,7 +441,7 @@ public class RedisClusterWaitTest {
         assertTrue(raw.events.get(0), raw.events.get(0).startsWith("error:ERR WAIT"));
     }
 
-    // ── WAITAOF ──
+    // -- WAITAOF --
 
     @Test
     public void waitAofFollowsTheWriteTheSameWay() {
@@ -466,7 +466,7 @@ public class RedisClusterWaitTest {
         assertTrue(wait.events.get(0), wait.events.get(0).startsWith("error:ERR WAIT target moved"));
     }
 
-    // ── commands routed by a key ──
+    // -- commands routed by a key --
 
     @Test
     public void aKeylessCommandGoesToTheOwnerOfTheRoutingKey() {

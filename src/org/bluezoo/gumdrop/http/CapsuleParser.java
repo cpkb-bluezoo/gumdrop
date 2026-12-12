@@ -30,7 +30,7 @@ import org.bluezoo.gumdrop.quic.packet.VarInt;
 /**
  * Incremental Capsule Protocol parser (RFC 9297 section 3.2).
  *
- * <p>Feeds bytes from an HTTP data stream (HTTP/1.1 body / HTTP/2–HTTP/3
+ * <p>Feeds bytes from an HTTP data stream (HTTP/1.1 body / HTTP/2-HTTP/3
  * DATA). Unknown capsule types are surfaced so the caller can skip or
  * forward them.
  *

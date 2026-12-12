@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Manages WebDAV locks for resources.
  *
- * <p>Implements RFC 4918 §6 (locking) and §7 (write locks).
+ * <p>Implements RFC 4918 section 6 (locking) and section 7 (write locks).
  *
  * <p>By default locks live in this server's memory, which is the right
  * authority for one server on a private content tree. Given a lock root
@@ -68,7 +68,7 @@ class WebDAVLockManager {
     }
 
     /**
-     * Acquires a lock on a resource (RFC 4918 §9.10).
+     * Acquires a lock on a resource (RFC 4918 section 9.10).
      */
     synchronized WebDAVLock lock(Path path, WebDAVLock.Scope scope, 
                                   WebDAVLock.Type type, int depth,
@@ -95,7 +95,7 @@ class WebDAVLockManager {
 
     /**
      * Releases the lock with this token that covers {@code path}
-     * (RFC 4918 §9.11).
+     * (RFC 4918 section 9.11).
      */
     synchronized boolean unlock(Path path, String token) {
         if (shared != null) {
@@ -119,7 +119,7 @@ class WebDAVLockManager {
     }
 
     /**
-     * Refreshes a lock timeout (RFC 4918 §9.10.2).
+     * Refreshes a lock timeout (RFC 4918 section 9.10.2).
      */
     synchronized WebDAVLock refresh(Path path, String token, long timeoutSeconds) {
         if (shared != null) {
@@ -202,7 +202,7 @@ class WebDAVLockManager {
     }
 
     /**
-     * Checks for conflicting locks (RFC 4918 §6.1–6.2).
+     * Checks for conflicting locks (RFC 4918 section 6.1-6.2).
      */
     private boolean hasConflictingLock(Path path, WebDAVLock.Scope requestedScope) {
         final boolean[] conflictFound = new boolean[1];

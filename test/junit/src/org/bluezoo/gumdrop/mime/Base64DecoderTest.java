@@ -514,11 +514,11 @@ public class Base64DecoderTest {
 		assertEquals("Hello World!", new String(decoded, StandardCharsets.UTF_8));
 	}
 
-	// ========== RFC 2045 §6.8 strict line length tests ==========
+	// ========== RFC 2045 section 6.8 strict line length tests ==========
 
 	@Test
 	public void testStrictModeAcceptsValidLineLength() {
-		// 76 chars is exactly the RFC limit — a valid line of Base64
+		// 76 chars is exactly the RFC limit - a valid line of Base64
 		StringBuilder sb = new StringBuilder();
 		String base64 = Base64.getEncoder().encodeToString(
 				"This is some test data that should encode to a reasonable length.".getBytes(StandardCharsets.UTF_8));
@@ -577,14 +577,14 @@ public class Base64DecoderTest {
 		}
 		ByteBuffer src = ByteBuffer.wrap(sb.toString().getBytes(StandardCharsets.US_ASCII));
 		ByteBuffer dst = ByteBuffer.allocate(200);
-		// strict=false — no exception
+		// strict=false - no exception
 		Base64Decoder.decode(src, dst, dst.capacity(), true, false);
 		assertTrue(dst.position() > 0);
 	}
 
 	@Test
 	public void testStrictModeExactly76Chars() {
-		// Exactly 76 valid Base64 chars on a single line — should pass
+		// Exactly 76 valid Base64 chars on a single line - should pass
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < 76; i++) {
 			sb.append('Q'); // 'Q' is valid Base64

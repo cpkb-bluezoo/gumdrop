@@ -35,7 +35,7 @@ import static org.junit.Assert.*;
 /**
  * Unit tests for {@link ImapServerLexer}, verifying the outer {@code
  * KEYWORD [SP TEXT] CRLF} shape independent of {@link
- * ImapProtocolHandler}'s literal-detection/business logic — this lexer
+ * ImapProtocolHandler}'s literal-detection/business logic - this lexer
  * itself knows nothing about IMAP literals at all (see its class Javadoc),
  * so its own behaviour is identical to the POP3/FTP/SMTP server lexers.
  *
@@ -116,7 +116,7 @@ public class IMAPServerLexerTest {
     @Test
     public void testTrailingLiteralSpecPreservedVerbatimInText() {
         // The lexer has no concept of literals; a trailing "{n}" is just
-        // more TEXT content, exactly like any other bytes — detecting and
+        // more TEXT content, exactly like any other bytes - detecting and
         // acting on it is entirely ImapProtocolHandler's job.
         RecordingHandler handler = new RecordingHandler();
         ImapServerLexer lexer = new ImapServerLexer(handler, 1024);
@@ -204,7 +204,7 @@ public class IMAPServerLexerTest {
                     events.add(new Event(type, new String(copy, StandardCharsets.US_ASCII)));
                     // simulate a lexer-driven raw escape mid-line, exactly
                     // as ImapProtocolHandler's CRLF handling would trigger
-                    // one for a literal — here just proving that once
+                    // one for a literal - here just proving that once
                     // resumed, consume() runs again rather than text mode.
                     return false;
                 }

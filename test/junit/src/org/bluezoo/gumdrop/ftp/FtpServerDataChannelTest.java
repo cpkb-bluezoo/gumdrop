@@ -123,7 +123,7 @@ public class FtpServerDataChannelTest {
         return n;
     }
 
-    // ── PASV ──
+    // -- PASV --
 
     @Test
     public void pasvDoesNotTakeAPortFromTheClient() {
@@ -153,7 +153,7 @@ public class FtpServerDataChannelTest {
         assertTrue(r, r.startsWith("150"));
     }
 
-    // ── PORT and EPRT ──
+    // -- PORT and EPRT --
 
     @Test
     public void activeModeWillNotConnectToAPrivilegedPort() {
@@ -170,7 +170,7 @@ public class FtpServerDataChannelTest {
         assertTrue(r, r.startsWith("200"));
     }
 
-    // ── RNTO ──
+    // -- RNTO --
 
     @Test
     public void renameTargetIsAuthorisedToo() throws Exception {
@@ -184,7 +184,7 @@ public class FtpServerDataChannelTest {
         assertFalse(Files.exists(root.resolve("protected/a.txt")));
     }
 
-    // ── what a command line may hold ──
+    // -- what a command line may hold --
 
     @Test
     public void controlCharactersInAnArgumentAreRefused() throws Exception {
@@ -201,7 +201,7 @@ public class FtpServerDataChannelTest {
         assertEquals(0, fileCount());
     }
 
-    // ── quoting a name in a 257 reply (RFC 959 section 4.1.3) ──
+    // -- quoting a name in a 257 reply (RFC 959 section 4.1.3) --
 
     @Test
     public void aQuoteInTheWorkingDirectoryIsDoubled() throws Exception {

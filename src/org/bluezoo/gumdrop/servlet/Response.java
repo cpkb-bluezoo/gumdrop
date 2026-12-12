@@ -777,7 +777,7 @@ class Response implements HttpServletResponse {
     /**
      * As {@link #endResponse()}, but {@code onComplete} runs once the
      * response has actually been sent instead of the caller blocking for
-     * that — see {@link ServletHandler#endResponse(Runnable)}.
+     * that - see {@link ServletHandler#endResponse(Runnable)}.
      */
     void endResponse(Runnable onComplete) {
         doEndResponse(onComplete);

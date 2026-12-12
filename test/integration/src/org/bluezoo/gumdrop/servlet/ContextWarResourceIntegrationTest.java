@@ -46,7 +46,7 @@ import static org.junit.Assert.*;
  * to reopen and fully re-enumerate the WAR file on every call; they now
  * build and reuse a cached index/open handles instead. No prior test in
  * this suite exercised the WAR-packaged branch of these methods at all
- * (only exploded-directory contexts) — this file builds a real WAR (zip)
+ * (only exploded-directory contexts) - this file builds a real WAR (zip)
  * file, including a WEB-INF/lib jar with a META-INF/resources entry, so
  * the rewritten caching logic is actually verified end to end.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -271,7 +271,7 @@ public class ContextWarResourceIntegrationTest {
         // close the cached WAR/lib-jar handles cleanly.
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static void putEntry(JarOutputStream out, String name, String content)
             throws Exception {

@@ -56,7 +56,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 /**
- * Workstream C.3.1 — {@link SmtpServer#compose()} and fluent
+ * Workstream C.3.1 - {@link SmtpServer#compose()} and fluent
  * {@link SmtpClient} session-provider composition.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */

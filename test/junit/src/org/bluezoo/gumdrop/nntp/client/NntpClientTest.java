@@ -163,7 +163,7 @@ public class NntpClientTest {
         assertNotNull(events.session);
     }
 
-    // ── connecting ──
+    // -- connecting --
 
     @Test
     public void testGreetingAndCapabilities() {
@@ -270,7 +270,7 @@ public class NntpClientTest {
         assertNotNull(events.error);
     }
 
-    // ── AUTHINFO SASL ──
+    // -- AUTHINFO SASL --
 
     @Test
     public void testSaslPlain() {
@@ -324,7 +324,7 @@ public class NntpClientTest {
         assertNotNull(events.error);
     }
 
-    // ── commands ──
+    // -- commands --
 
     @Test
     public void testGroup() {

@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.websocket;
 import java.util.Map;
 
 /**
- * RFC 6455 §9 — WebSocket extension interface.
+ * RFC 6455 section 9 - WebSocket extension interface.
  *
  * <p>Extensions augment the WebSocket protocol by intercepting the
  * frame encoding/decoding pipeline. Each extension declares which
@@ -42,7 +42,7 @@ import java.util.Map;
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://tools.ietf.org/html/rfc6455#section-9">RFC 6455 §9</a>
+ * @see <a href="https://tools.ietf.org/html/rfc6455#section-9">RFC 6455 section 9</a>
  * @see PerMessageDeflateExtension
  */
 public interface WebSocketExtension {

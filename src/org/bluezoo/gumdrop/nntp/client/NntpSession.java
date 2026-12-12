@@ -346,7 +346,7 @@ public final class NntpSession {
                 }, 0, null, true));
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private void retrieve(String line, int code, NntpConsumer<ByteBuffer> content,
                           NntpCallback<Void> done) {

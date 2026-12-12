@@ -30,7 +30,7 @@ import org.bluezoo.gumdrop.asn1.Asn1Exception;
 import org.bluezoo.gumdrop.asn1.BerDecoder;
 
 /**
- * The value of the Sync State Control (RFC 4533 §2.3), attached to a
+ * The value of the Sync State Control (RFC 4533 section 2.3), attached to a
  * SearchResultEntry during a content synchronization search:
  *
  * <pre>
@@ -41,7 +41,7 @@ import org.bluezoo.gumdrop.asn1.BerDecoder;
  * </pre>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.3">RFC 4533 §2.3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4533#section-2.3">RFC 4533 section 2.3</a>
  */
 public final class SyncStateValue {
 
@@ -76,8 +76,8 @@ public final class SyncStateValue {
     /**
      * Returns the cookie carried with this entry, if any.
      *
-     * <p>Not every entry carries a cookie — RFC 4533 leaves it to server
-     * policy how often to include one during a refresh — but a caller
+     * <p>Not every entry carries a cookie - RFC 4533 leaves it to server
+     * policy how often to include one during a refresh - but a caller
      * that wants to be able to resume mid-refresh after a disconnect
      * should remember the most recent one seen.
      *

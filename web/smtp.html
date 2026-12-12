@@ -535,7 +535,7 @@ domains.</li>
 </ul>
 
 <p>
-RFC 9989 §4.1 also requires <code>v=DMARC1</code> to be the first tag in
+RFC 9989 &#xA7;4.1 also requires <code>v=DMARC1</code> to be the first tag in
 a record; <code>DmarcValidator</code> discards any record where it is
 missing or not first, matching a malformed record.
 </p>
@@ -614,7 +614,7 @@ first, which removes any such header the sender put there claiming to be yours.
 <p>
 ARC preserves authentication results across intermediaries that modify
 messages (mailing lists, forwarders, gateways). Each hop adds an instance
-(<code>i=1</code>, <code>i=2</code>, …) comprising
+(<code>i=1</code>, <code>i=2</code>, &#x2026;) comprising
 <code>ARC-Authentication-Results</code>, <code>ARC-Message-Signature</code>,
 and <code>ARC-Seal</code>. Gumdrop follows the same event-driven style as
 HTTP/2 and MQTT parsers: <code>ArcHeaderParser</code> forwards each ARC header
@@ -648,11 +648,11 @@ RFC conformance details for ARC are listed in
 <a href="../RFC-COMPLIANCE.md#arc--rfc-8617">RFC-COMPLIANCE.md</a>.
 </p>
 
-<h4>DKIM Signing (RFC 6376 §5)</h4>
+<h4>DKIM Signing (RFC 6376 &#xA7;5)</h4>
 
 <p>
 The <code>DkimSigner</code> class generates DKIM-Signature headers for outbound
-messages. It supports both <b>rsa-sha256</b> (RFC 6376 §3.3) and
+messages. It supports both <b>rsa-sha256</b> (RFC 6376 &#xA7;3.3) and
 <b>ed25519-sha256</b> (RFC 8463) algorithms, with configurable header and body
 canonicalization (simple or relaxed).
 </p>
@@ -676,12 +676,12 @@ String dkimHeader = signer.sign(rawHeaderLines);
 <p>
 Both the signer and verifier support Ed25519-SHA256 signatures. The verifier
 correctly handles raw 32-byte public keys in DNS TXT records as specified by
-RFC 8463 §4, converting them to Java <code>EdECPublicKeySpec</code> for
+RFC 8463 &#xA7;4, converting them to Java <code>EdECPublicKeySpec</code> for
 verification. For signing, pass an <code>Ed25519</code> private key and set
 the algorithm to <code>"ed25519-sha256"</code>.
 </p>
 
-<h4>DMARC Aggregate Reporting (RFC 7489 §7.1, RFC 9990)</h4>
+<h4>DMARC Aggregate Reporting (RFC 7489 &#xA7;7.1, RFC 9990)</h4>
 
 <p>
 The <code>DmarcAggregateReport</code> class generates XML aggregate reports.
@@ -737,7 +737,7 @@ it - existing report consumers may still expect it, and it costs nothing
 for one that doesn't.
 </p>
 
-<h4>DMARC Forensic / Failure Reporting (RFC 7489 §7.2, RFC 9991)</h4>
+<h4>DMARC Forensic / Failure Reporting (RFC 7489 &#xA7;7.2, RFC 9991)</h4>
 
 <p>
 The <code>DmarcForensicReport</code> class generates per-message failure
@@ -893,8 +893,8 @@ by RFC 6331). Use SCRAM-SHA-256, or PLAIN or OAUTHBEARER over TLS.
 All listed mechanisms are fully implemented on the server side, including multi-round
 challenge-response exchanges (SCRAM-SHA-256) and
 token-based authentication (OAUTHBEARER with JSON error challenges per
-RFC 7628 §3.2.2). If a client sends <code>*</code> during an AUTH exchange,
-the server cancels the attempt and responds with 501 (RFC 4954 §4).
+RFC 7628 &#xA7;3.2.2). If a client sends <code>*</code> during an AUTH exchange,
+the server cancels the attempt and responds with 501 (RFC 4954 &#xA7;4).
 </p>
 
 <p>
@@ -1038,8 +1038,8 @@ parameter with MAIL FROM, the server accepts addresses like:
 </p>
 
 <pre>
-MAIL FROM:&lt;用户@例え.jp&gt; SMTPUTF8
-RCPT TO:&lt;почта@пример.рф&gt;
+MAIL FROM:&lt;&#x7528;&#x6237;@&#x4F8B;&#x3048;.jp&gt; SMTPUTF8
+RCPT TO:&lt;&#x43F;&#x43E;&#x447;&#x442;&#x430;@&#x43F;&#x440;&#x438;&#x43C;&#x435;&#x440;.&#x440;&#x444;&gt;
 </pre>
 
 <p>
@@ -1471,8 +1471,8 @@ such as <code>PinnedCertTrustManager</code> for SHA-256 fingerprint pinning</li>
 <li><b>Pipelining</b> - multiple commands in flight (when server supports)</li>
 <li><b>MAIL FROM extensions</b> - BODY, SMTPUTF8, RET/ENVID, REQUIRETLS,
 MT-PRIORITY, HOLDFOR/HOLDUNTIL, BY via <code>MailFromParams</code></li>
-<li><b>RCPT TO DSN parameters</b> - NOTIFY and ORCPT (RFC 3461 §4.1–4.2)</li>
-<li><b>VRFY/EXPN commands</b> - RFC 5321 §4.1.1.6–7 via generic reply handler</li>
+<li><b>RCPT TO DSN parameters</b> - NOTIFY and ORCPT (RFC 3461 &#xA7;4.1&#x2013;4.2)</li>
+<li><b>VRFY/EXPN commands</b> - RFC 5321 &#xA7;4.1.1.6&#x2013;7 via generic reply handler</li>
 </ul>
 
 <h4>Client Handler Interface</h4>

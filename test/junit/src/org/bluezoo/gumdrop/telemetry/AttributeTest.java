@@ -63,9 +63,9 @@ public class AttributeTest {
 
     @Test
     public void testStringAttributeUnicode() {
-        Attribute attr = Attribute.string("message", "日本語テスト 🎉");
+        Attribute attr = Attribute.string("message", "\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8 \ud83c\udf89");
         
-        assertEquals("日本語テスト 🎉", attr.getStringValue());
+        assertEquals("\u65e5\u672c\u8a9e\u30c6\u30b9\u30c8 \ud83c\udf89", attr.getStringValue());
     }
 
     @Test(expected = IllegalStateException.class)

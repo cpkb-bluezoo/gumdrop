@@ -36,8 +36,8 @@ import java.security.Principal;
  * handler transitions to {@link MailFromHandler} where MAIL FROM commands
  * can be received.
  * 
- * <p>Method mappings: {@code hello} → HELO/EHLO received (RFC 5321 §4.1.1.1);
- * {@code tlsEstablished} → RFC 3207 (STARTTLS); {@code authenticated} →
+ * <p>Method mappings: {@code hello} -&gt; HELO/EHLO received (RFC 5321 section 4.1.1.1);
+ * {@code tlsEstablished} -&gt; RFC 3207 (STARTTLS); {@code authenticated} -&gt;
  * RFC 4954 (SASL AUTH).
  * 
  * <h4>STARTTLS</h4>
@@ -58,7 +58,7 @@ import java.security.Principal;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see HelloState
  * @see ConnectedState#acceptConnection
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-4.1.1.1">RFC 5321 §4.1.1.1</a> (HELO/EHLO)
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5321#section-4.1.1.1">RFC 5321 section 4.1.1.1</a> (HELO/EHLO)
  * @see <a href="https://www.rfc-editor.org/rfc/rfc3207">RFC 3207</a> (STARTTLS)
  * @see <a href="https://www.rfc-editor.org/rfc/rfc4954">RFC 4954</a> (SASL AUTH)
  */

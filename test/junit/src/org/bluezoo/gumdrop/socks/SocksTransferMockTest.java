@@ -177,7 +177,7 @@ public class SocksTransferMockTest {
                 new InetSocketAddress(host, 41000));
     }
 
-    // ── CONNECT ──
+    // -- CONNECT --
 
     @Test
     public void socks5ConnectRelaysBothWays() throws Exception {
@@ -354,7 +354,7 @@ public class SocksTransferMockTest {
         assertEquals(SOCKS4_REPLY_REJECTED, lastReply()[1]);
     }
 
-    // ── BIND ──
+    // -- BIND --
 
     @Test
     public void bindAcceptsPeerAndRelays() throws Exception {
@@ -482,7 +482,7 @@ public class SocksTransferMockTest {
         assertEquals(0, server.getActiveRelayCount());
     }
 
-    // ── UDP ASSOCIATE ──
+    // -- UDP ASSOCIATE --
 
     private static byte[] udpHeader(byte frag, byte[] addr4, int port, byte[] payload) {
         byte[] d = new byte[10 + payload.length];

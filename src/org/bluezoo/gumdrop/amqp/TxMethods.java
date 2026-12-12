@@ -24,7 +24,7 @@ package org.bluezoo.gumdrop.amqp;
 import java.nio.ByteBuffer;
 
 /**
- * Encode/decode for {@code tx} class (90) methods — none of the six take
+ * Encode/decode for {@code tx} class (90) methods - none of the six take
  * any arguments.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -46,7 +46,7 @@ public final class TxMethods {
     public static ByteBuffer encodeCommit() { return noArgs(AmqpMethod.TX_COMMIT); }
     public static ByteBuffer encodeRollback() { return noArgs(AmqpMethod.TX_ROLLBACK); }
 
-    // Server-side replies — used by a server-side implementation.
+    // Server-side replies - used by a server-side implementation.
     public static ByteBuffer encodeSelectOk() { return noArgs(AmqpMethod.TX_SELECT_OK); }
     public static ByteBuffer encodeCommitOk() { return noArgs(AmqpMethod.TX_COMMIT_OK); }
     public static ByteBuffer encodeRollbackOk() { return noArgs(AmqpMethod.TX_ROLLBACK_OK); }

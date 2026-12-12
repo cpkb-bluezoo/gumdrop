@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for RCPT TO command response.
- * RFC 5321 §4.1.1.3 (250/251/252/4xx/5xx).
+ * RFC 5321 section 4.1.1.3 (250/251/252/4xx/5xx).
  *
  * <p>This handler receives the server's response to a RCPT TO command. The
  * interface returned depends on whether the recipient was accepted:

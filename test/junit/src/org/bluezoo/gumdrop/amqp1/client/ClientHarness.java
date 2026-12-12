@@ -150,7 +150,7 @@ final class ClientHarness {
         return result;
     }
 
-    // ── recorders ──
+    // -- recorders --
 
     static final class ConnectionRecorder implements Amqp1ConnectionReady {
         Exception error;

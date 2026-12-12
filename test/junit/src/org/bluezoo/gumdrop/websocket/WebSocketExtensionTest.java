@@ -33,13 +33,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Unit tests for the WebSocket extension framework (RFC 6455 §9)
+ * Unit tests for the WebSocket extension framework (RFC 6455 section 9)
  * and permessage-deflate (RFC 7692).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class WebSocketExtensionTest {
 
-    // ── Extension header parsing (RFC 6455 §9.1) ──
+    // -- Extension header parsing (RFC 6455 section 9.1) --
 
     @Test
     public void testParseEmptyExtensions() {
@@ -92,7 +92,7 @@ public class WebSocketExtensionTest {
         assertEquals("", params.get("client_max_window_bits"));
     }
 
-    // ── Extension formatting ──
+    // -- Extension formatting --
 
     @Test
     public void testFormatExtensionSimple() {
@@ -119,7 +119,7 @@ public class WebSocketExtensionTest {
         assertNull(WebSocketHandshake.formatOffers(Collections.emptyList()));
     }
 
-    // ── Server-side extension negotiation ──
+    // -- Server-side extension negotiation --
 
     @Test
     public void testNegotiateNoOffersReturnsEmpty() {
@@ -156,7 +156,7 @@ public class WebSocketExtensionTest {
         assertTrue(result.isEmpty());
     }
 
-    // ── PerMessageDeflateExtension (RFC 7692) ──
+    // -- PerMessageDeflateExtension (RFC 7692) --
 
     @Test
     public void testPerMessageDeflateName() {

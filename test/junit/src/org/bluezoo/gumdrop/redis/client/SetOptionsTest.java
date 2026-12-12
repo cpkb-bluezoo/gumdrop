@@ -117,7 +117,7 @@ public class SetOptionsTest {
         return sb.toString();
     }
 
-    // ── what is sent ──
+    // -- what is sent --
 
     @Test
     public void emptyOptionsSendAPlainSet() {
@@ -158,7 +158,7 @@ public class SetOptionsTest {
         assertEquals(expected, sent());
     }
 
-    // ── replies ──
+    // -- replies --
 
     @Test
     public void okReplyReachesTheHandlerAsOk() {
@@ -192,7 +192,7 @@ public class SetOptionsTest {
         assertEquals("error:WRONGTYPE bad", o.events.get(0));
     }
 
-    // ── validation ──
+    // -- validation --
 
     @Test(expected = IllegalStateException.class)
     public void nxAndXxAreExclusive() {

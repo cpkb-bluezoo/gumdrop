@@ -86,7 +86,7 @@ public class RedisClientIntegrationTest {
         return new RedisClient(RedisTestSupport.HOST, RedisTestSupport.PORT);
     }
 
-    // ── AUTH + string/increment round trip ──
+    // -- AUTH + string/increment round trip --
 
     @Test
     public void testAuthSetGetIncrRoundTrip() throws Exception {
@@ -142,7 +142,7 @@ public class RedisClientIntegrationTest {
         assertEquals(Long.valueOf(2L), counter.get());
     }
 
-    // ── Pub/Sub: subscribe on one connection, publish from another ──
+    // -- Pub/Sub: subscribe on one connection, publish from another --
 
     @Test
     public void testPubSubRoundTrip() throws Exception {
@@ -236,7 +236,7 @@ public class RedisClientIntegrationTest {
         assertEquals(payload, received.get());
     }
 
-    // ── TLS: AUTH + round trip over the encrypted port ──
+    // -- TLS: AUTH + round trip over the encrypted port --
 
     @Test
     public void testTlsAuthSetGetRoundTrip() throws Exception {
@@ -281,7 +281,7 @@ public class RedisClientIntegrationTest {
         assertEquals("hello over tls", gotValue.get());
     }
 
-    // ── Negative: wrong password ──
+    // -- Negative: wrong password --
 
     @Test
     public void testWrongPasswordRejected() throws Exception {
@@ -318,7 +318,7 @@ public class RedisClientIntegrationTest {
                         || authError.get().toLowerCase().contains("invalid password"));
     }
 
-    // ── Shared plumbing ──
+    // -- Shared plumbing --
 
     private void fail(AtomicReference<Exception> error, CountDownLatch doneLatch, String message) {
         error.set(new RuntimeException(message));
@@ -340,7 +340,7 @@ public class RedisClientIntegrationTest {
         throw new IllegalStateException("no X509TrustManager produced for the pinned redis-test cert");
     }
 
-    // ── Test handler base classes (default: fail on unexpected callback) ──
+    // -- Test handler base classes (default: fail on unexpected callback) --
 
     private abstract class TestConnectionReady implements RedisConnectionReady {
         final AtomicReference<Exception> error;

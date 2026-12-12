@@ -97,7 +97,7 @@ public class WildmatTest {
         assertFalse(Wildmat.matches("[abc", "a"));
     }
 
-    // ── the compiled form against the matcher it replaced ──
+    // -- the compiled form against the matcher it replaced --
 
     /** The backtracking matcher this class used before it was compiled, kept as the reference. */
     private static boolean referenceMatches(String wildmat, String name) {

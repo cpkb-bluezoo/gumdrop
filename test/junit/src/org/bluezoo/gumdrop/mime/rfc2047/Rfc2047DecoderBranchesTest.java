@@ -78,19 +78,19 @@ public class Rfc2047DecoderBranchesTest {
 
     @Test
     public void testHeaderBytesSmtpUtf8() {
-        byte[] utf = "café 中".getBytes(StandardCharsets.UTF_8);
-        assertEquals("café 中", Rfc2047Decoder.decodeHeaderValue(utf, true));
+        byte[] utf = "caf\u00e9 \u4e2d".getBytes(StandardCharsets.UTF_8);
+        assertEquals("caf\u00e9 \u4e2d", Rfc2047Decoder.decodeHeaderValue(utf, true));
         byte[] bad = new byte[] {'a', (byte) 0xe9, 'b'};
-        assertEquals("aéb", Rfc2047Decoder.decodeHeaderValue(bad, true));
-        assertEquals("aéb", Rfc2047Decoder.decodeHeaderValue(bad, false));
+        assertEquals("a\u00e9b", Rfc2047Decoder.decodeHeaderValue(bad, true));
+        assertEquals("a\u00e9b", Rfc2047Decoder.decodeHeaderValue(bad, false));
     }
 
     @Test
     public void testHeaderBytesLegacyUtf8Heuristic() {
-        byte[] utf = "café".getBytes(StandardCharsets.UTF_8);
-        assertEquals("café", Rfc2047Decoder.decodeHeaderValue(utf));
+        byte[] utf = "caf\u00e9".getBytes(StandardCharsets.UTF_8);
+        assertEquals("caf\u00e9", Rfc2047Decoder.decodeHeaderValue(utf));
         byte[] euro = new byte[] {'x', (byte) 0x80};
-        assertEquals("x€", Rfc2047Decoder.decodeHeaderValue(euro));
+        assertEquals("x\u20ac", Rfc2047Decoder.decodeHeaderValue(euro));
         byte[] nul = new byte[] {'x', 0, 'y'};
         String s = Rfc2047Decoder.decodeHeaderValue(nul);
         assertEquals(3, s.length());
@@ -101,11 +101,11 @@ public class Rfc2047DecoderBranchesTest {
         assertNull(Rfc2047Decoder.decodeHeaderValue((String) null));
         assertEquals("", Rfc2047Decoder.decodeHeaderValue(""));
         assertEquals("plain", Rfc2047Decoder.decodeHeaderValue("plain", true));
-        assertEquals("中 é", Rfc2047Decoder.decodeHeaderValue("中 é", false));
-        assertEquals("café", Rfc2047Decoder.decodeHeaderValue("cafÃ©", true));
-        assertEquals("café", Rfc2047Decoder.decodeHeaderValue("cafÃ©", false));
-        assertEquals("aé", Rfc2047Decoder.decodeHeaderValue("aé", true));
-        assertEquals("a€", Rfc2047Decoder.decodeHeaderValue("a\u0080", false));
+        assertEquals("\u4e2d \u00e9", Rfc2047Decoder.decodeHeaderValue("\u4e2d \u00e9", false));
+        assertEquals("caf\u00e9", Rfc2047Decoder.decodeHeaderValue("caf\u00c3\u00a9", true));
+        assertEquals("caf\u00e9", Rfc2047Decoder.decodeHeaderValue("caf\u00c3\u00a9", false));
+        assertEquals("a\u00e9", Rfc2047Decoder.decodeHeaderValue("a\u00e9", true));
+        assertEquals("a\u20ac", Rfc2047Decoder.decodeHeaderValue("a\u0080", false));
     }
 
     @Test
@@ -137,21 +137,21 @@ public class Rfc2047DecoderBranchesTest {
         assertEquals("a=", Rfc2047Decoder.decodeEncodedWords("=?UTF-8?Q?a=?="));
         assertEquals("a=4", Rfc2047Decoder.decodeEncodedWords("=?UTF-8?Q?a=4?="));
         assertEquals("a=GG!", Rfc2047Decoder.decodeEncodedWords("=?UTF-8?Q?a=GG!?="));
-        assertEquals("é!", Rfc2047Decoder.decodeEncodedWords("=?UTF-8?Q?=c3=a9!?="));
+        assertEquals("\u00e9!", Rfc2047Decoder.decodeEncodedWords("=?UTF-8?Q?=c3=a9!?="));
         assertEquals("", Rfc2047Decoder.decodeEncodedWords("=?UTF-8?Q??="));
     }
 
     @Test
     public void testCharsetNormalisationAndUnknownCharset() {
-        assertEquals("é", Rfc2047Decoder.decodeEncodedWords("=?latin1?Q?=E9?="));
-        assertEquals("é", Rfc2047Decoder.decodeEncodedWords("=?ISO88591?Q?=E9?="));
-        assertEquals("é", Rfc2047Decoder.decodeEncodedWords("=?ISO-8859-1?Q?=E9?="));
-        assertEquals("€", Rfc2047Decoder.decodeEncodedWords("=?win1252?Q?=80?="));
-        assertEquals("€", Rfc2047Decoder.decodeEncodedWords("=?windows-1252?Q?=80?="));
-        assertEquals("а", Rfc2047Decoder.decodeEncodedWords("=?koi8r?Q?=C1?="));
-        assertEquals("é", Rfc2047Decoder.decodeEncodedWords("=?utf8?Q?=C3=A9?="));
-        assertEquals("é", Rfc2047Decoder.decodeEncodedWords("=?x-unknown?Q?=C3=A9?="));
-        assertEquals("é", Rfc2047Decoder.decodeEncodedWords("=?ISO885915?Q?=E9?="));
+        assertEquals("\u00e9", Rfc2047Decoder.decodeEncodedWords("=?latin1?Q?=E9?="));
+        assertEquals("\u00e9", Rfc2047Decoder.decodeEncodedWords("=?ISO88591?Q?=E9?="));
+        assertEquals("\u00e9", Rfc2047Decoder.decodeEncodedWords("=?ISO-8859-1?Q?=E9?="));
+        assertEquals("\u20ac", Rfc2047Decoder.decodeEncodedWords("=?win1252?Q?=80?="));
+        assertEquals("\u20ac", Rfc2047Decoder.decodeEncodedWords("=?windows-1252?Q?=80?="));
+        assertEquals("\u0430", Rfc2047Decoder.decodeEncodedWords("=?koi8r?Q?=C1?="));
+        assertEquals("\u00e9", Rfc2047Decoder.decodeEncodedWords("=?utf8?Q?=C3=A9?="));
+        assertEquals("\u00e9", Rfc2047Decoder.decodeEncodedWords("=?x-unknown?Q?=C3=A9?="));
+        assertEquals("\u00e9", Rfc2047Decoder.decodeEncodedWords("=?ISO885915?Q?=E9?="));
     }
 
     @Test
@@ -176,7 +176,7 @@ public class Rfc2047DecoderBranchesTest {
         assertEquals("a", unstructured(" a ", true));
         assertEquals("a", unstructured("a\r\n", true));
         assertEquals("a", unstructured("a\n", true));
-        assertEquals("x é", unstructured("x\r\n =?UTF-8?Q?=C3=A9?=", true));
+        assertEquals("x \u00e9", unstructured("x\r\n =?UTF-8?Q?=C3=A9?=", true));
     }
 
     @Test
@@ -192,7 +192,7 @@ public class Rfc2047DecoderBranchesTest {
         assertEquals("esc\\\"aped", name("\"esc\\\"aped\" <x>", "<"));
         assertEquals("\"unterminated", name("\"unterminated", "<"));
         assertEquals("\"a\\", name("\"a\\", "<"));
-        assertEquals("Jörg", name("=?UTF-8?Q?J=C3=B6rg?= <x>", "<"));
+        assertEquals("J\u00f6rg", name("=?UTF-8?Q?J=C3=B6rg?= <x>", "<"));
     }
 
     @Test
@@ -209,7 +209,7 @@ public class Rfc2047DecoderBranchesTest {
         assertEquals("", Rfc2047Decoder.decodeParameterValue(null, latin1(), false));
         ByteBuffer empty = ByteBuffer.allocate(0);
         assertEquals("", Rfc2047Decoder.decodeParameterValue(empty, latin1(), false));
-        assertEquals("é", param("\"=?UTF-8?Q?=C3=A9?=\""));
+        assertEquals("\u00e9", param("\"=?UTF-8?Q?=C3=A9?=\""));
         assertEquals("", param("\"\""));
     }
 
@@ -226,8 +226,8 @@ public class Rfc2047DecoderBranchesTest {
 
     @Test
     public void testUtf8DecoderForUnstructured() {
-        ByteBuffer b = ByteBuffer.wrap("café".getBytes(StandardCharsets.UTF_8));
-        assertEquals("café", Rfc2047Decoder.decodeUnstructuredHeaderValue(b, utf8(), true, false));
+        ByteBuffer b = ByteBuffer.wrap("caf\u00e9".getBytes(StandardCharsets.UTF_8));
+        assertEquals("caf\u00e9", Rfc2047Decoder.decodeUnstructuredHeaderValue(b, utf8(), true, false));
     }
 
     @Test
@@ -239,7 +239,7 @@ public class Rfc2047DecoderBranchesTest {
         assertEquals("n*=utf-8", Rfc2047Decoder.decodeRFC2231Parameter("n*=utf-8"));
         assertEquals("n*=utf-8'en", Rfc2047Decoder.decodeRFC2231Parameter("n*=utf-8'en"));
         assertEquals("Hello World", Rfc2047Decoder.decodeRFC2231Parameter("n*=utf-8'en'Hello%20World"));
-        assertEquals("café", Rfc2047Decoder.decodeRFC2231Parameter("n*=utf-8''caf%C3%A9"));
+        assertEquals("caf\u00e9", Rfc2047Decoder.decodeRFC2231Parameter("n*=utf-8''caf%C3%A9"));
         assertEquals("", Rfc2047Decoder.decodeRFC2231Parameter("n*=utf-8''"));
     }
 

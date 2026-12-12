@@ -93,13 +93,13 @@ public class XMLParseUtilsChunkedReadTest {
         }
     }
 
-    private static final String DOC = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r>café €</r>";
+    private static final String DOC = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r>caf\u00e9 \u20ac</r>";
 
     private static void parseDribbled(byte[] doc, int max) throws IOException, SAXException {
         CollectingHandler h = new CollectingHandler();
         XMLParseUtils.parseStream(new DribbleStream(doc, max), h, "test:doc", null);
         assertEquals("chunk " + max, "r", h.root);
-        assertEquals("chunk " + max, "café €", h.text.toString());
+        assertEquals("chunk " + max, "caf\u00e9 \u20ac", h.text.toString());
     }
 
     @Test(timeout = 20000)
@@ -112,7 +112,7 @@ public class XMLParseUtilsChunkedReadTest {
 
     @Test(timeout = 20000)
     public void everyReadSizeWithBomAndWithoutDeclaration() throws Exception {
-        byte[] body = "<r>café €</r>".getBytes(StandardCharsets.UTF_8);
+        byte[] body = "<r>caf\u00e9 \u20ac</r>".getBytes(StandardCharsets.UTF_8);
         byte[] bom = new byte[body.length + 3];
         bom[0] = (byte) 0xEF;
         bom[1] = (byte) 0xBB;

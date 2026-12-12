@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.ftp.client;
 
 /**
  * Operations available after receiving the server greeting, or after a
- * failed login attempt. RFC 959 §4.1.1 (USER); RFC 4217 (AUTH TLS).
+ * failed login attempt. RFC 959 section 4.1.1 (USER); RFC 4217 (AUTH TLS).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see RemoteGreeting#handleGreeting
@@ -42,7 +42,7 @@ public interface ClientLoginState {
 
     /**
      * Sends an AUTH TLS command to upgrade the control connection to TLS
-     * before authenticating (RFC 4217 §4).
+     * before authenticating (RFC 4217 section 4).
      *
      * @param callback receives the server's response
      */

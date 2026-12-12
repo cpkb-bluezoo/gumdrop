@@ -82,16 +82,16 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 /**
  * AMQP 0-9-1 client protocol handler (issue #154).
  *
- * <p>Implements a type-safe state machine ({@code ConnectionReady} →
- * {@code ClientHandshake} → {@code TuneHandler} → {@code ClientTuned}
- * → {@code OpenHandler} → {@code ClientConnection} →
- * {@code ChannelOpenHandler} → {@code ClientChannel}), mirroring
+ * <p>Implements a type-safe state machine ({@code ConnectionReady} -&gt;
+ * {@code ClientHandshake} -&gt; {@code TuneHandler} -&gt; {@code ClientTuned}
+ * -&gt; {@code OpenHandler} -&gt; {@code ClientConnection} -&gt;
+ * {@code ChannelOpenHandler} -&gt; {@code ClientChannel}), mirroring
  * {@link org.bluezoo.gumdrop.smtp.client.SmtpClientProtocolHandler}.
  *
  * <p>Frame parsing uses the streaming, push-based {@link AmqpFrameParser}:
  * no method here ever assumes a complete frame, let alone a complete
- * message, is available in one read. Message bodies — both outbound
- * ({@link PublishBody}) and inbound ({@link DeliveryHandler}) — are
+ * message, is available in one read. Message bodies - both outbound
+ * ({@link PublishBody}) and inbound ({@link DeliveryHandler}) - are
  * handled as a sequence of chunks, never accumulated into one buffer.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -141,7 +141,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
      * the terminating {@code tune} (or a fatal {@code close}). Needed
      * because a multi-step mechanism (e.g. GSSAPI) receives further
      * {@code connection.secure} challenges after {@code start-ok} and
-     * before {@code tune} — see issue #188.
+     * before {@code tune} - see issue #188.
      */
     private SaslClientMechanism pendingSaslClient;
     /** Worker executor for {@link #pendingSaslClient}, or null to evaluate challenges inline. */
@@ -159,7 +159,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
      * <p>A FIFO queue per channel, not a single slot: AMQP explicitly
      * permits a client to pipeline several requests on a channel without
      * waiting for each reply first, and guarantees replies come back in
-     * the order the requests were sent — a single slot silently drops a
+     * the order the requests were sent - a single slot silently drops a
      * pending callback the moment a second request is issued before the
      * first's reply arrives (this bit the topology-replay path in {@code
      * RecoverableChannelImpl}, which fires several recorded declare/bind/
@@ -203,7 +203,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         this.parser = new AmqpFrameParser(this);
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint ep) {
@@ -234,7 +234,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         handler.onError(cause);
     }
 
-    // ── AmqpFrameHandler ──
+    // -- AmqpFrameHandler --
 
     @Override
     public void methodFrame(int channel, ByteBuffer payload) {
@@ -316,7 +316,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         }
     }
 
-    // ── connection-level method dispatch ──
+    // -- connection-level method dispatch --
 
     private void dispatchConnectionMethod(int classId, int methodId, ByteBuffer payload)
             throws AmqpProtocolException {
@@ -409,7 +409,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
     }
 
     /**
-     * {@code connection.secure} — the broker wants another round of the
+     * {@code connection.secure} - the broker wants another round of the
      * SASL exchange before it will send {@code tune} (issue #188; needed
      * by multi-step mechanisms such as GSSAPI).
      */
@@ -537,7 +537,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         closeHandler.handleCloseOk();
     }
 
-    // ── channel-level method dispatch ──
+    // -- channel-level method dispatch --
 
     private void dispatchChannelMethod(int channel, int classId, int methodId, ByteBuffer payload)
             throws AmqpProtocolException {
@@ -588,7 +588,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
             ch.handleConfirmSelectOk();
         } else if (classId == AmqpMethod.CLASS_BASIC && methodId == AmqpMethod.BASIC_ACK) {
             // A client never receives basic.ack for anything other than a
-            // publisher confirm — basic.ack sent *by* the client acks a
+            // publisher confirm - basic.ack sent *by* the client acks a
             // consumed delivery, but that's outbound, not something this
             // dispatch (incoming frames only) ever sees.
             ch.handleConfirmAck(payload);
@@ -625,7 +625,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         ChannelImpl ch = channels.remove(channel);
         // The channel is gone; anything else still queued for it (e.g. a
         // declare pipelined just before the broker closed the channel)
-        // will never get a reply now — drop the whole queue, not just one entry.
+        // will never get a reply now - drop the whole queue, not just one entry.
         pendingChannelCallbacks.remove(channel);
         if (ch != null) {
             ch.notifyClosed(reason.replyCode, reason.replyText);
@@ -645,7 +645,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         ((ChannelCloseHandler) pending).handleChannelCloseOk();
     }
 
-    // ── ClientConnection implementation ──
+    // -- ClientConnection implementation --
 
     private final ClientConnection connectionView = new ClientConnection() {
         @Override
@@ -665,7 +665,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
         }
     };
 
-    // ── ClientChannel implementation ──
+    // -- ClientChannel implementation --
 
     /**
      * In-progress inbound delivery on a channel: set when {@code
@@ -791,7 +791,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
             return new PublishBodyImpl(channelId, bodySize, seqNo);
         }
 
-        // ── publisher confirms ──
+        // -- publisher confirms --
 
         @Override
         public void confirmSelect(ConfirmSelectHandler confirmHandler) {
@@ -886,7 +886,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
                     BasicMethods.encodeReject(deliveryTag, requeue)));
         }
 
-        // ── transactions ──
+        // -- transactions --
 
         @Override
         public void txSelect(TxSelectHandler txHandler) {
@@ -930,7 +930,7 @@ public final class AmqpClientProtocolHandler implements ProtocolHandler, AmqpFra
             ((TxRollbackHandler) pending).handleTxRollbackOk();
         }
 
-        // ── flow control ──
+        // -- flow control --
 
         @Override
         public void setFlowListener(FlowListener listener) {

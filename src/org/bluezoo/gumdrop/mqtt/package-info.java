@@ -26,43 +26,43 @@
  *
  * <h2>Server (broker)</h2>
  * <ul>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.MqttListener} — TCP listener (ports 1883/8883)</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.server.MqttServer} — listeners, configuration, {@code compose()}</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.MqttProtocolHandler} — protocol state machine</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.MqttWebSocketHandler} — WebSocket bridge</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.MqttListener} - TCP listener (ports 1883/8883)</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.server.MqttServer} - listeners, configuration, {@code compose()}</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.MqttProtocolHandler} - protocol state machine</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.MqttWebSocketHandler} - WebSocket bridge</li>
  * </ul>
  *
  * <h2>Client</h2>
  * <ul>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.client.MqttClient} — high-level client API</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.client.MqttMessageListener} — receives messages
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.client.MqttClient} - high-level client API</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.client.MqttMessageListener} - receives messages
  *       as {@link org.bluezoo.gumdrop.mqtt.store.MqttMessageContent} for streaming
  *       large payloads without buffering</li>
  * </ul>
  *
  * <h2>Store</h2>
  * <ul>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.store.MqttMessageStore} — payload storage factory</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.store.MqttMessageContent} — readable payload handle</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.store.MqttMessageStore} - payload storage factory</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.store.MqttMessageContent} - readable payload handle</li>
  * </ul>
  *
  * <h2>Codec</h2>
  * <ul>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.codec.MqttFrameParser} — packet parser</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.codec.MqttPacketEncoder} — packet encoder</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.codec.MqttFrameParser} - packet parser</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.codec.MqttPacketEncoder} - packet encoder</li>
  * </ul>
  *
  * <h2>Broker</h2>
  * <ul>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.server.TopicTree} — topic matching</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.server.SubscriptionManager} — subscription management</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.server.TopicTree} - topic matching</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.server.SubscriptionManager} - subscription management</li>
  * </ul>
  *
  * <h2>Handler</h2>
  * <ul>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.server.ConnectHandler} — CONNECT policy decisions</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.server.PublishHandler} — PUBLISH policy decisions</li>
- *   <li>{@link org.bluezoo.gumdrop.mqtt.server.SubscribeHandler} — SUBSCRIBE policy decisions</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.server.ConnectHandler} - CONNECT policy decisions</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.server.PublishHandler} - PUBLISH policy decisions</li>
+ *   <li>{@link org.bluezoo.gumdrop.mqtt.server.SubscribeHandler} - SUBSCRIBE policy decisions</li>
  * </ul>
  *
  * @see <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html">MQTT 3.1.1</a>

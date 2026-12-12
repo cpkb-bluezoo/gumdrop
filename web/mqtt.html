@@ -85,18 +85,18 @@ listener, protocol handler and WebSocket bridge in
 </p>
 
 <ul>
-<li><code>MqttServer</code> &mdash; listeners, configuration, and
+<li><code>MqttServer</code> - listeners, configuration, and
 <code>compose()</code>; do not subclass for application logic</li>
-<li><code>MqttListener</code> &mdash; TCP listener for MQTT connections (port
+<li><code>MqttListener</code> - TCP listener for MQTT connections (port
 1883 cleartext, port 8883 TLS)</li>
-<li><code>MqttProtocolHandler</code> &mdash; per-connection protocol handler
+<li><code>MqttProtocolHandler</code> - per-connection protocol handler
 implementing the MQTT state machine</li>
-<li><code>MqttFrameParser</code> &mdash; incremental, SAX-style parser that
+<li><code>MqttFrameParser</code> - incremental, SAX-style parser that
 delivers protocol events via <code>MqttEventHandler</code> callbacks without
 buffering entire packets</li>
-<li><code>MqttPacketEncoder</code> &mdash; stateless encoder producing
+<li><code>MqttPacketEncoder</code> - stateless encoder producing
 <code>ByteBuffer</code>s for all packet types</li>
-<li><code>MqttWebSocketHandler</code> &mdash; bridges MQTT over WebSocket
+<li><code>MqttWebSocketHandler</code> - bridges MQTT over WebSocket
 connections to the protocol handler</li>
 </ul>
 
@@ -107,7 +107,7 @@ Unlike implementations that buffer complete MQTT packets before processing,
 Gumdrop uses an incremental, SAX-style event model. The
 <code>MqttFrameParser</code> invokes methods on the
 <code>MqttEventHandler</code> interface as each protocol element is decoded.
-PUBLISH payloads &mdash; which can be up to 256&nbsp;MB &mdash; are streamed
+PUBLISH payloads - which can be up to 256&nbsp;MB - are streamed
 in chunks via <code>publishData(ByteBuffer)</code> callbacks between
 <code>startPublish()</code> and <code>endPublish()</code> events. SUBSCRIBE
 and UNSUBSCRIBE topic filters are similarly delivered incrementally. This
@@ -215,11 +215,11 @@ MqttServer server = MqttServer.compose()
 <table border="1" cellpadding="5">
 <tr><th>Method</th><th>Default</th><th>Description</th></tr>
 <tr><td><code>listener(MqttListener)</code></td>
-<td>&mdash;</td><td>Adds a listener (at least one required)</td></tr>
+<td>-</td><td>Adds a listener (at least one required)</td></tr>
 <tr><td><code>sessionProvider(MqttServerSessionProvider)</code></td>
 <td>none (open broker)</td><td>Session provider minting a <code>ConnectHandler</code> per connection</td></tr>
 <tr><td><code>sessionPerConnection(Supplier&lt;ConnectHandler&gt;)</code></td>
-<td>&mdash;</td><td>Convenience for a fresh handler instance per connection</td></tr>
+<td>-</td><td>Convenience for a fresh handler instance per connection</td></tr>
 <tr><td><code>realm(Realm)</code></td>
 <td>none</td><td>Authentication realm for client connections</td></tr>
 <tr><td><code>maxPacketSize(int)</code></td>
@@ -259,7 +259,7 @@ authentication lockout described in <a href="security.html">Security</a>.
 The MQTT service uses Gumdrop's <b>staged handler pattern</b> for application
 logic. Three handler interfaces let you control connection authorisation,
 publish authorisation, and subscribe authorisation. Each handler receives a
-<b>state</b> object that represents the valid responses &mdash; you call a method
+<b>state</b> object that represents the valid responses - you call a method
 on the state to accept or reject the request. This continuation-passing style
 is fully asynchronous: you can defer the response (e.g. to perform a database
 lookup or remote service call) and call the state method later, when the
@@ -285,22 +285,22 @@ The <code>ConnectState</code> provides:
 </p>
 
 <ul>
-<li><code>getSecurityInfo()</code> &mdash; the TLS session of the connection
+<li><code>getSecurityInfo()</code> - the TLS session of the connection
 (protocol, cipher suite, and the client's certificate chain under mutual TLS), or
 <code>null</code> for a cleartext connection; for MQTT over WebSocket it is the
 TLS session of the HTTP connection that was upgraded</li>
-<li><code>acceptConnection(MqttSessionHandler handler)</code> &mdash; send
+<li><code>acceptConnection(MqttSessionHandler handler)</code> - send
 CONNACK with success; <code>handler</code> authorises PUBLISH/SUBSCRIBE for
 the rest of the connection, or pass <code>null</code> to allow all</li>
-<li><code>rejectBadCredentials()</code> &mdash; reject with bad username/password</li>
-<li><code>rejectNotAuthorized()</code> &mdash; reject as not authorised</li>
-<li><code>reject(int returnCode)</code> &mdash; reject with any CONNACK return code</li>
+<li><code>rejectBadCredentials()</code> - reject with bad username/password</li>
+<li><code>rejectNotAuthorized()</code> - reject as not authorised</li>
+<li><code>reject(int returnCode)</code> - reject with any CONNACK return code</li>
 </ul>
 
 <p>
 <code>MqttSessionHandler</code> is a combined
 <code>PublishHandler</code>/<code>SubscribeHandler</code> for one accepted
-session &mdash; implement both interfaces on the object you pass to
+session - implement both interfaces on the object you pass to
 <code>acceptConnection</code>.
 </p>
 
@@ -323,8 +323,8 @@ The <code>PublishState</code> provides:
 </p>
 
 <ul>
-<li><code>allowPublish()</code> &mdash; route the message to subscribers</li>
-<li><code>rejectPublish()</code> &mdash; discard the message</li>
+<li><code>allowPublish()</code> - route the message to subscribers</li>
+<li><code>rejectPublish()</code> - discard the message</li>
 </ul>
 
 <h4>SubscribeHandler</h4>
@@ -346,9 +346,9 @@ The <code>SubscribeState</code> provides:
 </p>
 
 <ul>
-<li><code>grantSubscription(QoS grantedQoS)</code> &mdash; accept with a
+<li><code>grantSubscription(QoS grantedQoS)</code> - accept with a
 (possibly downgraded) QoS level</li>
-<li><code>rejectSubscription()</code> &mdash; deny the subscription</li>
+<li><code>rejectSubscription()</code> - deny the subscription</li>
 </ul>
 
 <h4>Implementing custom handlers</h4>
@@ -421,7 +421,7 @@ private static final class MyConnectHandler
 <code>MqttServer.compose()</code> with no <code>sessionProvider</code>
 configured is a ready-to-use broker that accepts all connections, allows all
 publishes, and grants all subscriptions at the requested QoS level. It
-requires no handler implementation &mdash; just configure listeners and
+requires no handler implementation - just configure listeners and
 optionally a realm:
 </p>
 
@@ -442,7 +442,7 @@ from the CONNECT packet against the realm (asynchronously, so a directory or
 token service realm never blocks the loop) before any <code>ConnectHandler</code>
 is consulted; a failed login is answered with a bad username or password
 CONNACK. Without a realm, all clients are accepted. This is typically sufficient for development, internal messaging,
-and IoT deployments where network-level security is adequate &mdash; see the
+and IoT deployments where network-level security is adequate - see the
 security warning in the <code>MqttServer</code> Javadoc before exposing an
 open broker to untrusted networks.
 </p>
@@ -463,14 +463,14 @@ Uses a <code>TopicTree</code> for efficient wildcard matching.
 </p>
 
 <ul>
-<li><code>subscribe(clientId, topicFilter, qos)</code> &mdash; register a
+<li><code>subscribe(clientId, topicFilter, qos)</code> - register a
 subscription</li>
-<li><code>unsubscribe(clientId, topicFilter)</code> &mdash; remove a
+<li><code>unsubscribe(clientId, topicFilter)</code> - remove a
 subscription</li>
-<li><code>resolveSubscribers(topicName)</code> &mdash; returns a
+<li><code>resolveSubscribers(topicName)</code> - returns a
 <code>Map&lt;String,&nbsp;QoS&gt;</code> of matching client IDs and their
 effective QoS levels</li>
-<li><code>getSessionCount()</code> &mdash; number of active sessions</li>
+<li><code>getSessionCount()</code> - number of active sessions</li>
 </ul>
 
 <h4>TopicTree</h4>
@@ -533,12 +533,12 @@ abstraction:
 </p>
 
 <ul>
-<li><code>MqttMessageStore</code> &mdash; factory that creates writers for
+<li><code>MqttMessageStore</code> - factory that creates writers for
 incoming payloads</li>
-<li><code>MqttMessageWriter</code> &mdash; extends
+<li><code>MqttMessageWriter</code> - extends
 <code>WritableByteChannel</code>; accumulates payload data and produces a
 readable handle on <code>commit()</code></li>
-<li><code>MqttMessageContent</code> &mdash; readable handle for stored
+<li><code>MqttMessageContent</code> - readable handle for stored
 payload data; provides <code>size()</code>, <code>isBuffered()</code>,
 <code>asByteArray()</code>, <code>openChannel()</code>, and
 <code>release()</code></li>
@@ -547,16 +547,16 @@ payload data; provides <code>size()</code>, <code>isBuffered()</code>,
 <h4>Payload lifecycle</h4>
 
 <ol>
-<li><b>Accumulate</b> &mdash; as <code>publishData()</code> events arrive from
+<li><b>Accumulate</b> - as <code>publishData()</code> events arrive from
 the parser, the protocol handler writes chunks into an
 <code>MqttMessageWriter</code></li>
-<li><b>Commit</b> &mdash; on <code>endPublish()</code>, the writer is committed
+<li><b>Commit</b> - on <code>endPublish()</code>, the writer is committed
 to produce an <code>MqttMessageContent</code></li>
-<li><b>Route</b> &mdash; the content is passed through authorisation and then to
+<li><b>Route</b> - the content is passed through authorisation and then to
 the routing pipeline</li>
-<li><b>Deliver</b> &mdash; for each subscriber, the content is read via
+<li><b>Deliver</b> - for each subscriber, the content is read via
 <code>openChannel()</code> and streamed to the endpoint</li>
-<li><b>Release</b> &mdash; when no longer referenced (not retained, all QoS
+<li><b>Release</b> - when no longer referenced (not retained, all QoS
 handshakes complete), <code>release()</code> frees resources</li>
 </ol>
 

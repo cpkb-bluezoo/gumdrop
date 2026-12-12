@@ -61,7 +61,7 @@ public class DNSResolverTransportPreferenceTest {
         DnsServerCapabilityCache.clear();
     }
 
-    // ── DnsServerCapabilityCache ──
+    // -- DnsServerCapabilityCache --
 
     @Test
     public void testUnknownServerHasNoKnownCapabilities() throws Exception {
@@ -104,7 +104,7 @@ public class DNSResolverTransportPreferenceTest {
         assertTrue(DnsServerCapabilityCache.get(server).isDoqSupported());
     }
 
-    // ── DnsResolver transport preference/fallback ──
+    // -- DnsResolver transport preference/fallback --
 
     @Test
     public void testPrefersDoqForWellKnownServer() throws Exception {
@@ -228,7 +228,7 @@ public class DNSResolverTransportPreferenceTest {
      * Regression: an encrypted transport must not be opened on the
      * plaintext port (53) just because that's the port the server was
      * configured with -- DoQ/DoT/DoH almost never share it (RFC 7858
-     * §3.1 / RFC 9250 §4.1.1: 853; RFC 8484 §5.1: 443). Port 0 tells
+     * section 3.1 / RFC 9250 section 4.1.1: 853; RFC 8484 section 5.1: 443). Port 0 tells
      * the transport to use its own well-known default.
      */
     @Test
@@ -258,13 +258,13 @@ public class DNSResolverTransportPreferenceTest {
         resolver.close();
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private static InetSocketAddress server(String address) throws Exception {
         return new InetSocketAddress(InetAddress.getByName(address), 53);
     }
 
-    // ── Test doubles ──
+    // -- Test doubles --
 
     private static class RecordingTransport implements DnsClientTransport {
         DnsClientTransportHandler handler;

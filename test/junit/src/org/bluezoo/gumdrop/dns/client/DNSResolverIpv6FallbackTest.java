@@ -205,7 +205,7 @@ public class DNSResolverIpv6FallbackTest {
         assertEquals(1, h.transports.get("192.0.2.2").sent.size());
     }
 
-    // ── Test doubles ──
+    // -- Test doubles --
 
     private static final class Harness {
         long now = 1_000_000L;

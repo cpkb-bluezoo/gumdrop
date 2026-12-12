@@ -191,7 +191,7 @@ public class NntpTelemetryTest {
         return false;
     }
 
-    // ── traces ──
+    // -- traces --
 
     @Test
     public void testSessionSpanForACleanSession() {
@@ -242,7 +242,7 @@ public class NntpTelemetryTest {
         assertEquals(1, counter("nntp.server.authentications.failure", null, null));
     }
 
-    // ── metrics ──
+    // -- metrics --
 
     @Test
     public void testConnectionCommandAndArticleMetrics() {

@@ -73,7 +73,7 @@ import org.bluezoo.gumdrop.ClientHandler;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see LdapConnected
  * @see ClientHandler
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511">RFC 4511 — LDAPv3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511">RFC 4511 - LDAPv3</a>
  */
 public interface LdapConnectionReady extends ClientHandler {
 

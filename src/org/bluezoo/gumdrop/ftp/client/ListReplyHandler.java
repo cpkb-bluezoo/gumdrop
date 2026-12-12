@@ -27,7 +27,7 @@ import org.bluezoo.gumdrop.ftp.client.FtpFileEntry;
 
 /**
  * Handler for a LIST/NLST/MLSD (directory listing) command. RFC 959
- * §4.1.3; RFC 3659 §7 (MLSD).
+ * section 4.1.3; RFC 3659 section 7 (MLSD).
  *
  * <p>Unlike {@link RetrReplyHandler}, listing data is small and
  * line-oriented, so it is buffered and delivered as a single parsed list

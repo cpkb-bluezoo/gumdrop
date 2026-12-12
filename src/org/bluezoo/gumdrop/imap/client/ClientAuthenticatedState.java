@@ -102,7 +102,7 @@ public interface ClientAuthenticatedState {
      */
     void setMetadata(String setArgs, MetadataReplyHandler callback);
 
-    // RFC 9208 — QUOTA commands
+    // RFC 9208 - QUOTA commands
     void getQuota(String quotaRoot, QuotaReplyHandler callback);
 
     void getQuotaRoot(String mailbox, QuotaReplyHandler callback);

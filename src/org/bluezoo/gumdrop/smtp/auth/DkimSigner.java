@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * RFC 6376 §5 — DKIM message signer.
+ * RFC 6376 section 5 - DKIM message signer.
  *
  * <p>Generates a DKIM-Signature header for outbound messages. The signer
  * applies the specified canonicalization (simple or relaxed) to headers and
@@ -42,8 +42,8 @@ import java.util.Map;
  *
  * <p>Supported algorithms:
  * <ul>
- *   <li>{@code rsa-sha256} — RSA with SHA-256 (RFC 6376 §3.3)</li>
- *   <li>{@code ed25519-sha256} — Ed25519 with SHA-256 (RFC 8463)</li>
+ *   <li>{@code rsa-sha256} - RSA with SHA-256 (RFC 6376 section 3.3)</li>
+ *   <li>{@code ed25519-sha256} - Ed25519 with SHA-256 (RFC 8463)</li>
  * </ul>
  *
  * <h4>Usage</h4>
@@ -64,8 +64,8 @@ import java.util.Map;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DkimValidator
- * @see <a href="https://www.rfc-editor.org/rfc/rfc6376#section-5">RFC 6376 §5</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc8463">RFC 8463 — Ed25519-SHA256</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc6376#section-5">RFC 6376 section 5</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc8463">RFC 8463 - Ed25519-SHA256</a>
  */
 public class DkimSigner {
 
@@ -88,7 +88,7 @@ public class DkimSigner {
     private boolean bodyStarted;
 
     /**
-     * RFC 6376 §5.1 — creates a new DKIM signer.
+     * RFC 6376 section 5.1 - creates a new DKIM signer.
      *
      * @param privateKey the signing key (RSA or Ed25519)
      * @param domain the signing domain (d= tag)
@@ -123,32 +123,32 @@ public class DkimSigner {
         return this;
     }
 
-    /** RFC 6376 §5.4 — sets the list of header names to sign (lowercase). */
+    /** RFC 6376 section 5.4 - sets the list of header names to sign (lowercase). */
     public DkimSigner signedHeaders(List<String> headers) {
         this.signedHeaders = headers;
         return this;
     }
 
-    /** RFC 6376 §3.5 — sets the signature timestamp (t= tag, Unix seconds). */
+    /** RFC 6376 section 3.5 - sets the signature timestamp (t= tag, Unix seconds). */
     public DkimSigner timestamp(long timestamp) {
         this.signatureTimestamp = timestamp;
         return this;
     }
 
-    /** RFC 6376 §3.5 — sets the signature expiration (x= tag, Unix seconds). */
+    /** RFC 6376 section 3.5 - sets the signature expiration (x= tag, Unix seconds). */
     public DkimSigner expiration(long expiration) {
         this.signatureExpiration = expiration;
         return this;
     }
 
-    /** RFC 6376 §3.5 — sets the agent/user identity (i= tag). */
+    /** RFC 6376 section 3.5 - sets the agent/user identity (i= tag). */
     public DkimSigner identity(String identity) {
         this.identity = identity;
         return this;
     }
 
     /**
-     * RFC 6376 §3.7 — feeds a body line for hash computation.
+     * RFC 6376 section 3.7 - feeds a body line for hash computation.
      * Call this for each line of the message body (in wire format with CRLF).
      *
      * @param line the body line bytes
@@ -168,7 +168,7 @@ public class DkimSigner {
     }
 
     /**
-     * RFC 6376 §3.4.4 — simple body canonicalization.
+     * RFC 6376 section 3.4.4 - simple body canonicalization.
      * Empty trailing lines are deferred and only hashed if a non-empty line follows.
      */
     private void bodyLineSimple(byte[] line, int offset, int length) {
@@ -184,7 +184,7 @@ public class DkimSigner {
     }
 
     /**
-     * RFC 6376 §3.4.4 — relaxed body canonicalization.
+     * RFC 6376 section 3.4.4 - relaxed body canonicalization.
      * Compresses WSP to single SP, strips trailing WSP per line.
      */
     private void bodyLineRelaxed(byte[] line, int offset, int length) {
@@ -250,7 +250,7 @@ public class DkimSigner {
     }
 
     /**
-     * RFC 6376 §5.4–5.6 — signs the message headers and returns a complete
+     * RFC 6376 section 5.4-5.6 - signs the message headers and returns a complete
      * DKIM-Signature header (including the "DKIM-Signature: " prefix and
      * trailing CRLF).
      *
@@ -265,10 +265,10 @@ public class DkimSigner {
         byte[] bodyHashBytes = bodyDigest.digest();
         String bodyHashB64 = Base64.getEncoder().encodeToString(bodyHashBytes);
 
-        // RFC 6376 §5.4 — build the DKIM-Signature header with empty b=
+        // RFC 6376 section 5.4 - build the DKIM-Signature header with empty b=
         String dkimHeaderValue = buildSignatureHeaderValue(bodyHashB64, "");
 
-        // RFC 6376 §5.5 — compute the header hash
+        // RFC 6376 section 5.5 - compute the header hash
         boolean relaxed = "relaxed".equals(headerCanonicalization);
         StringBuilder dataToSign = new StringBuilder();
         for (String headerName : signedHeaders) {
@@ -285,7 +285,7 @@ public class DkimSigner {
         }
         dataToSign.append(dkimCanon);
 
-        // RFC 6376 §5.6 — compute the signature
+        // RFC 6376 section 5.6 - compute the signature
         byte[] sigBytes = computeSignature(dataToSign.toString().getBytes(StandardCharsets.UTF_8));
         String sigB64 = Base64.getEncoder().encodeToString(sigBytes);
 
@@ -294,7 +294,7 @@ public class DkimSigner {
     }
 
     /**
-     * RFC 8617 section 4.1.2 — signs an {@code ARC-Message-Signature} header
+     * RFC 8617 section 4.1.2 - signs an {@code ARC-Message-Signature} header
      * using a precomputed body hash ({@code bh=}). The tag set is that of a
      * DKIM-Signature without {@code v=} and with {@code i=}. The signature
      * covers the headers named in {@code h=} (canonicalized as configured)
@@ -345,7 +345,7 @@ public class DkimSigner {
     }
 
     /**
-     * RFC 8617 sections 4.1.3 and 5.1.1 — signs an {@code ARC-Seal}. The seal
+     * RFC 8617 sections 4.1.3 and 5.1.1 - signs an {@code ARC-Seal}. The seal
      * has {@code i=}, {@code a=}, {@code cv=}, {@code d=}, {@code s=} and
      * {@code b=} but neither {@code h=} nor {@code bh=}. Its signature covers
      * the given header lines (the ARC sets up to this instance, each as AAR,
@@ -431,7 +431,7 @@ public class DkimSigner {
         return matches.get(idx);
     }
 
-    /** RFC 6376 §3.5 — builds the tag=value string for the DKIM-Signature header. */
+    /** RFC 6376 section 3.5 - builds the tag=value string for the DKIM-Signature header. */
     private String buildSignatureHeaderValue(String bodyHash, String signatureValue) {
         StringBuilder sb = new StringBuilder();
         sb.append("v=1; a=").append(algorithm);
@@ -459,7 +459,7 @@ public class DkimSigner {
         return sb.toString();
     }
 
-    /** RFC 6376 §3.4.2 — canonicalize a header line. */
+    /** RFC 6376 section 3.4.2 - canonicalize a header line. */
     private String canonicalizeHeader(String header, boolean relaxed) {
         if (!relaxed) {
             return header.endsWith(CRLF) ? header : header + CRLF;
@@ -491,7 +491,7 @@ public class DkimSigner {
     }
 
     /**
-     * RFC 6376 §5.6 / RFC 8463 — computes the cryptographic signature.
+     * RFC 6376 section 5.6 / RFC 8463 - computes the cryptographic signature.
      * Supports RSA-SHA256 and Ed25519-SHA256.
      */
     private byte[] computeSignature(byte[] data) throws Exception {

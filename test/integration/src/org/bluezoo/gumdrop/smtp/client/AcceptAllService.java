@@ -192,7 +192,7 @@ public class AcceptAllService extends SmtpServer {
             }
         }
 
-        // ── HelloHandler ──
+        // -- HelloHandler --
 
         @Override
         public void hello(HelloState state, boolean extended,
@@ -231,7 +231,7 @@ public class AcceptAllService extends SmtpServer {
             }
         }
 
-        // ── MailFromHandler ──
+        // -- MailFromHandler --
 
         @Override
         public SmtpPipeline getPipeline() {
@@ -265,7 +265,7 @@ public class AcceptAllService extends SmtpServer {
             state.acceptReset(this);
         }
 
-        // ── RecipientHandler ──
+        // -- RecipientHandler --
 
         @Override
         public void rcptTo(RecipientState state, EmailAddress recipient,
@@ -286,7 +286,7 @@ public class AcceptAllService extends SmtpServer {
             state.acceptMessage(this);
         }
 
-        // ── MessageDataHandler ──
+        // -- MessageDataHandler --
 
         @Override
         public void messageContent(ByteBuffer content) {

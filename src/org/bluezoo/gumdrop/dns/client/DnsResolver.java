@@ -563,10 +563,10 @@ public class DnsResolver {
      *
      * <p>Discovers the platform's configured nameservers by parsing
      * {@code /etc/resolv.conf} (see {@link ResolvConf}). Falls back to
-     * well-known public resolvers (Cloudflare, then Quad9, then Google — see
+     * well-known public resolvers (Cloudflare, then Quad9, then Google - see
      * {@link DnsServerCapabilityCache}) if none are found or none are valid.
      * Cloudflare and Quad9 precede Google because Gumdrop's transport preference
-     * is DoQ → DoT → UDP and Google Public DNS does not offer DoQ.
+     * is DoQ -&gt; DoT -&gt; UDP and Google Public DNS does not offer DoQ.
      */
     public void useSystemResolvers() {
         for (String ns : ResolvConf.getNameservers()) {
@@ -585,7 +585,7 @@ public class DnsResolver {
     }
 
     /**
-     * Cloudflare → Quad9 → Google, each provider's IPv6 address followed
+     * Cloudflare -&gt; Quad9 -&gt; Google, each provider's IPv6 address followed
      * by its IPv4 address so one dead address family cannot stack timeouts
      * ahead of the other. Order matches {@link DnsServerCapabilityCache}
      * DoQ-capable fallbacks (Google has no DoQ).
@@ -1841,7 +1841,7 @@ public class DnsResolver {
 
     // -- RFC 9462: Discovery of Designated Resolvers (DDR) --
 
-    // RFC 9462 §5.1: the special-use name a client queries on the
+    // RFC 9462 section 5.1: the special-use name a client queries on the
     // plaintext resolver itself to learn its encrypted equivalents.
     private static final String DDR_QUERY_NAME = "_dns.resolver.arpa";
     // Bounded and independent of the ordinary query timeout: DDR is
@@ -1860,7 +1860,7 @@ public class DnsResolver {
     }
 
     /**
-     * RFC 9462 §5.1: sends a SVCB query for {@link #DDR_QUERY_NAME} to
+     * RFC 9462 section 5.1: sends a SVCB query for {@link #DDR_QUERY_NAME} to
      * {@code server}, over a fresh plaintext connection to that same
      * server, and on a usable response records what was discovered and
      * upgrades that server's active transport. See {@link
@@ -1898,9 +1898,9 @@ public class DnsResolver {
      * returns null if nothing usable was found (a NODATA/NXDOMAIN
      * response, or SVCB records advertising none of the ALPN IDs below).
      *
-     * <p>RFC 9461 §4: the ALPN identifiers "dot" and "doq" indicate
+     * <p>RFC 9461 section 4: the ALPN identifiers "dot" and "doq" indicate
      * DoT/DoQ support; "h2"/"h3" (RFC 9113/9114) alongside a "dohpath"
-     * SvcParam (RFC 9461 §5, defaulting to {@link
+     * SvcParam (RFC 9461 section 5, defaulting to {@link
      * DnsServerCapabilityCache#DOH_PATH} if absent per that section)
      * indicate DoH support. AliasForm records (SvcPriority 0) carry no
      * SvcParams and are skipped.
@@ -1941,9 +1941,9 @@ public class DnsResolver {
         return DnsServerCapabilities.of(doq, doqPort, dot, dotPort, dohPath, dohPort);
     }
 
-    // RFC 9461 §5: "dohpath" is a URI Template that must contain
+    // RFC 9461 section 5: "dohpath" is a URI Template that must contain
     // "{?dns}" for GET-style expansion; gumdrop's DoH client always
-    // POSTs (RFC 8484 §4.1) and has no use for the template, so only
+    // POSTs (RFC 8484 section 4.1) and has no use for the template, so only
     // the literal path prefix before it is kept.
     private static String stripUriTemplateSuffix(String uriTemplate) {
         int braceIndex = uriTemplate.indexOf('{');

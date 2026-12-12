@@ -61,16 +61,16 @@ public abstract class TcpListener extends Listener {
             ResourceBundle.getBundle("org.bluezoo.gumdrop.L10N");
 
 
-    // ── UNIX domain socket path ──
+    // -- UNIX domain socket path --
 
     private Path path;
 
-    // ── TCP server channel management ──
+    // -- TCP server channel management --
 
     private List<ServerSocketChannel> serverChannels =
             new ArrayList<ServerSocketChannel>();
 
-    // ── PROXY protocol ──
+    // -- PROXY protocol --
 
     /** Default bound on waiting for a PROXY header, in milliseconds. */
     static final long DEFAULT_PROXY_HEADER_TIMEOUT_MS = 5000;
@@ -145,9 +145,9 @@ public abstract class TcpListener extends Listener {
         return this;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // UNIX domain socket path
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Returns the UNIX domain socket path, or {@code null} for TCP.
@@ -172,9 +172,9 @@ public abstract class TcpListener extends Listener {
         return this;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Abstract methods for protocol subclasses
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Creates a ProtocolHandler for a newly accepted TCP connection.
@@ -196,9 +196,9 @@ public abstract class TcpListener extends Listener {
         return true;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // TCP accept path
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Creates a TcpEndpoint for a newly accepted socket channel and
@@ -223,9 +223,9 @@ public abstract class TcpListener extends Listener {
         return endpoint;
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Lifecycle
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     /**
      * Validates configuration and starts this listener.
@@ -242,9 +242,9 @@ public abstract class TcpListener extends Listener {
         super.start();
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Server channel management
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     synchronized void addServerChannel(ServerSocketChannel ssc) {
         serverChannels.add(ssc);

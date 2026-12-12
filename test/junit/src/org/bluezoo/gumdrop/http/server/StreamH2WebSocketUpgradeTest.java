@@ -45,7 +45,7 @@ import java.nio.ByteBuffer;
 import static org.junit.Assert.*;
 
 /**
- * RFC 8441 — unit tests for {@code Stream}'s Extended CONNECT (WebSocket
+ * RFC 8441 - unit tests for {@code Stream}'s Extended CONNECT (WebSocket
  * over HTTP/2) header validation and upgrade acceptance.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

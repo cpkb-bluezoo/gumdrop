@@ -72,7 +72,7 @@ public final class LegacyConnectionHandlerAdapter implements ClientConnected {
     }
 
     /**
-     * @deprecated for protocol use only — supplies metadata to legacy callbacks
+     * @deprecated for protocol use only - supplies metadata to legacy callbacks
      */
     @Deprecated
     public FtpConnectionHandler getConnectionHandler() {

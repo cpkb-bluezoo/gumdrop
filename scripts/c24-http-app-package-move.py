@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.2.4 — servlet / WebDAV / WebSocket server facade layout."""
+"""Workstream C.2.4 - servlet / WebDAV / WebSocket server facade layout."""
 
 from __future__ import annotations
 

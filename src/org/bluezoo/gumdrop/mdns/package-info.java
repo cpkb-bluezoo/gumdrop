@@ -74,7 +74,7 @@
  * suffix stripped) is used, falling back to {@code "gumdrop"}. If
  * another host already holds the name, or wins a simultaneous-probe
  * tie-break, this instance renames itself (e.g. {@code gumdrop-2}) and
- * re-probes automatically &mdash; check
+ * re-probes automatically - check
  * {@link org.bluezoo.gumdrop.mdns.server.MdnsServer#getCurrentName} after
  * {@link org.bluezoo.gumdrop.mdns.server.MdnsServer#isAnnounced} to find out
  * what name was actually claimed.
@@ -92,7 +92,7 @@
  * <p>Enabled by default once a hostname is successfully announced. It
  * reads {@code gumdrop.getServers()} at that point, so
  * <strong>the {@code mdns} server must be added to the {@code Gumdrop}
- * instance last</strong> &mdash; call {@code gumdrop.addServer(...)} for
+ * instance last</strong> - call {@code gumdrop.addServer(...)} for
  * every other server first; a server added after {@code mdns} won't have
  * its listener ports picked up yet:
  * <pre>{@code

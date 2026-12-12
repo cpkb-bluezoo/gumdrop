@@ -32,8 +32,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 /**
- * Unit tests for {@link DmarcForensicReport} — DMARC forensic/failure reporting
- * (RFC 7489 §7.2, RFC 5965, RFC 6591).
+ * Unit tests for {@link DmarcForensicReport} - DMARC forensic/failure reporting
+ * (RFC 7489 section 7.2, RFC 5965, RFC 6591).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class DMARCForensicReportTest {
@@ -98,7 +98,7 @@ public class DMARCForensicReportTest {
 
     @Test
     public void testShouldReportColonSeparatedFo() {
-        // fo=0:d — triggers on all-fail OR dkim-fail
+        // fo=0:d - triggers on all-fail OR dkim-fail
         assertTrue(DmarcForensicReport.shouldReport("0:d",
                 SpfResult.PASS, DkimResult.FAIL, DmarcResult.PASS));
     }

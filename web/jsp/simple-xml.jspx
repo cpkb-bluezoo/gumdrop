@@ -43,10 +43,10 @@
         <body>
             <h1>Simple XML JSP Example (JSPX Format)</h1>
             
-            <p><a href="index.html">← Back to JSP Examples</a></p>
+            <p><a href="index.html">&#x2190; Back to JSP Examples</a></p>
             
             <div class="xml-highlight">
-                <strong>🌟 XML Format:</strong> This JSP uses XML syntax (JSPX) instead of traditional 
+                <strong>&#x1F31F; XML Format:</strong> This JSP uses XML syntax (JSPX) instead of traditional 
                 JSP syntax, demonstrating Gumdrop's dual parser architecture with automatic format detection.
             </div>
             

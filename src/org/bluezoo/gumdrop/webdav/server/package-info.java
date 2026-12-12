@@ -21,6 +21,6 @@
 
 /**
  * WebDAV server-side facades. Primary entry types are re-exported
- * at {@link org.bluezoo.gumdrop.webdav} for ergonomics (§C.2 Option 2).
+ * at {@link org.bluezoo.gumdrop.webdav} for ergonomics (section C.2 Option 2).
  */
 package org.bluezoo.gumdrop.webdav.server;

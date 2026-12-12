@@ -160,7 +160,7 @@ public class Amqp1ClientIntegrationTest {
         return b;
     }
 
-    // ── tests ──
+    // -- tests --
 
     @Test
     public void testPublishAndConsumeRoundTrip() throws Exception {
@@ -343,7 +343,7 @@ public class Amqp1ClientIntegrationTest {
         assertEquals("the connection was never lost", 1, broker.connectionsAccepted());
     }
 
-    // ── recovery ──
+    // -- recovery --
 
     @Test
     public void testLinksAreAttachedAgainAfterTheConnectionDrops() throws Exception {
@@ -501,7 +501,7 @@ public class Amqp1ClientIntegrationTest {
                 broker.attachesReceived());
     }
 
-    // ── handlers ──
+    // -- handlers --
 
     private static final class Sending implements Amqp1SenderHandler {
         volatile Amqp1Sender sender;

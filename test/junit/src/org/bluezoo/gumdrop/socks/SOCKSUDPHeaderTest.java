@@ -68,7 +68,7 @@ public class SOCKSUDPHeaderTest {
         return r;
     }
 
-    // ── parse() ──
+    // -- parse() --
 
     @Test
     public void testParseIPv4() throws UnknownHostException {
@@ -207,7 +207,7 @@ public class SOCKSUDPHeaderTest {
         assertFalse(parse(buf).called);
     }
 
-    // ── encode() ──
+    // -- encode() --
 
     @Test
     public void testEncodeIPv4() throws UnknownHostException {
@@ -303,7 +303,7 @@ public class SOCKSUDPHeaderTest {
         }
     }
 
-    // ── round-trip ──
+    // -- round-trip --
 
     @Test
     public void testRoundTripIPv4() throws UnknownHostException {

@@ -94,7 +94,7 @@ public class GrpcMetadataTest {
             }
         }
         try {
-            new GrpcMetadata().add("x-a", "café");
+            new GrpcMetadata().add("x-a", "caf\u00e9");
             fail("accepted a non-ASCII value");
         } catch (IllegalArgumentException expected) {
             // expected

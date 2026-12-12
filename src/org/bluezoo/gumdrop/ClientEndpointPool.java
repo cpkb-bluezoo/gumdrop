@@ -141,7 +141,7 @@ public class ClientEndpointPool {
         this.cleanupTimer.start();
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     /**
      * Returns the maximum number of endpoints per target.
@@ -191,7 +191,7 @@ public class ClientEndpointPool {
         this.idleTimeoutMs = timeout;
     }
 
-    // ── Pool operations ──
+    // -- Pool operations --
 
     /**
      * Tries to acquire an idle endpoint for the given target.
@@ -357,7 +357,7 @@ public class ClientEndpointPool {
         }
     }
 
-    // ── Statistics ──
+    // -- Statistics --
 
     /**
      * Returns the total number of endpoints in the pool.
@@ -385,7 +385,7 @@ public class ClientEndpointPool {
         return count;
     }
 
-    // ── Cleanup ──
+    // -- Cleanup --
 
     private synchronized void scheduleCleanupIfNeeded() {
         if (cleanupHandle == null || cleanupHandle.isCancelled()) {
@@ -419,7 +419,7 @@ public class ClientEndpointPool {
         }
     }
 
-    // ── Inner classes ──
+    // -- Inner classes --
 
     /**
      * Identifies a connection target (host, port, secure).

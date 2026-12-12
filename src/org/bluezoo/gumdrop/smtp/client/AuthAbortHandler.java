@@ -23,7 +23,7 @@ package org.bluezoo.gumdrop.smtp.client;
 
 /**
  * Handler for AUTH abort response.
- * RFC 4954 §4 (abort with *).
+ * RFC 4954 section 4 (abort with *).
  *
  * <p>This handler receives the server's response when the client aborts
  * authentication by sending "*" during a SASL exchange.

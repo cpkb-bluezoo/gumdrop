@@ -282,7 +282,7 @@ public class SecondaryZoneRefreshTest {
         return handler;
     }
 
-    // ── Test doubles ──
+    // -- Test doubles --
 
     private static final class MockClient implements ZoneMasterClient {
         int masterSerial;

@@ -142,7 +142,7 @@ public class HttpDatagramContextTest {
         assertArrayEquals(payload, remaining(decoded.getPayload()));
     }
 
-    // ── HttpResponse.sendDatagram(long, ByteBuffer) convenience ──
+    // -- HttpResponse.sendDatagram(long, ByteBuffer) convenience --
 
     private static final class CapturingResponseState implements HttpResponse {
         byte[] sent;

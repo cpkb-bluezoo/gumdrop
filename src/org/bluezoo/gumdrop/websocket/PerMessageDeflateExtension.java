@@ -29,21 +29,21 @@ import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 /**
- * RFC 7692 — permessage-deflate WebSocket extension.
+ * RFC 7692 - permessage-deflate WebSocket extension.
  *
  * <p>Compresses WebSocket message payloads using the DEFLATE algorithm.
  * The RSV1 bit is set on the first frame of each compressed message.
  * Compression uses raw DEFLATE (no zlib wrapper) and the trailing
  * empty-block marker ({@code 0x00 0x00 0xFF 0xFF}) is stripped from
  * compressed output and re-appended before decompression, as required
- * by RFC 7692 §7.2.1.
+ * by RFC 7692 section 7.2.1.
  *
  * <h4>Negotiation Parameters</h4>
  * <ul>
- * <li>{@code server_no_context_takeover} — server resets LZ77 window per message</li>
- * <li>{@code client_no_context_takeover} — client resets LZ77 window per message</li>
- * <li>{@code server_max_window_bits} — max server LZ77 window size (8–15)</li>
- * <li>{@code client_max_window_bits} — max client LZ77 window size (8–15)</li>
+ * <li>{@code server_no_context_takeover} - server resets LZ77 window per message</li>
+ * <li>{@code client_no_context_takeover} - client resets LZ77 window per message</li>
+ * <li>{@code server_max_window_bits} - max server LZ77 window size (8-15)</li>
+ * <li>{@code client_max_window_bits} - max client LZ77 window size (8-15)</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -51,7 +51,7 @@ import java.util.zip.Inflater;
  */
 public class PerMessageDeflateExtension implements WebSocketExtension {
 
-    /** RFC 7692 — registered extension token. */
+    /** RFC 7692 - registered extension token. */
     public static final String EXTENSION_NAME = "permessage-deflate";
 
     static final String PARAM_SERVER_NO_CONTEXT_TAKEOVER = "server_no_context_takeover";
@@ -59,7 +59,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
     static final String PARAM_SERVER_MAX_WINDOW_BITS = "server_max_window_bits";
     static final String PARAM_CLIENT_MAX_WINDOW_BITS = "client_max_window_bits";
 
-    /** RFC 7692 §7.2.1 — trailing bytes removed from compressed output. */
+    /** RFC 7692 section 7.2.1 - trailing bytes removed from compressed output. */
     private static final byte[] TAIL_BYTES = {0x00, 0x00, (byte) 0xFF, (byte) 0xFF};
 
     private static final int DEFAULT_WINDOW_BITS = 15;
@@ -81,7 +81,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
         return EXTENSION_NAME;
     }
 
-    /** RFC 7692 §8 — permessage-deflate uses RSV1 to indicate compression. */
+    /** RFC 7692 section 8 - permessage-deflate uses RSV1 to indicate compression. */
     @Override
     public boolean usesRsv1() {
         return true;
@@ -98,7 +98,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
     }
 
     /**
-     * RFC 7692 §7.1 — server-side negotiation of a permessage-deflate offer.
+     * RFC 7692 section 7.1 - server-side negotiation of a permessage-deflate offer.
      */
     @Override
     public Map<String, String> acceptOffer(Map<String, String> offeredParams) {
@@ -140,7 +140,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
         return accepted;
     }
 
-    /** RFC 7692 §7.1 — client-side offer generation. */
+    /** RFC 7692 section 7.1 - client-side offer generation. */
     @Override
     public Map<String, String> generateOffer() {
         Map<String, String> offer = new LinkedHashMap<>();
@@ -153,12 +153,12 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
         if (serverMaxWindowBits != DEFAULT_WINDOW_BITS) {
             offer.put(PARAM_SERVER_MAX_WINDOW_BITS, String.valueOf(serverMaxWindowBits));
         }
-        // RFC 7692 §7.1.2.2: offer without value to let server choose
+        // RFC 7692 section 7.1.2.2: offer without value to let server choose
         offer.put(PARAM_CLIENT_MAX_WINDOW_BITS, null);
         return offer;
     }
 
-    /** RFC 7692 §7.1 — client-side acceptance of server response. */
+    /** RFC 7692 section 7.1 - client-side acceptance of server response. */
     @Override
     public boolean acceptResponse(Map<String, String> params) {
         if (params.containsKey(PARAM_SERVER_NO_CONTEXT_TAKEOVER)) {
@@ -192,7 +192,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
     }
 
     /**
-     * RFC 7692 §7.2.1 — compresses a message payload using DEFLATE.
+     * RFC 7692 section 7.2.1 - compresses a message payload using DEFLATE.
      * Removes the trailing empty uncompressed block marker.
      */
     @Override
@@ -205,7 +205,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
 
         ByteArrayOutputStream out = new ByteArrayOutputStream(payload.length);
         byte[] buf = new byte[BUFFER_SIZE];
-        // RFC 7692 §7.2.1: flush with SYNC_FLUSH to produce a complete
+        // RFC 7692 section 7.2.1: flush with SYNC_FLUSH to produce a complete
         // block boundary. Do NOT use finish() as that ends the stream and
         // prevents context reuse across messages.
         int len;
@@ -217,7 +217,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
         } while (len > 0);
 
         byte[] compressed = out.toByteArray();
-        // RFC 7692 §7.2.1: remove the trailing 0x00 0x00 0xFF 0xFF marker
+        // RFC 7692 section 7.2.1: remove the trailing 0x00 0x00 0xFF 0xFF marker
         if (compressed.length >= 4 && endsWith(compressed, TAIL_BYTES)) {
             byte[] trimmed = new byte[compressed.length - 4];
             System.arraycopy(compressed, 0, trimmed, 0, trimmed.length);
@@ -227,7 +227,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
     }
 
     /**
-     * RFC 7692 §7.2.2 — decompresses a message payload.
+     * RFC 7692 section 7.2.2 - decompresses a message payload.
      * Appends the trailing marker before inflating.
      */
     @Override
@@ -275,7 +275,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
         }
     }
 
-    // ── Configuration (call before negotiation to set preferences) ──
+    // -- Configuration (call before negotiation to set preferences) --
 
     public void setServerNoContextTakeover(boolean value) {
         this.serverNoContextTakeover = value;
@@ -295,7 +295,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
                 Math.min(DEFAULT_WINDOW_BITS, bits));
     }
 
-    // ── Internal ──
+    // -- Internal --
 
     private void initCompression() {
         deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true);

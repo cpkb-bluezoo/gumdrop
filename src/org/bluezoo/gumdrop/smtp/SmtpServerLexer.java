@@ -28,10 +28,10 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * {@code KEYWORD [SP TEXT] CRLF}.
  *
  * <p>Structurally identical to {@link org.bluezoo.gumdrop.pop3.Pop3ServerLexer}
- * and {@link org.bluezoo.gumdrop.ftp.FtpServerLexer} — the lexer only
+ * and {@link org.bluezoo.gumdrop.ftp.FtpServerLexer} - the lexer only
  * recognises the lexical shape; {@code SmtpProtocolHandler} decides how to
- * interpret {@code KEYWORD} (a command verb, or — while an AUTH continuation
- * exchange is in progress — raw continuation data) and which charset to
+ * interpret {@code KEYWORD} (a command verb, or - while an AUTH continuation
+ * exchange is in progress - raw continuation data) and which charset to
  * decode {@code TEXT} with (ASCII, or UTF-8 for SMTPUTF8/RFC 6531), based on
  * connection state.
  *
@@ -43,7 +43,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * {@code processDataBuffer}/{@code handleBdatContent} state machines. Those
  * already handle dot-unstuffing and fixed-length chunking correctly in
  * constant memory across arbitrary chunk boundaries, including the
- * asynchronous-delivery retained-input replay path — reimplementing them as
+ * asynchronous-delivery retained-input replay path - reimplementing them as
  * lexer escapes would only duplicate already-correct, subtle logic (see the
  * equivalent reasoning for POP3 client's {@code DotUnstuffer} handoff).
  *
@@ -62,7 +62,7 @@ final class SmtpServerLexer extends ByteStreamLexer<SmtpServerLexer.Token> {
 
     /**
      * Tells the lexer to stop tokenising and hand control of the
-     * connection's raw bytes to the DATA (RFC 5321 §4.5.2) / BDAT
+     * connection's raw bytes to the DATA (RFC 5321 section 4.5.2) / BDAT
      * (RFC 3030) content state machines, which {@code
      * SmtpProtocolHandler.receive()} drives directly once {@code state}
      * has transitioned to {@code DATA} or {@code BDAT}. Wraps the base

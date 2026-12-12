@@ -107,7 +107,7 @@ public class FtpAuthHardeningTest {
         assertTrue(command + " -> " + r, r.startsWith(code));
     }
 
-    // ── lockout ──
+    // -- lockout --
 
     @Test
     public void userIsRefusedWhileLockedOut() throws Exception {
@@ -139,7 +139,7 @@ public class FtpAuthHardeningTest {
         assertFalse("closed", control.isOpen());
     }
 
-    // ── what a failed login reveals ──
+    // -- what a failed login reveals --
 
     @Test
     public void anUnknownUserLooksLikeAWrongPassword() throws Exception {
@@ -159,7 +159,7 @@ public class FtpAuthHardeningTest {
         assertFalse(r, r.contains("Server:"));
     }
 
-    // ── TLS ──
+    // -- TLS --
 
     @Test
     public void loginCanRequireTls() throws Exception {
@@ -189,7 +189,7 @@ public class FtpAuthHardeningTest {
         expect("534", "PROT C");
     }
 
-    // ── REIN ──
+    // -- REIN --
 
     @Test
     public void reinEndsTheLogin() throws Exception {

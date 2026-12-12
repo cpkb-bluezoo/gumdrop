@@ -76,8 +76,8 @@ public class MailboxNameCodecTest {
 
     @Test
     public void testEncodeUnicode() {
-        String encoded = MailboxNameCodec.encode("café");
-        assertFalse(encoded.equals("café"));
+        String encoded = MailboxNameCodec.encode("caf\u00e9");
+        assertFalse(encoded.equals("caf\u00e9"));
         assertTrue(encoded.startsWith("caf"));
         assertTrue(encoded.contains("="));
     }
@@ -109,7 +109,7 @@ public class MailboxNameCodecTest {
         String[] names = {
             "INBOX", "Sent", "Drafts", "Trash",
             "folder/subfolder", "Reports:2025",
-            "café", "日本語", "Données/été",
+            "caf\u00e9", "\u65e5\u672c\u8a9e", "Donn\u00e9es/\u00e9t\u00e9",
             "a=b", "file*name.txt", "path\\to\\mail"
         };
         for (String name : names) {
@@ -125,7 +125,7 @@ public class MailboxNameCodecTest {
         assertFalse(MailboxNameCodec.requiresEncoding("simple-name_123"));
         assertTrue(MailboxNameCodec.requiresEncoding("path/to"));
         assertTrue(MailboxNameCodec.requiresEncoding("name:value"));
-        assertTrue(MailboxNameCodec.requiresEncoding("café"));
+        assertTrue(MailboxNameCodec.requiresEncoding("caf\u00e9"));
         assertTrue(MailboxNameCodec.requiresEncoding("a=b"));
     }
 
@@ -162,7 +162,7 @@ public class MailboxNameCodecTest {
 
     @Test
     public void testEncodedOutputSafeCharsOnly() {
-        String encoded = MailboxNameCodec.encode("Données/été<>|");
+        String encoded = MailboxNameCodec.encode("Donn\u00e9es/\u00e9t\u00e9<>|");
         for (int i = 0; i < encoded.length(); i++) {
             char c = encoded.charAt(i);
             assertTrue("Unsafe char in output: " + c,

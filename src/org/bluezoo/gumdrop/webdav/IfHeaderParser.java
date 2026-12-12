@@ -26,12 +26,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * RFC 4918 §10.4 — full If header parser and evaluator.
+ * RFC 4918 section 10.4 - full If header parser and evaluator.
  *
  * <p>Parses the If header grammar into a structured representation and
  * evaluates it against the current resource state (lock tokens and ETags).
  *
- * <h4>Grammar (RFC 4918 §10.4.2)</h4>
+ * <h4>Grammar (RFC 4918 section 10.4.2)</h4>
  * <pre>
  * If           = "If" ":" ( 1*No-tag-list | 1*Tagged-list )
  * No-tag-list  = List
@@ -53,7 +53,7 @@ import java.util.List;
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4918#section-10.4">RFC 4918 §10.4</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4918#section-10.4">RFC 4918 section 10.4</a>
  */
 class IfHeaderParser {
 
@@ -251,12 +251,12 @@ class IfHeaderParser {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Evaluation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
-     * RFC 4918 §10.4 — evaluates the parsed If header against the given
+     * RFC 4918 section 10.4 - evaluates the parsed If header against the given
      * resource state.
      *
      * @param groups the parsed If header groups
@@ -323,7 +323,7 @@ class IfHeaderParser {
             }
 
             if (!result) {
-                return false; // AND semantics: one false → entire list false
+                return false; // AND semantics: one false -> entire list false
             }
         }
         return true;
@@ -344,7 +344,7 @@ class IfHeaderParser {
         return tag.equals(href);
     }
 
-    /** Compares ETags per RFC 7232 §2.3.2 (weak comparison). */
+    /** Compares ETags per RFC 7232 section 2.3.2 (weak comparison). */
     private static boolean etagMatches(String conditionETag, String currentETag) {
         if (conditionETag == null || currentETag == null) {
             return false;

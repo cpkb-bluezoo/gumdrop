@@ -43,9 +43,9 @@ import org.ietf.jgss.Oid;
  * <p>Implements the {@link SaslClientMechanism} interface using
  * {@code org.ietf.jgss} directly. The mechanism has two phases:
  * <ol>
- *   <li>Context establishment — exchange of GSS-API tokens via
+ *   <li>Context establishment - exchange of GSS-API tokens via
  *       {@link GSSContext#initSecContext}</li>
- *   <li>Security layer negotiation — RFC 4752 §3.1 4-byte wrapped
+ *   <li>Security layer negotiation - RFC 4752 section 3.1 4-byte wrapped
  *       message exchange</li>
  * </ol>
  *
@@ -60,7 +60,7 @@ import org.ietf.jgss.Oid;
  */
 public final class GssapiClientMechanism implements SaslClientMechanism {
 
-    /** RFC 4752 §3.1 — security layer: no security layer */
+    /** RFC 4752 section 3.1 - security layer: no security layer */
     private static final byte SECURITY_LAYER_NONE = 0x01;
 
     private static final Oid KRB5_OID;
@@ -87,7 +87,7 @@ public final class GssapiClientMechanism implements SaslClientMechanism {
      *        (from keytab login or kinit)
      * @throws IOException if the GSS context cannot be initialized
      * @see <a href="https://www.rfc-editor.org/rfc/rfc4752#section-3.2">
-     *      RFC 4752 §3.2 — Service Name</a>
+     *      RFC 4752 section 3.2 - Service Name</a>
      */
     public GssapiClientMechanism(String servicePrincipal, Subject subject)
             throws IOException {
@@ -134,7 +134,7 @@ public final class GssapiClientMechanism implements SaslClientMechanism {
     }
 
     /**
-     * RFC 4752 §3.1 — GSSAPI produces an initial token before the
+     * RFC 4752 section 3.1 - GSSAPI produces an initial token before the
      * server sends a challenge.
      *
      * @return true
@@ -145,13 +145,13 @@ public final class GssapiClientMechanism implements SaslClientMechanism {
     }
 
     /**
-     * RFC 4752 §3.1 — evaluates a server challenge and produces the
+     * RFC 4752 section 3.1 - evaluates a server challenge and produces the
      * next client response.
      *
      * <p>During context establishment, this wraps
      * {@code GSSContext.initSecContext()}. After the context is
      * established, it handles the security layer negotiation per
-     * RFC 4752 §3.1 paragraphs 7-8.
+     * RFC 4752 section 3.1 paragraphs 7-8.
      *
      * <p><strong>Blocking warning:</strong> The first call may contact
      * the KDC for a service ticket via blocking socket I/O. Callers
@@ -170,7 +170,7 @@ public final class GssapiClientMechanism implements SaslClientMechanism {
     }
 
     /**
-     * RFC 4752 §3.1 — context establishment phase.
+     * RFC 4752 section 3.1 - context establishment phase.
      * Wraps {@code initSecContext()} within {@code Subject.callAs()}.
      */
     private byte[] processContextToken(byte[] challenge) throws IOException {
@@ -197,7 +197,7 @@ public final class GssapiClientMechanism implements SaslClientMechanism {
     }
 
     /**
-     * RFC 4752 §3.1 para 7-8 — security layer negotiation.
+     * RFC 4752 section 3.1 para 7-8 - security layer negotiation.
      *
      * <p>Unwraps the server's 4-byte security layer offer, then wraps
      * a response choosing "no security layer" (0x01) with max buffer

@@ -111,7 +111,7 @@ final class MockAmqp1Peer implements Endpoint {
     private Performative outPerformative;
     private final java.io.ByteArrayOutputStream outPayload = new java.io.ByteArrayOutputStream();
 
-    // ── decoding what the client sent ──
+    // -- decoding what the client sent --
 
     /** Everything the client has sent so far, decoded, oldest first. */
     List<Out> output() {
@@ -190,7 +190,7 @@ final class MockAmqp1Peer implements Endpoint {
         return outputs;
     }
 
-    // ── what a server sends ──
+    // -- what a server sends --
 
     static ByteBuffer saslHeader() {
         return Amqp1Frame.protocolHeader(Amqp1Frame.PROTOCOL_ID_SASL);
@@ -219,7 +219,7 @@ final class MockAmqp1Peer implements Endpoint {
         return out.toByteArray();
     }
 
-    // ── Endpoint ──
+    // -- Endpoint --
 
     @Override
     public void send(ByteBuffer data) {

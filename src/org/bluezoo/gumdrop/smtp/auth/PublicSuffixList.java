@@ -39,12 +39,12 @@ import java.util.logging.Logger;
  *
  * <p>Bundles {@code public_suffix_list.dat} as a classpath resource,
  * fetched from <a href="https://publicsuffix.org/list/public_suffix_list.dat">
- * publicsuffix.org</a> — the same authoritative source browsers and other
+ * publicsuffix.org</a> - the same authoritative source browsers and other
  * DMARC implementations use. Run {@code ant update-psl} to refresh it.
  *
  * <p>Both the ICANN and PRIVATE sections of the list are loaded. DMARC
  * alignment cares about which organization actually controls a domain's
- * DNS delegation, not just ICANN-delegated TLDs — a domain under a
+ * DNS delegation, not just ICANN-delegated TLDs - a domain under a
  * PRIVATE-section entry like {@code github.io} or {@code herokuapp.com}
  * is just as much a distinct registrable entity as one under a
  * ICANN-section ccTLD like {@code co.uk}, so excluding PRIVATE entries
@@ -121,8 +121,8 @@ class PublicSuffixList {
 
     /**
      * IDN TLD rules in the .dat file are written in native Unicode (e.g.
-     * {@code 公司.cn}), but domains extracted from RFC 5322 message
-     * headers are ASCII/punycode (e.g. {@code xn--55qx5d.cn}) — email
+     * a Chinese-script name under {@code .cn}), but domains extracted from RFC 5322 message
+     * headers are ASCII/punycode (e.g. {@code xn--55qx5d.cn}) - email
      * header field values aren't Unicode. Store both forms so matching
      * works regardless of which one a given domain arrives in.
      */
@@ -139,7 +139,7 @@ class PublicSuffixList {
 
     /**
      * Returns the registrable domain (DMARC "organizational domain") for
-     * the given domain, per RFC 7489 section 3.2 — the public suffix
+     * the given domain, per RFC 7489 section 3.2 - the public suffix
      * plus exactly one additional label.
      *
      * @param domain a lowercase, non-null domain name
@@ -185,7 +185,7 @@ class PublicSuffixList {
             if (exceptionRules.contains(candidate)) {
                 // Per the PSL algorithm, an exception rule always prevails
                 // over any other matching rule, regardless of label count
-                // — it's not a "longest wins" contest once one matches.
+                // - it's not a "longest wins" contest once one matches.
                 // The public suffix is the exception's labels minus the
                 // leftmost one (the exception carves the labels it names
                 // out of the wildcard's coverage, e.g. "!city.kawasaki.jp"

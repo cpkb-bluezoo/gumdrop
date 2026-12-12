@@ -63,24 +63,24 @@ public class Rfc2231DecoderBranchesTest {
 
     @Test
     public void testNonAsciiInCharsetOrLanguage() {
-        assertNull(decode("UTéF'en'abc"));
-        assertNull(decode("UTF-8'eé'abc"));
+        assertNull(decode("UT\u00e9F'en'abc"));
+        assertNull(decode("UTF-8'e\u00e9'abc"));
         assertNull(decode("UTF\u0001-8'en'abc"));
     }
 
     @Test
     public void testCharsetAliases() {
-        assertEquals("é", decode("UTF8''%C3%A9"));
-        assertEquals("é", decode("utf8''%C3%A9"));
-        assertEquals("é", decode("ISO88591''%E9"));
-        assertEquals("é", decode("ISO-88591''%E9"));
-        assertEquals("é", decode("latin1''%E9"));
-        assertEquals("é", decode("ISO-8859-1''%E9"));
+        assertEquals("\u00e9", decode("UTF8''%C3%A9"));
+        assertEquals("\u00e9", decode("utf8''%C3%A9"));
+        assertEquals("\u00e9", decode("ISO88591''%E9"));
+        assertEquals("\u00e9", decode("ISO-88591''%E9"));
+        assertEquals("\u00e9", decode("latin1''%E9"));
+        assertEquals("\u00e9", decode("ISO-8859-1''%E9"));
     }
 
     @Test
     public void testUnknownCharsetFallsBackToLatin1WithoutDecoder() {
-        assertEquals("é", decode("x-nonexistent''%E9"));
+        assertEquals("\u00e9", decode("x-nonexistent''%E9"));
     }
 
     @Test
@@ -88,7 +88,7 @@ public class Rfc2231DecoderBranchesTest {
         ByteBuffer buf = ByteBuffer.wrap("x-nonexistent''%C3%A9".getBytes(StandardCharsets.ISO_8859_1));
         String out = Rfc2231Decoder.decodeParameterValue(buf,
                 StandardCharsets.UTF_8.newDecoder());
-        assertEquals("é", out);
+        assertEquals("\u00e9", out);
     }
 
     @Test

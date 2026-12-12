@@ -63,15 +63,15 @@ import static org.junit.Assert.*;
  * server and asserts the negotiated wire protocol for each transport:
  *
  * <ul>
- *   <li><b>HTTP/1.1 cleartext</b> — h2/h2c disabled, plaintext socket.</li>
- *   <li><b>HTTP/1.1 over TLS</b> — TLS with ALPN offering only http/1.1.</li>
- *   <li><b>HTTP/2 over TLS (h2)</b> — TLS with ALPN offering "h2"; this is
- *       the canonical HTTP/2 deployment (RFC 9113 §3.2 / RFC 7301) and
+ *   <li><b>HTTP/1.1 cleartext</b> - h2/h2c disabled, plaintext socket.</li>
+ *   <li><b>HTTP/1.1 over TLS</b> - TLS with ALPN offering only http/1.1.</li>
+ *   <li><b>HTTP/2 over TLS (h2)</b> - TLS with ALPN offering "h2"; this is
+ *       the canonical HTTP/2 deployment (RFC 9113 section 3.2 / RFC 7301) and
  *       verifies that the client advertises "h2" and adopts the negotiated
  *       protocol.</li>
  * </ul>
  *
- * <p>Each exchange runs on a fresh connection (connect → one request →
+ * <p>Each exchange runs on a fresh connection (connect -&gt; one request -&gt;
  * close) so the assertions describe a single, unambiguous request/response
  * rather than depending on connection reuse. The server is the shared
  * {@link EchoHandlerFactory}, which returns 200 and reflects the request
@@ -133,9 +133,9 @@ public class HTTPClientVersionIntegrationTest extends AbstractServerIntegrationT
         TestTlsFiles.assumeAvailable();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Tests
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Test
     public void testHttp11CleartextGet() throws Exception {
@@ -252,9 +252,9 @@ public class HTTPClientVersionIntegrationTest extends AbstractServerIntegrationT
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Helpers
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** Result of a single request: negotiated version, status and body. */
     private static final class Result {

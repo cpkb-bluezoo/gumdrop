@@ -30,7 +30,7 @@ package org.bluezoo.gumdrop.ldap.client;
  * that messageID will be delivered here.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.13">RFC 4511 §4.13</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511#section-4.13">RFC 4511 section 4.13</a>
  */
 public interface IntermediateResponseHandler {
 

@@ -114,7 +114,7 @@ public final class Amqp1Encoder {
         size += len;
     }
 
-    // ── primitives ──────────────────────────────────────────────────────
+    // -- primitives ------------------------------------------------------
 
     public void writeNull() {
         put(Amqp1Types.NULL);
@@ -271,7 +271,7 @@ public final class Amqp1Encoder {
         putBytes(b, 0, b.length);
     }
 
-    // ── compound types ──────────────────────────────────────────────────
+    // -- compound types --------------------------------------------------
 
     /**
      * Writes a symbol {@code array}. This is how AMQP represents a field

@@ -75,19 +75,19 @@ and the client in <code>org.bluezoo.gumdrop.socks.client</code>.
 </p>
 
 <ul>
-<li><code>SocksServer</code> &mdash; listeners, configuration, and
+<li><code>SocksServer</code> - listeners, configuration, and
 <code>compose()</code>; destination filtering, relay limits, idle timeout; do
 not subclass for application logic</li>
-<li><code>SocksServerSessionProvider</code> &mdash; mints a
+<li><code>SocksServerSessionProvider</code> - mints a
 <code>SocksSessionHandler</code> per connection; with no provider,
 <code>compose()</code> is a ready-to-use open proxy (accept CONNECT/BIND that
 pass filtering; optional realm for SOCKS5)</li>
-<li><code>SocksListener</code> &mdash; TCP listener; defaults to port 1080
+<li><code>SocksListener</code> - TCP listener; defaults to port 1080
 (plaintext) or 1081 (TLS)</li>
-<li><code>SocksClientHandler</code> &mdash; wraps another
+<li><code>SocksClientHandler</code> - wraps another
 <code>ProtocolHandler</code> and tunnels it through a SOCKS proxy (CONNECT,
 BIND or UDP ASSOCIATE)</li>
-<li><code>SocksClientConfig</code> &mdash; version preference, credentials,
+<li><code>SocksClientConfig</code> - version preference, credentials,
 handshake timeout</li>
 </ul>
 
@@ -168,12 +168,12 @@ the listener's <code>allowedNetworks</code> and <code>blockedNetworks</code>
 <table border="1" cellpadding="5">
 <tr><th>Method</th><th>Default</th><th>Description</th></tr>
 <tr><td><code>listener(SocksListener)</code></td>
-<td>&mdash;</td><td>Adds a listener (at least one required)</td></tr>
+<td>-</td><td>Adds a listener (at least one required)</td></tr>
 <tr><td><code>sessionProvider(SocksServerSessionProvider)</code></td>
 <td>none (open proxy)</td><td>Session provider minting a
 <code>SocksSessionHandler</code> per connection</td></tr>
 <tr><td><code>sessionPerConnection(Supplier&lt;SocksSessionHandler&gt;)</code></td>
-<td>&mdash;</td><td>Convenience for a fresh handler instance per connection</td></tr>
+<td>-</td><td>Convenience for a fresh handler instance per connection</td></tr>
 <tr><td><code>realm(Realm)</code></td>
 <td>none</td><td>Optional authentication realm for SOCKS5
 (username/password and GSS-API)</td></tr>

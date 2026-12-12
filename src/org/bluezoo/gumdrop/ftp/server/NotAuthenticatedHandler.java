@@ -25,7 +25,7 @@ import org.bluezoo.gumdrop.SecurityInfo;
 
 /**
  * Handler for the FTP login phase before authentication completes (RFC 959
- * §4.1.1).
+ * section 4.1.1).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public interface NotAuthenticatedHandler {

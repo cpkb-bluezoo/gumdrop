@@ -88,7 +88,7 @@ public class SocksProtocolHandlerExtraTest {
         return true;
     }
 
-    // ── Listener ──
+    // -- Listener --
 
     @Test
     public void listenerEnablesMetricsWhenTelemetryConfigured() {
@@ -136,7 +136,7 @@ public class SocksProtocolHandlerExtraTest {
         l.createHandler();
     }
 
-    // ── Username / password authentication ──
+    // -- Username / password authentication --
 
     @Test
     public void usernamePasswordSuccess() {
@@ -301,7 +301,7 @@ public class SocksProtocolHandlerExtraTest {
         assertTrue(endpoint.isOpen());
     }
 
-    // ── SOCKS5 request parsing ──
+    // -- SOCKS5 request parsing --
 
     @Test
     public void socks5RequestTooShortIsBuffered() {
@@ -419,7 +419,7 @@ public class SocksProtocolHandlerExtraTest {
         assertTrue(endpoint.isOpen());
     }
 
-    // ── Connect handler ──
+    // -- Connect handler --
 
     @Test
     public void connectHandlerDenyForSocks4() {
@@ -500,7 +500,7 @@ public class SocksProtocolHandlerExtraTest {
         assertNull(seen.get(0));
     }
 
-    // ── BIND ──
+    // -- BIND --
 
     @Test
     public void bindHandlerDenySocks5() {
@@ -606,7 +606,7 @@ public class SocksProtocolHandlerExtraTest {
         assertFalse(endpoint.isOpen());
     }
 
-    // ── UDP ASSOCIATE ──
+    // -- UDP ASSOCIATE --
 
     @Test
     public void udpAssociateRelayLimitReached() {
@@ -630,7 +630,7 @@ public class SocksProtocolHandlerExtraTest {
         assertFalse(endpoint.isOpen());
     }
 
-    // ── Lifecycle in other states ──
+    // -- Lifecycle in other states --
 
     @Test
     public void dataInIdleStatesIsIgnored() {
@@ -684,7 +684,7 @@ public class SocksProtocolHandlerExtraTest {
         assertEquals(SOCKS5_REPLY_COMMAND_NOT_SUPPORTED, reply[1]);
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     private void offerMethods(byte... methods) {
         ByteBuffer buf = ByteBuffer.allocate(2 + methods.length);

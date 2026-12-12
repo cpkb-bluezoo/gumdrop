@@ -211,7 +211,7 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
 
         @Override
         public void onWriteReady(Runnable callback) {
-            // Immediately invoke — WebSocket sendBinary is synchronous
+            // Immediately invoke - WebSocket sendBinary is synchronous
             if (callback != null) {
                 callback.run();
             }

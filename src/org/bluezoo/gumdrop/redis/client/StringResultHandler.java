@@ -26,7 +26,7 @@ package org.bluezoo.gumdrop.redis.client;
  *
  * <p>Simple strings are used for status replies like "OK" or "PONG".
  * They are single-line strings without binary data
- * (RESP spec — "Simple Strings").
+ * (RESP spec - "Simple Strings").
  *
  * <h4>Commands returning simple strings:</h4>
  * <ul>

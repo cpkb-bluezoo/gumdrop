@@ -60,32 +60,32 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * <p>The handler implements stateful interfaces that guide the caller through
  * the LDAP protocol:
  * <ul>
- * <li>{@link LdapConnected} — initial state, allows bind and STARTTLS</li>
- * <li>{@link LdapPostTLS} — after STARTTLS, must bind</li>
- * <li>{@link LdapSession} — after bind, full operations available</li>
+ * <li>{@link LdapConnected} - initial state, allows bind and STARTTLS</li>
+ * <li>{@link LdapPostTLS} - after STARTTLS, must bind</li>
+ * <li>{@link LdapSession} - after bind, full operations available</li>
  * </ul>
  *
  * <p>Supported operations (RFC 4511):
  * <ul>
- *   <li>BindRequest (simple and SASL auth) — section 4.2, RFC 4513 §5.1–5.2</li>
- *   <li>UnbindRequest — section 4.3</li>
- *   <li>Unsolicited Notification — section 4.4 (Notice of Disconnection)</li>
- *   <li>SearchRequest — section 4.5</li>
- *   <li>ModifyRequest — section 4.6</li>
- *   <li>AddRequest — section 4.7</li>
- *   <li>DelRequest — section 4.8</li>
- *   <li>ModifyDNRequest — section 4.9</li>
- *   <li>CompareRequest — section 4.10</li>
- *   <li>AbandonRequest — section 4.11</li>
- *   <li>ExtendedRequest — section 4.12</li>
- *   <li>IntermediateResponse — section 4.13</li>
- *   <li>STARTTLS — section 4.14 / RFC 4513 section 3</li>
- *   <li>Controls — section 4.1.11 (request and response)</li>
+ *   <li>BindRequest (simple and SASL auth) - section 4.2, RFC 4513 section 5.1-5.2</li>
+ *   <li>UnbindRequest - section 4.3</li>
+ *   <li>Unsolicited Notification - section 4.4 (Notice of Disconnection)</li>
+ *   <li>SearchRequest - section 4.5</li>
+ *   <li>ModifyRequest - section 4.6</li>
+ *   <li>AddRequest - section 4.7</li>
+ *   <li>DelRequest - section 4.8</li>
+ *   <li>ModifyDNRequest - section 4.9</li>
+ *   <li>CompareRequest - section 4.10</li>
+ *   <li>AbandonRequest - section 4.11</li>
+ *   <li>ExtendedRequest - section 4.12</li>
+ *   <li>IntermediateResponse - section 4.13</li>
+ *   <li>STARTTLS - section 4.14 / RFC 4513 section 3</li>
+ *   <li>Controls - section 4.1.11 (request and response)</li>
  * </ul>
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4511">RFC 4511 — LDAPv3</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc4513">RFC 4513 — LDAP Authentication</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4511">RFC 4511 - LDAPv3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc4513">RFC 4513 - LDAP Authentication</a>
  */
 public class LdapClientProtocolHandler
         implements ProtocolHandler, LdapConnected, LdapPostTLS, LdapSession {
@@ -117,12 +117,12 @@ public class LdapClientProtocolHandler
     private int startTLSMessageId = -1;
     private StartTLSResultHandler startTLSCallback;
 
-    // Active SASL negotiation (RFC 4513 §5.2)
+    // Active SASL negotiation (RFC 4513 section 5.2)
     private SaslClientMechanism activeSaslClient;
-    // RFC 4752 — worker executor for offloading blocking GSSAPI calls
+    // RFC 4752 - worker executor for offloading blocking GSSAPI calls
     private ExecutorService gssapiExecutor;
 
-    // RFC 4511 section 4.1.11 — per-request controls (consumed after use)
+    // RFC 4511 section 4.1.11 - per-request controls (consumed after use)
     private List<Control> requestControls;
     // Last parsed response controls
     private List<Control> lastResponseControls;
@@ -140,9 +140,9 @@ public class LdapClientProtocolHandler
         this.tlsEstablished = secure;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // ProtocolHandler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     @Override
     public void connected(Endpoint ep) {
@@ -152,7 +152,7 @@ public class LdapClientProtocolHandler
         handler.handleReady(this);
     }
 
-    // RFC 4511 section 5.1 — BER-decoded messages from the wire
+    // RFC 4511 section 5.1 - BER-decoded messages from the wire
     @Override
     public void receive(ByteBuffer buf) {
         try {
@@ -186,7 +186,7 @@ public class LdapClientProtocolHandler
         handler.onDisconnected();
     }
 
-    // RFC 4513 section 3 — TLS establishment (LDAPS or post-STARTTLS)
+    // RFC 4513 section 3 - TLS establishment (LDAPS or post-STARTTLS)
     @Override
     public void securityEstablished(SecurityInfo info) {
         logger.fine(MessageFormat.format(L10N.getString("fine.tls_handshake_complete"),
@@ -207,9 +207,9 @@ public class LdapClientProtocolHandler
         handler.onError(cause);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Connection state
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns whether the connection is open.
@@ -243,12 +243,12 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // LdapConnected implementation (RFC 4511 section 4.2–4.3, 4.14)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // LdapConnected implementation (RFC 4511 section 4.2-4.3, 4.14)
+    // -------------------------------------------------------------------------
 
-    // RFC 4511 section 4.2 — BindRequest (simple authentication)
-    // RFC 4513 section 5.1 — simple bind with DN and password
+    // RFC 4511 section 4.2 - BindRequest (simple authentication)
+    // RFC 4513 section 5.1 - simple bind with DN and password
     @Override
     public void bind(String dn, String password, BindResultHandler callback) {
         if (dn == null) {
@@ -276,13 +276,13 @@ public class LdapClientProtocolHandler
                 messageId, dn));
     }
 
-    // RFC 4511 section 4.2.1 — anonymous bind (empty DN and password)
+    // RFC 4511 section 4.2.1 - anonymous bind (empty DN and password)
     @Override
     public void bindAnonymous(BindResultHandler callback) {
         bind("", "", callback);
     }
 
-    // RFC 4511 section 4.2 + RFC 4513 section 5.2 — SASL bind.
+    // RFC 4511 section 4.2 + RFC 4513 section 5.2 - SASL bind.
     // The SaslClientMechanism drives the multi-step challenge-response
     // exchange; intermediate SASL_BIND_IN_PROGRESS responses are handled
     // internally.
@@ -292,7 +292,7 @@ public class LdapClientProtocolHandler
     }
 
     /**
-     * RFC 4511 §4.2 + RFC 4752 — SASL bind with optional worker executor.
+     * RFC 4511 section 4.2 + RFC 4752 - SASL bind with optional worker executor.
      *
      * <p>For GSSAPI, the first {@code evaluateChallenge()} call may block
      * to contact the KDC. The provided {@code executor} is used to offload
@@ -333,7 +333,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4752 — offloads evaluateChallenge() to the worker executor
+    // RFC 4752 - offloads evaluateChallenge() to the worker executor
     // and dispatches the result back to the NIO event loop.
     private void evaluateChallengeAsync(byte[] challenge,
                                         BindResultHandler callback) {
@@ -393,8 +393,8 @@ public class LdapClientProtocolHandler
                 messageId, mechanism));
     }
 
-    // RFC 4511 section 4.14 — STARTTLS via ExtendedRequest
-    // RFC 4513 section 3 — TLS establishment
+    // RFC 4511 section 4.14 - STARTTLS via ExtendedRequest
+    // RFC 4513 section 3 - TLS establishment
     @Override
     public void startTLS(StartTLSResultHandler callback) {
         this.startTLSMessageId = nextMessageId.getAndIncrement();
@@ -412,7 +412,7 @@ public class LdapClientProtocolHandler
         logger.fine(L10N.getString("fine.sent_starttls_extended_request"));
     }
 
-    // RFC 4511 section 4.3 — UnbindRequest (no response expected)
+    // RFC 4511 section 4.3 - UnbindRequest (no response expected)
     @Override
     public void unbind() {
         int messageId = nextMessageId.getAndIncrement();
@@ -428,11 +428,11 @@ public class LdapClientProtocolHandler
         close();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // LdapSession implementation (RFC 4511 sections 4.5–4.12)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // LdapSession implementation (RFC 4511 sections 4.5-4.12)
+    // -------------------------------------------------------------------------
 
-    // RFC 4511 section 4.11 — AbandonRequest
+    // RFC 4511 section 4.11 - AbandonRequest
     // AbandonRequest ::= [APPLICATION 16] MessageID  (primitive)
     // No response is returned by the server.
     @Override
@@ -464,7 +464,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.5 — SearchRequest
+    // RFC 4511 section 4.5 - SearchRequest
     @Override
     public void search(SearchRequest request, SearchResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
@@ -500,7 +500,7 @@ public class LdapClientProtocolHandler
         logger.fine(MessageFormat.format(L10N.getString("fine.sent_search_request"), messageId));
     }
 
-    // RFC 4511 section 4.6 — ModifyRequest
+    // RFC 4511 section 4.6 - ModifyRequest
     @Override
     public void modify(String dn, List<Modification> modifications, ModifyResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
@@ -538,7 +538,7 @@ public class LdapClientProtocolHandler
                 messageId, dn));
     }
 
-    // RFC 4511 section 4.7 — AddRequest
+    // RFC 4511 section 4.7 - AddRequest
     @Override
     public void add(String dn, Map<String, List<byte[]>> attributes, AddResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
@@ -573,7 +573,7 @@ public class LdapClientProtocolHandler
                 messageId, dn));
     }
 
-    // RFC 4511 section 4.8 — DelRequest
+    // RFC 4511 section 4.8 - DelRequest
     @Override
     public void delete(String dn, DeleteResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
@@ -591,7 +591,7 @@ public class LdapClientProtocolHandler
                 messageId, dn));
     }
 
-    // RFC 4511 section 4.10 — CompareRequest
+    // RFC 4511 section 4.10 - CompareRequest
     @Override
     public void compare(String dn, String attribute, byte[] value, CompareResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
@@ -615,14 +615,14 @@ public class LdapClientProtocolHandler
                 messageId, dn));
     }
 
-    // RFC 4511 section 4.9 — ModifyDNRequest (without newSuperior)
+    // RFC 4511 section 4.9 - ModifyDNRequest (without newSuperior)
     @Override
     public void modifyDN(String dn, String newRDN, boolean deleteOldRDN,
                          ModifyDNResultHandler callback) {
         modifyDN(dn, newRDN, deleteOldRDN, null, callback);
     }
 
-    // RFC 4511 section 4.9 — ModifyDNRequest (with optional newSuperior)
+    // RFC 4511 section 4.9 - ModifyDNRequest (with optional newSuperior)
     @Override
     public void modifyDN(String dn, String newRDN, boolean deleteOldRDN, String newSuperior,
                          ModifyDNResultHandler callback) {
@@ -648,7 +648,7 @@ public class LdapClientProtocolHandler
                 messageId, dn));
     }
 
-    // RFC 4511 section 4.12 — ExtendedRequest
+    // RFC 4511 section 4.12 - ExtendedRequest
     @Override
     public void extended(String oid, byte[] value, ExtendedResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
@@ -671,7 +671,7 @@ public class LdapClientProtocolHandler
                 messageId, oid));
     }
 
-    // RFC 4511 section 4.2 — rebind delegates to bind()
+    // RFC 4511 section 4.2 - rebind delegates to bind()
     @Override
     public void rebind(String dn, String password, BindResultHandler callback) {
         bind(dn, password, callback);
@@ -682,14 +682,14 @@ public class LdapClientProtocolHandler
         bindSASL(saslClient, callback);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Filter encoding (RFC 4515 — String Representation of Search Filters)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Filter encoding (RFC 4515 - String Representation of Search Filters)
+    // -------------------------------------------------------------------------
 
-    // RFC 4515 — search filter string-to-BER encoding.
+    // RFC 4515 - search filter string-to-BER encoding.
     // Supports: AND, OR, NOT, presence, equality, substring,
-    // greater-or-equal, less-or-equal, approximate match (RFC 4515 §4 / context tag 8),
-    // and extensible match (RFC 4515 §4 / context tag 9).
+    // greater-or-equal, less-or-equal, approximate match (RFC 4515 section 4 / context tag 8),
+    // and extensible match (RFC 4515 section 4 / context tag 9).
     private void encodeFilter(BerEncoder encoder, String filter) {
         filter = filter.trim();
 
@@ -717,14 +717,14 @@ public class LdapClientProtocolHandler
             String attr = filter.substring(0, filter.length() - 2);
             encoder.writeContext(7, attr.getBytes(StandardCharsets.UTF_8));
         } else if (filter.contains("~=")) {
-            // RFC 4515 section 4 — approximate match (context tag 8)
+            // RFC 4515 section 4 - approximate match (context tag 8)
             int idx = filter.indexOf("~=");
             encoder.beginContext(8, true);
             encoder.writeOctetString(filter.substring(0, idx));
             encoder.writeOctetString(filter.substring(idx + 2));
             encoder.endContext();
         } else if (filter.contains(":=")) {
-            // RFC 4515 section 4 — extensible match (context tag 9)
+            // RFC 4515 section 4 - extensible match (context tag 9)
             encodeExtensibleMatchFilter(encoder, filter);
         } else if (filter.contains(">=")) {
             // Greater or equal
@@ -825,7 +825,7 @@ public class LdapClientProtocolHandler
         encoder.endContext();
     }
 
-    // RFC 4515 section 4 / RFC 4511 section 4.5.1.7 — extensible match filter.
+    // RFC 4515 section 4 / RFC 4511 section 4.5.1.7 - extensible match filter.
     // Syntax:  [attr][:dn][:matchingRule]:=value
     // BER:     MatchingRuleAssertion (context tag 9, constructed)
     //          matchingRule [1], type [2], matchValue [3], dnAttributes [4]
@@ -865,11 +865,11 @@ public class LdapClientProtocolHandler
         encoder.endContext();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Message processing (RFC 4511 section 4.2 — LDAPMessage envelope)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
+    // Message processing (RFC 4511 section 4.2 - LDAPMessage envelope)
+    // -------------------------------------------------------------------------
 
-    // RFC 4511 section 4.2 — decode LDAPMessage envelope (messageID + protocolOp)
+    // RFC 4511 section 4.2 - decode LDAPMessage envelope (messageID + protocolOp)
     // and dispatch to operation-specific response handlers.
     private void processMessage(Asn1Element message) throws Asn1Exception {
         if (message.getTag() != Asn1Type.SEQUENCE) {
@@ -886,7 +886,7 @@ public class LdapClientProtocolHandler
         Asn1Element protocolOp = children.get(1);
         int tag = protocolOp.getTag();
 
-        // RFC 4511 section 4.1.11 — parse response controls if present
+        // RFC 4511 section 4.1.11 - parse response controls if present
         List<Control> responseControls = null;
         if (children.size() >= 3
                 && children.get(2).getTag() == LdapConstants.TAG_CONTROLS) {
@@ -897,7 +897,7 @@ public class LdapClientProtocolHandler
         logger.fine(MessageFormat.format(L10N.getString("fine.received_ldap_response"),
                 messageId, Integer.toHexString(tag)));
 
-        // RFC 4511 section 4.4 — Unsolicited Notification (messageID 0)
+        // RFC 4511 section 4.4 - Unsolicited Notification (messageID 0)
         if (messageId == 0) {
             handleUnsolicitedNotification(protocolOp);
             return;
@@ -943,7 +943,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.1.9 — LdapResult (resultCode, matchedDN, diagnosticMessage, referral)
+    // RFC 4511 section 4.1.9 - LdapResult (resultCode, matchedDN, diagnosticMessage, referral)
     private LdapResult parseResult(Asn1Element element) throws Asn1Exception {
         List<Asn1Element> children = element.getChildren();
         if (children.size() < 3) {
@@ -964,14 +964,14 @@ public class LdapClientProtocolHandler
 
         LdapResult result = new LdapResult(LdapResultCode.fromCode(code), matchedDN,
                 diagnosticMessage, referrals);
-        // RFC 4511 section 4.1.11 — attach response controls if present
+        // RFC 4511 section 4.1.11 - attach response controls if present
         if (lastResponseControls != null) {
             result.setControls(lastResponseControls);
         }
         return result;
     }
 
-    // RFC 4511 section 4.1.11 — parse Controls SEQUENCE from message envelope
+    // RFC 4511 section 4.1.11 - parse Controls SEQUENCE from message envelope
     private List<Control> parseControls(Asn1Element controlsElement) throws Asn1Exception {
         List<Control> controls = new ArrayList<Control>();
         for (Asn1Element controlSeq : controlsElement.getChildren()) {
@@ -995,7 +995,7 @@ public class LdapClientProtocolHandler
         return controls;
     }
 
-    // RFC 4511 section 4.2.2 — BindResponse (handles both simple and SASL)
+    // RFC 4511 section 4.2.2 - BindResponse (handles both simple and SASL)
     private void handleBindResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1011,7 +1011,7 @@ public class LdapClientProtocolHandler
                     serverSaslCreds != null ? serverSaslCreds : new byte[0];
 
             if (result.getResultCode() == LdapResultCode.SASL_BIND_IN_PROGRESS) {
-                // RFC 4752 — offload GSSAPI evaluateChallenge to worker
+                // RFC 4752 - offload GSSAPI evaluateChallenge to worker
                 if (gssapiExecutor != null
                         && activeSaslClient instanceof GssapiClientMechanism) {
                     evaluateChallengeAsync(challenge, bindCallback);
@@ -1068,7 +1068,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.2.2 — extract optional serverSaslCreds [7] from BindResponse
+    // RFC 4511 section 4.2.2 - extract optional serverSaslCreds [7] from BindResponse
     private byte[] extractServerSaslCreds(Asn1Element element) {
         List<Asn1Element> children = element.getChildren();
         for (int i = 3; i < children.size(); i++) {
@@ -1084,7 +1084,7 @@ public class LdapClientProtocolHandler
         gssapiExecutor = null;
     }
 
-    // RFC 4511 section 4.1.11 — request/response controls
+    // RFC 4511 section 4.1.11 - request/response controls
 
     @Override
     public void setRequestControls(List<Control> controls) {
@@ -1099,7 +1099,7 @@ public class LdapClientProtocolHandler
     }
 
     /**
-     * Encodes controls into the current message SEQUENCE (RFC 4511 §4.1.11).
+     * Encodes controls into the current message SEQUENCE (RFC 4511 section 4.1.11).
      * Consumes and clears the requestControls.
      */
     private void encodeRequestControls(BerEncoder encoder) {
@@ -1123,7 +1123,7 @@ public class LdapClientProtocolHandler
         encoder.endContext();
     }
 
-    // RFC 4511 section 4.5.2 — SearchResultEntry
+    // RFC 4511 section 4.5.2 - SearchResultEntry
     private void handleSearchResultEntry(int messageId, Asn1Element element) throws Asn1Exception {
         List<Asn1Element> children = element.getChildren();
         if (children.size() < 2) {
@@ -1148,8 +1148,8 @@ public class LdapClientProtocolHandler
         }
 
         SearchResultEntry entry = new SearchResultEntry(dn, attributes);
-        // RFC 4511 section 4.1.11 — attach this entry's own response
-        // controls (e.g. the Sync State control, RFC 4533 §2.3) while
+        // RFC 4511 section 4.1.11 - attach this entry's own response
+        // controls (e.g. the Sync State control, RFC 4533 section 2.3) while
         // lastResponseControls is still fresh from this exact message;
         // parseResult() does the equivalent for Bind/Modify/.../
         // SearchResultDone, but a SearchResultEntry never goes through
@@ -1164,7 +1164,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.5.2 — SearchResultDone
+    // RFC 4511 section 4.5.2 - SearchResultDone
     private void handleSearchResultDone(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1174,7 +1174,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.5.3 — SearchResultReference (continuation references)
+    // RFC 4511 section 4.5.3 - SearchResultReference (continuation references)
     private void handleSearchResultReference(int messageId, Asn1Element element)
             throws Asn1Exception {
         List<Asn1Element> children = element.getChildren();
@@ -1190,7 +1190,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.6 — ModifyResponse
+    // RFC 4511 section 4.6 - ModifyResponse
     private void handleModifyResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1200,7 +1200,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.7 — AddResponse
+    // RFC 4511 section 4.7 - AddResponse
     private void handleAddResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1210,7 +1210,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.8 — DelResponse
+    // RFC 4511 section 4.8 - DelResponse
     private void handleDeleteResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1220,7 +1220,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.9 — ModifyDNResponse
+    // RFC 4511 section 4.9 - ModifyDNResponse
     private void handleModifyDNResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1230,7 +1230,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.10 — CompareResponse (COMPARE_TRUE / COMPARE_FALSE)
+    // RFC 4511 section 4.10 - CompareResponse (COMPARE_TRUE / COMPARE_FALSE)
     private void handleCompareResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
         Object callback = pendingCallbacks.remove(messageId);
@@ -1247,7 +1247,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.12 — ExtendedResponse (with optional responseName/responseValue)
+    // RFC 4511 section 4.12 - ExtendedResponse (with optional responseName/responseValue)
     private void handleExtendedResponse(int messageId, Asn1Element element) throws Asn1Exception {
         LdapResult result = parseResult(element);
 
@@ -1308,7 +1308,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.4 — Unsolicited Notification (messageID 0)
+    // RFC 4511 section 4.4 - Unsolicited Notification (messageID 0)
     // The only defined unsolicited notification is Notice of Disconnection
     // (OID 1.3.6.1.4.1.1466.20036, RFC 4511 section 4.4.1).
     private void handleUnsolicitedNotification(Asn1Element element) throws Asn1Exception {
@@ -1338,7 +1338,7 @@ public class LdapClientProtocolHandler
         }
     }
 
-    // RFC 4511 section 4.13 — IntermediateResponse
+    // RFC 4511 section 4.13 - IntermediateResponse
     // Dispatched to the pending callback if it implements IntermediateResponseHandler.
     private void handleIntermediateResponse(int messageId, Asn1Element element)
             throws Asn1Exception {

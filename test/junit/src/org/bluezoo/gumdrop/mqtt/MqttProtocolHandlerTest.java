@@ -466,7 +466,7 @@ public class MqttProtocolHandlerTest {
         assertEquals(MqttProtocolHandler.State.CONNECTED, handler.getState());
     }
 
-    // ── application-level async handlers ───────────────────────────────
+    // -- application-level async handlers -------------------------------
 
     private static class Recorder implements ConnectHandler,
             MqttSessionHandler {

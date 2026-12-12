@@ -29,8 +29,8 @@ import java.util.Date;
  * AMQP 0-9-1 {@code basic} class properties (content-header, class ID 60).
  *
  * <p>All properties are optional; only those actually set are encoded,
- * governed by a leading property-flags bitmask (AMQP 0-9-1 §4.2.6.1 /
- * §2.3.5's content-header-frame). Construct via the fluent {@code with*}
+ * governed by a leading property-flags bitmask (AMQP 0-9-1 section 4.2.6.1 /
+ * section 2.3.5's content-header-frame). Construct via the fluent {@code with*}
  * setters, e.g.:
  * <pre>{@code
  * BasicProperties props = new BasicProperties()
@@ -62,7 +62,7 @@ public final class BasicProperties {
     private static final int FLAG_USER_ID = 0x0010;
     private static final int FLAG_APP_ID = 0x0008;
     private static final int FLAG_RESERVED = 0x0004;
-    /** Continuation bit: another 16-bit flags word follows (never set for basic — 14 props fit in one). */
+    /** Continuation bit: another 16-bit flags word follows (never set for basic - 14 props fit in one). */
     private static final int FLAG_CONTINUATION = 0x0001;
 
     private String contentType;
@@ -129,7 +129,7 @@ public final class BasicProperties {
 
     /**
      * Encodes this as a complete content-header frame payload (class-id,
-     * weight, body-size, property-flags, property-list) — everything that
+     * weight, body-size, property-flags, property-list) - everything that
      * goes inside an {@link AmqpFrame#TYPE_HEADER} frame's payload.
      *
      * @param bodySize total size in bytes of the message body that will

@@ -284,7 +284,7 @@ public class HttpClientH2BehaviourTest {
         serverEncoder = new Encoder(4096, Integer.MAX_VALUE);
     }
 
-    // ── helpers ──
+    // -- helpers --
 
     private static byte[] frames(FrameWriter... writers) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -405,7 +405,7 @@ public class HttpClientH2BehaviourTest {
                 H2FrameHandler.SETTINGS_MAX_FRAME_SIZE, 16384);
     }
 
-    // ── connection setup ──
+    // -- connection setup --
 
     @Test
     public void prefaceSettingsAndSettingsAck() throws Exception {
@@ -474,7 +474,7 @@ public class HttpClientH2BehaviourTest {
         assertNotNull(h.toString(), h.get("priority"));
     }
 
-    // ── responses ──
+    // -- responses --
 
     @Test
     public void responseWithTrailersCompletes() throws Exception {
@@ -599,7 +599,7 @@ public class HttpClientH2BehaviourTest {
         assertEquals(1, seen.size());
     }
 
-    // ── errors on unknown streams and frames ──
+    // -- errors on unknown streams and frames --
 
     @Test
     public void dataAndHeadersForUnknownStreamsAreReset() throws Exception {
@@ -702,7 +702,7 @@ public class HttpClientH2BehaviourTest {
         assertEquals(1, framesOfType(RST_STREAM).size());
     }
 
-    // ── settings ──
+    // -- settings --
 
     @Test
     public void connectProtocolSettingIsTrackedAndCallbacksRun() throws Exception {
@@ -782,7 +782,7 @@ public class HttpClientH2BehaviourTest {
         assertFalse(handler.isOpen());
     }
 
-    // ── push promise ──
+    // -- push promise --
 
     private void pushPromise(final int stream, final int promised, String... nameValue) throws Exception {
         final ByteBuffer b = block(nameValue);
@@ -901,7 +901,7 @@ public class HttpClientH2BehaviourTest {
         assertEquals(H2FrameHandler.ERROR_REFUSED_STREAM, rst.get(0).intAt(0));
     }
 
-    // ── request bodies and flow control ──
+    // -- request bodies and flow control --
 
     @Test
     public void singlePieceBodyIsSentWithHeadersAndEndStreamTogether() throws Exception {
@@ -1030,7 +1030,7 @@ public class HttpClientH2BehaviourTest {
         assertTrue(data.get(data.size() - 1).endStream());
     }
 
-    // ── concurrency, cancellation, shutdown ──
+    // -- concurrency, cancellation, shutdown --
 
     @Test
     public void requestsBeyondMaxConcurrentStreamsAreQueued() throws Exception {
@@ -1124,7 +1124,7 @@ public class HttpClientH2BehaviourTest {
         assertFalse(go.isEmpty());
     }
 
-    // ── TLS ALPN ──
+    // -- TLS ALPN --
 
     @Test
     public void alpnH2StartsHttp2AndHttp11FallsBack() throws Exception {

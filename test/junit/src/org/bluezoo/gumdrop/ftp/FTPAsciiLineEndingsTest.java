@@ -49,7 +49,7 @@ public class FTPAsciiLineEndingsTest {
         return new String(bytes(b), StandardCharsets.US_ASCII);
     }
 
-    // ── encode: local -> network (bare LF becomes CRLF) ──
+    // -- encode: local -> network (bare LF becomes CRLF) --
 
     @Test
     public void testEncodeBareLfBecomesCrlf() {
@@ -83,7 +83,7 @@ public class FTPAsciiLineEndingsTest {
         assertEquals("line1\r\nline2\r\n", c1 + c2);
     }
 
-    // ── decode: network -> local (CR stripped so CRLF becomes LF) ──
+    // -- decode: network -> local (CR stripped so CRLF becomes LF) --
 
     @Test
     public void testDecodeStripsCr() {
@@ -110,7 +110,7 @@ public class FTPAsciiLineEndingsTest {
         assertEquals(0, FtpAsciiLineEndings.decode(wrap("\r\r\r")).remaining());
     }
 
-    // ── round trip ──
+    // -- round trip --
 
     @Test
     public void testRoundTripLocalThroughNetworkBackToLocal() {

@@ -159,9 +159,9 @@ final class DnsServerCapabilityCache {
         return addressKey(server) + "|" + transport;
     }
 
-    // RFC 8484 §4.1: all three providers below use the conventional
+    // RFC 8484 section 4.1: all three providers below use the conventional
     // "/dns-query" path, so it isn't varied per entry here. Also used by
-    // DnsResolver's DDR discovery as the RFC 9461 §5 default when a
+    // DnsResolver's DDR discovery as the RFC 9461 section 5 default when a
     // "dohpath" SvcParam is absent.
     static final String DOH_PATH = "/dns-query";
 

@@ -25,7 +25,7 @@ import java.nio.ByteBuffer;
 
 /**
  * Sink for uploading file content over an FTP data connection (STOR/APPE).
- * RFC 959 §4.1.3.
+ * RFC 959 section 4.1.3.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see StorReplyHandler#handleReadyToSend

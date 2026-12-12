@@ -217,7 +217,7 @@ public class SocksListener extends TcpListener {
 
     /**
      * Returns the authentication realm for this listener.
-     * Used for SOCKS5 authentication per RFC 1928 §3, RFC 1929, RFC 1961.
+     * Used for SOCKS5 authentication per RFC 1928 section 3, RFC 1929, RFC 1961.
      *
      * @return the realm, or null if no authentication is configured
      */
@@ -227,7 +227,7 @@ public class SocksListener extends TcpListener {
 
     /**
      * Sets the authentication realm for this listener.
-     * Used for SOCKS5 authentication per RFC 1928 §3, RFC 1929, RFC 1961.
+     * Used for SOCKS5 authentication per RFC 1928 section 3, RFC 1929, RFC 1961.
      *
      * @param realm the realm
      * @return this
@@ -239,7 +239,7 @@ public class SocksListener extends TcpListener {
 
     /**
      * Returns the GSSAPI server for Kerberos authentication.
-     * RFC 1961 §3–§4: GSS-API authentication for SOCKS5.
+     * RFC 1961 sections 3-4: GSS-API authentication for SOCKS5.
      *
      * @return the GSSAPI server, or null if GSSAPI is not configured
      */
@@ -249,7 +249,7 @@ public class SocksListener extends TcpListener {
 
     /**
      * Sets the GSSAPI server for Kerberos authentication.
-     * RFC 1961 §3–§4: GSS-API authentication for SOCKS5.
+     * RFC 1961 sections 3-4: GSS-API authentication for SOCKS5.
      *
      * @param gssapiServer the GSSAPI server
      * @return this
@@ -262,7 +262,7 @@ public class SocksListener extends TcpListener {
     /**
      * Configures GSSAPI/Kerberos authentication by creating a
      * {@link GssapiServer} from the specified keytab and service
-     * principal. RFC 1961 §3–§4: GSS-API authentication for SOCKS5.
+     * principal. RFC 1961 sections 3-4: GSS-API authentication for SOCKS5.
      *
      * @param keytabPath the path to the Kerberos keytab file
      * @param servicePrincipal the service principal name

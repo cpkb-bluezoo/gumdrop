@@ -68,7 +68,7 @@ import static org.junit.Assert.*;
 
 /**
  * Unit tests for the connection/channel handshake state machine, using
- * an in-process stub {@link Endpoint} — no real broker or socket
+ * an in-process stub {@link Endpoint} - no real broker or socket
  * involved, per issue #154's "no real broker in the test environment"
  * requirement (a fuller mock in-process AMQP server for
  * end-to-end/integration-style testing is separate follow-up work).
@@ -457,7 +457,7 @@ public class AMQPClientProtocolHandlerTest {
         return AmqpFrame.encode(AmqpFrame.TYPE_BODY, channel, ByteBuffer.wrap(content));
     }
 
-    // ── exchange / queue declare, bind ──
+    // -- exchange / queue declare, bind --
 
     @Test
     public void testDiagnosticBackToBackDeclaresWithoutWaiting() {
@@ -533,7 +533,7 @@ public class AMQPClientProtocolHandlerTest {
         assertTrue(ok[0]);
     }
 
-    // ── publish (streaming outbound body) ──
+    // -- publish (streaming outbound body) --
 
     @Test
     public void testPublishSendsMethodAndHeaderFramesImmediately() {
@@ -560,7 +560,7 @@ public class AMQPClientProtocolHandlerTest {
         body.writeBody(ByteBuffer.wrap("world".getBytes(StandardCharsets.US_ASCII)));
         body.complete();
 
-        // Each writeBody() call must produce its own content-body frame —
+        // Each writeBody() call must produce its own content-body frame -
         // proof the two chunks were sent as they arrived, never
         // concatenated into one buffer first.
         assertEquals(2, endpoint.sent.size());
@@ -598,7 +598,7 @@ public class AMQPClientProtocolHandlerTest {
         assertEquals(expected, new String(data, StandardCharsets.US_ASCII));
     }
 
-    // ── consume (streaming inbound delivery) ──
+    // -- consume (streaming inbound delivery) --
 
     @Test
     public void testConsumeRegistersConsumerAndRoutesDeliveries() {
@@ -689,7 +689,7 @@ public class AMQPClientProtocolHandlerTest {
         assertNotNull(recording.lastError);
     }
 
-    // ── transactions ──
+    // -- transactions --
 
     private static ByteBuffer serverTxOkFrame(int channel, int methodId) {
         ByteBuffer args = ByteBuffer.allocate(4);
@@ -735,7 +735,7 @@ public class AMQPClientProtocolHandlerTest {
         assertNotNull(recording.lastError);
     }
 
-    // ── flow control ──
+    // -- flow control --
 
     private static ByteBuffer serverFlowFrame(int channel, boolean active) {
         ByteBuffer args = ByteBuffer.allocate(5);
@@ -787,7 +787,7 @@ public class AMQPClientProtocolHandlerTest {
         assertEquals(List.of(false), results);
     }
 
-    // ── publisher confirms ──
+    // -- publisher confirms --
 
     private static ByteBuffer serverConfirmSelectOkFrame(int channel) {
         ByteBuffer args = ByteBuffer.allocate(4);
@@ -944,7 +944,7 @@ public class AMQPClientProtocolHandlerTest {
         }
     }
 
-    // ── SASL mechanisms (issue #188) ──
+    // -- SASL mechanisms (issue #188) --
 
     private static ByteBuffer serverSecureFrame(byte[] challenge) {
         ByteBuffer args = ByteBuffer.allocate(4 + 4 + challenge.length);
@@ -1078,7 +1078,7 @@ public class AMQPClientProtocolHandlerTest {
         assertEquals("X-RECORD", FieldTable.getShortString(sent));
     }
 
-    // ── Stubs ──
+    // -- Stubs --
 
     /** Executor that queues tasks so the test runs them by hand, on its own thread. */
     private static final class HandFiredExecutor extends java.util.concurrent.AbstractExecutorService {

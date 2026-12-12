@@ -173,7 +173,7 @@ public class NodeAdapterTest {
         assertEquals(1, events.events.size());
     }
 
-    // ── RESP3 ──
+    // -- RESP3 --
 
     private static final String HELLO_REPLY = "%1\r\n+server\r\n+redis\r\n";
 

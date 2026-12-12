@@ -99,7 +99,7 @@ public class H3StreamTest {
 
     /**
      * RFC 9114 section 4.3.1: CONNECT requests are exempt from
-     * :scheme and :path requirements — validation should NOT trigger.
+     * :scheme and :path requirements - validation should NOT trigger.
      */
     @Test
     public void testConnectExemptFromSchemeAndPath() throws Exception {
@@ -308,7 +308,7 @@ public class H3StreamTest {
         assertTrue(handler.requestCompleteCalled);
     }
 
-    // ── Helpers ──
+    // -- Helpers --
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private static Object enumValue(Class<?> owner, String enumName, String constant)

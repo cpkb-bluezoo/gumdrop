@@ -35,7 +35,7 @@ import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.Gumdrop;
 
 /**
- * Manages a single SOCKS BIND session (RFC 1928 §4, SOCKS4 CD=2).
+ * Manages a single SOCKS BIND session (RFC 1928 section 4, SOCKS4 CD=2).
  *
  * <p>BIND is a two-reply command: the server binds a listening port
  * and sends the first reply with BND.ADDR:BND.PORT, then waits for
@@ -53,7 +53,7 @@ import org.bluezoo.gumdrop.Gumdrop;
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://datatracker.ietf.org/doc/html/rfc1928#section-4">
- *      RFC 1928 §4</a>
+ *      RFC 1928 section 4</a>
  */
 class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
 
@@ -175,7 +175,7 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
                 closeServerChannel();
                 cancelIdleTimer();
 
-                // RFC 1928 §4: validate incoming peer IP
+                // RFC 1928 section 4: validate incoming peer IP
                 if (expectedPeerAddress != null
                         && !expectedPeerAddress.isAnyLocalAddress()
                         && !peerAddress.getAddress()

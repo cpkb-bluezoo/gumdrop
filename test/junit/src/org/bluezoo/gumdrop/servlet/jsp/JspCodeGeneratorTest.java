@@ -92,7 +92,7 @@ public class JspCodeGeneratorTest {
     @Test
     public void testBasicElements() throws IOException {
         JspPage page = new JspPage("/a.jsp", "UTF-8");
-        page.addElement(new TextElement("Hello \"w\"\n\t\\é", 1, 1));
+        page.addElement(new TextElement("Hello \"w\"\n\t\\\u00e9", 1, 1));
         page.addElement(new TextElement("", 1, 1));
         page.addElement(new ScriptletElement("int x = 1;\nint y = 2;", 2, 1));
         page.addElement(new ScriptletElement("   ", 2, 1));

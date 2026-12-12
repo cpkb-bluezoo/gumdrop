@@ -30,7 +30,7 @@ import static org.junit.Assert.*;
  */
 public class IMAPResponseTest {
 
-    // ── Tagged OK responses ──
+    // -- Tagged OK responses --
 
     @Test
     public void testParseTaggedOk() {
@@ -84,7 +84,7 @@ public class IMAPResponseTest {
         assertEquals("A001", r.getTag());
     }
 
-    // ── Tagged NO responses ──
+    // -- Tagged NO responses --
 
     @Test
     public void testParseTaggedNo() {
@@ -108,7 +108,7 @@ public class IMAPResponseTest {
         assertNull(r.getResponseCode());
     }
 
-    // ── Tagged BAD responses ──
+    // -- Tagged BAD responses --
 
     @Test
     public void testParseTaggedBad() {
@@ -121,7 +121,7 @@ public class IMAPResponseTest {
         assertEquals("Syntax error", r.getMessage());
     }
 
-    // ── Untagged OK responses ──
+    // -- Untagged OK responses --
 
     @Test
     public void testParseUntaggedOk() {
@@ -146,7 +146,7 @@ public class IMAPResponseTest {
         assertEquals("Server ready", r.getMessage());
     }
 
-    // ── Untagged data responses ──
+    // -- Untagged data responses --
 
     @Test
     public void testParseUntaggedData() {
@@ -205,7 +205,7 @@ public class IMAPResponseTest {
         assertEquals("BYE Server shutting down", r.getMessage());
     }
 
-    // ── Untagged OK with response codes ──
+    // -- Untagged OK with response codes --
 
     @Test
     public void testParseUntaggedOkPermanentFlags() {
@@ -236,7 +236,7 @@ public class IMAPResponseTest {
         assertEquals("UIDNEXT 4392", r.getResponseCode());
     }
 
-    // ── Continuation responses ──
+    // -- Continuation responses --
 
     @Test
     public void testParseContinuation() {
@@ -264,7 +264,7 @@ public class IMAPResponseTest {
         assertEquals("dGVzdA==", r.getMessage());
     }
 
-    // ── Literal size parsing ──
+    // -- Literal size parsing --
 
     @Test
     public void testParseLiteralSize() {
@@ -298,7 +298,7 @@ public class IMAPResponseTest {
                 ImapResponse.parseLiteralSize("{abc}"));
     }
 
-    // ── Invalid input ──
+    // -- Invalid input --
 
     @Test
     public void testParseNull() {
@@ -315,7 +315,7 @@ public class IMAPResponseTest {
         assertNull(ImapResponse.parse("garbage"));
     }
 
-    // ── toString ──
+    // -- toString --
 
     @Test
     public void testToStringTaggedOk() {
@@ -354,7 +354,7 @@ public class IMAPResponseTest {
         assertTrue(s.contains("[READ-WRITE]"));
     }
 
-    // ── Type/Status accessors ──
+    // -- Type/Status accessors --
 
     @Test
     public void testTypeAccessors() {

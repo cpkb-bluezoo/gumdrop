@@ -276,7 +276,7 @@ public class SortThreadMetadataParserCoverageTest {
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/x/"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("private/x"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/other/x"));
-        assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/é"));
+        assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/\u00e9"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/private"));
         assertFalse(ImapMetadataEntryNames.isValidEntryName("/private/vendor/a"));
         assertTrue(ImapMetadataEntryNames.isValidEntryName("/private/vendor/a/b"));

@@ -540,7 +540,7 @@ public class BasicRealm extends AbstractXMLHandler implements SynchronousRealm {
             return null; // User doesn't exist or hashed (requires plaintext)
         }
         // Return a cached derivation so the salt remains stable across exchanges
-        // (RFC 5802 §5.1: clients may cache SaltedPassword keyed on salt+iterations).
+        // (RFC 5802 section 5.1: clients may cache SaltedPassword keyed on salt+iterations).
         // The cache entry is keyed by username; a password change must invalidate it.
         Realm.ScramCredentials cached = scramCache.get(username);
         if (cached != null) {

@@ -92,7 +92,7 @@ public class MaildirBodyOffsetPerformanceTest {
 
     /**
      * {@code bodyOffset()} must be a pure in-memory read once the descriptor
-     * already has a resolved offset — never a blocking disk scan or
+     * already has a resolved offset - never a blocking disk scan or
      * blocking async-file wait APIs.
      */
     @Test

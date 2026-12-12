@@ -204,7 +204,7 @@ public class BasicRealmTest {
     @Test
     public void testScramCredentialsAreCached() {
         // Salt must be stable across calls so clients can cache SaltedPassword
-        // (RFC 5802 §5.1). A fresh random salt is generated once and reused.
+        // (RFC 5802 section 5.1). A fresh random salt is generated once and reused.
         Realm.ScramCredentials c1 = realm.getScramCredentials("alice");
         Realm.ScramCredentials c2 = realm.getScramCredentials("alice");
         assertNotNull(c1);

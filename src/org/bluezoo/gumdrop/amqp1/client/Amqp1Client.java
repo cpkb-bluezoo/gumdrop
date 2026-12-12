@@ -211,7 +211,7 @@ public final class Amqp1Client {
         this.socketPath = socketPath;
     }
 
-    // ── configuration (before connect) ──
+    // -- configuration (before connect) --
 
     /**
      * Sets the credentials for SASL {@code PLAIN}, which then becomes the
@@ -293,7 +293,7 @@ public final class Amqp1Client {
         return this;
     }
 
-    // ── lifecycle ──
+    // -- lifecycle --
 
     /**
      * Connects, calling {@code handler.onFirstConnect} once the connection
@@ -355,7 +355,7 @@ public final class Amqp1Client {
         return closed || (gumdrop != null && gumdrop.isDraining());
     }
 
-    // ── test seams (package-private; production never sets them) ──
+    // -- test seams (package-private; production never sets them) --
 
     /** Replaces the endpoint's connect (the endpoint itself is still created). */
     interface Connector {
@@ -471,7 +471,7 @@ public final class Amqp1Client {
         }
     }
 
-    // ── the recorded links ──
+    // -- the recorded links --
 
     /** A link the application attached, with the state needed to attach it again. */
     private abstract class RecordedLink {
@@ -518,7 +518,7 @@ public final class Amqp1Client {
             s.attachSender(template.copy(), this);
         }
 
-        // ── as handler: forward to the application, presenting ourselves as the link ──
+        // -- as handler: forward to the application, presenting ourselves as the link --
 
         @Override
         public void handleAttached(Amqp1Sender sender, Attach peerAttach) {
@@ -554,7 +554,7 @@ public final class Amqp1Client {
             app.handleDetached(error, permanent);
         }
 
-        // ── as the stable link ──
+        // -- as the stable link --
 
         private Amqp1Sender requireCurrent() {
             Amqp1Sender s = current;
@@ -627,7 +627,7 @@ public final class Amqp1Client {
             s.attachReceiver(template.copy(), this);
         }
 
-        // ── as handler ──
+        // -- as handler --
 
         @Override
         public void handleAttached(Amqp1Receiver receiver, Attach peerAttach) {
@@ -722,7 +722,7 @@ public final class Amqp1Client {
             app.messageError(message);
         }
 
-        // ── as the stable link ──
+        // -- as the stable link --
 
         private Amqp1Receiver requireCurrent() {
             Amqp1Receiver r = current;
@@ -835,7 +835,7 @@ public final class Amqp1Client {
         }
     }
 
-    // ── one connection attempt ──
+    // -- one connection attempt --
 
     /**
      * Drives one attempt from the transport up: SASL, open, then a
@@ -881,7 +881,7 @@ public final class Amqp1Client {
             abandon(cause, false);
         }
 
-        // ── Amqp1ConnectionReady ──
+        // -- Amqp1ConnectionReady --
 
         @Override
         public void onConnected(Endpoint endpoint) {
@@ -931,7 +931,7 @@ public final class Amqp1Client {
         public void onSecurityEstablished(SecurityInfo info) {
         }
 
-        // ── Amqp1AuthHandler ──
+        // -- Amqp1AuthHandler --
 
         @Override
         public void handleAuthenticated(Amqp1ConnectionOpener opener) {
@@ -954,7 +954,7 @@ public final class Amqp1Client {
             }
         }
 
-        // ── Amqp1OpenHandler ──
+        // -- Amqp1OpenHandler --
 
         @Override
         public void handleOpen(Open peerOpen, Amqp1Connection c) {
@@ -962,7 +962,7 @@ public final class Amqp1Client {
             c.beginSession(new Begin(0, SESSION_WINDOW, SESSION_WINDOW), this);
         }
 
-        // ── Amqp1SessionHandler ──
+        // -- Amqp1SessionHandler --
 
         @Override
         public void handleBegun(Amqp1Session s, Begin peerBegin) {

@@ -301,9 +301,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         this.altSvcListener = listener;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // ProtocolHandler implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 9113 section 3.3: prior knowledge over cleartext;
     // RFC 9113 section 3.1: h2c upgrade (deprecated but intentionally retained)
@@ -481,7 +481,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
      * stop looping for the remainder of the current call. Mirrors the
      * server-side {@code HttpProtocolHandler}'s {@code case WEBSOCKET:}
      * dispatch, but the client's base {@code ParseState} enum has no such
-     * state of its own — subclasses that divert must override this.
+     * state of its own - subclasses that divert must override this.
      */
     protected boolean isExternallyHandled() {
         return false;
@@ -569,9 +569,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Extension hooks
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Supplies the receiver for the events of a 101 Switching Protocols
@@ -614,9 +614,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         return false;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Request Factory Methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Creates a GET request for the specified path.
@@ -671,9 +671,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         return createRequest(method, path, handler);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Authentication
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Sets credentials for HTTP authentication.
@@ -694,9 +694,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         this.password = null;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Connection State
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns true if the connection is open and can accept new requests.
@@ -983,9 +983,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         return idleTimeoutMs;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Request creation and sending
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private HttpRequest createRequest(HttpMethod method, String path, HttpResponseHandler handler) {
         if (!isOpen()) {
@@ -1023,9 +1023,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpClientConnectionOps implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 9113 section 5.1.1: client-initiated streams use odd IDs
     @Override
@@ -1237,9 +1237,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         maybeCloseWhenIdle();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/1.1 implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 3986 section 3.2.2 / RFC 9110 section 7.2: an IPv6 literal must be
     // bracketed in the Host header / :authority pseudo-header, or the colons
@@ -1400,9 +1400,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         endpoint.send(ByteBuffer.wrap(sb.toString().getBytes(StandardCharsets.ISO_8859_1)));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 Request Sending
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private void sendHTTP2Request(HttpStream request, int streamId, boolean hasBody) {
         try {
@@ -1555,11 +1555,11 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         LOGGER.fine(MessageFormat.format(L10N.getString("debug.h2_preface_h2c_complete"), host, port));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Response parsing
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
-    // ── HTTP/1.x responses (RFC 9112), parsed by Http1Parser ──
+    // -- HTTP/1.x responses (RFC 9112), parsed by Http1Parser --
 
     private Http1Parser responseParser;
     private final ResponseEvents responseEvents = new ResponseEvents();
@@ -1854,7 +1854,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
 
         // RFC 9112 section 9.6: Connection: close means the server
-        // will close after this response — do not reuse
+        // will close after this response - do not reuse
         boolean serverClose = responseHeaders != null
                 && "close".equalsIgnoreCase(HeaderFields.getValue(responseHeaders, "connection"));
 
@@ -1891,9 +1891,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         h2Parser.receive(data);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Authentication
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 9110 section 11.6.1 / 11.7.1: authentication retry for
     // 401 (WWW-Authenticate) and 407 (Proxy-Authenticate)
@@ -2081,7 +2081,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         // Canonical spelling, so the "-sess" test below is case-safe
         algorithm = "SHA-256-sess".equalsIgnoreCase(algorithm) ? "SHA-256-sess" : "SHA-256";
 
-        // RFC 7616 section 3.4: "SHA-256-sess" → "SHA-256"
+        // RFC 7616 section 3.4: "SHA-256-sess" -> "SHA-256"
         String digestName = algorithm.replace("-sess", "");
 
         try {
@@ -2235,9 +2235,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         return port;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 Initialization
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 9113 section 3.4: initialize HTTP/2 connection state
     private void initializeHTTP2() {
@@ -2258,9 +2258,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         endpoint.getSelectorLoop().invokeLater(new SendSettingsTask());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // H2FrameHandler Implementation
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 9113 section 6.1: DATA frame reception
     @Override
@@ -2630,7 +2630,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    // RFC 9113 section 5.4: connection errors → GOAWAY, stream errors → RST_STREAM
+    // RFC 9113 section 5.4: connection errors -> GOAWAY, stream errors -> RST_STREAM
     @Override
     public void frameError(int errorCode, int streamId, String message) {
         events().warn("warn.h2_frame_error")
@@ -2649,9 +2649,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 Helper Methods
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // Upper bound of an HPACK block: Huffman coding is used only when it is
     // shorter, and each field adds at most a few length and index octets
@@ -2987,9 +2987,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 new SendGoawayTask(fLastStreamId, errorCode, debugData));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // WritableByteChannel Adapter for H2Writer
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     private class ConnectionChannel implements WritableByteChannel {
 
@@ -3021,9 +3021,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 DATA helpers
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Writes DATA frames, splitting at peerMaxFrameSize when necessary.
@@ -3043,7 +3043,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         h2Writer.flush();
     }
 
-    // ── Pending data queue for flow-control blocked streams ──
+    // -- Pending data queue for flow-control blocked streams --
 
     private static class PendingData {
         final ArrayDeque<ByteBuffer> buffers = new ArrayDeque<ByteBuffer>();
@@ -3156,9 +3156,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HTTP/2 Frame Sending Tasks
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     // RFC 9113 section 4.3 / 6.2: sends HEADERS frame, fragmenting
     // the header block into CONTINUATION frames if it exceeds

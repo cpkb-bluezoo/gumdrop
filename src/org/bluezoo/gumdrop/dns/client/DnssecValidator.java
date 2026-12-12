@@ -556,7 +556,7 @@ public final class DnssecValidator {
             // TYPE (2 bytes)
             rec.write((typeCovered >> 8) & 0xFF);
             rec.write(typeCovered & 0xFF);
-            // CLASS (2 bytes) — IN = 1
+            // CLASS (2 bytes) - IN = 1
             rec.write(0);
             rec.write(1);
             // TTL (4 bytes)

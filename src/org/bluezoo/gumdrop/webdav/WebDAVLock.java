@@ -27,16 +27,16 @@ import java.util.UUID;
 /**
  * Represents a WebDAV lock on a resource.
  *
- * <p>Implements RFC 4918 §6.5 (lock tokens) and §14.1 (activelock element).
+ * <p>Implements RFC 4918 section 6.5 (lock tokens) and section 14.1 (activelock element).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc4918">RFC 4918</a>
  */
 class WebDAVLock {
 
-    /** Lock scope: exclusive (§14.13) or shared (§14.26) */
+    /** Lock scope: exclusive (section 14.13) or shared (section 14.26) */
     enum Scope { EXCLUSIVE, SHARED }
-    /** Lock type: write (§14.29) */
+    /** Lock type: write (section 14.29) */
     enum Type { WRITE }
 
     /**
@@ -141,7 +141,7 @@ class WebDAVLock {
     }
 
     /**
-     * Returns whether this lock covers the target path (RFC 4918 §14.4 depth element).
+     * Returns whether this lock covers the target path (RFC 4918 section 14.4 depth element).
      */
     boolean covers(Path targetPath) {
         if (path.equals(targetPath)) {

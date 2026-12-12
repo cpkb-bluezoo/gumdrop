@@ -70,7 +70,7 @@ public class TokensTest {
 
     @Test
     public void testNonAsciiIsNotSeparator() {
-        assertArrayEquals(new String[] { "a b" }, Tokens.split("a b"));
+        assertArrayEquals(new String[] { "a\u00a0b" }, Tokens.split("a\u00a0b"));
     }
 
     @Test

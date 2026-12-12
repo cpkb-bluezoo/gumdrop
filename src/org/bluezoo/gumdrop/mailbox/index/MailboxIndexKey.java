@@ -28,7 +28,7 @@ import java.nio.file.Path;
  * prioritize {@link MailboxIndexer} jobs.
  *
  * <p>Wraps the absolute path of the mailbox's persisted index file (its
- * {@code .gidx} sidecar for mbox, or the equivalent for maildir) — this is
+ * {@code .gidx} sidecar for mbox, or the equivalent for maildir) - this is
  * unique per logical mailbox regardless of backend, without either backend
  * needing to expose any other internal identity.
  *

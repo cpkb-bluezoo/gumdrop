@@ -42,7 +42,7 @@ import java.util.Locale;
  * date-time grammar: no regular expressions, intermediate strings,
  * formatter machinery or exceptions on the hot path.
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
- * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-3.3">RFC 5322 §3.3</a>
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc5322#section-3.3">RFC 5322 section 3.3</a>
  */
 public class MessageDateTimeFormatter {
 

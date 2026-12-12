@@ -29,7 +29,7 @@ import java.nio.ByteBuffer;
  *
  * <p>Method frame payloads are always small (a handful of short strings
  * and integers describing the connection) and, unlike message bodies,
- * are guaranteed by the protocol to fit within a single frame — buffering
+ * are guaranteed by the protocol to fit within a single frame - buffering
  * one whole method's arguments is therefore not a streaming concern the
  * way a message body is.
  *
@@ -46,7 +46,7 @@ public final class ConnectionMethods {
     private ConnectionMethods() {
     }
 
-    /** {@code connection.start} (10,10) — sent by the server. */
+    /** {@code connection.start} (10,10) - sent by the server. */
     public static final class Start {
         public final int versionMajor;
         public final int versionMinor;
@@ -106,7 +106,7 @@ public final class ConnectionMethods {
         return buf;
     }
 
-    /** Decoded {@code connection.start-ok} arguments — used by a server-side implementation. */
+    /** Decoded {@code connection.start-ok} arguments - used by a server-side implementation. */
     public static final class StartOk {
         public final FieldTable clientProperties;
         public final String mechanism;
@@ -133,7 +133,7 @@ public final class ConnectionMethods {
         return new StartOk(clientProperties, mechanism, response, locale);
     }
 
-    /** {@code connection.start-ok} (10,11) — sent by the client. */
+    /** {@code connection.start-ok} (10,11) - sent by the client. */
     public static ByteBuffer encodeStartOk(FieldTable clientProperties, String mechanism,
             byte[] response, String locale) {
         int size = 4
@@ -156,7 +156,7 @@ public final class ConnectionMethods {
     }
 
     /**
-     * {@code connection.secure} (10,20) — sent by the server when a
+     * {@code connection.secure} (10,20) - sent by the server when a
      * multi-step SASL mechanism (e.g. GSSAPI) needs another challenge
      * after {@code start-ok}, before it is ready to send {@code tune}.
      */
@@ -168,7 +168,7 @@ public final class ConnectionMethods {
         return challenge;
     }
 
-    /** {@code connection.secure-ok} (10,21) — sent by the client. */
+    /** {@code connection.secure-ok} (10,21) - sent by the client. */
     public static ByteBuffer encodeSecureOk(byte[] response) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 4 + response.length);
         buf.putShort((short) AmqpMethod.CLASS_CONNECTION);
@@ -179,7 +179,7 @@ public final class ConnectionMethods {
         return buf;
     }
 
-    /** {@code connection.tune} (10,30) — sent by the server. */
+    /** {@code connection.tune} (10,30) - sent by the server. */
     public static final class Tune {
         public final int channelMax;
         public final long frameMax;
@@ -210,7 +210,7 @@ public final class ConnectionMethods {
         return buf;
     }
 
-    /** {@code connection.tune-ok} (10,31) — sent by the client. */
+    /** {@code connection.tune-ok} (10,31) - sent by the client. */
     public static ByteBuffer encodeTuneOk(int channelMax, long frameMax, int heartbeat) {
         ByteBuffer buf = ByteBuffer.allocate(4 + 2 + 4 + 2);
         buf.putShort((short) AmqpMethod.CLASS_CONNECTION);
@@ -226,7 +226,7 @@ public final class ConnectionMethods {
         return decodeTune(payload);
     }
 
-    /** {@code connection.open} (10,40) — sent by the client. */
+    /** {@code connection.open} (10,40) - sent by the client. */
     public static ByteBuffer encodeOpen(String virtualHost) {
         int size = 4 + FieldTable.shortStringEncodedSize(virtualHost)
                 + FieldTable.shortStringEncodedSize("") // reserved-1 (capabilities)
@@ -245,7 +245,7 @@ public final class ConnectionMethods {
         return FieldTable.getShortString(payload); // virtual-host
     }
 
-    /** {@code connection.open-ok} (10,41) — sent by the server; no fields we care about. */
+    /** {@code connection.open-ok} (10,41) - sent by the server; no fields we care about. */
     public static void decodeOpenOk(ByteBuffer payload) throws AmqpProtocolException {
         FieldTable.getShortString(payload); // reserved-1 (known-hosts), discarded
     }
@@ -274,7 +274,7 @@ public final class ConnectionMethods {
         }
     }
 
-    /** {@code connection.close} (10,50) — sent by either peer. */
+    /** {@code connection.close} (10,50) - sent by either peer. */
     public static ByteBuffer encodeClose(int replyCode, String replyText) {
         int size = 4 + 2 + FieldTable.shortStringEncodedSize(replyText) + 2 + 2;
         ByteBuffer buf = ByteBuffer.allocate(size);
@@ -296,7 +296,7 @@ public final class ConnectionMethods {
         return new CloseReason(replyCode, replyText, classId, methodId);
     }
 
-    /** {@code connection.close-ok} (10,51) — sent by either peer; no arguments. */
+    /** {@code connection.close-ok} (10,51) - sent by either peer; no arguments. */
     public static ByteBuffer encodeCloseOk() {
         ByteBuffer buf = ByteBuffer.allocate(4);
         buf.putShort((short) AmqpMethod.CLASS_CONNECTION);

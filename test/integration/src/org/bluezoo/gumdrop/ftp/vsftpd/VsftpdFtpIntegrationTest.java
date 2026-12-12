@@ -97,7 +97,7 @@ public class VsftpdFtpIntegrationTest {
         }
     }
 
-    // ── Plaintext PASV STOR/RETR/NLST round trip ──
+    // -- Plaintext PASV STOR/RETR/NLST round trip --
 
     @Test
     public void testPlaintextStorRetrRoundTrip() throws Exception {
@@ -183,7 +183,7 @@ public class VsftpdFtpIntegrationTest {
         assertTrue("NLST should list the uploaded file", found);
     }
 
-    // ── AUTH TLS + PBSZ/PROT P, then STOR/RETR over the encrypted data channel ──
+    // -- AUTH TLS + PBSZ/PROT P, then STOR/RETR over the encrypted data channel --
 
     @Test
     public void testAuthTlsProtPThenStorRetr() throws Exception {
@@ -255,7 +255,7 @@ public class VsftpdFtpIntegrationTest {
         assertEquals(content, downloaded.get());
     }
 
-    // ── Shared PASV STOR/RETR/list plumbing (used by all three tests above) ──
+    // -- Shared PASV STOR/RETR/list plumbing (used by all three tests above) --
 
     private interface AuthCallback {
         void accept(ClientAuthenticatedState auth);
@@ -344,9 +344,9 @@ public class VsftpdFtpIntegrationTest {
         throw new IllegalStateException("no X509TrustManager produced for the pinned vsftpd cert");
     }
 
-    // ── Test handler base classes (default: fail the test on any
+    // -- Test handler base classes (default: fail the test on any
     // unexpected callback), adapted from FTPClientIntegrationTest's
-    // identical pattern ──
+    // identical pattern --
 
     private abstract class TestGreeting implements RemoteGreeting {
         final CountDownLatch latch;

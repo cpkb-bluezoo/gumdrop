@@ -24,13 +24,13 @@ package org.bluezoo.gumdrop.ftp.client;
 import org.bluezoo.gumdrop.ByteStreamLexer;
 
 /**
- * Streaming lexer for FTP server replies (RFC 959 §4.2):
+ * Streaming lexer for FTP server replies (RFC 959 section 4.2):
  * {@code CODE [SEP TEXT] CRLF}, where {@code CODE} is a fixed 3-digit
- * reply code and {@code SEP} is a single byte — {@code '-'} for a
+ * reply code and {@code SEP} is a single byte - {@code '-'} for a
  * multi-line continuation, or (leniently) any other byte for a final
- * line — that is consumed but not itself part of the message text.
+ * line - that is consumed but not itself part of the message text.
  *
- * <p>This grammar is identical to SMTP's (RFC 5321 §4.2), so this lexer
+ * <p>This grammar is identical to SMTP's (RFC 5321 section 4.2), so this lexer
  * mirrors {@code SmtpClientLexer} exactly: the reply code is a fixed
  * width, so this lexer tracks a small amount of per-line non-positional
  * state ({@code sawCode}) rather than scanning for a delimiter. Once
@@ -38,7 +38,7 @@ import org.bluezoo.gumdrop.ByteStreamLexer;
  * line.
  *
  * <p>FTP client replies never carry raw binary content on the control
- * connection — file content flows over the separate data connection — so
+ * connection - file content flows over the separate data connection - so
  * this lexer never enters a raw escape.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

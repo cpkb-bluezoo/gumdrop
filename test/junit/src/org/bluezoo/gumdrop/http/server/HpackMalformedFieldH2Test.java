@@ -217,7 +217,7 @@ public class HpackMalformedFieldH2Test {
         assertEquals(1, Seen.requests.size());
         // The two octets of UTF-8 e-acute arrive as two characters: nothing is
         // decoded on the application's behalf.
-        assertEquals("/|cafÃ©|null", Seen.requests.get(0));
+        assertEquals("/|caf\u00c3\u00a9|null", Seen.requests.get(0));
         assertTrue(framesOfType(TYPE_RST_STREAM).isEmpty());
         assertTrue(framesOfType(TYPE_GOAWAY).isEmpty());
     }

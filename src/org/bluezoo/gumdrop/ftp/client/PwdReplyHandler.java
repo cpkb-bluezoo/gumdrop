@@ -22,7 +22,7 @@
 package org.bluezoo.gumdrop.ftp.client;
 
 /**
- * Handler for PWD command response. RFC 959 §4.1.3.
+ * Handler for PWD command response. RFC 959 section 4.1.3.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see ClientAuthenticatedState#pwd
@@ -33,7 +33,7 @@ public interface PwdReplyHandler extends ReplyHandler {
      * Called when the server returns the current working directory (257).
      *
      * @param pathname the current working directory, with the
-     *      quote-doubling (RFC 959 §4.1.3) already undone
+     *      quote-doubling (RFC 959 section 4.1.3) already undone
      * @param authenticated operations available for further commands
      */
     void handlePathname(String pathname, ClientAuthenticatedState authenticated);

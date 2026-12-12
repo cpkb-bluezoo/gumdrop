@@ -190,7 +190,7 @@ public class QuicTransportFactory extends TransportFactory {
         connectionIdStaticKey = cidKey;
     }
 
-    // ── QUIC-specific configuration ──
+    // -- QUIC-specific configuration --
 
     /**
      * Sets the ALPN application protocol(s), comma-separated (e.g. {@code "h3"}, {@code "doq"}).
@@ -748,7 +748,7 @@ public class QuicTransportFactory extends TransportFactory {
         return null;
     }
 
-    // ── Package-private accessors used by QuicEngine/QuicConnection ──
+    // -- Package-private accessors used by QuicEngine/QuicConnection --
 
     ServerCredentials getServerCredentials() {
         return serverCredentials;
@@ -853,7 +853,7 @@ public class QuicTransportFactory extends TransportFactory {
         return params;
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     @Override
     public void start() {
@@ -1020,7 +1020,7 @@ public class QuicTransportFactory extends TransportFactory {
         }
     }
 
-    // ── Server engine creation ──
+    // -- Server engine creation --
 
     /**
      * Binds a server-mode {@link QuicEngine} accepting new peer-initiated
@@ -1145,7 +1145,7 @@ public class QuicTransportFactory extends TransportFactory {
         return engine;
     }
 
-    // ── Client connection ──
+    // -- Client connection --
 
     /**
      * Opens a client-mode {@link QuicEngine} connected to a remote host,

@@ -73,9 +73,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         this.maxField = maxField;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // What the connection asks of every adapter
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Returns the adapter for a handler.
@@ -142,9 +142,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         done = true;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Completion
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** The reply ended without anything going wrong: complete the handler. */
     abstract void succeed();
@@ -182,9 +182,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // For the subclasses
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** Records what the handler decided, and returns it. */
     final ReplyFlow flow(ReplyFlow flow) {
@@ -266,9 +266,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         return Long.toString(value);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Whole-reply handler
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** Forwards the events to a {@link ReplyEventHandler}. */
     static final class Events extends ReplyAdapter {
@@ -432,9 +432,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Payloads: a string, delivered as chunks
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * What a handler of payloads does with the strings. Shared by the single
@@ -651,7 +651,7 @@ abstract class ReplyAdapter implements RespEventHandler {
             return ReplyFlow.CONTINUE;
         }
 
-        // ── elements ──
+        // -- elements --
 
         private ReplyFlow elementDone(ReplyFlow flow) {
             index++;
@@ -892,9 +892,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Identifiers
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Reads the elements of an array as identifiers, one at a time, each
@@ -1185,9 +1185,9 @@ abstract class ReplyAdapter implements RespEventHandler {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // Scalars: bounded by the line, delivered as values
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /** A reply that is one value no larger than a line. */
     abstract static class Scalar extends ReplyAdapter {

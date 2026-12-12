@@ -406,7 +406,7 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
         flushQpackDecoderInstructions();
     }
 
-    // ── StreamAcceptHandler (RFC 9114 section 4.1: new request streams) ──
+    // -- StreamAcceptHandler (RFC 9114 section 4.1: new request streams) --
 
     // RFC 9114 section 5.2: after receiving GOAWAY, reject new
     // client-initiated streams beyond the indicated last-stream-ID
@@ -431,7 +431,7 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
         return new H3Stream(this, qpackEncoder, qpackDecoder);
     }
 
-    // ── H3ControlStream.Listener (peer's control stream) ──
+    // -- H3ControlStream.Listener (peer's control stream) --
 
     @Override
     public void settingsReceived(long[] settings) {
@@ -666,7 +666,7 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
         controlStream.send(out);
     }
 
-    // ── Accessors for H3Stream ──
+    // -- Accessors for H3Stream --
 
     /**
      * @deprecated routing belongs in {@link org.bluezoo.gumdrop.http.server.HttpRequestHandler}.
@@ -717,7 +717,7 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
         quicConnection.closeWithApplicationError(errorCode, reason);
     }
 
-    // ── Telemetry ──
+    // -- Telemetry --
 
     /**
      * Returns the authentication provider, or null if authentication

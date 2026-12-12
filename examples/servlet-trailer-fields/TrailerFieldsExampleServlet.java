@@ -91,7 +91,7 @@ public class TrailerFieldsExampleServlet extends HttpServlet {
             out.println("<html>");
             out.println("<head><title>Basic Trailer Fields Demo</title></head>");
             out.println("<body>");
-            out.println("<h1>🎯 Basic HTTP Trailer Fields</h1>");
+            out.println("<h1>\ud83c\udfaf Basic HTTP Trailer Fields</h1>");
             out.println("<p>This response includes trailer fields sent after the body content.</p>");
             out.println("<h2>What are Trailer Fields?</h2>");
             out.println("<p>HTTP trailer fields are headers sent <em>after</em> the response body.");
@@ -103,7 +103,7 @@ public class TrailerFieldsExampleServlet extends HttpServlet {
             out.println("<li><strong>X-Response-ID:</strong> basic-demo-[timestamp]</li>");
             out.println("</ul>");
             out.println("<p><em>Note: Use browser developer tools (Network tab) to see the actual trailer fields.</em></p>");
-            out.println("<p><a href='?demo=checksum'>Next: Checksum Demo →</a></p>");
+            out.println("<p><a href='?demo=checksum'>Next: Checksum Demo \u2192</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -240,7 +240,7 @@ public class TrailerFieldsExampleServlet extends HttpServlet {
             out.println("<html>");
             out.println("<head><title>Dynamic Trailer Fields</title></head>");
             out.println("<body>");
-            out.println("<h1>⚡ Dynamic Trailer Fields</h1>");
+            out.println("<h1>\u26a1 Dynamic Trailer Fields</h1>");
             out.println("<p>This demonstration shows trailer fields with dynamic runtime information.</p>");
             out.println("<h2>Dynamic Trailer Information</h2>");
             out.println("<p>The trailer fields for this response contain live server metrics:");
@@ -269,7 +269,7 @@ public class TrailerFieldsExampleServlet extends HttpServlet {
             out.println("</pre>");
             
             out.println("<p><em>Check browser developer tools to see the actual dynamic values!</em></p>");
-            out.println("<p><a href='?'>← Back to Index</a></p>");
+            out.println("<p><a href='?'>\u2190 Back to Index</a></p>");
             out.println("</body>");
             out.println("</html>");
         }
@@ -309,7 +309,7 @@ public class TrailerFieldsExampleServlet extends HttpServlet {
             out.println("    </style>");
             out.println("</head>");
             out.println("<body>");
-            out.println("    <h1>🎯 HTTP Trailer Fields Demonstration</h1>");
+            out.println("    <h1>\ud83c\udfaf HTTP Trailer Fields Demonstration</h1>");
             out.println("    <p>This demonstration shows Servlet 4.0 HTTP trailer fields support in Gumdrop server.</p>");
             out.println("    ");
             out.println("    <h2>What are HTTP Trailer Fields?</h2>");
@@ -319,22 +319,22 @@ public class TrailerFieldsExampleServlet extends HttpServlet {
             out.println("    <h2>Available Demonstrations</h2>");
             out.println("    ");
             out.println("    <a href='?demo=basic' class='demo-link'>");
-            out.println("        🎯 Basic Trailer Fields");
+            out.println("        \ud83c\udfaf Basic Trailer Fields");
             out.println("        <br><small>Simple trailer fields with static metadata</small>");
             out.println("    </a>");
             out.println("    ");
             out.println("    <a href='?demo=checksum' class='demo-link'>");
-            out.println("        🔐 Content Checksum");
+            out.println("        \ud83d\udd10 Content Checksum");
             out.println("        <br><small>Calculate and send content integrity checksums</small>");
             out.println("    </a>");
             out.println("    ");
             out.println("    <a href='?demo=timing' class='demo-link'>");
-            out.println("        ⏱️ Processing Timing");
+            out.println("        \u23f1\ufe0f Processing Timing");
             out.println("        <br><small>Include response processing time in trailers</small>");
             out.println("    </a>");
             out.println("    ");
             out.println("    <a href='?demo=dynamic' class='demo-link'>");
-            out.println("        ⚡ Dynamic Runtime Info");
+            out.println("        \u26a1 Dynamic Runtime Info");
             out.println("        <br><small>Live server metrics and runtime information</small>");
             out.println("    </a>");
             out.println("    ");

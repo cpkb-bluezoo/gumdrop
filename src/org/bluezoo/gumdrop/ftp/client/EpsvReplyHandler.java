@@ -24,9 +24,9 @@ package org.bluezoo.gumdrop.ftp.client;
 import java.net.InetSocketAddress;
 
 /**
- * Handler for EPSV command response. RFC 2428 §3.
+ * Handler for EPSV command response. RFC 2428 section 3.
  *
- * <p>Unlike PASV, the EPSV reply carries only a port — the address is the
+ * <p>Unlike PASV, the EPSV reply carries only a port - the address is the
  * same host the control connection is already talking to.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>

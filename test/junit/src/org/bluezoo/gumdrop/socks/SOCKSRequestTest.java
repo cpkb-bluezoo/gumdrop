@@ -90,7 +90,7 @@ public class SOCKSRequestTest {
         assertEquals("host.example.org", req.getHost());
     }
 
-    // ── toString() ──
+    // -- toString() --
 
     @Test
     public void testToStringSOCKS4Connect() throws UnknownHostException {

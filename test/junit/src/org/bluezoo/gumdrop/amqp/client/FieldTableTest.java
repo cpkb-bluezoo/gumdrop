@@ -90,7 +90,7 @@ public class FieldTableTest {
 
     @Test
     public void testTimestamp() throws AmqpProtocolException {
-        // Truncate to the second — AMQP timestamps have 1-second resolution.
+        // Truncate to the second - AMQP timestamps have 1-second resolution.
         Date now = new Date((System.currentTimeMillis() / 1000L) * 1000L);
         FieldTable table = new FieldTable().put("ts", now);
         FieldTable decoded = roundTrip(table);
@@ -138,10 +138,10 @@ public class FieldTableTest {
         new FieldTable().put("bad", new Object());
     }
 
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
     // Issue #310: encode() must UTF-8 encode each distinct string exactly
     // once, not once to compute the size and again to write it.
-    // ═══════════════════════════════════════════════════════════════════
+    // ===================================================================
 
     @Test
     public void testEncodeUtf8sEachDistinctStringExactlyOnce() {

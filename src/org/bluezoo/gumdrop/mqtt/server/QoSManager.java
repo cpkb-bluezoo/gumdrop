@@ -31,8 +31,8 @@ import org.bluezoo.gumdrop.mqtt.store.MqttMessageContent;
 /**
  * Tracks in-flight QoS 1 and QoS 2 message state for a single MQTT session.
  *
- * <p>QoS 1 flow: PUBLISH → PUBACK<br>
- * QoS 2 flow: PUBLISH → PUBREC → PUBREL → PUBCOMP
+ * <p>QoS 1 flow: PUBLISH -&gt; PUBACK<br>
+ * QoS 2 flow: PUBLISH -&gt; PUBREC -&gt; PUBREL -&gt; PUBCOMP
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
@@ -91,7 +91,7 @@ public class QoSManager {
      * Allocates the next packet identifier (1-65535, wrapping).
      *
      * <p>If every identifier is currently in use (65535 QoS 1/2 messages
-     * awaiting acknowledgment for this session — a misbehaving or
+     * awaiting acknowledgment for this session - a misbehaving or
      * malicious peer that never acks), this previously spun the calling
      * thread in a tight, unbounded loop forever (a livelock pinning a
      * CPU core, since the id space never frees up on its own without the

@@ -152,7 +152,7 @@ public class SmtpHandlerEdgeCasesTest {
     public void testNonAsciiTextWithoutUtf8IsRejectedAsEncoding() {
         connect();
         endpoint.sentData.clear();
-        raw("VRFY café\r\n".getBytes(StandardCharsets.UTF_8));
+        raw("VRFY caf\u00e9\r\n".getBytes(StandardCharsets.UTF_8));
         String reply = last();
         assertTrue(reply, reply.startsWith("500"));
     }
@@ -161,7 +161,7 @@ public class SmtpHandlerEdgeCasesTest {
     public void testMailNonAsciiAddressWithoutSmtputf8Rejected() {
         ehlo();
         endpoint.sentData.clear();
-        raw("MAIL FROM:<jürgen@example.com>\r\n".getBytes(StandardCharsets.UTF_8));
+        raw("MAIL FROM:<j\u00fcrgen@example.com>\r\n".getBytes(StandardCharsets.UTF_8));
         String reply = last();
         assertTrue(reply, reply.startsWith("553"));
         expect("MAIL FROM:<a@example.com>", "250");
@@ -171,7 +171,7 @@ public class SmtpHandlerEdgeCasesTest {
     public void testMailNonAsciiAddressWithSmtputf8Accepted() {
         ehlo();
         endpoint.sentData.clear();
-        raw("MAIL FROM:<jürgen@example.com> SMTPUTF8\r\n".getBytes(StandardCharsets.UTF_8));
+        raw("MAIL FROM:<j\u00fcrgen@example.com> SMTPUTF8\r\n".getBytes(StandardCharsets.UTF_8));
         String reply = last();
         assertTrue(reply, reply.startsWith("250"));
     }

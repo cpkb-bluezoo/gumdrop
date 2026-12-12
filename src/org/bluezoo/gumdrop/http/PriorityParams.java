@@ -169,11 +169,11 @@ public final class PriorityParams {
     }
 
     /**
-     * Maps an HttpRequest {@code priority(weight)} value (0–255, higher
-     * weight = more important) onto urgency 0–7.
+     * Maps an HttpRequest {@code priority(weight)} value (0-255, higher
+     * weight = more important) onto urgency 0-7.
      *
-     * @param weight the 0–255 weight
-     * @return urgency 0–7
+     * @param weight the 0-255 weight
+     * @return urgency 0-7
      */
     public static int urgencyFromWeight(int weight) {
         int clamped = Math.min(255, Math.max(0, weight));

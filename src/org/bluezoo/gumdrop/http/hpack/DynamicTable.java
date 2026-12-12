@@ -41,7 +41,7 @@ import org.bluezoo.gumdrop.http.Header;
  *
  * <p>This replaces an {@link java.util.ArrayList}-based implementation whose
  * eviction loop re-summed the entire table on every iteration (O(n&sup2;)) and
- * whose {@code add(0, …)} shifted the whole backing array (O(n)). Header block
+ * whose {@code add(0, ...)} shifted the whole backing array (O(n)). Header block
  * decoding runs on every HTTP/2 request and the table contents are influenced
  * by the peer, so the quadratic behaviour was attacker-reachable.
  *

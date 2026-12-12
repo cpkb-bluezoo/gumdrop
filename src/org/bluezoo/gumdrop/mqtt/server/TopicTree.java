@@ -38,8 +38,8 @@ import org.bluezoo.gumdrop.mqtt.codec.QoS;
  *
  * <p>Supports MQTT wildcard semantics:
  * <ul>
- *   <li>{@code +} — single-level wildcard, matches exactly one topic level</li>
- *   <li>{@code #} — multi-level wildcard, matches zero or more levels
+ *   <li>{@code +} - single-level wildcard, matches exactly one topic level</li>
+ *   <li>{@code #} - multi-level wildcard, matches zero or more levels
  *       (must be the last level in the filter)</li>
  * </ul>
  *

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workstream C.1.6 — internal and remaining legacy acronym renames."""
+"""Workstream C.1.6 - internal and remaining legacy acronym renames."""
 
 from __future__ import annotations
 

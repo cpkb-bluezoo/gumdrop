@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Unit tests for {@link SpfValidator} modifier handling (RFC 7208 §6).
+ * Unit tests for {@link SpfValidator} modifier handling (RFC 7208 section 6).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal

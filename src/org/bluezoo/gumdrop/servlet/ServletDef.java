@@ -215,7 +215,7 @@ final class ServletDef implements ServletConfig, Comparable<ServletDef>, Servlet
         this.largeIcon = largeIcon;
     }
 
-    // -- ServletConfig --
+    // -- ServletConfig --
 
     @Override public ServletContext getServletContext() {
         return context;

@@ -56,12 +56,12 @@ import java.util.logging.Logger;
 
 /**
  * HTTP-to-WebSocket upgrade handler (RFC 6455, and Extended CONNECT for
- * HTTP/2 &mdash; RFC 8441 &mdash; and HTTP/3 &mdash; RFC 9220).
+ * HTTP/2 - RFC 8441 - and HTTP/3 - RFC 9220).
  *
  * <p>Install on {@link org.bluezoo.gumdrop.http.HttpServer} via
  * {@link org.bluezoo.gumdrop.http.HttpServer.Composer#streamHandler(HttpStreamHandler)}.
  * A single instance handles the upgrade on whichever HTTP version the
- * underlying listener negotiates &mdash; HTTP/1.1's {@code Upgrade} header
+ * underlying listener negotiates - HTTP/1.1's {@code Upgrade} header
  * exchange, or the {@code :method CONNECT} / {@code :protocol websocket}
  * Extended CONNECT exchange HTTP/2 and HTTP/3 share:
  *
@@ -166,7 +166,7 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
     }
 
     /**
-     * RFC 6455 §4.2.2 — selects a WebSocket subprotocol from the client's
+     * RFC 6455 section 4.2.2 - selects a WebSocket subprotocol from the client's
      * {@code Sec-WebSocket-Protocol} header.
      */
     public interface SubprotocolSelector {
@@ -262,7 +262,7 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
         }
 
         /**
-         * RFC 7692 — enables or disables permessage-deflate compression.
+         * RFC 7692 - enables or disables permessage-deflate compression.
          * Enabled by default.
          */
         public Builder deflateEnabled(boolean enabled) {
@@ -375,11 +375,11 @@ public final class WebSocketRequestHandler implements HttpStreamHandler {
         return authority;
     }
 
-    // ── Internal HTTP upgrade machinery ──
+    // -- Internal HTTP upgrade machinery --
 
     /**
-     * Validates the WebSocket upgrade (RFC 6455 §4.2, or Extended CONNECT
-     * per RFC 8441 / RFC 9220), negotiates extensions (RFC 6455 §9), and
+     * Validates the WebSocket upgrade (RFC 6455 section 4.2, or Extended CONNECT
+     * per RFC 8441 / RFC 9220), negotiates extensions (RFC 6455 section 9), and
      * delegates to {@link #connectionHandlerFactory}.
      */
     private final class UpgradeHandler extends DefaultHttpRequestHandler

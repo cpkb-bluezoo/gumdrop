@@ -242,7 +242,7 @@ public class FtpClientDataTransferMockTest {
         assertEquals("ok", s.result);
     }
 
-    // ── passive mode ──
+    // -- passive mode --
 
     @Test
     public void passiveDownloadControlReplyFirst() {
@@ -473,7 +473,7 @@ public class FtpClientDataTransferMockTest {
         assertEquals("0:reset", l.failure);
     }
 
-    // ── PROT P ──
+    // -- PROT P --
 
     @Test
     public void protPrivateSelectsSecureFactoryForPassiveConnect() {
@@ -507,7 +507,7 @@ public class FtpClientDataTransferMockTest {
         assertTrue(dl.failure, dl.failure.contains("PROT P is not supported"));
     }
 
-    // ── active mode ──
+    // -- active mode --
 
     @Test
     public void activeDownloadWhenServerConnectsAfterRetr() throws Exception {

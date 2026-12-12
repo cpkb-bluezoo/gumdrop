@@ -123,7 +123,7 @@ public final class ContentTypeParser {
 	 * @param buf the buffer (position at params start, limit at params end); position advanced to limit
 	 * @param decoder charset decoder for decoding slices
 	 * @return list of parameters, or null if none
-	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2231#section-4">RFC 2231 §4</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc2231#section-4">RFC 2231 section 4</a>
 	 */
 	static List<Parameter> parseParameterList(ByteBuffer buf, CharsetDecoder decoder) {
 		int paramsEnd = buf.limit();

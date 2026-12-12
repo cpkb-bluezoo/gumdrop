@@ -47,7 +47,7 @@ import org.junit.Test;
  */
 public class MessageParserTest {
 
-    // ── building messages ──
+    // -- building messages --
 
     private static byte[] body(int length, int seed) {
         byte[] b = new byte[length];
@@ -108,7 +108,7 @@ public class MessageParserTest {
         return out.toByteArray();
     }
 
-    // ── parse helpers ──
+    // -- parse helpers --
 
     private static Recorder parseWhole(byte[] message) {
         Recorder r = new Recorder();
@@ -151,7 +151,7 @@ public class MessageParserTest {
         assertArrayEquals(context, expected.toByteArray(), r.dataBytes.toByteArray());
     }
 
-    // ── tests ──
+    // -- tests --
 
     @Test
     public void testFullMessageInOneChunk() {
@@ -348,7 +348,7 @@ public class MessageParserTest {
         assertEquals(Arrays.asList("end"), r.events);
     }
 
-    // ── ordering and validity ──
+    // -- ordering and validity --
 
     private static byte[] concat(byte[]... parts) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -506,7 +506,7 @@ public class MessageParserTest {
         new MessageParser(null);
     }
 
-    // ── recorder ──
+    // -- recorder --
 
     private static final class Recorder implements MessageHandler {
         final List<String> events = new ArrayList<String>();

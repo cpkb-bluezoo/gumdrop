@@ -321,7 +321,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         return false;
     }
 
-    // ── ProtocolHandler ──
+    // -- ProtocolHandler --
 
     @Override
     public void connected(Endpoint endpoint) {
@@ -496,7 +496,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
     }
 
-    // ── H3FrameHandler ──
+    // -- H3FrameHandler --
 
     /**
      * Called when a complete HEADERS frame is received (RFC 9114
@@ -975,7 +975,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         connection.closeWithApplicationError(errorCode, message);
     }
 
-    // ── HttpResponse Implementation ──
+    // -- HttpResponse Implementation --
 
     @Override
     public SocketAddress getRemoteAddress() {
@@ -1286,9 +1286,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     }
 
     /**
-     * RFC 9220 section 3 — WebSocket over HTTP/3 via Extended CONNECT.
+     * RFC 9220 section 3 - WebSocket over HTTP/3 via Extended CONNECT.
      * Validates the request, sends a 200 OK response (no
-     * {@code Sec-WebSocket-Key} exchange — HTTP/3 integrity is provided
+     * {@code Sec-WebSocket-Key} exchange - HTTP/3 integrity is provided
      * by TLS), and bridges the H3 stream to a {@link WebSocketConnection}.
      */
     @Override
@@ -1311,7 +1311,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             throw new IllegalStateException("Response already started");
         }
 
-        // RFC 9220 section 4 — send 200 OK to accept the upgrade.
+        // RFC 9220 section 4 - send 200 OK to accept the upgrade.
         // Include negotiated subprotocol and extensions as regular
         // headers (RFC 9220 section 3).
         pendingResponseHeaders = new ArrayList<Header>();
@@ -1367,10 +1367,10 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         drainPendingWebSocketData();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
     // HttpResponse.acceptConnectUdp/acceptConnectIp Implementation
     // (RFC 9298, RFC 9484)
-    // ─────────────────────────────────────────────────────────────────────────
+    // -------------------------------------------------------------------------
 
     /**
      * Shared implementation behind {@link #acceptConnectUdp} and {@link
@@ -1500,7 +1500,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         state = State.CLOSED;
     }
 
-    // ── WebSocket adapter inner classes ──
+    // -- WebSocket adapter inner classes --
 
     /**
      * Bridges {@link WebSocketEventHandler} to the {@link WebSocketConnection}
@@ -1627,7 +1627,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
     }
 
-    // ── Backpressure / flow control ──
+    // -- Backpressure / flow control --
     //
     // Both delegate straight to the QUIC layer -- QuicStreamEndpoint
     // already buffers/paces sends and drops received data while paused,
@@ -1701,7 +1701,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         return connection.getLocalMaxFieldSectionSize();
     }
 
-    // ── Telemetry ──
+    // -- Telemetry --
 
     /**
      * Initialises a telemetry span for this request if tracing is
@@ -1809,7 +1809,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         span.end();
     }
 
-    // ── Internal ──
+    // -- Internal --
 
     private void sendErrorResponse(int statusCode) {
         releaseRequestContentDecoder();

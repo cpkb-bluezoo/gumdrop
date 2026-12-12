@@ -159,7 +159,7 @@ public class DnssecTrustAnchorUpdater {
         this.trustAnchor = trustAnchor;
     }
 
-    // ── Configuration ──
+    // -- Configuration --
 
     /**
      * Sets the Add hold-down time: how long a newly-observed key must
@@ -231,7 +231,7 @@ public class DnssecTrustAnchorUpdater {
         return this;
     }
 
-    // ── Trust point management ──
+    // -- Trust point management --
 
     /**
      * Enrolls a zone for automated rollover. Its currently-configured
@@ -278,7 +278,7 @@ public class DnssecTrustAnchorUpdater {
         return result;
     }
 
-    // ── Lifecycle ──
+    // -- Lifecycle --
 
     /**
      * Begins periodic DNSKEY checks for every enrolled trust point,
@@ -380,7 +380,7 @@ public class DnssecTrustAnchorUpdater {
         });
     }
 
-    // ── RFC 5011 state machine ──
+    // -- RFC 5011 state machine --
 
     /**
      * The current time, as used for all hold-down timing. Overridable
@@ -605,7 +605,7 @@ public class DnssecTrustAnchorUpdater {
         return new DnsResourceRecord(zone, DnsType.DNSKEY, DnsClass.IN, 0, rdata);
     }
 
-    // ── Persistence (RFC 5011 section 2.3) ──
+    // -- Persistence (RFC 5011 section 2.3) --
 
     private void persistState() {
         if (stateFile == null) {
@@ -673,7 +673,7 @@ public class DnssecTrustAnchorUpdater {
         }
     }
 
-    // ── Public types ──
+    // -- Public types --
 
     /** RFC 5011 section 4.2 key states. */
     public enum KeyState {
