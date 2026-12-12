@@ -27,8 +27,7 @@ only in the `Flag` enum, and IMAP `STORE` silently drops anything else.
 Maildir has code to store them (`MaildirKeywords`) which nothing feeds, and
 `mbox` has nowhere to keep them. Support needs the API, IMAP and both formats.
 
-IMAP nevertheless advertises `\*` in `PERMANENTFLAGS`, which tells clients
-that they can create keywords. Removing that needs no API change.
+Until then IMAP leaves `\*` out of `PERMANENTFLAGS`; put it back with this.
 
 ## Remove deprecated methods
 

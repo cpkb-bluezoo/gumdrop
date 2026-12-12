@@ -3377,7 +3377,7 @@ public final class ImapProtocolHandler
                             + ")");
                     sendUntagged("OK [PERMANENTFLAGS ("
                             + formatFlags(selectedMailbox.getPermanentFlags())
-                            + " \\*)]");
+                            + ")]");
                     sendUntagged("OK [UIDVALIDITY "
                             + selectedMailbox.getUidValidity() + "]");
                     sendUntagged("OK [UIDNEXT "
@@ -8778,7 +8778,7 @@ public final class ImapProtocolHandler
                 sendUntagged(recent + " RECENT");
                 sendUntagged("FLAGS (" + formatFlags(flags) + ")");
                 sendUntagged("OK [PERMANENTFLAGS ("
-                        + formatFlags(permanentFlags) + " \\*)]");
+                        + formatFlags(permanentFlags) + ")]");
                 sendUntagged("OK [UIDVALIDITY " + uidValidity + "]");
                 sendUntagged("OK [UIDNEXT " + uidNext + "]");
                 if (condstoreEnabled) {

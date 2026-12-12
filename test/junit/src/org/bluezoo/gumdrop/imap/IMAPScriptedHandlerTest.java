@@ -1346,6 +1346,20 @@ public class IMAPScriptedHandlerTest {
         }
     }
 
+    /** Keywords are not stored, so a client must not be told it may make them. */
+    @Test(timeout = 30000)
+    public void selectDoesNotOfferKeywords() throws Exception {
+        login();
+        // the server's own SELECT, then a handler's
+        for (int variant = 0; variant <= 1; variant++) {
+            okV(variant, "SELECT INBOX");
+            String line = endpoint.findLineContaining("PERMANENTFLAGS");
+            assertNotNull(line);
+            assertTrue(line, line.contains("\\Seen"));
+            assertFalse(line, line.contains("\\*"));
+        }
+    }
+
     @Test(timeout = 30000)
     public void compressedAppendWaitsForASlowMailbox() throws Exception {
         login();

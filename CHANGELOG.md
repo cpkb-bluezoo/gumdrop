@@ -235,6 +235,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `SELECT` and `EXAMINE` advertised `\*` in `PERMANENTFLAGS`, inviting
+  clients to create keywords, which were then silently dropped.
 - Resuming a paused IMAP `APPEND` or client `FETCH` from another thread
   changed connection state off the event loop.
 - The IMAP client decompressed everything one read contained in a single turn
