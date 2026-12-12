@@ -250,6 +250,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The DNS relay asked for signatures only when a client sent no EDNS options,
+  so with DNSSEC on, signed names failed for most clients. Its cache now also
+  keeps the proof records, without which a validating client rejects cached
+  wildcard answers and denials.
+- A DNS relay with DNSSEC on could fail to start with a
+  `NullPointerException` when an upstream was a well-known public resolver.
 - DNSSEC validation rejected genuine answers synthesised from a wildcard as
   bogus. They now validate, given proof that the name itself does not exist.
 - The DNS relay passed on and cached answer records that had nothing to do

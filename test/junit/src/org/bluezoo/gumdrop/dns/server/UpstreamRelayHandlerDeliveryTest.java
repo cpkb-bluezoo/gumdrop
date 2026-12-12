@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.dns.server;
 
+import org.bluezoo.gumdrop.dns.client.DnsResolver;
+import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.util.CidrNetwork;
 import org.bluezoo.gumdrop.dns.DnsListener;
 import org.bluezoo.gumdrop.dns.DnsCache;
@@ -349,6 +351,85 @@ public class UpstreamRelayHandlerDeliveryTest {
         DnsListener listener = new DnsListener();
         listener.allowedNetworks(Collections.singletonList(new CidrNetwork("192.0.2.0/24")));
         assertEquals(DnsMessage.RCODE_NOERROR, asked(listener, "192.0.2.1"));
+    }
+
+
+    // -- Asking upstream for what will be needed --
+
+    private boolean asksForSignatures(DnsMessage query) {
+        DnsMessage up = handler.upstreamQuery(query, 99);
+        int opts = 0;
+        for (DnsResourceRecord rr : up.getAdditionals()) {
+            if (rr.getType() == DnsType.OPT) {
+                opts++;
+            }
+        }
+        assertEquals("one OPT record", 1, opts);
+        return up.hasDO();
+    }
+
+    @Test
+    public void signaturesAreAskedForWhenTheClientDidNot() throws Exception {
+        handler.dnssecEnabled(true);
+        List<DnsResourceRecord> edns = list(DnsResourceRecord.opt(1232, 0, new byte[0]));
+        assertTrue("client with EDNS but no DO", asksForSignatures(
+                DnsMessage.createQuery(1, "example.com.", DnsType.A, edns)));
+        assertTrue("client without EDNS", asksForSignatures(
+                DnsMessage.createQuery(2, "example.com.", DnsType.A)));
+    }
+
+
+    private static List<DnsType> types(List<DnsResourceRecord> records) {
+        List<DnsType> types = new ArrayList<DnsType>();
+        for (DnsResourceRecord rr : records) {
+            types.add(rr.getType());
+        }
+        return types;
+    }
+
+    @Test
+    public void cachedRepliesKeepTheirProofs() throws Exception {
+        DnsResourceRecord soa = DnsResourceRecord.soa("example.com.", 60, "a.", "b.", 1, 1, 1, 1, 30);
+        DnsResourceRecord nsec = nsec("a.example.com.", "z.example.com.", new int[] {1});
+        DnsResourceRecord ns = DnsResourceRecord.ns("example.com.", 60, "ns.example.com.");
+
+        DnsQuestion q = question("www.example.com.", DnsType.A);
+        List<DnsResourceRecord> a = list(DnsResourceRecord.a("www.example.com.", 300,
+                InetAddress.getByName("192.0.2.1")));
+        deliver(DnsMessage.createQuery(1, "www.example.com.", DnsType.A), q,
+                response(q, 0, a, list(ns, nsec)));
+        assertEquals("the proof, not the delegation",
+                Collections.singletonList(DnsType.NSEC),
+                types(ask("www.example.com.", DnsType.A).response.getAuthorities()));
+
+        DnsQuestion missing = question("nope.example.com.", DnsType.A);
+        deliver(DnsMessage.createQuery(2, "nope.example.com.", DnsType.A), missing,
+                response(missing, DnsMessage.RCODE_NXDOMAIN, none(), list(soa, nsec)));
+        DnsMessage cached = ask("nope.example.com.", DnsType.A).response;
+        assertEquals(DnsMessage.RCODE_NXDOMAIN, cached.getRcode());
+        assertEquals(java.util.Arrays.asList(DnsType.SOA, DnsType.NSEC),
+                types(cached.getAuthorities()));
+    }
+
+
+    /** Without a loop, opening an encrypted transport threw on start. */
+    @Test
+    public void theValidationResolverRunsOnASelectorLoop() throws Exception {
+        Gumdrop gumdrop = Gumdrop.boot();
+        UpstreamRelayHandler relay = UpstreamRelayHandler.builder()
+                .useSystemResolvers(false).build();
+        relay.setUpstreamServers("127.0.0.1");
+        relay.dnssecEnabled(true);
+        try {
+            relay.start(gumdrop);
+            Field field = UpstreamRelayHandler.class.getDeclaredField("validationResolver");
+            field.setAccessible(true);
+            assertNotNull(((DnsResolver) field.get(relay)).getSelectorLoop());
+        } finally {
+            relay.stop();
+            gumdrop.shutdown();
+            gumdrop.join();
+        }
     }
 
 }

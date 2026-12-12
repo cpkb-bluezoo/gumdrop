@@ -190,8 +190,11 @@ public class DnsServerPresentationTest {
         UpstreamRelayHandler relay = dnssecRelayWithCache();
         relay.dnssecEnabled(false);
         server.handler(relay);
-        server.handleDatagram(listener,
-                DnsMessage.createQuery(3, "www.example.com.", DnsType.A).serialize(), source, done);
+        // a client that sets DO gets them although this relay does not validate
+        List<DnsResourceRecord> adds = new ArrayList<DnsResourceRecord>();
+        adds.add(DnsResourceRecord.opt(4096, DnsResourceRecord.EDNS_FLAG_DO, new byte[0]));
+        server.handleDatagram(listener, DnsMessage.createQuery(3, "www.example.com.",
+                DnsType.A, adds).serialize(), source, done);
         assertEquals(7, lastResponse().getAnswers().size());
     }
 

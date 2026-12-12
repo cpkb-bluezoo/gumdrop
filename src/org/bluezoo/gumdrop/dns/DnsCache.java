@@ -165,6 +165,39 @@ public class DnsCache {
     }
 
     /**
+     * Returns the records kept to prove the answer to a question, such as the
+     * NSEC records of a wildcard answer, or an empty list.
+     *
+     * @param question the DNS question
+     * @return the proof records of the cached answer
+     */
+    public List<DnsResourceRecord> lookupAuthorities(DnsQuestion question) {
+        CacheEntry entry = cache.get(new CacheKey(question));
+        return entry == null ? Collections.<DnsResourceRecord>emptyList()
+                : entry.getAuthoritiesWithAdjustedTTL();
+    }
+
+    /**
+     * Returns the SOA and denial records of a negatively cached name, or an
+     * empty list.
+     *
+     * @param name the name
+     * @param nxDomainCut whether an ancestor's entry may answer for it
+     * @return the authority records of the cached denial
+     */
+    public List<DnsResourceRecord> lookupNegativeAuthorities(String name,
+                                                             boolean nxDomainCut) {
+        for (String candidate : negativeLookupNames(name, nxDomainCut)) {
+            CacheEntry entry = cache.get(
+                    new CacheKey(candidate, DnsType.ANY, DnsClass.IN, true));
+            if (entry != null) {
+                return entry.getAuthoritiesWithAdjustedTTL();
+            }
+        }
+        return Collections.<DnsResourceRecord>emptyList();
+    }
+
+    /**
      * RFC 8767: returns a stale cache hit after the live TTL has expired but
      * before the stale retention window ends.
      *
@@ -338,6 +371,39 @@ public class DnsCache {
     }
 
     /**
+     * Caches an answer along with the records that prove it.
+     *
+     * @param question the original question
+     * @param records the answer records
+     * @param authorities the authority records to keep with them
+     * @param dnssecStatus the DNSSEC validation status, or null
+     */
+    public void cache(DnsQuestion question, List<DnsResourceRecord> records,
+                      List<DnsResourceRecord> authorities, DnssecStatus dnssecStatus) {
+        cache(question, records, dnssecStatus);
+        CacheEntry entry = cache.get(new CacheKey(question));
+        if (entry != null) {
+            entry.authorities = proofRecords(authorities);
+        }
+    }
+
+    /** What is worth keeping of an authority section: not the delegations. */
+    private static List<DnsResourceRecord> proofRecords(List<DnsResourceRecord> authorities) {
+        List<DnsResourceRecord> proofs = new ArrayList<DnsResourceRecord>();
+        if (authorities != null) {
+            for (DnsResourceRecord rr : authorities) {
+                DnsType type = rr.getType();
+                if (type == DnsType.SOA || type == DnsType.NSEC || type == DnsType.NSEC3
+                        || type == DnsType.RRSIG
+                        && rr.getRRSIGTypeCovered() != DnsType.NS.getValue()) {
+                    proofs.add(rr);
+                }
+            }
+        }
+        return proofs;
+    }
+
+    /**
      * Caches records from a DNS response with a DNSSEC validation status.
      *
      * @param question the original question
@@ -383,6 +449,7 @@ public class DnsCache {
         int ttl = computeNegativeTTL(authorities);
         CacheKey key = new CacheKey(name, DnsType.ANY, DnsClass.IN, true);
         CacheEntry entry = new CacheEntry(null, ttl);
+        entry.authorities = proofRecords(authorities);
         addToCache(key, entry);
     }
 
@@ -703,6 +770,9 @@ public class DnsCache {
         final int originalTTL;
         final DnssecStatus dnssecStatus;
 
+        // set before or just after the entry is published
+        volatile List<DnsResourceRecord> authorities = Collections.<DnsResourceRecord>emptyList();
+
         private List<DnsResourceRecord> cachedAdjusted;
         private long cachedAdjustedTime;
 
@@ -765,6 +835,17 @@ public class DnsCache {
             cachedAdjusted = Collections.unmodifiableList(adjusted);
             cachedAdjustedTime = now;
             return cachedAdjusted;
+        }
+
+        List<DnsResourceRecord> getAuthoritiesWithAdjustedTTL() {
+            int ttl = (int) Math.max(1,
+                    originalTTL - (clockMillis() - creationTime) / 1000);
+            List<DnsResourceRecord> adjusted = new ArrayList<>(authorities.size());
+            for (DnsResourceRecord record : authorities) {
+                adjusted.add(new DnsResourceRecord(record.getName(), record.getType(),
+                        record.getDNSClass(), ttl, record.getRData()));
+            }
+            return adjusted;
         }
 
         List<DnsResourceRecord> getRecordsWithStaleTTL(int maxAnswerTtl) {

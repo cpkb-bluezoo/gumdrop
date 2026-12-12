@@ -423,14 +423,16 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         if (cacheEnabled && cache != null) {
             if (cache.isNegativelyCached(question.getName(), nxDomainCut)) {
                 if (metrics != null) { metrics.cacheHit(); }
-                callback.onResponse(query.createErrorResponse(
-                        DnsMessage.RCODE_NXDOMAIN));
+                callback.onResponse(withAuthorities(
+                        query.createErrorResponse(DnsMessage.RCODE_NXDOMAIN),
+                        cache.lookupNegativeAuthorities(question.getName(), nxDomainCut)));
                 return;
             }
             List<DnsResourceRecord> cached = cache.lookup(question);
             if (cached != null) {
                 if (metrics != null) { metrics.cacheHit(); }
-                callback.onResponse(query.createResponse(cached));
+                callback.onResponse(withAuthorities(query.createResponse(cached),
+                        cache.lookupAuthorities(question)));
                 return;
             }
             if (metrics != null) { metrics.cacheMiss(); }
@@ -503,6 +505,9 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         validationResolver = new DnsResolver();
         validationResolver.dnssecEnabled(false);
         validationResolver.trustAnchor(trustAnchor);
+        if (gumdrop != null) {
+            validationResolver.selectorLoop(gumdrop.nextWorkerLoop());
+        }
         for (int i = 0; i < upstreamServers.size(); i++) {
             InetSocketAddress addr = upstreamServers.get(i);
             try {
@@ -587,8 +592,17 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
             cache.cacheNegative(question.getName(),
                     response.getAuthorities());
         } else if (!response.getAnswers().isEmpty()) {
-            cache.cache(question, response.getAnswers(), status);
+            cache.cache(question, response.getAnswers(), response.getAuthorities(), status);
         }
+    }
+
+    private static DnsMessage withAuthorities(DnsMessage response,
+                                              List<DnsResourceRecord> authorities) {
+        if (authorities.isEmpty()) {
+            return response;
+        }
+        return new DnsMessage(response.getId(), response.getFlags(), response.getQuestions(),
+                response.getAnswers(), authorities, response.getAdditionals());
     }
 
     private static boolean isDenialResponse(DnsMessage response) {
@@ -653,10 +667,12 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
             metrics.cacheStaleServed();
         }
         if (staleHit.negative) {
-            callback.onResponse(query.createErrorResponse(
-                    DnsMessage.RCODE_NXDOMAIN));
+            callback.onResponse(withAuthorities(
+                    query.createErrorResponse(DnsMessage.RCODE_NXDOMAIN),
+                    cache.lookupNegativeAuthorities(question.getName(), nxDomainCut)));
         } else {
-            callback.onResponse(query.createResponse(staleHit.records));
+            callback.onResponse(withAuthorities(query.createResponse(staleHit.records),
+                    cache.lookupAuthorities(question)));
         }
         scheduleBackgroundRefresh(query, loop);
         return true;
@@ -691,14 +707,8 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         });
     }
 
-    private void proxyToUpstream(DnsMessage query, SelectorLoop loop,
-                                 DnsQueryCallback callback) {
-        if (upstreamServers.isEmpty()) {
-            callback.onResponse(null);
-            return;
-        }
-
-        int upstreamId = DnsQueryIdGenerator.allocateSynthetic();
+    /** The query sent upstream on a client's behalf. */
+    DnsMessage upstreamQuery(DnsMessage query, int upstreamId) {
         // RFC 6891 section 6.1.1: add OPT record to advertise EDNS0
         // support and signal our UDP payload size to the upstream.
         List<DnsResourceRecord> additionals =
@@ -710,14 +720,26 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
                 break;
             }
         }
+        // Signatures and proofs are needed to validate, and to answer a later
+        // client from the cache, whether or not this one asked for them
+        boolean wantDnssec = dnssecEnabled || cacheEnabled;
+        if (hasOpt && wantDnssec) {
+            for (int i = 0; i < additionals.size(); i++) {
+                DnsResourceRecord opt = additionals.get(i);
+                if (opt.getType() == DnsType.OPT) {
+                    additionals.set(i, DnsResourceRecord.opt(opt.getRawClass(),
+                            opt.getTTL() | DnsResourceRecord.EDNS_FLAG_DO, opt.getRData()));
+                }
+            }
+        }
         if (!hasOpt) {
             // RFC 4035 section 3.2.1: set DO bit to request DNSSEC records
-            int ednsFlags = dnssecEnabled
+            int ednsFlags = wantDnssec
                     ? DnsResourceRecord.EDNS_FLAG_DO : 0;
             additionals.add(DnsResourceRecord.opt(
                     MAX_DNS_MESSAGE_SIZE, ednsFlags, new byte[0]));
         }
-        DnsMessage upstreamQuery = new DnsMessage(
+        return new DnsMessage(
                 upstreamId,
                 query.getFlags(),
                 query.getQuestions(),
@@ -725,6 +747,17 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
                 query.getAuthorities(),
                 additionals
         );
+    }
+
+    private void proxyToUpstream(DnsMessage query, SelectorLoop loop,
+                                 DnsQueryCallback callback) {
+        if (upstreamServers.isEmpty()) {
+            callback.onResponse(null);
+            return;
+        }
+
+        int upstreamId = DnsQueryIdGenerator.allocateSynthetic();
+        DnsMessage upstreamQuery = upstreamQuery(query, upstreamId);
 
         ByteBuffer queryBytes = upstreamQuery.serialize();
         byte[] queryData = new byte[queryBytes.remaining()];

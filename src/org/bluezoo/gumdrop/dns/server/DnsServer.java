@@ -759,8 +759,11 @@ public class DnsServer implements Server {
                 ? activeHandler : resolveActiveHandler();
         if (handler instanceof UpstreamRelayHandler) {
             UpstreamRelayHandler relay = (UpstreamRelayHandler) handler;
-            if (relay.isDnssecEnabled() && !query.hasDO()) {
-                return stripDNSSECRecords(response);
+            // the relay asks upstream for DNSSEC records regardless, so
+            // take them out again for a client that did not
+            if (!query.hasDO()) {
+                return stripDNSSECRecords(response,
+                        query.getQuestions().get(0).getType(), relay.isDnssecEnabled());
             }
         }
         return response;
@@ -771,17 +774,20 @@ public class DnsServer implements Server {
     /**
      * RFC 4035 section 3.2.1: removes DNSSEC-specific records
      * (RRSIG, DNSKEY, DS, NSEC, NSEC3, NSEC3PARAM) from a response
-     * when the client did not set DO. Also clears the AD bit.
+     * when the client did not set DO, keeping the type it asked for. Clears
+     * the AD bit if this relay is the one that would have set it.
      */
-    private DnsMessage stripDNSSECRecords(DnsMessage response) {
+    private DnsMessage stripDNSSECRecords(DnsMessage response, DnsType asked,
+                                          boolean clearAuthenticated) {
         List<DnsResourceRecord> answers =
-                filterNonDNSSEC(response.getAnswers());
+                filterNonDNSSEC(response.getAnswers(), asked);
         List<DnsResourceRecord> authorities =
-                filterNonDNSSEC(response.getAuthorities());
+                filterNonDNSSEC(response.getAuthorities(), asked);
         List<DnsResourceRecord> additionals =
-                filterNonDNSSEC(response.getAdditionals());
+                filterNonDNSSEC(response.getAdditionals(), asked);
 
-        int flags = response.getFlags() & ~DnsMessage.FLAG_AD;
+        int flags = clearAuthenticated
+                ? response.getFlags() & ~DnsMessage.FLAG_AD : response.getFlags();
 
         return new DnsMessage(response.getId(), flags,
                 response.getQuestions(), answers, authorities,
@@ -789,13 +795,13 @@ public class DnsServer implements Server {
     }
 
     private static List<DnsResourceRecord> filterNonDNSSEC(
-            List<DnsResourceRecord> records) {
+            List<DnsResourceRecord> records, DnsType asked) {
         List<DnsResourceRecord> filtered =
                 new ArrayList<>(records.size());
         for (int i = 0; i < records.size(); i++) {
             DnsResourceRecord rr = records.get(i);
             DnsType type = rr.getType();
-            if (type != DnsType.RRSIG && type != DnsType.DNSKEY
+            if (type == asked || type != DnsType.RRSIG && type != DnsType.DNSKEY
                     && type != DnsType.DS && type != DnsType.NSEC
                     && type != DnsType.NSEC3
                     && type != DnsType.NSEC3PARAM) {
