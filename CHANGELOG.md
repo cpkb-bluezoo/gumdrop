@@ -177,6 +177,21 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `FETCH`:
+  - A second literal in one `FETCH` was answered empty (`BODY[TEXT] {0}`) when the
+    mailbox could stream its content, as the Maildir and `mbox` stores do on a real
+    file system. Every `BODY[]`, `BODY[HEADER]`, `BODY[TEXT]`, `RFC822` and
+    `RFC822.TEXT` item is now streamed in turn.
+  - A partial fetch such as `BODY[TEXT]<3000000.16>` echoed the wrong offset
+    (`<16>`) when the offset was larger than the length asked for.
+  - `RFC822.HEADER` read the whole message to give its header; it now reads only as
+    far as the blank line (at most 4 MiB). A mailbox without asynchronous channels
+    read the whole message for every `FETCH`; it now reads a chunk at a time on a
+    storage thread, and a partial fetch of a large message reads only what it needs.
+- IMAP commands carrying literals: the literals of one command now share the size
+  limit instead of each getting it, so a command can no longer chain any number of
+  them, and before login the limit is 8192 bytes, since only `LOGIN` takes a literal
+  there and it needs a few bytes.
 - The IMAP client no longer trusts the server not to misbehave:
   - A response line of more than 16 MiB, a first word of more than 8192 bytes, or
     more than 1000 capabilities closes the connection. Before, there was no limit.

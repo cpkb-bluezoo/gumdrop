@@ -391,6 +391,10 @@ public final class ImapProtocolHandler
     // UTF-8 and spliced back into argsBuilder, exactly as the
     // pre-conversion pendingCommand/commandLiteralBuffer splicing did.
     private long generalLiteralRemaining = 0;
+    /** The most literal data a command may carry before the client logs in. */
+    private static final long MAX_PRE_AUTH_LITERAL_BYTES = 8192;
+    /** What the literals of the command being read add up to so far. */
+    private long commandLiteralBytes;
     private ByteArrayOutputStream generalLiteralBuffer;
 
     // Telemetry
@@ -1003,6 +1007,7 @@ public final class ImapProtocolHandler
         pendingHasSp = false;
         argsBuilder.setLength(0);
         inGeneralLiteralContinuation = false;
+        commandLiteralBytes = 0;
     }
 
     /**
@@ -1178,7 +1183,15 @@ public final class ImapProtocolHandler
             boolean isAppend = !inGeneralLiteralContinuation
                     && literalSpec != null && isAppendCommandWord();
             if (literalSpec != null && !isAppend) {
-                if (literalSpec[0] > server.getMaxLiteralSize()) {
+                // Literals are held in memory while the command is read, so
+                // all those of one command share a budget, a small one until
+                // the client has logged in
+                long budget = server.getMaxLiteralSize();
+                if (state == ImapState.NOT_AUTHENTICATED
+                        && budget > MAX_PRE_AUTH_LITERAL_BYTES) {
+                    budget = MAX_PRE_AUTH_LITERAL_BYTES;
+                }
+                if (literalSpec[0] > budget - commandLiteralBytes) {
                     String tag = (inGeneralLiteralContinuation
                             || pendingHasSp)
                             ? inProgressTag() : "*";
@@ -1188,6 +1201,7 @@ public final class ImapProtocolHandler
                 }
                 int braceIdx = argsBuilder.lastIndexOf("{");
                 argsBuilder.setLength(braceIdx);
+                commandLiteralBytes += literalSpec[0];
                 inGeneralLiteralContinuation = true;
                 startGeneralLiteral(literalSpec[0], literalSpec[1] != 0);
                 resetSegmentState();
@@ -5759,7 +5773,7 @@ public final class ImapProtocolHandler
 
             if (asyncItem != null && prep.asyncContent != null) {
                 sendFetchResponseAsync(mailbox, msgNum, msgUid, fetchItems,
-                        uid, asyncItem, prep.asyncContent, prep.contentBytes,
+                        uid, prep.asyncContent, prep.contentBytes,
                         new Runnable() {
                             @Override
                             public void run() {
@@ -5892,17 +5906,33 @@ public final class ImapProtocolHandler
         }
 
         boolean needBytes = fetchNeedsLoadedBytes(fetchItems, mailbox, msgNum);
+        if (async == null && !needBytes
+                && findStreamableLiteralItem(fetchItems) != null) {
+            // No asynchronous channels: read the message from its pull
+            // channel a chunk at a time, off the loop, as it is sent
+            async = PullAsyncMessageContent.open(mailbox, msgNum,
+                    new PullAsyncMessageContent.Submitter() {
+                        @Override
+                        public <T> void submit(Callable<T> operation,
+                                StorageExecutor.Callback<T> callback) {
+                            submitStorage(operation, callback, false);
+                        }
+                    });
+        }
         if (async != null && !needBytes && async.bodyOffset() < 0
                 && findStreamableLiteralItem(fetchItems) != null) {
             // HEADER/TEXT streaming needs bodyOffset; fall back to full load.
             needBytes = true;
         }
         byte[] bytes = null;
-        if (async == null || needBytes) {
+        if (needBytes) {
             bytes = loadMessageContentBytes(mailbox, msgNum);
             if (async == null && bytes != null) {
                 async = new BufferedAsyncMessageContent(bytes);
             }
+        } else if (containsIgnoreCase(fetchItems, "RFC822.HEADER")) {
+            // Only the header is asked for; do not read the body to give it
+            bytes = loadMessageHeaderBytes(mailbox, msgNum);
         }
         Map<String, MimeSectionExtractor.Result> sections =
                 extractSections(mailbox, msgNum, fetchItems);
@@ -6079,9 +6109,6 @@ public final class ImapProtocolHandler
             if (upper.equals("ENVELOPE")) {
                 continue;
             }
-            if (upper.equals("RFC822.HEADER")) {
-                return true;
-            }
             if (isParsedSectionItem(item)) {
                 continue;
             }
@@ -6114,12 +6141,15 @@ public final class ImapProtocolHandler
         private final AsyncMessageContent content;
         private final long startOffset;
         private final long length;
+        private final boolean closeWhenDone;
         private final Runnable completion;
         private long bytesWritten;
 
         AsyncLiteralWriter(AsyncMessageContent content,
-                long startOffset, long length, Runnable completion) {
+                long startOffset, long length, boolean closeWhenDone,
+                Runnable completion) {
             this.content = content;
+            this.closeWhenDone = closeWhenDone;
             this.startOffset = startOffset;
             this.length = length;
             this.completion = completion;
@@ -6202,10 +6232,12 @@ public final class ImapProtocolHandler
         }
 
         private void closeAndComplete() {
-            try {
-                content.close();
-            } catch (IOException e) {
-                events().warn("debug.error_closing_async_content").thrown(e).emit();
+            if (closeWhenDone) {
+                try {
+                    content.close();
+                } catch (IOException e) {
+                    events().warn("debug.error_closing_async_content").thrown(e).emit();
+                }
             }
             completion.run();
         }
@@ -6311,8 +6343,9 @@ public final class ImapProtocolHandler
 
     /**
      * Resolves the async literal range for a body section specifier.
-     * Returns a two-element array {@code [startOffset, length]} or
-     * {@code null} when the section cannot be served via async streaming
+     * Returns a three-element array {@code [startOffset, length, origin]},
+     * the last being the offset within the section to echo for a partial
+     * fetch, or {@code null} when the section cannot be served via async streaming
      * (e.g. HEADER.FIELDS filtering that requires parsing).
      */
     private long[] resolveAsyncLiteralRange(AsyncMessageContent content,
@@ -6340,13 +6373,15 @@ public final class ImapProtocolHandler
             return null;
         }
 
+        long origin = 0;
         if (partialOffset >= 0 && partialLength >= 0) {
             long adjOffset = Math.min(partialOffset, len);
             long adjLength = Math.min(partialLength, len - adjOffset);
             start += adjOffset;
             len = adjLength;
+            origin = adjOffset;
         }
-        return new long[] { start, len };
+        return new long[] { start, len, origin };
     }
 
     /**
@@ -6356,26 +6391,32 @@ public final class ImapProtocolHandler
      */
     private String findStreamableLiteralItem(Set<String> fetchItems) {
         for (String item : fetchItems) {
-            String upper = item.toUpperCase(Locale.ENGLISH);
-            if (upper.equals("RFC822")
-                    || upper.equals("RFC822.TEXT")) {
+            if (isStreamableLiteralItem(item)) {
                 return item;
-            }
-            if (upper.startsWith("BODY[")
-                    || upper.startsWith("BODY.PEEK[")) {
-                int bo = upper.indexOf('[');
-                int bc = upper.indexOf(']', bo);
-                if (bo >= 0 && bc >= 0) {
-                    String sec = upper.substring(bo + 1, bc);
-                    if (sec.isEmpty()
-                            || sec.equals("HEADER")
-                            || sec.equals("TEXT")) {
-                        return item;
-                    }
-                }
             }
         }
         return null;
+    }
+
+    /**
+     * True for a FETCH item whose literal is sent straight from the message
+     * content: RFC822, RFC822.TEXT and BODY[], BODY[HEADER] and BODY[TEXT].
+     */
+    private static boolean isStreamableLiteralItem(String item) {
+        String upper = item.toUpperCase(Locale.ENGLISH);
+        if (upper.equals("RFC822") || upper.equals("RFC822.TEXT")) {
+            return true;
+        }
+        if (upper.startsWith("BODY[") || upper.startsWith("BODY.PEEK[")) {
+            int bo = upper.indexOf('[');
+            int bc = upper.indexOf(']', bo);
+            if (bo >= 0 && bc >= 0) {
+                String sec = upper.substring(bo + 1, bc);
+                return sec.isEmpty() || sec.equals("HEADER")
+                        || sec.equals("TEXT");
+            }
+        }
+        return false;
     }
 
     /**
@@ -6386,20 +6427,19 @@ public final class ImapProtocolHandler
      */
     private void sendFetchResponseAsync(Mailbox mailbox, int msgNum,
             long msgUid, Set<String> fetchItems, boolean uid,
-            String asyncItem, AsyncMessageContent asyncContent,
+            AsyncMessageContent asyncContent,
             byte[] contentBytes, Runnable onComplete) throws IOException {
+        // The response is a run of byte pieces and streamed literal
+        // ranges ({start, length} of the content), sent in order
+        List<Object> pieces = new ArrayList<Object>();
+        boolean streamed = false;
         ByteArrayOutputStream prefix = new ByteArrayOutputStream();
-        ByteArrayOutputStream suffix = new ByteArrayOutputStream();
         boolean first = true;
-        boolean asyncDone = false;
-        long[] asyncRange = null;
-        String asyncItemHeader = null;
 
         prefix.write(("* " + msgNum + " FETCH (").getBytes(US_ASCII));
 
         for (String item : fetchItems) {
-            ByteArrayOutputStream target =
-                    asyncDone ? suffix : prefix;
+            ByteArrayOutputStream target = prefix;
             if (!first) {
                 target.write(' ');
             }
@@ -6407,7 +6447,9 @@ public final class ImapProtocolHandler
 
             String upper = item.toUpperCase(Locale.ENGLISH);
 
-            if (item.equals(asyncItem) && !asyncDone) {
+            if (isStreamableLiteralItem(item)) {
+                long[] asyncRange = null;
+                String asyncItemHeader = null;
                 FetchSection section;
                 long partialOffset = -1;
                 long partialLength = -1;
@@ -6463,8 +6505,7 @@ public final class ImapProtocolHandler
 
                 if (asyncRange != null) {
                     if (partialOffset >= 0 && partialLength >= 0) {
-                        long adjOff = Math.min(partialOffset,
-                                asyncRange[1]);
+                        long adjOff = asyncRange[2];
                         prefix.write((asyncItemHeader + "<"
                                 + adjOff + "> {"
                                 + asyncRange[1] + "}\r\n")
@@ -6474,7 +6515,10 @@ public final class ImapProtocolHandler
                                 + asyncRange[1] + "}\r\n")
                                 .getBytes(US_ASCII));
                     }
-                    asyncDone = true;
+                    pieces.add(prefix.toByteArray());
+                    pieces.add(asyncRange);
+                    prefix = new ByteArrayOutputStream();
+                    streamed = true;
                     first = false;
                     continue;
                 }
@@ -6520,8 +6564,7 @@ public final class ImapProtocolHandler
         }
 
         if (uid && !containsFetchItem(fetchItems, "UID")) {
-            ByteArrayOutputStream target =
-                    asyncDone ? suffix : prefix;
+            ByteArrayOutputStream target = prefix;
             if (!first) {
                 target.write(' ');
             }
@@ -6533,8 +6576,7 @@ public final class ImapProtocolHandler
         if (condstoreEnabled) {
             long modSeq = mailbox.getModSeq(msgNum);
             if (modSeq > 0) {
-                ByteArrayOutputStream target =
-                        asyncDone ? suffix : prefix;
+                ByteArrayOutputStream target = prefix;
                 if (!first) {
                     target.write(' ');
                 }
@@ -6543,31 +6585,55 @@ public final class ImapProtocolHandler
             }
         }
 
-        if (asyncDone && asyncRange != null) {
-            suffix.write(")\r\n".getBytes(US_ASCII));
-            endpoint.send(ByteBuffer.wrap(prefix.toByteArray()));
+        prefix.write(")\r\n".getBytes(US_ASCII));
+        pieces.add(prefix.toByteArray());
+        if (!streamed) {
+            endpoint.send(ByteBuffer.wrap((byte[]) pieces.get(0)));
+            try {
+                asyncContent.close();
+            } catch (IOException e) {
+                events().warn("debug.error_closing_unused_async_content").thrown(e).emit();
+            }
+            onComplete.run();
+            return;
+        }
+        sendFetchPieces(pieces, 0, asyncContent, onComplete);
+    }
 
-            byte[] suffixBytes = suffix.toByteArray();
-            AsyncLiteralWriter writer = new AsyncLiteralWriter(
-                    asyncContent, asyncRange[0], asyncRange[1],
-                    new Runnable() {
+    /**
+     * Sends the pieces of a FETCH response from the given one on: byte
+     * pieces at once, and each streamed range through a writer that carries
+     * on with the next piece when the range has been sent. The content is
+     * closed after its last range.
+     */
+    private void sendFetchPieces(final List<Object> pieces, int from,
+            final AsyncMessageContent content, final Runnable onComplete) {
+        int i = from;
+        while (i < pieces.size()) {
+            Object piece = pieces.get(i);
+            if (piece instanceof byte[]) {
+                endpoint.send(ByteBuffer.wrap((byte[]) piece));
+                i++;
+                continue;
+            }
+            long[] range = (long[]) piece;
+            final int next = i + 1;
+            boolean lastRange = true;
+            for (int j = next; j < pieces.size(); j++) {
+                if (pieces.get(j) instanceof long[]) {
+                    lastRange = false;
+                    break;
+                }
+            }
+            AsyncLiteralWriter writer = new AsyncLiteralWriter(content,
+                    range[0], range[1], lastRange, new Runnable() {
                         @Override
                         public void run() {
-                            endpoint.send(
-                                    ByteBuffer.wrap(suffixBytes));
-                            onComplete.run();
+                            sendFetchPieces(pieces, next, content, onComplete);
                         }
                     });
             endpoint.onWriteReady(writer);
             return;
-        }
-
-        prefix.write(")\r\n".getBytes(US_ASCII));
-        endpoint.send(ByteBuffer.wrap(prefix.toByteArray()));
-        try {
-            asyncContent.close();
-        } catch (IOException e) {
-            events().warn("debug.error_closing_unused_async_content").thrown(e).emit();
         }
         onComplete.run();
     }
@@ -7400,6 +7466,30 @@ public final class ImapProtocolHandler
                 ByteBufferPool.release(buf);
             }
         }
+    }
+
+    /**
+     * Reads a message up to and including the blank line that ends its
+     * header, and no further, so a header is answered without holding the
+     * body in memory.
+     *
+     * <p><strong>Must only be called from a StorageExecutor worker.</strong>
+     */
+    private byte[] loadMessageHeaderBytes(Mailbox mailbox, int msgNum)
+            throws IOException {
+        try (ReadableByteChannel channel = mailbox.getMessageContent(msgNum)) {
+            return PullAsyncMessageContent.readHeader(channel,
+                    PullAsyncMessageContent.MAX_HEADER_BYTES);
+        }
+    }
+
+    private static boolean containsIgnoreCase(Set<String> items, String name) {
+        for (String item : items) {
+            if (item.equalsIgnoreCase(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Single-slot memoization for findHeaderBodySplit: a combined FETCH

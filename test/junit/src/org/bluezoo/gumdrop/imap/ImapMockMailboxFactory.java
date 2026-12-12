@@ -65,7 +65,7 @@ final class ImapMockMailboxFactory implements MailboxFactory {
     enum AppendMode { DELEGATE, NULL_WRITER, STREAM, WRITE_FAIL, FINISH_FAIL, FINISH_THROW }
 
     /** How {@link Box#openAsyncContent(int)} behaves. */
-    enum AsyncMode { DELEGATE, NONE, NO_BODY_OFFSET, THROW, READ_ZERO, READ_FAIL }
+    enum AsyncMode { DELEGATE, STREAMED, NONE, NO_BODY_OFFSET, THROW, READ_ZERO, READ_FAIL }
 
     final MailboxFactory real;
 
@@ -93,6 +93,8 @@ final class ImapMockMailboxFactory implements MailboxFactory {
     Long uidValidity;
     /** When non-null, the unique ids the mailbox reports (and its count). */
     List<String> uidsOverride;
+    /** Bytes handed out through getMessageContent channels. */
+    long contentBytesRead;
     boolean failStoreOpen;
     boolean failStoreClose;
     boolean failMailboxClose;
@@ -313,6 +315,8 @@ final class ImapMockMailboxFactory implements MailboxFactory {
                     throw new IOException("mock failure: openAsyncContent");
                 case NO_BODY_OFFSET:
                     return scripted(messageNumber, false, 0);
+                case STREAMED:
+                    return scripted(messageNumber, true, 0);
                 case READ_ZERO:
                     return scripted(messageNumber, true, 1);
                 case READ_FAIL:
@@ -369,7 +373,27 @@ final class ImapMockMailboxFactory implements MailboxFactory {
         public ReadableByteChannel getMessageContent(int messageNumber)
                 throws IOException {
             check("getMessageContent");
-            return delegate.getMessageContent(messageNumber);
+            final ReadableByteChannel real = delegate.getMessageContent(messageNumber);
+            return new ReadableByteChannel() {
+                @Override
+                public int read(ByteBuffer dst) throws IOException {
+                    int n = real.read(dst);
+                    if (n > 0) {
+                        contentBytesRead += n;
+                    }
+                    return n;
+                }
+
+                @Override
+                public boolean isOpen() {
+                    return real.isOpen();
+                }
+
+                @Override
+                public void close() throws IOException {
+                    real.close();
+                }
+            };
         }
 
         @Override
