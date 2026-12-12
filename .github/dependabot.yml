@@ -13,12 +13,9 @@ updates:
         patterns:
           - "*"
 
-  # Dependabot scans root pom.xml <dependencyManagement> for external jar versions.
-  # Ant resolve-deps reads boms/versions.properties — keep both in sync when
-  # merging Dependabot PRs (see docs/MODULARIZATION-PLAN.md Phase 0).
-  # The boms/*/pom.xml files mirror the same pins for future BOM publication;
-  # Dependabot does not scan them (not named pom.xml at repo root).
-  # central/gumdrop-pom.xml is updated by hand for Maven Central metadata.
+  # External jar versions are properties in the root pom.xml, which build.xml
+  # reads, so a Dependabot PR changes what CI builds and tests. The release
+  # POMs in central/ have them filled in when published.
   - package-ecosystem: "maven"
     directory: "/"
     schedule:

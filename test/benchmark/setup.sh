@@ -69,7 +69,7 @@ fi
 
 GUMDROP_CP="$ROOT/dist/gumdrop.jar:$ROOT/lib/*"
 javac -nowarn -cp "$GUMDROP_CP" -d out/gumdrop src/gumdrop/*.java
-javac -nowarn -cp "lib/netty/*:$ROOT/lib/jsonparser-1.3.jar" -d out/netty \
+javac -nowarn -cp "lib/netty/*:$(echo $ROOT/lib/jsonparser-*.jar)" -d out/netty \
     src/netty/NettyBenchServer.java src/gumdrop/BenchJson.java
 javac -nowarn -d out/loadclient src/loadclient/*.java
 javac -nowarn -cp "$GUMDROP_CP:out/loadclient" -d out/h3client src/h3client/*.java

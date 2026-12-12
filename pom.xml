@@ -1,20 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  This project is built with Ant (build.xml), not Maven. The POM exists so
-  Dependabot can propose dependency updates and Maven-based consumers can see
-  coordinates. Compilation and packaging are defined in build.xml only.
-
-  Version pins for Ant resolve-deps live in boms/versions.properties — keep
-  that file in sync when merging Dependabot bumps here.
-
-  Maven does not compile the codebase; jars are built by Ant into dist/.
-
-  Publishing: this POM is not what gets deployed. A release publishes every
-  coordinate listed in scripts/release-artifacts.sh, each with its own POM
-  from central/, to both registries:
-    ./scripts/publish-to-github-packages.sh   (GitHub Packages)
-    ./scripts/publish-to-central.sh           (Maven Central)
-  Both run "ant release-central" first, which also runs "ant jpms-check".
+  This file only declares the project's external dependencies, so that they
+  can be seen and updated by Dependabot. Nothing builds or publishes from it:
+  the build is Ant (build.xml), and the published POMs are in central/.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -38,231 +26,165 @@
     </licenses>
 
     <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- The Ant-built jars to deploy -->
-        <ant.gumdrop.jar>${basedir}/dist/gumdrop-${project.version}.jar</ant.gumdrop.jar>
-        <ant.container.jar>${basedir}/dist/gumdrop-container-${project.version}.jar</ant.container.jar>
-        <ant.manager.war>${basedir}/dist/gumdrop-manager-${project.version}.war</ant.manager.war>
+
+        <!-- Every external dependency version, here and nowhere else: build.xml
+             reads them, the release POMs have them filled in when published,
+             and Dependabot updates them. -->
+        <gonzalez.version>1.4.0</gonzalez.version>
+        <jsonparser.version>2.0.0</jsonparser.version>
+        <jprotobuf.version>1.2.0</jprotobuf.version>
+        <micula.version>1.1.2</micula.version>
+        <jakarta.servlet.api.version>6.1.0</jakarta.servlet.api.version>
+        <jakarta.annotation.api.version>3.0.0</jakarta.annotation.api.version>
+        <jakarta.persistence.api.version>3.2.0</jakarta.persistence.api.version>
+        <jakarta.mail.api.version>2.1.5</jakarta.mail.api.version>
+        <jakarta.activation.api.version>2.1.3</jakarta.activation.api.version>
+        <angus.mail.version>2.0.5</angus.mail.version>
+        <angus.activation.version>2.0.2</angus.activation.version>
+        <javax.annotation.api.version>1.3.2</javax.annotation.api.version>
+        <javax.ejb.api.version>3.2.2</javax.ejb.api.version>
+        <javax.persistence.api.version>2.2</javax.persistence.api.version>
+        <jaxws.api.version>2.3.1</jaxws.api.version>
+        <junit.version>4.13.2</junit.version>
+        <hamcrest.version>3.0</hamcrest.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <jacoco.asm.version>9.9</jacoco.asm.version>
     </properties>
 
-    <!-- Dependabot scans this section. Mirror changes in boms/versions.properties
-         (Ant resolve-deps) and boms/*/pom.xml / central/gumdrop-pom.xml. -->
+    <!-- Dependabot scans this section to find the artifacts to update. -->
     <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>org.bluezoo</groupId>
                 <artifactId>gonzalez-core</artifactId>
-                <version>1.2.0</version>
+                <version>${gonzalez.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.bluezoo</groupId>
                 <artifactId>jsonparser</artifactId>
-                <version>2.0.0</version>
+                <version>${jsonparser.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.bluezoo</groupId>
                 <artifactId>jprotobuf</artifactId>
-                <version>1.2.0</version>
+                <version>${jprotobuf.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.bluezoo</groupId>
                 <artifactId>micula</artifactId>
-                <version>1.1.2</version>
+                <version>${micula.version}</version>
             </dependency>
             <dependency>
                 <groupId>jakarta.servlet</groupId>
                 <artifactId>jakarta.servlet-api</artifactId>
-                <version>6.1.0</version>
+                <version>${jakarta.servlet.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>jakarta.mail</groupId>
                 <artifactId>jakarta.mail-api</artifactId>
-                <version>2.1.5</version>
+                <version>${jakarta.mail.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.eclipse.angus</groupId>
                 <artifactId>angus-mail</artifactId>
-                <version>2.0.5</version>
+                <version>${angus.mail.version}</version>
             </dependency>
             <dependency>
                 <groupId>jakarta.annotation</groupId>
                 <artifactId>jakarta.annotation-api</artifactId>
-                <version>3.0.0</version>
+                <version>${jakarta.annotation.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>jakarta.persistence</groupId>
                 <artifactId>jakarta.persistence-api</artifactId>
-                <version>3.2.0</version>
+                <version>${jakarta.persistence.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>javax.annotation</groupId>
                 <artifactId>javax.annotation-api</artifactId>
-                <version>1.3.2</version>
+                <version>${javax.annotation.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>javax.ejb</groupId>
                 <artifactId>javax.ejb-api</artifactId>
-                <version>3.2.2</version>
+                <version>${javax.ejb.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>javax.persistence</groupId>
                 <artifactId>javax.persistence-api</artifactId>
-                <version>2.2</version>
+                <version>${javax.persistence.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>javax.xml.ws</groupId>
                 <artifactId>jaxws-api</artifactId>
-                <version>2.3.1</version>
+                <version>${jaxws.api.version}</version>
             </dependency>
             <dependency>
                 <groupId>junit</groupId>
                 <artifactId>junit</artifactId>
-                <version>4.13.2</version>
+                <version>${junit.version}</version>
                 <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.hamcrest</groupId>
                 <artifactId>hamcrest</artifactId>
-                <version>3.0</version>
+                <version>${hamcrest.version}</version>
                 <scope>test</scope>
             </dependency>
-            <!-- Optional ant junit-coverage (resolve-jacoco); mirror jacoco.* in boms/versions.properties -->
+            <!-- Optional ant junit-coverage (resolve-jacoco) -->
             <dependency>
                 <groupId>org.jacoco</groupId>
                 <artifactId>org.jacoco.ant</artifactId>
-                <version>0.8.16</version>
+                <version>${jacoco.version}</version>
                 <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.jacoco</groupId>
                 <artifactId>org.jacoco.core</artifactId>
-                <version>0.8.16</version>
+                <version>${jacoco.version}</version>
                 <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.jacoco</groupId>
                 <artifactId>org.jacoco.report</artifactId>
-                <version>0.8.16</version>
+                <version>${jacoco.version}</version>
                 <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.jacoco</groupId>
                 <artifactId>org.jacoco.agent</artifactId>
-                <version>0.8.16</version>
+                <version>${jacoco.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>jakarta.activation</groupId>
+                <artifactId>jakarta.activation-api</artifactId>
+                <version>${jakarta.activation.api.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.angus</groupId>
+                <artifactId>angus-activation</artifactId>
+                <version>${angus.activation.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm</artifactId>
+                <version>${jacoco.asm.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm-commons</artifactId>
+                <version>${jacoco.asm.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm-tree</artifactId>
+                <version>${jacoco.asm.version}</version>
                 <scope>test</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
-
-    <build>
-        <plugins>
-
-            <!-- Skip default compilation - Ant handles this -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.16.0</version>
-                <executions>
-                    <execution>
-                        <id>default-compile</id>
-                        <phase>none</phase>
-                    </execution>
-                    <execution>
-                        <id>default-testCompile</id>
-                        <phase>none</phase>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Skip default jar creation - use Ant-built jar -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <version>3.5.1</version>
-                <executions>
-                    <execution>
-                        <id>default-jar</id>
-                        <phase>none</phase>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Place the Ant-built jar at the main artifact path for install/deploy.
-                 (attach-artifact duplicates the main jar coordinates and fails in m2e.) -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
-                <executions>
-                    <execution>
-                        <id>stage-ant-jar</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>run</goal>
-                        </goals>
-                        <configuration>
-                            <target>
-                                <copy file="${ant.gumdrop.jar}"
-                                      tofile="${project.build.directory}/${project.build.finalName}.jar"
-                                      overwrite="true"/>
-                            </target>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Attach sources jar -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-                <version>3.4.0</version>
-                <executions>
-                    <execution>
-                        <id>attach-sources</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>jar-no-fork</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Attach javadoc jar -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-javadoc-plugin</artifactId>
-                <version>3.12.0</version>
-                <configuration>
-                    <sourcepath>${basedir}/src</sourcepath>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>attach-javadocs</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Deploy to GitHub Packages -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-deploy-plugin</artifactId>
-                <version>3.2.0</version>
-            </plugin>
-
-        </plugins>
-    </build>
-
-    <!-- Deploy as Maven repository -->
-    <distributionManagement>
-        <repository>
-            <id>github</id>
-            <name>GitHub Packages</name>
-            <url>https://maven.pkg.github.com/cpkb-bluezoo/gumdrop</url>
-        </repository>
-    </distributionManagement>
 
 </project>

@@ -51,12 +51,12 @@
         <dependency>
             <groupId>org.bluezoo</groupId>
             <artifactId>jsonparser</artifactId>
-            <version>2.0.0</version>
+            <version>@jsonparser.version@</version>
         </dependency>
         <dependency>
             <groupId>org.bluezoo</groupId>
             <artifactId>jprotobuf</artifactId>
-            <version>1.2.0</version>
+            <version>@jprotobuf.version@</version>
         </dependency>
     </dependencies>
 

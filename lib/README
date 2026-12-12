@@ -4,8 +4,7 @@ Compile-time and container-runtime dependency jars for Gumdrop.
 clone needs network access once for `ant resolve-deps` (invoked automatically
 from compile and `assemble-container` targets).
 
-Version pins: `boms/versions.properties` (keep in sync with root `pom.xml` and
-`central/*-pom.xml` when cutting releases).
+Version pins: the `*.version` properties in root `pom.xml`.
 
 ## Downloaded by `ant resolve-deps`
 

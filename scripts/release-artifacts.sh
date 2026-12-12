@@ -39,8 +39,8 @@ ARTIFACTS=(
 )
 
 # Sets VERSION (from the environment, or build.xml's own "version" property)
-# and exits unless build.xml, every central/*-pom.xml, the root pom.xml and the
-# BOMs all agree with it.
+# and exits unless build.xml, every central/*-pom.xml and the BOMs all agree
+# with it.
 resolve_version() {
     BUILD_XML_VERSION=$(grep -m1 "name='version'" build.xml | sed -E "s/.*value='([^']*)'.*/\1/")
     if [ -z "$BUILD_XML_VERSION" ]; then
@@ -56,7 +56,7 @@ resolve_version() {
         exit 1
     fi
     local pom pom_version
-    for pom in central/*-pom.xml pom.xml boms/*/pom.xml; do
+    for pom in central/*-pom.xml boms/*/pom.xml; do
         pom_version=$(grep -m1 '<version>' "$pom" | sed -E 's/.*<version>(.*)<\/version>.*/\1/')
         if [ "$pom_version" != "$VERSION" ]; then
             echo "error: version mismatch - VERSION=$VERSION, but $pom says $pom_version" >&2
@@ -65,12 +65,28 @@ resolve_version() {
     done
 }
 
+# Writes the POM to publish: the template with each @name.version@ filled in
+# from the properties of the root pom.xml. Prints the path of the result, and
+# fails if any placeholder is left.
+render_pom() {
+    local template="$1"
+    local out="dist/poms/$(basename "$template")"
+    mkdir -p dist/poms
+    sed -n 's|^ *<\([a-z.]*\.version\)>\([^<]*\)</.*|s/@\1@/\2/g|p' pom.xml > dist/poms/versions.sed
+    sed -f dist/poms/versions.sed "$template" > "$out"
+    if grep -q '@[a-z.]*version@' "$out"; then
+        echo "error: $template has a version that pom.xml does not define" >&2
+        return 1
+    fi
+    echo "$out"
+}
+
 # Maven Central never accepts a SNAPSHOT.
 reject_snapshot() {
     case "$VERSION" in
         *SNAPSHOT*)
             echo "error: VERSION=$VERSION is a SNAPSHOT version - Maven Central does not accept snapshot publishes" >&2
-            echo "       cut a real release version in build.xml, pom.xml, boms/*/pom.xml and all central/*-pom.xml files first" >&2
+            echo "       cut a real release version in build.xml, boms/*/pom.xml and all central/*-pom.xml files first" >&2
             exit 1
             ;;
     esac

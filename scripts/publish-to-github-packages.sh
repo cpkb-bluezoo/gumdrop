@@ -60,6 +60,7 @@ echo "==> Deploying ${#ARTIFACTS[@]} coordinates to $REPO_URL (version $VERSION)
 for entry in "${ARTIFACTS[@]}"; do
     IFS=':' read -r ARTIFACT_ID POM_FILE PACKAGING SOURCES_MODE <<< "$entry"
     SOURCES_MODE="${SOURCES_MODE:-shared}"
+    POM_FILE=$(render_pom "$POM_FILE")
 
     args=(
         "$MVN" -B -q "$DEPLOY_PLUGIN"

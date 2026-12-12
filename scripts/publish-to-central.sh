@@ -74,6 +74,7 @@ echo "==> Assembling and signing Central bundle"
 for entry in "${ARTIFACTS[@]}"; do
     IFS=':' read -r ARTIFACT_ID POM_FILE PACKAGING SOURCES_MODE <<< "$entry"
     SOURCES_MODE="${SOURCES_MODE:-shared}"
+    POM_FILE=$(render_pom "$POM_FILE")
 
     BUNDLE_DIR="$WORKDIR/bundle/org/bluezoo/$ARTIFACT_ID/$VERSION"
     mkdir -p "$BUNDLE_DIR"

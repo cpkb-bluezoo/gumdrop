@@ -38,7 +38,7 @@ For a pure async microservice without servlets:
 - `gumdrop-telemetry.jar` — OpenTelemetry tracing, metrics, and logs (110,321 bytes)
 
 **Required (libraries the modules depend on):**
-- `gonzalez-core-1.2.0.jar` — XML parsing (149,662 bytes)
+- `gonzalez-core-1.4.0.jar` — XML parsing (149,662 bytes)
 - `jsonparser-2.0.0.jar` — JSON parsing (38,745 bytes)
 - `jprotobuf-1.1.1.jar` — protobuf for OTLP export (16,941 bytes)
 - `micula-1.1.0.jar` — Brotli, for HTTP content encoding and TLS certificate compression (437,500 bytes)
@@ -47,7 +47,7 @@ For a pure async microservice without servlets:
 
 **Dependencies:** Downloaded from Maven Central on first build. Ant `resolve-deps` fetches:
 - jsonparser: https://repo1.maven.org/maven2/org/bluezoo/jsonparser/2.0.0/jsonparser-2.0.0.jar
-- gonzalez-core: https://repo1.maven.org/maven2/org/bluezoo/gonzalez-core/1.2.0/gonzalez-core-1.2.0.jar
+- gonzalez-core: https://repo1.maven.org/maven2/org/bluezoo/gonzalez-core/1.4.0/gonzalez-core-1.4.0.jar
 
 **Build:** `ant dist` — downloads jars from Maven Central, compiles, produces the `gumdrop-*.jar` module jars in `dist/` (plus an aggregate `gumdrop.jar`). No Maven/Gradle required for build.
 
@@ -58,7 +58,7 @@ For a pure async microservice without servlets:
 
 **Bundled inside fat JAR:**
 - gumdrop.jar (aggregate of all modules, 5.5 MB)
-- gonzalez-core-1.2.0.jar
+- gonzalez-core-1.4.0.jar
 - jsonparser-2.0.0.jar
 - jprotobuf-1.1.1.jar
 - micula-1.1.0.jar
@@ -84,7 +84,7 @@ For a pure async microservice without servlets:
 | gumdrop-servlet.jar | 631,694 bytes |
 | gumdrop.jar (aggregate of all modules) | 5,495,926 bytes |
 | gumdrop-container.jar | 7,268,988 bytes |
-| gonzalez-core-1.2.0.jar | 149,662 bytes |
+| gonzalez-core-1.4.0.jar | 149,662 bytes |
 | jsonparser-2.0.0.jar | 38,745 bytes |
 | jprotobuf-1.1.1.jar | 16,941 bytes |
 | micula-1.1.0.jar | 437,500 bytes |

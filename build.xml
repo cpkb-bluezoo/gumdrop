@@ -23,8 +23,27 @@
   <!-- Project version -->
   <property name='version' value='3.3.0'/>
 
-  <!-- External dependency versions (sync with pom.xml and boms/* — Ant-only build) -->
-  <property file='boms/versions.properties'/>
+  <!-- External dependency versions, from pom.xml, where Dependabot updates them -->
+  <xmlproperty file='pom.xml' prefix='pom' keeproot='false'/>
+  <property name='gonzalez.version' value='${pom.properties.gonzalez.version}'/>
+  <property name='jsonparser.version' value='${pom.properties.jsonparser.version}'/>
+  <property name='jprotobuf.version' value='${pom.properties.jprotobuf.version}'/>
+  <property name='micula.version' value='${pom.properties.micula.version}'/>
+  <property name='jakarta.servlet.api.version' value='${pom.properties.jakarta.servlet.api.version}'/>
+  <property name='jakarta.annotation.api.version' value='${pom.properties.jakarta.annotation.api.version}'/>
+  <property name='jakarta.persistence.api.version' value='${pom.properties.jakarta.persistence.api.version}'/>
+  <property name='jakarta.mail.api.version' value='${pom.properties.jakarta.mail.api.version}'/>
+  <property name='jakarta.activation.api.version' value='${pom.properties.jakarta.activation.api.version}'/>
+  <property name='angus.mail.version' value='${pom.properties.angus.mail.version}'/>
+  <property name='angus.activation.version' value='${pom.properties.angus.activation.version}'/>
+  <property name='javax.annotation.api.version' value='${pom.properties.javax.annotation.api.version}'/>
+  <property name='javax.ejb.api.version' value='${pom.properties.javax.ejb.api.version}'/>
+  <property name='javax.persistence.api.version' value='${pom.properties.javax.persistence.api.version}'/>
+  <property name='jaxws.api.version' value='${pom.properties.jaxws.api.version}'/>
+  <property name='junit.version' value='${pom.properties.junit.version}'/>
+  <property name='hamcrest.version' value='${pom.properties.hamcrest.version}'/>
+  <property name='jacoco.version' value='${pom.properties.jacoco.version}'/>
+  <property name='jacoco.asm.version' value='${pom.properties.jacoco.asm.version}'/>
   <property name='gonzalez.jar' value='gonzalez-core-${gonzalez.version}.jar'/>
   <property name='jsonparser.jar' value='jsonparser-${jsonparser.version}.jar'/>
   <property name='jprotobuf.jar' value='jprotobuf-${jprotobuf.version}.jar'/>
@@ -200,12 +219,12 @@
     <delete dir='${guard.results.dir}'/>
   </target>
 
-  <!-- Download compile/runtime dependencies (versions from boms/versions.properties).
+  <!-- Download compile/runtime dependencies (versions from pom.xml).
        J2EE API jars are not stored in git; this target is the only source. -->
   <target name='resolve-deps' description='Download external and J2EE API dependencies into lib/'>
     <mkdir dir='${lib}'/>
     <!-- All pins are Maven Central coords (org.bluezoo:gonzalez-core / jsonparser,
-         etc.); keep versions in sync with root pom.xml dependencyManagement. -->
+         etc.); the versions are in pom.xml. -->
     <!-- Other versions of the same artifacts, left behind by an earlier pin,
          go first: two versions of one module on the path are an error for
          jdeps (jpms-check) and a lottery for the class path. The gonzalez

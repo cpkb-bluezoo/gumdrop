@@ -13,7 +13,7 @@ cd "$(dirname "$0")"
 ROOT=../..
 
 GUMDROP_CP="$ROOT/dist/gumdrop.jar:$ROOT/lib/*:out/gumdrop"
-NETTY_CP="lib/netty/*:lib/netty-h3/*:$ROOT/lib/jsonparser-1.3.jar:out/netty:out/netty-h3"
+NETTY_CP="lib/netty/*:lib/netty-h3/*:$(echo $ROOT/lib/jsonparser-*.jar):out/netty:out/netty-h3"
 CLIENT_CP="$ROOT/dist/gumdrop.jar:$ROOT/lib/*:out/loadclient:out/h3client"
 CERT=certs/benchmark-cert.pem
 KEY=certs/benchmark-key.pem

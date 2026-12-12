@@ -20,7 +20,7 @@ This compiles the project and creates distribution artifacts.
 
 ### External dependencies
 
-Jars under `lib/` are **not** in git. The first build downloads them via `ant resolve-deps` (run automatically when you compile or run `ant assemble-container`). Versions are pinned in `boms/versions.properties`; Dependabot tracks the Maven coordinates in root `pom.xml`. When a pin changes, the next `ant resolve-deps` deletes the other versions of that jar from `lib/` (two versions of one module would fail `ant jpms-check`). You need network access on a fresh clone until `lib/` is populated.
+Jars under `lib/` are **not** in git. The first build downloads them via `ant resolve-deps` (run automatically when you compile or run `ant assemble-container`). Versions are pinned by the `*.version` properties in root `pom.xml`, which Dependabot updates. When a pin changes, the next `ant resolve-deps` deletes the other versions of that jar from `lib/` (two versions of one module would fail `ant jpms-check`). You need network access on a fresh clone until `lib/` is populated.
 
 See [lib/README](lib/README) for the full list. In short:
 
@@ -196,10 +196,10 @@ This adds `etc/tls/keystore.p12` (the server key and certificate) and `etc/tls/t
 
 The integration targets that need TLS files (`integration-setup` and `integration-test-tls`, so `ant integration-test`) run `ant integration-tls` first, which ensures the same three PEM files under `etc/tls/` (with the extra name `test.gumdrop.local` that some tests connect to). It never fails the build: without mkcert or OpenSSL it prints a warning, and the tests that need the files are skipped.
 
-To exercise a locally built micula (for example certificate compression or Brotli fixes not yet on Maven Central), put `micula-<version>.jar` under `lib/` and pass the version on the Ant command line only — do not change `boms/versions.properties`:
+To exercise a locally built micula (for example certificate compression or Brotli fixes not yet on Maven Central), put `micula-<version>.jar` under `lib/` and pass the version on the Ant command line only — do not change `pom.xml`:
 
 ```bash
 ant -Dmicula.version=20260919 integration-test
 ```
 
-CI and default local builds keep `micula.version=1.1.0` from `boms/versions.properties`.
+CI and default local builds use the `micula.version` in `pom.xml`.

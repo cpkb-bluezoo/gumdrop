@@ -176,6 +176,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Changed
 
+- Updated gonzalez-core to 1.4.0, and micula to 1.1.2, which `pom.xml` named
+  but the build and the published POMs did not use.
+- Dependency versions are now defined only in `pom.xml`;
+  `boms/versions.properties` has gone.
 - A filter that is to run on asynchronous dispatches now needs
   `<dispatcher>ASYNC</dispatcher>` in its mapping, as the Servlet specification
   requires.

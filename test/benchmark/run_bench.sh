@@ -21,7 +21,7 @@ cd "$(dirname "$0")"
 ROOT=../..
 
 GUMDROP_CP="$ROOT/dist/gumdrop.jar:$ROOT/lib/*:out/gumdrop"
-NETTY_CP="lib/netty/*:$ROOT/lib/jsonparser-1.3.jar:out/netty"
+NETTY_CP="lib/netty/*:$(echo $ROOT/lib/jsonparser-*.jar):out/netty"
 LOADCLIENT_CP=out/loadclient
 KEYSTORE=certs/benchmark.p12
 KEYPASS=benchpass
