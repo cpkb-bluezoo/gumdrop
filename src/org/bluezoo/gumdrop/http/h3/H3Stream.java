@@ -1575,6 +1575,21 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             return H3Stream.this.getSecurityInfo();
         }
 
+        @Override
+        public SocketAddress getRemoteAddress() {
+            return H3Stream.this.getRemoteAddress();
+        }
+
+        @Override
+        public SelectorLoop getSelectorLoop() {
+            return H3Stream.this.getSelectorLoop();
+        }
+
+        @Override
+        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
+            return H3Stream.this.scheduleTimer(delayMs, callback);
+        }
+
         void notifyError(Throwable cause) {
             error(cause);
         }

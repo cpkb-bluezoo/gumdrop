@@ -2268,6 +2268,21 @@ class Stream implements HttpResponse {
             return Stream.this.isSecure() ? Stream.this.getSecurityInfo() : null;
         }
 
+        @Override
+        public SocketAddress getRemoteAddress() {
+            return Stream.this.getRemoteAddress();
+        }
+
+        @Override
+        public SelectorLoop getSelectorLoop() {
+            return Stream.this.getSelectorLoop();
+        }
+
+        @Override
+        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
+            return Stream.this.scheduleTimer(delayMs, callback);
+        }
+
         void notifyTransportClosed(int code, String reason) {
             if (isOpen()) {
                 abnormalClose(code, reason);

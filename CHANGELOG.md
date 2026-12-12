@@ -239,6 +239,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- MQTT over WebSocket never enforced keep-alive, ignored the authentication
+  lockout and started a thread for each connection. `WebSocketSession` gains
+  `getRemoteAddress`, `getSelectorLoop` and `scheduleTimer`, which the server
+  sessions implement.
 - The MQTT server accepted QoS 3, wildcards or nothing as a topic to publish
   to, malformed topic filters and strings that were not well-formed UTF-8, and
   let clients publish to `$SYS`. It also went on reading packets after deciding

@@ -28,6 +28,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import org.bluezoo.gumdrop.SelectorLoop;
+import org.bluezoo.gumdrop.TimerHandle;
+import org.bluezoo.gumdrop.auth.BasicRealm;
+import java.net.SocketAddress;
+import java.net.InetSocketAddress;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.Principal;
@@ -236,4 +241,103 @@ public class MqttWebSocketHandlerTest {
         a.onWriteReady(null);
         assertEquals(2, count[0]);
     }
+
+    // -- What the session knows of its connection --
+
+    /** A session on a known connection, whose timers the test fires. */
+    private static final class ConnectedSession extends StubSession {
+        final List<Long> delays = new ArrayList<Long>();
+        final List<Runnable> timers = new ArrayList<Runnable>();
+        SelectorLoop loop;
+
+        @Override
+        public SocketAddress getRemoteAddress() {
+            return new InetSocketAddress("192.0.2.7", 40000);
+        }
+
+        @Override
+        public SelectorLoop getSelectorLoop() {
+            return loop;
+        }
+
+        @Override
+        public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
+            delays.add(Long.valueOf(delayMs));
+            final int index = timers.size();
+            timers.add(callback);
+            return new TimerHandle() {
+                @Override
+                public void cancel() {
+                    timers.set(index, null);
+                }
+
+                @Override
+                public boolean isCancelled() {
+                    return timers.get(index) == null;
+                }
+            };
+        }
+
+        void fire() {
+            for (Runnable timer : new ArrayList<Runnable>(timers)) {
+                if (timer != null) {
+                    timer.run();
+                }
+            }
+        }
+    }
+
+    @Test
+    public void theConnectTimeoutUsesTheSessionsTimer() {
+        ConnectedSession connected = new ConnectedSession();
+        handler.opened(connected);
+        assertEquals(Long.valueOf(30000), connected.delays.get(0));
+        connected.fire();
+        assertFalse(connected.open);
+    }
+
+    @Test
+    public void aSilentClientIsClosedAfterItsKeepAlive() {
+        ConnectedSession connected = new ConnectedSession();
+        handler.opened(connected);
+        ConnectPacket p = new ConnectPacket();
+        p.setVersion(MqttVersion.V3_1_1);
+        p.setClientId("ws");
+        p.setCleanSession(true);
+        p.setKeepAlive(10);
+        handler.binaryMessageReceived(connected, MqttPacketEncoder.encodeConnect(p));
+        handler.binaryMessageReceived(connected, MqttPacketEncoder.encodePingReq());
+        assertEquals(Long.valueOf(15000), connected.delays.get(connected.delays.size() - 1));
+        assertTrue(connected.open);
+        connected.fire();
+        assertFalse(connected.open);
+    }
+
+    @Test
+    public void aLockedOutAddressIsRefused() {
+        MqttListener listener = new MqttListener();
+        listener.realm(new BasicRealm());
+        listener.authLockoutTimeMs(60000);
+        listener.getAuthRateLimiter().setMaxFailures(1);
+        ConnectedSession connected = new ConnectedSession();
+        listener.recordAuthFailure(connected.getRemoteAddress(), "x");
+        MqttWebSocketHandler h = new MqttWebSocketHandler(listener,
+                new SubscriptionManager(), new WillManager(), new InMemoryMessageStore());
+        h.opened(connected);
+        h.binaryMessageReceived(connected, connectPacket());
+        assertEquals("not authorised", 5, connected.binary.get(0)[3]);
+    }
+
+    @Test
+    public void sendsGoThroughTheConnectionsLoop() {
+        ConnectedSession connected = new ConnectedSession();
+        connected.loop = new SelectorLoop(0); // not running, so tasks wait
+        MqttWebSocketHandler.WebSocketEndpointAdapter a =
+                new MqttWebSocketHandler.WebSocketEndpointAdapter(connected);
+        a.send(ByteBuffer.wrap(new byte[] {1}));
+        a.close();
+        assertTrue("sent from the calling thread", connected.binary.isEmpty());
+        assertEquals(0, connected.closes);
+    }
+
 }

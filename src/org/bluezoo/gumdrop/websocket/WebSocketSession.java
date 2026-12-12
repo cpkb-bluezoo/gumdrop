@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.websocket;
 
+import org.bluezoo.gumdrop.TimerHandle;
+import org.bluezoo.gumdrop.SelectorLoop;
+import java.net.SocketAddress;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.Principal;
@@ -141,6 +144,37 @@ public interface WebSocketSession {
      *         not encrypted or the details are not available
      */
     default SecurityInfo getSecurityInfo() {
+        return null;
+    }
+
+    /**
+     * Returns the address of the peer, or null if this session cannot say.
+     *
+     * @return the remote address, or null
+     */
+    default SocketAddress getRemoteAddress() {
+        return null;
+    }
+
+    /**
+     * Returns the event loop the session's connection runs on, or null if this
+     * session cannot say.
+     *
+     * @return the selector loop, or null
+     */
+    default SelectorLoop getSelectorLoop() {
+        return null;
+    }
+
+    /**
+     * Runs a task on the connection's event loop after a delay.
+     *
+     * @param delayMs the delay in milliseconds
+     * @param callback the task
+     * @return a handle to cancel it with, or null if this session cannot
+     *         schedule timers, in which case the task is never run
+     */
+    default TimerHandle scheduleTimer(long delayMs, Runnable callback) {
         return null;
     }
 

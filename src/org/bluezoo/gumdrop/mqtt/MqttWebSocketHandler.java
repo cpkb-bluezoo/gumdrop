@@ -102,6 +102,7 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
     @Override
     public void binaryMessageReceived(WebSocketSession session, ByteBuffer data) {
         if (protocolHandler != null) {
+            endpointAdapter.restartIdleTimer();
             protocolHandler.receive(data);
         }
     }
@@ -109,6 +110,7 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
     @Override
     public void closed(int code, String reason) {
         if (protocolHandler != null) {
+            endpointAdapter.setIdleTimeout(0L, null);
             protocolHandler.disconnected();
         }
     }
@@ -134,6 +136,9 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
         private volatile boolean open = true;
         private TelemetryConfig telemetryConfig;
         private Trace trace;
+        private long idleTimeoutMs;
+        private Endpoint.IdleHandler idleHandler;
+        private TimerHandle idleTimer;
 
         WebSocketEndpointAdapter(WebSocketSession session) {
             this.session = session;
@@ -145,6 +150,25 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
 
         @Override
         public void send(ByteBuffer data) {
+            SelectorLoop loop = session.getSelectorLoop();
+            if (loop == null) {
+                write(data);
+                return;
+            }
+            // A publish may come from another connection's loop, and the
+            // session's extensions (compression) must be used by one thread.
+            // The caller reuses its buffer, so take a copy.
+            final ByteBuffer copy = ByteBuffer.allocate(data.remaining());
+            copy.put(data).flip();
+            loop.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    write(copy);
+                }
+            });
+        }
+
+        private void write(ByteBuffer data) {
             try {
                 session.sendBinary(data);
             } catch (IOException e) {
@@ -166,11 +190,17 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
         @Override
         public void close() {
             open = false;
-            try {
-                session.close();
-            } catch (IOException e) {
-                LOGGER.log(Level.FINE, L10N.getString("log.ws_close_error"), e);
-            }
+            // behind whatever is still waiting to be sent
+            execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        session.close();
+                    } catch (IOException e) {
+                        LOGGER.log(Level.FINE, L10N.getString("log.ws_close_error"), e);
+                    }
+                }
+            });
         }
 
         @Override
@@ -180,7 +210,7 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
 
         @Override
         public SocketAddress getRemoteAddress() {
-            return null; // Not available through WebSocket API
+            return session.getRemoteAddress();
         }
 
         @Override
@@ -219,43 +249,47 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
 
         @Override
         public SelectorLoop getSelectorLoop() {
-            return null;
+            return session.getSelectorLoop();
         }
 
         @Override
         public void execute(Runnable task) {
-            task.run();
+            SelectorLoop loop = session.getSelectorLoop();
+            if (loop == null) {
+                task.run();
+            } else {
+                loop.invokeLater(task);
+            }
         }
 
         @Override
         public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
-            // Use a simple thread-based timer as fallback
-            final Thread timer = new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        Thread.sleep(delayMs);
-                        if (open) {
-                            callback.run();
-                        }
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-            });
-            timer.setDaemon(true);
-            timer.start();
-            return new TimerHandle() {
-                @Override
-                public void cancel() {
-                    timer.interrupt();
-                }
+            return session.scheduleTimer(delayMs, callback);
+        }
 
-                @Override
-                public boolean isCancelled() {
-                    return timer.isInterrupted();
-                }
-            };
+        @Override
+        public void setIdleTimeout(long timeoutMs, Endpoint.IdleHandler handler) {
+            this.idleTimeoutMs = timeoutMs;
+            this.idleHandler = handler;
+            restartIdleTimer();
+        }
+
+        /** Starts the wait again: something has been heard from the peer. */
+        void restartIdleTimer() {
+            if (idleTimer != null) {
+                idleTimer.cancel();
+                idleTimer = null;
+            }
+            if (idleTimeoutMs > 0 && idleHandler != null) {
+                idleTimer = session.scheduleTimer(idleTimeoutMs, new Runnable() {
+                    @Override
+                    public void run() {
+                        if (open) {
+                            idleHandler.idleExpired();
+                        }
+                    }
+                });
+            }
         }
 
         @Override
