@@ -236,6 +236,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `COMPRESS=DEFLATE` expected a zlib header, where RFC 4978 uses raw
+  DEFLATE, so it did not work with other implementations. Server and client now
+  use raw DEFLATE, and neither can use compression with an earlier Gumdrop.
+- A few kilobytes of compressed input could hold an IMAP server's event loop for
+  seconds, and behind a command waiting on storage could be expanded in memory
+  many hundreds of times over. Input is now inflated 64 KB at a time, with other
+  connections served in between, and kept compressed while a command waits.
 - IMAP `SEARCH BODY` and `TEXT` held the whole text of each message in memory.
   Text is now matched as the message is read, and reading stops at the first
   match. A non-ASCII character that fell across two reads was lost, so a search

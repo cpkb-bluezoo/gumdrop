@@ -285,6 +285,7 @@ public final class ImapClientProtocolHandler
                 armTimer();
             }
             deflateLayer.inflate(data, inflatedSink);
+            data.position(data.limit()); // anything left followed the close
         } catch (DataFormatException e) {
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
             handler.onError(new IOException("DEFLATE decompression failed", e));

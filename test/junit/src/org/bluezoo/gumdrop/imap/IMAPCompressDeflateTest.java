@@ -140,7 +140,7 @@ public class IMAPCompressDeflateTest {
         sendPlain(handler, "c1 COMPRESS DEFLATE");
         endpoint.awaitLineContaining("c1 OK");
 
-        java.util.zip.Deflater d = new java.util.zip.Deflater();
+        java.util.zip.Deflater d = new java.util.zip.Deflater(java.util.zip.Deflater.DEFAULT_COMPRESSION, true);
         d.setInput("c2 NOOP\r\n".getBytes(StandardCharsets.US_ASCII));
         d.finish();
         byte[] buf = new byte[64];

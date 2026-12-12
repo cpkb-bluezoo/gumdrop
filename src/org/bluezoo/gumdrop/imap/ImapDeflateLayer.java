@@ -28,7 +28,8 @@ import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 /**
- * RFC 4978 DEFLATE compression for IMAP connections.
+ * RFC 4978 DEFLATE compression for IMAP connections: raw DEFLATE (RFC 1951),
+ * with no zlib header.
  *
  * <p>Each transmitted command or response line is compressed independently
  * with {@link Deflater#SYNC_FLUSH} so peers can decode incrementally.
@@ -70,9 +71,9 @@ public final class ImapDeflateLayer {
          * more, in the next event.
          *
          * @param plaintext the decompressed bytes
-         * @return true to carry on, false to stop (for example because the
-         *         connection has been closed); the rest of the compressed
-         *         input is then discarded
+         * @return true to carry on, false to stop here; the compressed
+         *         input not yet used is then left in its buffer, to be
+         *         given to a later {@link ImapDeflateLayer#inflate} call
          */
         boolean inflated(ByteBuffer plaintext);
     }
@@ -110,8 +111,8 @@ public final class ImapDeflateLayer {
         if (maxPending < 1) {
             throw new IllegalArgumentException("maxPending " + maxPending);
         }
-        deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, false);
-        inflater = new Inflater(false);
+        deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true);
+        inflater = new Inflater(true);
         pending = ByteBuffer.allocate(maxPending + CHUNK_SIZE);
     }
 
@@ -142,12 +143,12 @@ public final class ImapDeflateLayer {
      * Decompresses bytes read from the connection, pushing the plaintext to
      * {@code sink} as it is produced.
      *
-     * <p>All of {@code compressed} is consumed (or, if the sink stops the
-     * stream, discarded) before this returns, so the caller may reuse the
-     * buffer.
+     * <p>All of {@code compressed} is consumed unless the sink stops early.
+     * Then the caller keeps what is left and passes it, or an empty buffer
+     * if nothing is left, to a later call to get the rest of the output.
      *
      * @param compressed incoming compressed data (may be partial); may be
-     *        null or empty
+     *        empty, or null to do nothing
      * @param sink receives the decompressed data
      * @throws DataFormatException if the stream is corrupt, ends (RFC 4978
      *         streams are never finished), asks for a dictionary, or leaves
@@ -155,7 +156,7 @@ public final class ImapDeflateLayer {
      */
     public void inflate(ByteBuffer compressed, Sink sink)
             throws DataFormatException {
-        if (compressed == null || !compressed.hasRemaining()) {
+        if (compressed == null) {
             return;
         }
         inflater.setInput(compressed);
@@ -171,7 +172,6 @@ public final class ImapDeflateLayer {
                 boolean more = sink.inflated(pending);
                 pending.compact();
                 if (!more) {
-                    compressed.position(compressed.limit());
                     return;
                 }
             } else if (inflater.finished()) {

@@ -69,7 +69,7 @@ public class ImapDeflateLayerTest {
 
     /** Deflates {@code data} as one raw sync-flushed stream. */
     private static byte[] deflate(byte[] data, boolean finish) {
-        Deflater d = new Deflater(Deflater.DEFAULT_COMPRESSION, false);
+        Deflater d = new Deflater(Deflater.DEFAULT_COMPRESSION, true);
         d.setInput(data);
         if (finish) {
             d.finish();
@@ -123,7 +123,7 @@ public class ImapDeflateLayerTest {
             throws DataFormatException {
         // 256 MiB of zero bytes deflates to a few hundred KiB.
         byte[] zeros = new byte[1 << 20];
-        Deflater d = new Deflater(Deflater.BEST_COMPRESSION, false);
+        Deflater d = new Deflater(Deflater.BEST_COMPRESSION, true);
         java.io.ByteArrayOutputStream wire = new java.io.ByteArrayOutputStream();
         byte[] buf = new byte[65536];
         for (int i = 0; i < 256; i++) {
@@ -237,7 +237,7 @@ public class ImapDeflateLayerTest {
     }
 
     @Test
-    public void aSinkThatStopsEndsTheStream() throws Exception {
+    public void aSinkThatStopsLeavesTheRestOfTheInput() throws Exception {
         ImapDeflateLayer sender = new ImapDeflateLayer();
         ImapDeflateLayer receiver = new ImapDeflateLayer();
         byte[] wire = sender.compressAndFlush(new byte[1 << 20]);
@@ -247,7 +247,7 @@ public class ImapDeflateLayerTest {
         receiver.inflate(in, sink);
         assertEquals("the sink is not offered more once it has stopped",
                 1, sink.calls);
-        assertFalse("what is left of the input is dropped", in.hasRemaining());
+        assertTrue("what is left of the input is kept", in.hasRemaining());
         sender.close();
         receiver.close();
     }

@@ -344,8 +344,17 @@ public final class ImapProtocolHandler
     private final ImapDeflateLayer.Sink inflatedSink = new ImapDeflateLayer.Sink() {
         @Override
         public boolean inflated(ByteBuffer plaintext) {
+            int before = plaintext.remaining();
             feed(plaintext);
-            return endpoint.isOpen();
+            inflatedThisTurn += before - plaintext.remaining();
+            if (!endpoint.isOpen()) {
+                return false;
+            }
+            // Leave the rest compressed while it cannot be acted on, and
+            // let other connections have the loop between turns
+            inflateStopped = holds > 0 || appendPaused
+                    || inflatedThisTurn >= INFLATE_PER_TURN;
+            return !inflateStopped;
         }
     };
 
@@ -381,6 +390,17 @@ public final class ImapProtocolHandler
      * it ended with, in read mode. Run before anything newer.
      */
     private ByteBuffer retained;
+
+    /** How much plaintext is taken from a compressed stream in one turn. */
+    private static final int INFLATE_PER_TURN = 65536;
+
+    // compressed input not yet inflated, or null if there is none to come
+    private ByteBuffer compressed;
+    private int inflatedThisTurn;
+    private boolean inflateStopped;
+    private TimerHandle inflateTimer;
+    // an APPEND is waiting for the mailbox to take what it has been given
+    private boolean appendPaused;
     /** Set when STARTTLS has begun: whatever followed it in the clear is dropped. */
     private boolean dropInput;
     /** Failed logins made on this connection. */
@@ -465,13 +485,72 @@ public final class ImapProtocolHandler
             deliverWaiting();
             return;
         }
+        ByteBuffer input = buffer;
+        if (compressed != null) {
+            // reading is paused while input waits, but what had already
+            // been read may still arrive
+            input = ByteBuffer.allocate(compressed.remaining() + buffer.remaining());
+            input.put(compressed).put(buffer).flip();
+        }
+        inflate(input, input != buffer);
+        buffer.position(buffer.limit());
+    }
+
+    /**
+     * Inflates until the input is used up, a command has to be waited for,
+     * or this turn's share is done. What is not inflated is kept compressed,
+     * so it takes no more memory than was received.
+     *
+     * @param owned whether the input may be kept, rather than copied
+     */
+    private void inflate(ByteBuffer input, boolean owned) {
+        boolean waiting = compressed != null;
+        inflatedThisTurn = 0;
+        inflateStopped = false;
         try {
-            deflateLayer.inflate(buffer, inflatedSink);
-            deliverWaiting();
+            deflateLayer.inflate(input, inflatedSink);
         } catch (DataFormatException e) {
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
+            compressed = null;
             endpoint.close();
+            return;
         }
+        if (inflateStopped && endpoint.isOpen()) {
+            if (owned) {
+                compressed = input;
+            } else {
+                ByteBuffer rest = ByteBuffer.allocate(input.remaining());
+                rest.put(input).flip();
+                compressed = rest;
+            }
+            endpoint.pauseRead();
+            if (holds == 0 && !appendPaused) {
+                scheduleInflate();
+            }
+        } else {
+            compressed = null;
+            if (waiting && holds == 0 && !appendPaused) {
+                endpoint.resumeRead();
+            }
+        }
+        deliverWaiting();
+    }
+
+    /** Takes up the compressed input again after other work has had a turn. */
+    private void scheduleInflate() {
+        if (inflateTimer != null) {
+            return;
+        }
+        inflateTimer = endpoint.scheduleTimer(1, new Runnable() {
+            @Override
+            public void run() {
+                inflateTimer = null;
+                if (compressed != null && deflateLayer != null && endpoint.isOpen()
+                        && holds == 0 && !appendPaused) {
+                    inflate(compressed, true);
+                }
+            }
+        });
     }
 
     /**
@@ -549,6 +628,12 @@ public final class ImapProtocolHandler
         retained = copy;
     }
 
+    /** How much input is being kept until it can be acted on. */
+    int heldBytes() {
+        return (retained == null ? 0 : retained.capacity())
+                + (compressed == null ? 0 : compressed.capacity());
+    }
+
     /** Starts waiting for a command: input is held until {@link #endHold()}. */
     private void beginHold() {
         if (holds++ == 0) {
@@ -565,7 +650,9 @@ public final class ImapProtocolHandler
             return;
         }
         holds = 0;
-        endpoint.resumeRead();
+        if (compressed == null) {
+            endpoint.resumeRead();
+        }
         while (holds == 0 && retained != null && endpoint.isOpen()) {
             ByteBuffer held = retained;
             retained = null;
@@ -578,11 +665,19 @@ public final class ImapProtocolHandler
         }
         if (holds == 0) {
             deliverWaiting();
+            if (compressed != null) {
+                scheduleInflate();
+            }
         }
     }
 
     @Override
     public void disconnected() {
+        compressed = null;
+        if (inflateTimer != null) {
+            inflateTimer.cancel();
+            inflateTimer = null;
+        }
         disconnected = true;
         retained = null;
         try {
@@ -1139,6 +1234,7 @@ public final class ImapProtocolHandler
                         && appendDataHandler.wantsPause()
                         && appendLiteralRemaining > 0) {
                     appendDataHandler.setResumeCallback(new AppendResumeTask());
+                    appendPaused = true;
                     endpoint.pauseRead();
                     return;
                 }
@@ -6407,7 +6503,12 @@ public final class ImapProtocolHandler
     private class AppendResumeTask implements Runnable {
         @Override
         public void run() {
-            endpoint.resumeRead();
+            appendPaused = false;
+            if (compressed == null) {
+                endpoint.resumeRead();
+            } else if (holds == 0) {
+                scheduleInflate();
+            }
         }
     }
 
