@@ -503,6 +503,16 @@ published to the specified topic. Will messages are stored as
 pipeline.
 </p>
 
+<p>
+A will is a publish in waiting, so the <code>PublishHandler</code> is asked
+about it when the client connects, and a refused will is dropped.
+</p>
+
+<p>
+A session belongs to the user name that made it: a <code>CONNECT</code> naming
+its client identifier with another user name is refused.
+</p>
+
 <h4>QoSManager</h4>
 
 <p>

@@ -21,7 +21,9 @@
 
 package org.bluezoo.gumdrop.mqtt.server;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -257,54 +259,65 @@ public class TopicTree {
     public List<SubscriptionEntry> match(String topicName) {
         boolean dollarTopic = topicName.startsWith("$");
         List<SubscriptionEntry> result = new ArrayList<>();
-        matchRecursive(root, topicName, 0, dollarTopic, result);
+        matchLevels(topicName, dollarTopic, result);
         return result;
     }
 
     /**
-     * Walks the topic one level at a time by index. {@code pos} is the
-     * start of the next level, or -1 once every level has been consumed;
-     * a topic with n separators has n + 1 levels (empty ones included).
+     * Collects the subscribers of every filter matching the topic. Walked with
+     * a list of its own: a topic may have as many levels as a packet holds
+     * octets, far more than the call stack does.
      */
-    private void matchRecursive(Node node, String topic, int pos,
-                                boolean dollarTopic,
-                                List<SubscriptionEntry> result) {
-        if (pos < 0) {
-            result.addAll(node.subscribers);
-            // # at the end matches zero trailing levels
-            Node hashNode = node.children.get("#");
-            if (hashNode != null) {
-                result.addAll(hashNode.subscribers);
+    private void matchLevels(String topic, boolean dollarTopic,
+                             List<SubscriptionEntry> result) {
+        Deque<Visit> pending = new ArrayDeque<Visit>();
+        pending.push(new Visit(root, 0));
+        while (!pending.isEmpty()) {
+            Visit visit = pending.pop();
+            Node node = visit.node;
+            int pos = visit.pos;
+            if (pos < 0) {
+                result.addAll(node.subscribers);
+                // # at the end matches zero trailing levels
+                Node hashNode = node.children.get("#");
+                if (hashNode != null) {
+                    result.addAll(hashNode.subscribers);
+                }
+                continue;
             }
-            return;
+            int end = topic.indexOf('/', pos);
+            String level = end < 0 ? topic.substring(pos) : topic.substring(pos, end);
+            int next = end < 0 ? -1 : end + 1;
+            // Exact match
+            Node exactChild = node.children.get(level);
+            if (exactChild != null) {
+                pending.push(new Visit(exactChild, next));
+            }
+            // $-prefixed topics don't match root-level wildcards
+            if (dollarTopic && pos == 0) {
+                continue;
+            }
+            // Single-level wildcard (+)
+            Node plusChild = node.children.get("+");
+            if (plusChild != null) {
+                pending.push(new Visit(plusChild, next));
+            }
+            // Multi-level wildcard (#)
+            Node hashChild = node.children.get("#");
+            if (hashChild != null) {
+                result.addAll(hashChild.subscribers);
+            }
         }
+    }
 
-        int end = topic.indexOf('/', pos);
-        String level = end < 0 ? topic.substring(pos) : topic.substring(pos, end);
-        int next = end < 0 ? -1 : end + 1;
+    /** A node still to be matched against the topic from a position. */
+    private static final class Visit {
+        final Node node;
+        final int pos;
 
-        // Exact match
-        Node exactChild = node.children.get(level);
-        if (exactChild != null) {
-            matchRecursive(exactChild, topic, next, false, result);
-        }
-
-        // $-prefixed topics don't match root-level wildcards (dollarTopic
-        // is only ever true for the root call)
-        if (dollarTopic) {
-            return;
-        }
-
-        // Single-level wildcard (+)
-        Node plusChild = node.children.get("+");
-        if (plusChild != null) {
-            matchRecursive(plusChild, topic, next, false, result);
-        }
-
-        // Multi-level wildcard (#)
-        Node hashChild = node.children.get("#");
-        if (hashChild != null) {
-            result.addAll(hashChild.subscribers);
+        Visit(Node node, int pos) {
+            this.node = node;
+            this.pos = pos;
         }
     }
 

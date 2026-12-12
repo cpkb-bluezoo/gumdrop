@@ -239,6 +239,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Security:** an MQTT client could take over another user's session, and
+  receive its messages, by connecting with its client identifier. A session now
+  belongs to the user name that made it.
+- **Security:** an MQTT topic with very many levels overflowed the call stack.
+- **Security:** MQTT will messages skipped publish authorisation. It is now
+  asked when the client connects.
+- When an MQTT client reconnected, the old connection closing removed the new
+  session and could send the new will.
 - **Security:** through a SOCKS proxy reached over TLS, the tunnel reported
   itself secure although the far end was reached in the clear, so clients could
   send passwords unprotected. It now reports itself not secure; a client that

@@ -615,4 +615,147 @@ public class MqttProtocolHandlerTest {
         r.subscribeState.rejectSubscription();
         assertEquals(0x80, endpoint.getWrites().get(0)[4] & 0xff);
     }
+
+    // -- Client identifiers belong to their user --
+
+    private BinaryRecordingEndpoint secondConnection;
+    private MqttProtocolHandler second;
+
+    private void connectAs(String clientId, String user, boolean clean) {
+        second = newHandler(listener);
+        secondConnection = new BinaryRecordingEndpoint();
+        second.connected(secondConnection);
+        ConnectPacket p = connectPacket(clientId, clean, 0);
+        p.setUsername(user);
+        second.receive(MqttPacketEncoder.encodeConnect(p));
+    }
+
+    private void connectPersistent(String clientId, String user) {
+        ConnectPacket p = connectPacket(clientId, false, 0);
+        p.setUsername(user);
+        send(MqttPacketEncoder.encodeConnect(p));
+        subscribe(handler, "secret/#");
+        endpoint.clearWrites();
+    }
+
+    private void subscribe(MqttProtocolHandler h, String filter) {
+        h.receive(MqttPacketEncoder.encodeSubscribe(7, new String[] {filter},
+                new int[] {0}, MqttProperties.EMPTY, MqttVersion.V3_1_1));
+    }
+
+    @Test
+    public void anotherUserCannotTakeAClientId() {
+        connectPersistent("device", "alice");
+        connectAs("device", "mallory", false);
+        assertEquals("not refused", 5, secondConnection.getWrites().get(0)[3]);
+        assertFalse(secondConnection.isOpen());
+        assertTrue("the owner was disconnected", endpoint.isOpen());
+        connectAs("device", "mallory", true);
+        assertTrue("the owner's subscriptions were discarded",
+                subs.getSubscriptions("device").contains("secret/#"));
+    }
+
+    @Test
+    public void theSameUserResumesTheSession() {
+        connectPersistent("device", "alice");
+        connectAs("device", "alice", false);
+        assertEquals(0, secondConnection.getWrites().get(0)[3]);
+        assertEquals("session present", 1, secondConnection.getWrites().get(0)[2]);
+    }
+
+    // -- The connection that was taken over --
+
+    @Test
+    public void theOldConnectionClosingLeavesTheNewSession() {
+        connect("same");
+        connectAs("same", null, true);
+        handler.disconnected();
+        assertNotNull(subs.getSession("same"));
+    }
+
+    @Test
+    public void takeoverSendsTheOldWillAndKeepsTheNew() {
+        BinaryRecordingEndpoint watcher = otherClient("watch");
+        subs.subscribe("watch", "will/#", QoS.AT_MOST_ONCE);
+        send(MqttPacketEncoder.encodeConnect(willPacket("same", "will/old")));
+        second = newHandler(listener);
+        second.connected(new BinaryRecordingEndpoint());
+        second.receive(MqttPacketEncoder.encodeConnect(willPacket("same", "will/new")));
+        handler.disconnected();
+        assertEquals("the old will, once", 1, watcher.getWrites().size());
+        assertTrue(new String(watcher.getWrites().get(0), StandardCharsets.UTF_8)
+                .contains("will/old"));
+        assertTrue("the new will was lost", wills.has("same"));
+    }
+
+    // -- Wills are publishes --
+
+    private ConnectPacket willPacket(String clientId, String topic) {
+        ConnectPacket p = connectPacket(clientId, true, 0);
+        p.setWillFlag(true);
+        p.setWillTopic(topic);
+        p.setWillPayload(bytes("gone"));
+        p.setWillQoS(QoS.AT_MOST_ONCE);
+        return p;
+    }
+
+    @Test
+    public void aWillTheClientMayNotPublishIsNotSent() {
+        BinaryRecordingEndpoint watcher = otherClient("watch");
+        subs.subscribe("watch", "forbidden/#", QoS.AT_MOST_ONCE);
+        handler.setConnectHandler(new ConnectHandler() {
+            @Override
+            public void handleConnect(ConnectState state, ConnectPacket packet, Endpoint e) {
+                state.acceptConnection(new MqttSessionHandler() {
+                    @Override
+                    public void authorizePublish(PublishState st, String c, String t,
+                            int q, boolean r) {
+                        st.rejectPublish();
+                    }
+
+                    @Override
+                    public void authorizeSubscription(SubscribeState st, String c,
+                            String t, QoS q) {
+                        st.rejectSubscription();
+                    }
+                });
+            }
+
+            @Override
+            public void disconnected() {
+            }
+        });
+        send(MqttPacketEncoder.encodeConnect(willPacket("w", "forbidden/t")));
+        handler.disconnected();
+        assertTrue("sent although refused", watcher.getWrites().isEmpty());
+    }
+
+    // -- Deep topics --
+
+    private static String deepTopic() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 60000; i++) {
+            b.append('/');
+        }
+        return b.toString();
+    }
+
+    @Test
+    public void aDeepRetainedTopicCanBeMatched() {
+        connect("c1");
+        publish(deepTopic(), 0, true, 0, "x");
+        endpoint.clearWrites();
+        subscribe(handler, "#");
+        assertEquals("SUBACK and the retained message", 2, endpoint.getWrites().size());
+    }
+
+    @Test
+    public void aDeepSubscriptionCanBeMatched() {
+        connect("c1");
+        subscribe(handler, deepTopic());
+        endpoint.clearWrites();
+        publish(deepTopic(), 0, false, 0, "x");
+        assertEquals(1, endpoint.getWrites().size());
+    }
+
 }

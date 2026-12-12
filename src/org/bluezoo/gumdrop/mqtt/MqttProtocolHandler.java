@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.UUID;
@@ -110,6 +111,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
     private MqttVersion version = MqttVersion.V3_1_1;
     private State state = State.AWAITING_CONNECT;
     private boolean cleanDisconnect;
+    private boolean connectionLost;
 
     // Application-level handlers (optional)
     private ConnectHandler connectHandler;
@@ -202,13 +204,17 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
 
     @Override
     public void receive(ByteBuffer data) {
+        if (session != null && superseded()) {
+            return; // closing: what it still sends is not the client's session
+        }
         parser.receive(data);
     }
 
     @Override
     public void disconnected() {
         cancelTimers();
-        if (session != null && !cleanDisconnect) {
+        connectionLost = true;
+        if (session != null && !cleanDisconnect && !superseded()) {
             WillManager.WillMessage will = willManager.remove(session.getClientId());
             if (will != null) {
                 publishWillMessage(will);
@@ -362,16 +368,30 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         boolean sessionPresent = false;
         MqttSession existing = subscriptionManager.getSession(clientId);
         if (existing != null) {
+            // A session, with its subscriptions, belongs to the user that
+            // made it: naming its identifier must not give it to another
+            if (!Objects.equals(existing.getUsername(), packet.getUsername())) {
+                state = State.DISCONNECTING;
+                sendConnAck(false, CONNACK_NOT_AUTHORIZED);
+                endpoint.close();
+                return;
+            }
+            // MQTT 3.1.1 section 3.1.4: the older connection is disconnected,
+            // which sends its will
+            WillManager.WillMessage oldWill = willManager.remove(clientId);
             if (existing.isConnected()) {
                 Endpoint oldEndpoint = existing.getEndpoint();
                 if (oldEndpoint != null) {
                     oldEndpoint.close();
                 }
             }
-            if (packet.isCleanSession()) {
+            if (packet.isCleanSession() || existing.isCleanSession()) {
                 subscriptionManager.removeClient(clientId);
             } else {
                 sessionPresent = true;
+            }
+            if (oldWill != null) {
+                publishWillMessage(oldWill);
             }
         }
 
@@ -389,21 +409,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         subscriptionManager.registerSession(session);
 
         if (packet.isWillFlag()) {
-            try {
-                MqttMessageWriter writer = messageStore.createWriter();
-                byte[] willPayload = packet.getWillPayload();
-                if (willPayload != null && willPayload.length > 0) {
-                    writer.write(ByteBuffer.wrap(willPayload));
-                }
-                MqttMessageContent willContent = writer.commit();
-                willManager.set(clientId, packet.getWillTopic(),
-                        willContent,
-                        packet.getWillQoS() != null
-                                ? packet.getWillQoS() : QoS.AT_MOST_ONCE,
-                        packet.isWillRetain());
-            } catch (IOException e) {
-                events().warn("log.connection_error").thrown(e).emit();
-            }
+            acceptWill(packet, clientId);
         }
 
         if (serverKeepAlive && version == MqttVersion.V5_0) {
@@ -436,6 +442,70 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             LOGGER.fine(MessageFormat.format(
                     L10N.getString("log.client_connected"), clientId));
         }
+    }
+
+    /**
+     * Keeps the will the client gave, if it may publish it. It is asked now,
+     * as a publish would be, because when the will is due there is no
+     * connection left to ask for.
+     */
+    private void acceptWill(ConnectPacket packet, final String clientId) {
+        final String topic = packet.getWillTopic();
+        final QoS qos = packet.getWillQoS() != null
+                ? packet.getWillQoS() : QoS.AT_MOST_ONCE;
+        final boolean retain = packet.isWillRetain();
+        final MqttMessageContent content;
+        try {
+            MqttMessageWriter writer = messageStore.createWriter();
+            byte[] willPayload = packet.getWillPayload();
+            if (willPayload != null && willPayload.length > 0) {
+                writer.write(ByteBuffer.wrap(willPayload));
+            }
+            content = writer.commit();
+        } catch (IOException e) {
+            events().warn("log.connection_error").thrown(e).emit();
+            return;
+        }
+        if (publishHandler == null) {
+            willManager.set(clientId, topic, content, qos, retain);
+            return;
+        }
+        final MqttSession owner = session;
+        publishHandler.authorizePublish(new PublishState() {
+
+            private boolean resolved;
+
+            @Override
+            public void allowPublish() {
+                if (resolved) {
+                    return;
+                }
+                resolved = true;
+                if (cleanDisconnect) {
+                    content.release();
+                } else if (connectionLost
+                        || subscriptionManager.getSession(clientId) != owner) {
+                    // it fell due while the answer was awaited
+                    routePublish(topic, content, qos, retain);
+                } else {
+                    willManager.set(clientId, topic, content, qos, retain);
+                }
+            }
+
+            @Override
+            public void rejectPublish() {
+                if (!resolved) {
+                    resolved = true;
+                    content.release();
+                }
+            }
+        }, clientId, topic, qos.getValue(), retain);
+    }
+
+    /** Whether a newer connection now holds this client's identifier. */
+    private boolean superseded() {
+        MqttSession current = subscriptionManager.getSession(session.getClientId());
+        return current != null && current != session;
     }
 
     @Override
@@ -704,7 +774,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         cleanDisconnect = true;
         state = State.DISCONNECTING;
         addSessionEvent("DISCONNECT");
-        if (session != null) {
+        if (session != null && !superseded()) {
             willManager.clear(session.getClientId());
             if (session.isCleanSession()) {
                 subscriptionManager.removeClient(session.getClientId());
