@@ -1851,6 +1851,14 @@ public final class MboxMailbox implements Mailbox {
                         return parsed().getHeadersText();
                     }
                     @Override
+                    public boolean headersContain(String text) throws IOException {
+                        return parsed().headersContain(text);
+                    }
+                    @Override
+                    public boolean bodyContains(String text) throws IOException {
+                        return parsed().bodyContains(text);
+                    }
+                    @Override
                     public CharSequence getBodyText() throws IOException {
                         return parsed().getBodyText();
                     }

@@ -405,6 +405,20 @@ public class MailboxTypesTest {
             public String getHeader(String name) { return null; }
             public List<String> getHeaders(String name) { return Collections.emptyList(); }
             public OffsetDateTime getSentDate() { return null; }
+            @Override
+            public boolean headersContain(String text) throws java.io.IOException {
+                CharSequence all = getHeadersText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
+            @Override
+            public boolean bodyContains(String text) throws java.io.IOException {
+                CharSequence all = getBodyText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
             public CharSequence getHeadersText() { return ""; }
             public CharSequence getBodyText() { return ""; }
         };

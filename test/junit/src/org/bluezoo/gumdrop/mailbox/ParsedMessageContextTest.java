@@ -53,6 +53,12 @@ public class ParsedMessageContextTest {
     /** Serves a fixed message from memory. */
     private static final class MemoryMailbox implements Mailbox {
         private final byte[] content;
+        private ByteArrayInputStream stream;
+
+        /** How many bytes the last reader took. */
+        int lastRead() {
+            return content.length - stream.available();
+        }
 
         MemoryMailbox(String message) {
             this.content = message.getBytes(StandardCharsets.ISO_8859_1);
@@ -114,7 +120,8 @@ public class ParsedMessageContextTest {
 
         @Override
         public ReadableByteChannel getMessageContent(int messageNumber) throws IOException {
-            return Channels.newChannel(new ByteArrayInputStream(content));
+            stream = new ByteArrayInputStream(content);
+            return Channels.newChannel(stream);
         }
 
         @Override
@@ -302,4 +309,49 @@ public class ParsedMessageContextTest {
         CharSequence second = c.getHeadersText();
         assertSame(first, second);
     }
+
+    private static ParsedMessageContext over(MemoryMailbox box) {
+        return new ParsedMessageContext(box, 1, 1L, box.getMailboxSize(),
+                Collections.<Flag>emptySet(), null);
+    }
+
+    private static String repeat(char c, int count) {
+        char[] chars = new char[count];
+        java.util.Arrays.fill(chars, c);
+        return new String(chars);
+    }
+
+    @Test(timeout = 30000)
+    public void bodySearchReadsPastALineLongerThanTheReadBuffer() throws IOException {
+        MemoryMailbox box = new MemoryMailbox("Subject: x\r\n\r\n" + repeat('a', 40000)
+                + "Needle\r\n");
+        assertTrue(SearchCriteria.body("needle").matches(over(box)));
+        assertFalse(SearchCriteria.body("haystack").matches(over(box)));
+    }
+
+    @Test(timeout = 30000)
+    public void bodySearchFindsACharacterSplitBetweenReads() throws IOException {
+        String head = "Content-Type: text/plain; charset=UTF-8\r\n\r\n";
+        StringBuilder body = new StringBuilder();
+        while (head.length() + body.length() < 8191 - 80) {
+            body.append(repeat('a', 70)).append("\r\n");
+        }
+        body.append(repeat('b', 8191 - head.length() - body.length()));
+        // the two bytes of e-acute, as ISO 8859-1 characters
+        body.append("\u00c3\u00a9nd\r\n");
+        MemoryMailbox box = new MemoryMailbox(head + body);
+        assertTrue(SearchCriteria.body("B\u00c9ND").matches(over(box)));
+    }
+
+    @Test(timeout = 30000)
+    public void bodySearchStopsReadingOnceFound() throws IOException {
+        StringBuilder message = new StringBuilder("Subject: x\r\n\r\nneedle\r\n");
+        for (int i = 0; i < 2000; i++) {
+            message.append(repeat('a', 70)).append("\r\n");
+        }
+        MemoryMailbox box = new MemoryMailbox(message.toString());
+        assertTrue(SearchCriteria.body("needle").matches(over(box)));
+        assertTrue("read " + box.lastRead(), box.lastRead() < 20000);
+    }
+
 }

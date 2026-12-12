@@ -158,11 +158,33 @@ public interface MessageContext {
     }
 
     /**
+     * Returns whether the headers contain some text, ignoring case.
+     *
+     * @param text the text to look for
+     * @return true if it is there
+     * @throws IOException if headers cannot be read
+     */
+    boolean headersContain(String text) throws IOException;
+
+    /**
+     * Returns whether the decoded text of the body's text parts contains
+     * some text, ignoring case. An implementation must not hold the body in
+     * memory to find out.
+     *
+     * @param text the text to look for
+     * @return true if it is there
+     * @throws IOException if the body cannot be read
+     */
+    boolean bodyContains(String text) throws IOException;
+
+    /**
      * Returns the message headers as text for TEXT search.
      *
      * @return the headers as a character sequence
      * @throws IOException if headers cannot be read
+     * @deprecated use {@link #headersContain}
      */
+    @Deprecated
     CharSequence getHeadersText() throws IOException;
 
     /**
@@ -173,7 +195,10 @@ public interface MessageContext {
      * 
      * @return the body text as a character sequence
      * @throws IOException if body cannot be read
+     * @deprecated this holds the whole body in memory; use
+     *         {@link #bodyContains}
      */
+    @Deprecated
     CharSequence getBodyText() throws IOException;
 
     /**

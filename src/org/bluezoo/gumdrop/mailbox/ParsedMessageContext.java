@@ -37,6 +37,10 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.nio.CharBuffer;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CoderResult;
+import java.nio.charset.CodingErrorAction;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,6 +68,7 @@ public class ParsedMessageContext implements MessageContext {
     private boolean parsed = false;
     private Map<String, List<String>> headers;
     private StringBuilder headersText;
+    // the whole body text, only for a caller of the deprecated getBodyText
     private StringBuilder bodyText;
     private OffsetDateTime sentDate;
 
@@ -140,8 +145,51 @@ public class ParsedMessageContext implements MessageContext {
     }
 
     @Override
-    public CharSequence getBodyText() throws IOException {
+    public boolean headersContain(String text) throws IOException {
         ensureParsed();
+        SubstringMatcher matcher = new SubstringMatcher(text);
+        matcher.accept(headersText);
+        return matcher.found();
+    }
+
+    @Override
+    public boolean bodyContains(String text) throws IOException {
+        final SubstringMatcher matcher = new SubstringMatcher(text);
+        if (!matcher.found()) {
+            parse(new SearchMessageHandler(new BodySink() {
+                @Override
+                public void start() {
+                    matcher.reset();
+                }
+
+                @Override
+                public boolean text(CharSequence chars) {
+                    matcher.accept(chars);
+                    return matcher.found();
+                }
+            }));
+        }
+        return matcher.found();
+    }
+
+    @Override
+    @Deprecated
+    public CharSequence getBodyText() throws IOException {
+        if (bodyText == null) {
+            final StringBuilder collected = new StringBuilder();
+            parse(new SearchMessageHandler(new BodySink() {
+                @Override
+                public void start() {
+                }
+
+                @Override
+                public boolean text(CharSequence chars) {
+                    collected.append(chars);
+                    return false;
+                }
+            }));
+            bodyText = collected;
+        }
         return bodyText;
     }
 
@@ -151,7 +199,32 @@ public class ParsedMessageContext implements MessageContext {
     }
 
     /**
-     * Ensures the message has been parsed.
+     * Takes the decoded text of a message's text parts as it is parsed.
+     */
+    private interface BodySink {
+        /** A new part begins. */
+        void start();
+
+        /** @return true if no more of the message is wanted */
+        boolean text(CharSequence chars);
+    }
+
+    /** Ensures the headers have been read; the body is not kept. */
+    private synchronized void ensureParsed() throws IOException {
+        if (parsed) {
+            return;
+        }
+        SearchMessageHandler handler = new SearchMessageHandler(null);
+        parse(handler);
+        headers = handler.getHeaders();
+        headersText = handler.getHeadersText();
+        sentDate = handler.getSentDate();
+        parsed = true;
+    }
+
+    /**
+     * Reads the message through the parser a buffer at a time, stopping
+     * early if the handler has what it wants.
      *
      * <p>This is a search over messages one after another, on a storage
      * thread, so it reads with the mailbox's own blocking channel, which a
@@ -159,17 +232,7 @@ public class ParsedMessageContext implements MessageContext {
      * the asynchronous reader with a wait for each chunk.
      */
     @SuppressWarnings("deprecation")
-    private synchronized void ensureParsed() throws IOException {
-        if (parsed) {
-            return;
-        }
-
-        headersText = new StringBuilder();
-        bodyText = new StringBuilder();
-
-        // Create a handler that collects headers and body text
-        SearchMessageHandler handler = new SearchMessageHandler();
-
+    private void parse(SearchMessageHandler handler) throws IOException {
         // Create parser
         MessageParser parser = new MessageParser();
         parser.setMessageHandler(handler);
@@ -177,24 +240,18 @@ public class ParsedMessageContext implements MessageContext {
         // Read and parse the message
         try (ReadableByteChannel channel = mailbox.getMessageContent(messageNumber)) {
             ByteBuffer buffer = ByteBuffer.allocate(8192);
-            while (channel.read(buffer) > 0) {
+            while (!handler.satisfied() && channel.read(buffer) > 0) {
                 buffer.flip();
                 parser.receive(buffer);
                 buffer.compact(); // keep a partial line for the next read
             }
-            buffer.flip();
-            parser.close(buffer); // what is left is the last line, which has no line ending
+            if (!handler.satisfied()) {
+                buffer.flip();
+                parser.close(buffer); // what is left is the last line, which has no line ending
+            }
         } catch (MimeParseException e) {
             throw new IOException("Failed to parse message", e);
         }
-
-        // Extract collected data
-        headers = handler.getHeaders();
-        headersText = handler.getHeadersText();
-        bodyText = handler.getBodyText();
-        sentDate = handler.getSentDate();
-
-        parsed = true;
     }
 
     /**
@@ -204,7 +261,11 @@ public class ParsedMessageContext implements MessageContext {
 
         private final Map<String, List<String>> headers = new HashMap<>();
         private final StringBuilder headersText = new StringBuilder();
-        private final StringBuilder bodyText = new StringBuilder();
+        private final BodySink sink; // or null if the body is not wanted
+        private CharsetDecoder decoder; // of the current part, once it has text
+        // the first bytes of a character whose rest has not arrived
+        private ByteBuffer partial;
+        private boolean satisfied;
         private OffsetDateTime sentDate;
         private String currentPrimaryType; // of the current entity, or null
         private String currentCharset; // of the current entity, or null
@@ -221,6 +282,46 @@ public class ParsedMessageContext implements MessageContext {
         private final StringBuilder headerText = new StringBuilder();
         private final StringBuilder list = new StringBuilder(); // the addresses or ids read so far
         private boolean inGroup;
+
+        SearchMessageHandler(BodySink sink) {
+            this.sink = sink;
+        }
+
+        boolean satisfied() {
+            return satisfied;
+        }
+
+        private void decode(ByteBuffer content, boolean end) {
+            ByteBuffer in = content;
+            if (partial != null) {
+                in = ByteBuffer.allocate(partial.remaining() + content.remaining());
+                in.put(partial).put(content).flip();
+                partial = null;
+            }
+            CharBuffer out = CharBuffer.allocate(1024);
+            CoderResult result;
+            do {
+                result = decoder.decode(in, out, end);
+                out.flip();
+                if (out.hasRemaining() && sink.text(out)) {
+                    satisfied = true;
+                }
+                out.clear();
+            } while (result.isOverflow() && !satisfied);
+            if (in.hasRemaining() && !end && !satisfied) {
+                partial = ByteBuffer.allocate(in.remaining());
+                partial.put(in).flip();
+            }
+        }
+
+        /** Ends the current part's text. */
+        private void endText() {
+            if (decoder != null) {
+                decode(ByteBuffer.allocate(0), true);
+                decoder = null;
+                partial = null;
+            }
+        }
 
         // MimeHandler methods
 
@@ -316,11 +417,14 @@ public class ParsedMessageContext implements MessageContext {
         @Override
         public void bodyContent(ByteBuffer content) throws MimeParseException {
             // Only collect text content for search
-            if (isTextContent()) {
-                Charset charset = getCharset();
-                byte[] bytes = new byte[content.remaining()];
-                content.get(bytes);
-                bodyText.append(new String(bytes, charset));
+            if (sink != null && !satisfied && isTextContent()) {
+                if (decoder == null) {
+                    decoder = getCharset().newDecoder()
+                            .onMalformedInput(CodingErrorAction.REPLACE)
+                            .onUnmappableCharacter(CodingErrorAction.REPLACE);
+                    sink.start();
+                }
+                decode(content, false);
             }
         }
 
@@ -331,6 +435,7 @@ public class ParsedMessageContext implements MessageContext {
 
         @Override
         public void endEntity(String boundary) throws MimeParseException {
+            endText();
             currentPrimaryType = null;
             currentCharset = null;
         }
@@ -484,10 +589,6 @@ public class ParsedMessageContext implements MessageContext {
 
         StringBuilder getHeadersText() {
             return headersText;
-        }
-
-        StringBuilder getBodyText() {
-            return bodyText;
         }
 
         OffsetDateTime getSentDate() {

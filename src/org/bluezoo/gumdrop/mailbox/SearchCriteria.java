@@ -431,11 +431,7 @@ public interface SearchCriteria {
         return new SearchCriteria() {
             @Override
             public boolean matches(MessageContext context) throws IOException {
-                CharSequence body = context.getBodyText();
-                if (body == null) {
-                    return false;
-                }
-                return body.toString().toLowerCase(Locale.ROOT).contains(lowerPattern);
+                return context.bodyContains(lowerPattern);
             }
         };
     }
@@ -452,17 +448,7 @@ public interface SearchCriteria {
         return new SearchCriteria() {
             @Override
             public boolean matches(MessageContext context) throws IOException {
-                // Check headers
-                CharSequence headers = context.getHeadersText();
-                if (headers != null && headers.toString().toLowerCase(Locale.ROOT).contains(lowerPattern)) {
-                    return true;
-                }
-                // Check body
-                CharSequence body = context.getBodyText();
-                if (body != null && body.toString().toLowerCase(Locale.ROOT).contains(lowerPattern)) {
-                    return true;
-                }
-                return false;
+                return context.headersContain(lowerPattern) || context.bodyContains(lowerPattern);
             }
         };
     }

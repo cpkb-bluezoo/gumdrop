@@ -89,6 +89,20 @@ public class SearchParserCoverageTest {
             }
 
             @Override
+            public boolean headersContain(String text) throws java.io.IOException {
+                CharSequence all = getHeadersText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
+            @Override
+            public boolean bodyContains(String text) throws java.io.IOException {
+                CharSequence all = getBodyText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
+            @Override
             public CharSequence getHeadersText() {
                 return "Subject: hi";
             }

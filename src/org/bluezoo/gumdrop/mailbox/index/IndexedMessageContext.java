@@ -214,6 +214,19 @@ public class IndexedMessageContext implements MessageContext {
     }
 
     @Override
+    public boolean headersContain(String text) throws IOException {
+        return getHeadersText().toString().toLowerCase(Locale.ROOT)
+                .contains(text.toLowerCase(Locale.ROOT));
+    }
+
+    /** The body is not indexed, so nothing is found in it. */
+    @Override
+    public boolean bodyContains(String text) throws IOException {
+        return text.isEmpty();
+    }
+
+    @Override
+    @Deprecated
     public CharSequence getBodyText() throws IOException {
         // Body text is NOT indexed - this is intentional to keep index size small
         // TEXT and BODY searches must fall back to ParsedMessageContext

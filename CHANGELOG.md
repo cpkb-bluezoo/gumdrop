@@ -28,6 +28,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **A `MessageDescriptor` gives its internal date.** `getInternalDate()` is a
   new abstract method, which may return null. An implementation outside Gumdrop
   has to add it.
+- **A `MessageContext` matches text itself.** `headersContain` and
+  `bodyContains` are new abstract methods, used by `TEXT` and `BODY` search;
+  `getHeadersText` and `getBodyText` are deprecated. An implementation outside
+  Gumdrop has to add the two methods.
 - **A `Mailbox` reserves removal with `reserveRemoval()`.** It is a new abstract
   method. POP3 calls it at login; until that view closes, no other can expunge
   the mailbox, and it cannot be renamed or deleted. An implementation outside
@@ -232,6 +236,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `SEARCH BODY` and `TEXT` held the whole text of each message in memory.
+  Text is now matched as the message is read, and reading stops at the first
+  match. A non-ASCII character that fell across two reads was lost, so a search
+  for it could fail.
 - IMAP `FETCH INTERNALDATE` on a Maildir mailbox gave the current time, and
   `APPEND` with a date did not keep it. The date is now the message file's
   modification time. A date search could also place a message far in the past

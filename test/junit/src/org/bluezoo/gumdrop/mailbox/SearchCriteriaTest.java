@@ -76,6 +76,20 @@ public class SearchCriteriaTest {
             @Override
             public OffsetDateTime getSentDate() { return internalDate; }
             @Override
+            public boolean headersContain(String text) throws java.io.IOException {
+                CharSequence all = getHeadersText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
+            @Override
+            public boolean bodyContains(String text) throws java.io.IOException {
+                CharSequence all = getBodyText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
+            @Override
             public CharSequence getHeadersText() {
                 return "From: " + fromHeader + "\nTo: " + toHeader + "\nSubject: " + subject;
             }
@@ -259,6 +273,20 @@ public class SearchCriteriaTest {
             public List<String> getHeaders(String name) { return Collections.emptyList(); }
             @Override
             public OffsetDateTime getSentDate() { return null; }
+            @Override
+            public boolean headersContain(String text) throws java.io.IOException {
+                CharSequence all = getHeadersText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
+            @Override
+            public boolean bodyContains(String text) throws java.io.IOException {
+                CharSequence all = getBodyText();
+                return all != null && all.toString().toLowerCase(java.util.Locale.ROOT)
+                        .contains(text.toLowerCase(java.util.Locale.ROOT));
+            }
+
             @Override
             public CharSequence getHeadersText() { return ""; }
             @Override
