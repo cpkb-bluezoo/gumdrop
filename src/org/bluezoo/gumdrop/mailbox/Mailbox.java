@@ -416,6 +416,18 @@ public interface Mailbox {
     String getUniqueId(int messageNumber) throws IOException;
 
     /**
+     * Returns the IMAP UID of a message: a number that stays with it for as
+     * long as {@link #getUidValidity()} is unchanged, ascends with message
+     * numbers and is never given to another message (RFC 9051 section 2.3.1.1).
+     * It need not be the string {@link #getUniqueId} returns.
+     *
+     * @param messageNumber the message number
+     * @return the UID
+     * @throws IOException if there is no such message
+     */
+    long getUid(int messageNumber) throws IOException;
+
+    /**
      * Returns the RFC 8474 EMAILID for a message: a content-hash-derived
      * identifier that stays the same for this message across UID/
      * UIDVALIDITY changes and across an in-store COPY, unlike {@link
@@ -597,12 +609,7 @@ public interface Mailbox {
         if (msg == null) {
             return null;
         }
-        long uid;
-        try {
-            uid = Long.parseLong(getUniqueId(messageNumber));
-        } catch (NumberFormatException e) {
-            uid = messageNumber;
-        }
+        long uid = getUid(messageNumber);
         return new ParsedMessageContext(
                 this,
                 messageNumber,
@@ -641,13 +648,7 @@ public interface Mailbox {
             }
             
             // Create a context for evaluating this message
-            // Use message number as UID if getUniqueId returns a string
-            long uid;
-            try {
-                uid = Long.parseLong(getUniqueId(msgNum));
-            } catch (NumberFormatException e) {
-                uid = msgNum; // Fallback to message number
-            }
+            long uid = getUid(msgNum);
             
             MessageContext context = new ParsedMessageContext(
                 this,

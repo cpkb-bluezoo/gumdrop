@@ -22,6 +22,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **A `Mailbox` applies changes made elsewhere.** `apply(MailboxChange)` is a new
   abstract method that brings an open mailbox's view up to date without
   rescanning. An implementation outside Gumdrop has to add it.
+- **A `Mailbox` gives a message's IMAP UID with `getUid(int)`.** IMAP no longer
+  reads it from `getUniqueId`, which is now only the POP3 unique id. An
+  implementation outside Gumdrop has to add it.
 - **A `Mailbox` must stream, and the blocking way in is deprecated.**
   `openAsyncContent(int)` and `openAsyncAppend(Set, OffsetDateTime)` are now
   abstract, and neither may return `null` (an append that cannot be taken throws
@@ -216,6 +219,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP UIDs in an mbox mailbox now stay with their messages. A UID was the
+  message's position and `UIDVALIDITY` was always 1, so after an expunge a
+  client's UIDs named other messages. The UIDs are now kept in a
+  `<mailbox>.uidlist` file beside the mailbox. Each mbox mailbox gets a new
+  `UIDVALIDITY` once, so IMAP clients download it again. POP3 unique ids are
+  unchanged.
 - IMAP `NOTIFY` no longer polls. It acts on the store's change events, looking
   only at the mailbox that changed, off the event loop. It now also sends the
   `LIST` responses for `MailboxName` and `SubscriptionChange`, which it accepted

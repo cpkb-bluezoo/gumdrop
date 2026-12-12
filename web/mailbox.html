@@ -348,6 +348,8 @@ Lines in the message body beginning with "From " are escaped by prepending
 <h4>Implementation Details</h4>
 
 <ul>
+<li><b>IMAP UIDs</b> - kept in a <code>.uidlist</code> file beside each mailbox,
+since mbox cannot record them; move or back up the two together</li>
 <li><b>File locking</b> - exclusive locks prevent concurrent modification;
 shared locks allow concurrent read access</li>
 <li><b>Message indexing</b> - the file is scanned on open to build an

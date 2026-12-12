@@ -141,6 +141,15 @@ public class UidSequenceIndexTest {
         }
 
         @Override
+        public long getUid(int messageNumber) throws IOException {
+            try {
+                return Long.parseLong(getUniqueId(messageNumber));
+            } catch (NumberFormatException e) {
+                return messageNumber;
+            }
+        }
+
+        @Override
         public boolean apply(MailboxChange change) {
             return false;
         }

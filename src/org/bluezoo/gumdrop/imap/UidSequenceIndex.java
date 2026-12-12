@@ -53,7 +53,7 @@ final class UidSequenceIndex {
                 continue;
             }
             seqScratch[size] = msgNum;
-            uidScratch[size] = parseUid(mailbox.getUniqueId(msgNum));
+            uidScratch[size] = mailbox.getUid(msgNum);
             size++;
         }
         int[] seqNums = new int[size];
@@ -88,14 +88,6 @@ final class UidSequenceIndex {
             }
         }
         return matching;
-    }
-
-    private static long parseUid(String uniqueId) {
-        try {
-            return Long.parseLong(uniqueId);
-        } catch (NumberFormatException e) {
-            return 0L;
-        }
     }
 
     private static int lowerBound(long[] uids, long target) {

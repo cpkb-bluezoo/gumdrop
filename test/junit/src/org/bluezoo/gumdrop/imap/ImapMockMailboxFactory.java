@@ -372,6 +372,12 @@ final class ImapMockMailboxFactory implements MailboxFactory {
         }
 
         @Override
+        public long getUid(int messageNumber) throws IOException {
+            return uidsOverride == null ? delegate.getUid(messageNumber)
+                    : Long.parseLong(uidsOverride.get(messageNumber - 1));
+        }
+
+        @Override
         public boolean apply(MailboxChange change) throws IOException {
             return delegate.apply(change);
         }

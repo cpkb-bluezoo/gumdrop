@@ -416,6 +416,11 @@ public class POP3MailboxFailureTest {
         }
 
         @Override
+        public long getUid(int messageNumber) throws IOException {
+            return inner.getUid(messageNumber);
+        }
+
+        @Override
         public boolean apply(MailboxChange change) throws IOException {
             return inner.apply(change);
         }

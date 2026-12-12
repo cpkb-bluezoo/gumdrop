@@ -490,8 +490,9 @@ public class MboxMailboxStore implements MailboxStore {
             throw new IOException("Mailbox is not empty: " + mailboxName);
         }
         
-        // Delete the file
+        // Delete the file, and the UIDs given out under its name
         Files.delete(mailboxPath);
+        Files.deleteIfExists(MboxUidList.pathFor(mailboxPath));
         
         // Remove from subscriptions
         subscriptions.remove(normalized);
@@ -583,6 +584,10 @@ public class MboxMailboxStore implements MailboxStore {
         Path oldIndex = searchIndexOf(oldPath);
         if (Files.exists(oldIndex)) {
             moves.add(new Path[] { oldIndex, searchIndexOf(newPath) });
+        }
+        Path oldUids = MboxUidList.pathFor(oldPath);
+        if (Files.exists(oldUids)) {
+            moves.add(new Path[] { oldUids, MboxUidList.pathFor(newPath) });
         }
         moves.add(new Path[] { oldPath, newPath });
 

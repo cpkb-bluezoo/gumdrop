@@ -155,6 +155,10 @@ public final class MboxMailbox implements Mailbox {
     private OffsetDateTime appendDate;
     private Set<Flag> appendFlags;
 
+    /** The messages' IMAP UIDs, in message number order. */
+    private long[] uids = new long[0];
+    private MboxUidList uidList;
+
     /** Search index for fast message searching */
     private MessageIndex searchIndex;
 
@@ -293,6 +297,9 @@ public final class MboxMailbox implements Mailbox {
                 channel.close();
                 throw new IOException("Could not acquire lock on mailbox: " + mboxFile);
             }
+
+            uidList = new MboxUidList(mboxFile);
+            uidList.load();
 
             // Index the messages
             indexMessages();
@@ -529,6 +536,24 @@ public final class MboxMailbox implements Mailbox {
         }
         
         return expunged;
+    }
+
+    @Override
+    public long getUid(int messageNumber) throws IOException {
+        if (messageNumber < 1 || messageNumber > uids.length) {
+            throw new IOException("Invalid message number: " + messageNumber);
+        }
+        return uids[messageNumber - 1];
+    }
+
+    @Override
+    public long getUidValidity() {
+        return uidList.getUidValidity();
+    }
+
+    @Override
+    public long getUidNext() {
+        return uidList.getUidNext();
     }
 
     @Override
@@ -806,7 +831,7 @@ public final class MboxMailbox implements Mailbox {
                 out.close();
                 // Re-index to pick up the new message
                 indexMessages();
-                uid = messages.size();
+                uid = uids[uids.length - 1];
                 if (searchIndex != null) {
                     addMessageToSearchIndex(messages.get(messages.size() - 1), uid, flags, date);
                 }
@@ -921,7 +946,7 @@ public final class MboxMailbox implements Mailbox {
             indexMessages();
             
             // Add to search index
-            long uid = messages.size();
+            long uid = uids[uids.length - 1];
             if (searchIndex != null) {
                 MboxMessageDescriptor newMsg = messages.get(messages.size() - 1);
                 addMessageToSearchIndex(newMsg, uid, flagsToUse, dateToUse);
@@ -950,9 +975,11 @@ public final class MboxMailbox implements Mailbox {
      */
     private void indexMessages() throws IOException {
         messages.clear();
+        uids = new long[0];
         
         long fileSize = channel.size();
         if (fileSize == 0) {
+            assignUids();
             return;
         }
         
@@ -1005,6 +1032,7 @@ public final class MboxMailbox implements Mailbox {
             long end = (i + 1 < fromOffsets.size()) ? fromOffsets.get(i + 1) : fileSize;
             addMessage(start, end);
         }
+        assignUids();
         
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(
@@ -1015,6 +1043,19 @@ public final class MboxMailbox implements Mailbox {
     /**
      * Adds a message to the index.
      */
+    private void assignUids() {
+        List<String> content = new ArrayList<String>(messages.size());
+        for (MboxMessageDescriptor msg : messages) {
+            content.add(msg.getUniqueId());
+        }
+        uids = uidList.assign(content);
+        try {
+            uidList.save();
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, L10N.getString("warn.failed_save_uid_list"), e);
+        }
+    }
+
     private void addMessage(long start, long end) throws IOException {
         // Validate range
         if (start >= end) {
@@ -1233,6 +1274,7 @@ public final class MboxMailbox implements Mailbox {
         for (int i = 0; i < messages.size(); i++) {
             if (deletedMessages.contains(i + 1)) {
                 removed.add(messages.get(i).getUniqueId());
+                uidList.remove(uids[i]);
             }
         }
 
@@ -1581,10 +1623,18 @@ public final class MboxMailbox implements Mailbox {
         int messageCount = messages.size();
         
         // Index should not have more entries than messages
-        if (indexedCount > messageCount) {
+        if (indexedCount > messageCount
+                || searchIndex.getUidValidity() != uidList.getUidValidity()) {
             return false;
         }
-        
+        // Each entry must still be where its UID now is
+        for (int i = 0; i < indexedCount; i++) {
+            MessageIndexEntry entry = searchIndex.getEntry(i);
+            int number = entry.getMessageNumber();
+            if (number < 1 || number > messageCount || uids[number - 1] != entry.getUid()) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -1605,10 +1655,13 @@ public final class MboxMailbox implements Mailbox {
             return;
         }
 
-        int firstNewIndex = (int) (searchIndex.getUidNext() - 1);
-        for (int i = Math.max(firstNewIndex, 0); i < messages.size(); i++) {
+        int firstNewIndex = java.util.Arrays.binarySearch(uids, searchIndex.getUidNext());
+        if (firstNewIndex < 0) {
+            firstNewIndex = -firstNewIndex - 1;
+        }
+        for (int i = firstNewIndex; i < messages.size(); i++) {
             MboxMessageDescriptor msg = messages.get(i);
-            long uid = i + 1; // UID is message number for mbox
+            long uid = uids[i];
 
             try {
                 addMessageToSearchIndex(msg, uid, EnumSet.noneOf(Flag.class), null);
@@ -1624,16 +1677,15 @@ public final class MboxMailbox implements Mailbox {
     private void rebuildSearchIndex() {
         Path indexPath = getSearchIndexPath();
         
-        // Create new index with UID validity based on file modification time
-        long uidValidity = System.currentTimeMillis() / 1000;
-        long uidNext = messages.size() + 1;
+        long uidValidity = uidList.getUidValidity();
+        long uidNext = uidList.getUidNext();
         
         searchIndex = new MessageIndex(indexPath, uidValidity, uidNext);
         
         // Index all messages
         for (int i = 0; i < messages.size(); i++) {
             MboxMessageDescriptor msg = messages.get(i);
-            long uid = i + 1;
+            long uid = uids[i];
             
             try {
                 addMessageToSearchIndex(msg, uid, EnumSet.noneOf(Flag.class), null);
@@ -1761,7 +1813,7 @@ public final class MboxMailbox implements Mailbox {
      * For mbox, UID is simply the message number.
      */
     private long getMessageUid(int messageNumber) {
-        return messageNumber;
+        return uids[messageNumber - 1];
     }
 
 }

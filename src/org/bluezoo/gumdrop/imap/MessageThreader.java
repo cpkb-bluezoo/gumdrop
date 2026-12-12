@@ -67,18 +67,10 @@ public final class MessageThreader {
         List<Long> members = branch.membersMutable();
         for (int i = 0; i < members.size(); i++) {
             int seq = members.get(i).intValue();
-            members.set(i, parseUid(mailbox.getUniqueId(seq)));
+            members.set(i, mailbox.getUid(seq));
         }
         for (ThreadBranch nested : branch.getNested()) {
             replaceBranchUids(mailbox, nested);
-        }
-    }
-
-    private static long parseUid(String uid) {
-        try {
-            return Long.parseLong(uid);
-        } catch (NumberFormatException e) {
-            return 0L;
         }
     }
 }

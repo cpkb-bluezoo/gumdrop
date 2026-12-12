@@ -933,6 +933,11 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    public long getUid(int messageNumber) throws IOException {
+        return Long.parseLong(getUniqueId(messageNumber));
+    }
+
+    @Override
     public String getUniqueId(int messageNumber) throws IOException {
         MaildirMessageDescriptor msg = (MaildirMessageDescriptor) getMessage(messageNumber);
         if (msg == null) {

@@ -5083,12 +5083,7 @@ public final class ImapProtocolHandler
                                 ? targets.contains(Integer.valueOf(msgNum))
                                 : isMarkedDeleted(mbox, msgNum);
                         if (selected) {
-                            try {
-                                expungedUids.add(Long.parseLong(
-                                        mbox.getUniqueId(msgNum)));
-                            } catch (NumberFormatException e) {
-                                expungedUids.add(Long.valueOf(msgNum));
-                            }
+                            expungedUids.add(Long.valueOf(mbox.getUid(msgNum)));
                         }
                     }
                 }
@@ -5225,7 +5220,7 @@ public final class ImapProtocolHandler
                     long highestModSeq = 0;
                     for (Integer msgNum : results) {
                         if (uidMode) {
-                            String uidStr = mbox.getUniqueId(msgNum);
+                            long uidStr = mbox.getUid(msgNum);
                             response.append(' ');
                             response.append(uidStr);
                         } else {
@@ -5324,7 +5319,7 @@ public final class ImapProtocolHandler
                     for (Integer msgNum : results) {
                         response.append(' ');
                         if (uidMode) {
-                            response.append(mbox.getUniqueId(msgNum));
+                            response.append(mbox.getUid(msgNum));
                         } else {
                             response.append(msgNum);
                         }
@@ -7099,13 +7094,7 @@ public final class ImapProtocolHandler
                     if (unchangedSince >= 0) {
                         long modSeq = mailbox.getModSeq(msgNum);
                         if (modSeq > unchangedSince) {
-                            long msgUid;
-                            try {
-                                msgUid = Long.parseLong(
-                                        mailbox.getUniqueId(msgNum));
-                            } catch (NumberFormatException e) {
-                                msgUid = msgNum;
-                            }
+                            long msgUid = mailbox.getUid(msgNum);
                             modifiedUids.add(Long.valueOf(msgUid));
                             continue;
                         }
@@ -7432,11 +7421,7 @@ public final class ImapProtocolHandler
 
     private long resolveUid(Mailbox mailbox, int msgNum)
             throws IOException {
-        try {
-            return Long.parseLong(mailbox.getUniqueId(msgNum));
-        } catch (NumberFormatException e) {
-            return msgNum;
-        }
+        return mailbox.getUid(msgNum);
     }
 
     private OffsetDateTime resolveInternalDate(Mailbox mailbox,
@@ -8307,7 +8292,7 @@ public final class ImapProtocolHandler
         List<String> uids = new ArrayList<String>(count);
         try {
             for (int i = 1; i <= count; i++) {
-                uids.add(mailbox.getUniqueId(i));
+                uids.add(String.valueOf(mailbox.getUid(i)));
             }
         } catch (IOException e) {
             LOGGER.log(Level.FINE, L10N.getString("debug.error_snapshotting_uids"), e);
