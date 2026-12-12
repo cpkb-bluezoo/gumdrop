@@ -41,6 +41,19 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
 
+      # Maven Central rate-limits CI runners, and every run fetching every jar
+      # again invites it. The build skips files already present, and their
+      # names carry the version, so a restored jar is never a stale one.
+      - name: Cache dependencies
+        if: matrix.build-mode == 'manual'
+        uses: actions/cache@v6
+        with:
+          path: |
+            lib/*.jar
+            test/junit/lib/*.jar
+          key: jars-${{ github.workflow }}-${{ hashFiles('pom.xml', 'build.xml') }}
+          restore-keys: jars-${{ github.workflow }}-
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:

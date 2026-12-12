@@ -19,6 +19,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Maven Central rate-limits CI runners, and every run fetching every jar
+      # again invites it. The build skips files already present, and their
+      # names carry the version, so a restored jar is never a stale one.
+      - name: Cache dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            lib/*.jar
+            test/junit/lib/*.jar
+          key: jars-${{ github.workflow }}-${{ hashFiles('pom.xml', 'build.xml') }}
+          restore-keys: jars-${{ github.workflow }}-
+
       - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
