@@ -69,6 +69,24 @@ final class DnssecDenial {
                 && !types.contains(Integer.valueOf(DnsType.SOA.getValue()));
     }
 
+    /**
+     * Whether a wildcard may answer for a name: the name is not there
+     * (NSEC), or nothing is at the next name below the wildcard's parent
+     * (NSEC3).
+     */
+    static Result noCloserName(String name, String nextCloser, String zone,
+                               List<DnsResourceRecord> proofs) {
+        if (proofs.get(0).getType() == DnsType.NSEC) {
+            return coveringNsec(name, proofs) != null ? Result.PROVEN : Result.UNPROVEN;
+        }
+        DnsResourceRecord cover = coveringNsec3(nextCloser,
+                DnssecValidator.canonicalizeName(zone), proofs);
+        if (cover == null) {
+            return Result.UNPROVEN;
+        }
+        return (cover.getRData()[1] & 0x01) != 0 ? Result.OPT_OUT : Result.PROVEN;
+    }
+
     private static Result nsec(String name, DnsType type, boolean noSuchName,
                                List<DnsResourceRecord> proofs) {
         DnsResourceRecord match = matchingNsec(name, proofs);

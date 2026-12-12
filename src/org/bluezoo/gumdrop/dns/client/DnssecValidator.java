@@ -542,6 +542,13 @@ public final class DnssecValidator {
                                             DnsResourceRecord rrsig) {
         String ownerLower = canonicalizeName(
                 rrset.get(0).getName());
+        // RFC 4035 section 5.3.2: fewer labels in the signature than in the
+        // name means a wildcard was expanded, and it is the wildcard that
+        // was signed
+        if (rrsig.getRRSIGLabels() < labelCount(ownerLower)) {
+            String source = lastLabels(ownerLower, rrsig.getRRSIGLabels());
+            ownerLower = source.isEmpty() ? "*" : "*." + source;
+        }
         byte[] ownerWire = DnsMessage.encodeName(ownerLower);
         int typeCovered = rrsig.getRRSIGTypeCovered();
         int originalTTL = rrsig.getRRSIGOriginalTTL();
@@ -682,6 +689,25 @@ public final class DnssecValidator {
     }
 
     // -- Name utilities --
+
+    /** The number of labels as an RRSIG counts them: no root, no wildcard. */
+    static int labelCount(String name) {
+        String n = canonicalizeName(name);
+        if (n.startsWith("*.") || "*".equals(n)) {
+            n = n.substring(Math.min(2, n.length()));
+        }
+        return splitLabels(n).length;
+    }
+
+    /** The rightmost labels of a name. */
+    static String lastLabels(String name, int count) {
+        String n = canonicalizeName(name);
+        for (int extra = splitLabels(n).length - count; extra > 0; extra--) {
+            int dot = n.indexOf('.');
+            n = dot < 0 ? "" : n.substring(dot + 1);
+        }
+        return n;
+    }
 
     /**
      * RFC 4034 section 6.1: canonical DNS name form is lowercase.

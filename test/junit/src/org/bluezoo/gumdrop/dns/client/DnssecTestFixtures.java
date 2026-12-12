@@ -199,6 +199,10 @@ public final class DnssecTestFixtures {
                 }
             }
         }
+        // RFC 4034 section 3.1.3: a wildcard label is not counted
+        if (trimmed.startsWith("*.") || "*".equals(trimmed)) {
+            labels--;
+        }
         DnsResourceRecord empty = DnsResourceRecord.rrsig(owner, 300, covered,
                 key.algorithm, labels, first.getTTL(), expiration, inception,
                 key.keyTag, signer, new byte[0]);

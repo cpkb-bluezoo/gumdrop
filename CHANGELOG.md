@@ -250,6 +250,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- DNSSEC validation rejected genuine answers synthesised from a wildcard as
+  bogus. They now validate, given proof that the name itself does not exist.
 - The DNS relay passed on and cached answer records that had nothing to do
   with the question. The resolver's cache also dropped the records a CNAME
   leads to outside the queried name.

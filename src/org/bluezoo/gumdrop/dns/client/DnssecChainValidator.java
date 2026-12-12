@@ -188,7 +188,19 @@ public final class DnssecChainValidator {
                     return;
                 }
                 if (status == DnssecStatus.SECURE) {
-                    validateAnswers(sets, index + 1, soFar, response, callback);
+                    checkExpansion(rrset, response, new DnssecValidationCallback() {
+                        @Override
+                        public void onValidated(DnssecStatus expansion, DnsMessage ignored) {
+                            if (expansion == DnssecStatus.BOGUS
+                                    || expansion == DnssecStatus.INDETERMINATE) {
+                                callback.onValidated(expansion, response);
+                                return;
+                            }
+                            validateAnswers(sets, index + 1,
+                                    expansion == DnssecStatus.SECURE ? soFar : expansion,
+                                    response, callback);
+                        }
+                    });
                     return;
                 }
                 confirmInsecure(rrset.get(0).getName(), response, new DnssecValidationCallback() {
@@ -211,6 +223,63 @@ public final class DnssecChainValidator {
                 && signaturesFor(rrset, response.getAnswers()).isEmpty()
                 && (response.getQuestions().isEmpty()
                         || response.getQuestions().get(0).getType() != DnsType.DNSKEY);
+    }
+
+    /**
+     * For a verified record set expanded from a wildcard, requires proof that
+     * nothing closer exists (RFC 4035 section 5.3.4); otherwise the wildcard
+     * could be replayed in place of a name's own records. SECURE for any
+     * other record set.
+     */
+    private void checkExpansion(List<DnsResourceRecord> rrset, DnsMessage response,
+                                final DnssecValidationCallback callback) {
+        final String owner = DnssecValidator.canonicalizeName(rrset.get(0).getName());
+        List<DnsResourceRecord> signatures =
+                signaturesFor(rrset, response.getAnswers());
+        int labels = signatures.get(0).getRRSIGLabels();
+        for (DnsResourceRecord sig : signatures) {
+            // the most expanded reading needs the most proof
+            labels = Math.min(labels, sig.getRRSIGLabels());
+        }
+        if (labels >= DnssecValidator.labelCount(owner)) {
+            callback.onValidated(DnssecStatus.SECURE, response);
+            return;
+        }
+        final String zone = signatures.get(0).getRRSIGSignerName();
+        final String nextCloser = DnssecValidator.lastLabels(owner, labels + 1);
+        List<DnsResourceRecord> authorities = response.getAuthorities();
+        DnsType type = DnsType.NSEC;
+        if (DnssecValidator.filterByType(authorities, type).isEmpty()) {
+            type = DnsType.NSEC3;
+        }
+        final List<DnsResourceRecord> proofs = DnssecValidator.filterByType(authorities, type);
+        if (proofs.isEmpty() || type == DnsType.NSEC3
+                && DnssecValidator.exceedsNsec3IterationLimit(proofs)) {
+            callback.onValidated(proofs.isEmpty()
+                    ? DnssecStatus.BOGUS : DnssecStatus.INSECURE, response);
+            return;
+        }
+        Map<String, List<DnsResourceRecord>> sets = recordSets(authorities, type);
+        if (sets.size() > MAX_RECORD_SETS) {
+            callback.onValidated(DnssecStatus.INDETERMINATE, response);
+            return;
+        }
+        verifyParentProofs(new ArrayList<List<DnsResourceRecord>>(sets.values()), 0, owner,
+                response, new DnssecValidationCallback() {
+                    @Override
+                    public void onValidated(DnssecStatus status, DnsMessage ignored) {
+                        if (status != DnssecStatus.SECURE) {
+                            callback.onValidated(status, ignored);
+                            return;
+                        }
+                        DnssecDenial.Result result =
+                                DnssecDenial.noCloserName(owner, nextCloser, zone, proofs);
+                        callback.onValidated(result == DnssecDenial.Result.PROVEN
+                                ? DnssecStatus.SECURE
+                                : result == DnssecDenial.Result.OPT_OUT
+                                        ? DnssecStatus.INSECURE : DnssecStatus.BOGUS, ignored);
+                    }
+                });
     }
 
     /** Whether this is the CNAME a DNAME in the answer implies. */

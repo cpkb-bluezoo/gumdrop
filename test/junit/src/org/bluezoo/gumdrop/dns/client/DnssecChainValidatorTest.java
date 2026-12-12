@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.dns.client;
 
+import org.bluezoo.gumdrop.dns.DnsClass;
 import org.bluezoo.gumdrop.dns.DnsMessage;
 import org.bluezoo.gumdrop.dns.DnsResourceRecord;
 import org.bluezoo.gumdrop.dns.DnsType;
@@ -575,6 +576,61 @@ public class DnssecChainValidatorTest {
         resolver.put("sub.example.com.", DnsType.DS, message(none(), none()));
         ask("sub.example.com.", DnsType.A, 0, a("sub.example.com."), none());
         assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    // -- Wildcard expansion (RFC 4035 section 5.3.4) --
+
+    private static DnsResourceRecord renamed(DnsResourceRecord rr, String name) {
+        return new DnsResourceRecord(name, rr.getType(), DnsClass.IN, rr.getTTL(),
+                rr.getRData());
+    }
+
+    /** An address for the name, as expanded from *.example.com and its signature. */
+    private List<DnsResourceRecord> expanded(TestKey zsk, String name) throws Exception {
+        List<DnsResourceRecord> wild = a("*.example.com.");
+        DnsResourceRecord sig = signCurrent(wild, zsk, "example.com.");
+        return list(renamed(wild.get(0), name), renamed(sig, name));
+    }
+
+    @Test
+    public void aWildcardAnswerWithProofTheNameIsNotThereIsSecure() throws Exception {
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord gap = nsec("a.example.com.", "z.example.com.", new int[] {1});
+        ask("host.example.com.", DnsType.A, 0, expanded(zsk, "host.example.com."),
+                list(gap, signCurrent(list(gap), zsk, "example.com.")));
+        assertEquals(DnssecStatus.SECURE, status);
+    }
+
+    @Test
+    public void aWildcardAnswerWithoutThatProofIsBogus() throws Exception {
+        TestKey zsk = zone("example.com.");
+        ask("host.example.com.", DnsType.A, 0, expanded(zsk, "host.example.com."), none());
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void aWildcardCannotReplaceANameThatExists() throws Exception {
+        TestKey zsk = zone("example.com.");
+        DnsResourceRecord there = nsec("host.example.com.", "z.example.com.", new int[] {1});
+        ask("host.example.com.", DnsType.A, 0, expanded(zsk, "host.example.com."),
+                list(there, signCurrent(list(there), zsk, "example.com.")));
+        assertEquals(DnssecStatus.BOGUS, status);
+    }
+
+    @Test
+    public void aWildcardAnswerNeedsTheNextCloserNameCovered() throws Exception {
+        TestKey zsk = zone("example.com.");
+        // a span holding the hash of host.example.com and nothing else
+        byte[] hash = DnssecValidator.nsec3Hash("host.example.com.", 1, 0, new byte[0]);
+        byte[] before = hash.clone();
+        before[before.length - 1]--;
+        byte[] after = hash.clone();
+        after[after.length - 1]++;
+        DnsResourceRecord gap = nsec3(DnssecValidator.base32HexEncode(before)
+                + ".example.com.", 1, 0, new byte[0], after, new int[] {1});
+        ask("a.host.example.com.", DnsType.A, 0, expanded(zsk, "a.host.example.com."),
+                list(gap, signCurrent(list(gap), zsk, "example.com.")));
+        assertEquals(DnssecStatus.SECURE, status);
     }
 
     @Test
