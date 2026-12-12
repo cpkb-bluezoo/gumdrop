@@ -684,11 +684,12 @@ public class DefaultNntpHandler implements ClientConnected, ReaderHandler {
             List<String> names = type != ListType.NEW_GROUPS
                     ? store.listMailboxes("", "*") : java.util.Collections.<String>emptyList();
             ListState.ListWriter writer = state.begin();
+            Wildmat pattern = Wildmat.compile(wildmat);
             if (type != ListType.NEW_GROUPS) {
                 for (int i = 0; i < names.size(); i++) {
                     String mailboxName = names.get(i);
                     String group = toGroupName(store, mailboxName);
-                    if (!Wildmat.matches(wildmat, group)) {
+                    if (!pattern.matches(group)) {
                         continue;
                     }
                     if (type == ListType.NEWSGROUPS) {

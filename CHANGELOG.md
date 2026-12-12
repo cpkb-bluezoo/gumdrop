@@ -161,6 +161,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- NNTP `LIST ACTIVE`, `LIST NEWSGROUPS` and similar commands matched a wildmat with a
+  backtracking matcher, so a pattern of a few hundred characters made each group
+  name cost a hundred microseconds or more to check, which over a large list could
+  hold a storage thread for seconds. `Wildmat` is now compiled once for a command
+  (`Wildmat.compile`) and matches a name by reading each of its characters once,
+  whatever the pattern; `Wildmat.matches(String, String)` still works and gives the
+  same answers.
 - Every NNTP command that named an article by message-id read the headers of every
   article in the group until it found it, so a client could keep the storage
   threads busy by asking for ids that were not there. The stock handler now
