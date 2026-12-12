@@ -421,6 +421,11 @@ public class POP3MailboxFailureTest {
         }
 
         @Override
+        public boolean reserveRemoval() throws IOException {
+            return inner.reserveRemoval();
+        }
+
+        @Override
         public boolean apply(MailboxChange change) throws IOException {
             return inner.apply(change);
         }

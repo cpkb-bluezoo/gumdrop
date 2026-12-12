@@ -79,6 +79,8 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
 
 /**
  * Mbox-format mailbox implementation.
@@ -158,6 +160,15 @@ public final class MboxMailbox implements Mailbox {
     /** The messages' IMAP UIDs, in message number order. */
     private long[] uids = new long[0];
     private MboxUidList uidList;
+    /** The file's messages as last scanned, which may run ahead of the view. */
+    private List<MboxMessageDescriptor> onDisk = new ArrayList<MboxMessageDescriptor>();
+    private long[] onDiskUids = new long[0];
+    private long seenGeneration;
+    private Object seenKey;
+    private long seenSize;
+    private long seenModified;
+    /** The search index no longer matches the view's numbering. */
+    private boolean indexStale;
 
     /** Search index for fast message searching */
     private MessageIndex searchIndex;
@@ -166,21 +177,16 @@ public final class MboxMailbox implements Mailbox {
     private final MessageIndexBuilder indexBuilder;
 
     /**
-     * Per-canonical-path in-JVM gate so that a second {@code MboxMailbox}
-     * on the same file in this process blocks and queues behind the first
-     * rather than racing straight to {@link FileChannel#lock()} and
-     * getting an {@link java.nio.channels.OverlappingFileLockException} -
-     * Java file locks are per-JVM, so the OS lock alone does not make two
-     * same-process sessions for one mailbox (e.g. a phone and a desktop
-     * both polling) queue gracefully; it makes the second one crash.
+     * Per-canonical-path state shared by every view of an mbox file in this
+     * process. Java file locks are per-JVM, so a view must hold the gate
+     * before taking the file lock: two at once would be an
+     * {@link java.nio.channels.OverlappingFileLockException}. It is held for
+     * one operation, never for the life of a view.
      * Reference-counted so an unused entry is not leaked once every
-     * session on a path has closed.
+     * view of a path has closed.
      *
      * <p>A binary {@link Semaphore}, not a {@link
-     * java.util.concurrent.locks.ReentrantLock}: a mailbox session's open
-     * and close can legitimately run on different {@code StorageExecutor}
-     * worker threads, and unlike a lock, a semaphore has no
-     * owner-thread requirement for release.
+     * java.util.concurrent.locks.ReentrantLock}, which has an owner thread.
      */
     private static final Map<Path, JvmMailboxGate> JVM_GATES = new HashMap<>();
 
@@ -198,8 +204,22 @@ public final class MboxMailbox implements Mailbox {
     static volatile long gateWaitMillis = 30000L;
 
     private static final class JvmMailboxGate {
+        /** Held only while the file is scanned or written. */
         final Semaphore permit = new Semaphore(1);
         int refCount;
+        /** Counts this process's writes, so views know to look again. */
+        volatile long generation;
+        /** The view holding the right to remove messages, if any. */
+        MboxMailbox remover;
+    }
+
+    /** Whether a view holds the removal reservation for an mbox file. */
+    static synchronized boolean isRemovalReserved(Path file) throws IOException {
+        if (!Files.exists(file)) {
+            return false;
+        }
+        JvmMailboxGate g = JVM_GATES.get(file.toRealPath());
+        return g != null && g.remover != null;
     }
 
     private Path gatePath;
@@ -246,8 +266,7 @@ public final class MboxMailbox implements Mailbox {
             Files.createFile(mboxFile);
         }
 
-        // Block/queue behind any other same-JVM session on this file
-        // instead of racing to the OS lock below.
+        // Wait for any other view that is scanning or writing this file
         gatePath = mboxFile.toRealPath();
         gate = acquireGateRef(gatePath);
         MailboxIndexer indexer = MailboxRuntime.getIndexer();
@@ -284,35 +303,38 @@ public final class MboxMailbox implements Mailbox {
         }
 
         boolean initialized = false;
+        boolean entered = false;
         try {
-            // Open the file
-            channel = readOnly
-                    ? FileChannel.open(mboxFile, StandardOpenOption.READ)
-                    : FileChannel.open(mboxFile, StandardOpenOption.READ,
-                            StandardOpenOption.WRITE);
-
-            // Acquire lock
-            lock = readOnly ? channel.lock(0, Long.MAX_VALUE, true) : channel.lock();
-            if (lock == null) {
-                channel.close();
-                throw new IOException("Could not acquire lock on mailbox: " + mboxFile);
-            }
+            openChannel();
+            lockFile(!readOnly);
+            entered = true;
 
             uidList = new MboxUidList(mboxFile);
             uidList.load();
 
             // Index the messages
             indexMessages();
-
-            // Load or build search index
-            loadOrBuildSearchIndex();
+            onDisk = new ArrayList<MboxMessageDescriptor>(messages);
+            onDiskUids = uids;
+            noteFile();
 
             // Load or create RFC 8474 MAILBOXID
             mailboxId = loadOrCreateMailboxId();
+
+            entered = false;
+            leave();
+
+            // Load or build search index
+            loadOrBuildSearchIndex();
             initialized = true;
         } finally {
+            if (entered) {
+                leave();
+            }
             if (!initialized) {
-                gate.permit.release();
+                if (channel != null) {
+                    channel.close();
+                }
                 releaseGateRef(gatePath, gate);
             }
         }
@@ -337,24 +359,216 @@ public final class MboxMailbox implements Mailbox {
         this.changesKey = key;
     }
 
-    /**
-     * Nothing to do: an mbox file is locked for as long as a session has it
-     * open, so no other view can have changed it.
-     */
     @Override
-    public boolean apply(MailboxChange change) {
-        return false;
+    public boolean reserveRemoval() throws IOException {
+        if (gate == null) {
+            throw new IOException("Mailbox is closed");
+        }
+        synchronized (MboxMailbox.class) {
+            if (gate.remover == null) {
+                gate.remover = this;
+            }
+            return gate.remover == this;
+        }
     }
 
-    private void publish(MailboxChange.Type type, String uniqueId, Set<Flag> flags) {
+    /**
+     * Applies an addition or removal another view made. The message is named
+     * by its UID, which tells identical messages apart.
+     */
+    @Override
+    public boolean apply(MailboxChange change) throws IOException {
+        if (gate == null || change.getStoredAs() == null
+                || !change.getMailboxName().equals(getName())) {
+            return false;
+        }
+        long uid = Long.parseLong(change.getStoredAs());
+        if (change.getType() == MailboxChange.Type.MESSAGE_EXPUNGED) {
+            int at = Arrays.binarySearch(uids, uid);
+            if (at < 0) {
+                return false;
+            }
+            sync();
+            drop(at);
+            return true;
+        }
+        if (change.getType() != MailboxChange.Type.MESSAGE_ADDED) {
+            return false;
+        }
+        int before = messages.size();
+        sync();
+        takeArrivals();
+        return messages.size() > before;
+    }
+
+    /**
+     * Takes the file to scan or write it: the in-process gate and then the
+     * file lock, which other programs honour. Both are let go by
+     * {@link #leave}, so neither outlasts one operation.
+     */
+    private void enter(boolean write) throws IOException {
+        try {
+            Runnable hook = beforeJvmGateAcquire;
+            if (hook != null) {
+                hook.run();
+            }
+            if (!gate.permit.tryAcquire(gateWaitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                throw new MailboxInUseException("Mailbox in use: " + mboxFile);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted waiting for mailbox: " + mboxFile, e);
+        }
+        boolean locked = false;
+        try {
+            lockFile(write);
+            locked = true;
+        } finally {
+            if (!locked) {
+                gate.permit.release();
+            }
+        }
+    }
+
+    private void lockFile(boolean write) throws IOException {
+        lock = write ? channel.lock() : channel.lock(0, Long.MAX_VALUE, true);
+    }
+
+    private void leave() {
+        try {
+            if (lock != null && lock.isValid()) {
+                lock.release();
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.FINE, e.getMessage(), e);
+        } finally {
+            lock = null;
+            gate.permit.release();
+        }
+    }
+
+    private void openChannel() throws IOException {
+        channel = readOnly
+                ? FileChannel.open(mboxFile, StandardOpenOption.READ)
+                : FileChannel.open(mboxFile, StandardOpenOption.READ,
+                        StandardOpenOption.WRITE);
+    }
+
+    /** Remembers the file as it was last scanned. */
+    private void noteFile() throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(mboxFile, BasicFileAttributes.class);
+        seenGeneration = gate.generation;
+        seenKey = attributes.fileKey();
+        seenSize = attributes.size();
+        seenModified = attributes.lastModifiedTime().toMillis();
+    }
+
+    private boolean fileChanged() throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(mboxFile, BasicFileAttributes.class);
+        return seenGeneration != gate.generation
+                || (seenKey != null && !seenKey.equals(attributes.fileKey()))
+                || seenSize != attributes.size()
+                || seenModified != attributes.lastModifiedTime().toMillis();
+    }
+
+    /**
+     * Looks at the file again if it has been written since this view last
+     * did. Until then the view reads the copy it opened, which a rewrite by
+     * rename leaves whole.
+     */
+    private void sync() throws IOException {
+        if (channel != null && fileChanged()) {
+            enter(false);
+            try {
+                rescan();
+            } finally {
+                leave();
+            }
+        }
+    }
+
+    /**
+     * Scans the file as it is now, with the file entered. The view keeps its
+     * own messages and numbering; each is pointed at where it now lies, and
+     * what is new or gone waits for {@link #apply}.
+     */
+    private void rescan() throws IOException {
+        boolean write = !lock.isShared();
+        lock.release();
+        channel.close();
+        openChannel();
+        lockFile(write);
+        List<MboxMessageDescriptor> view = new ArrayList<MboxMessageDescriptor>(messages);
+        long[] viewUids = uids;
+        uidList.load();
+        indexMessages();
+        onDisk = new ArrayList<MboxMessageDescriptor>(messages);
+        onDiskUids = uids;
+        messages.clear();
+        for (int i = 0; i < view.size(); i++) {
+            int at = Arrays.binarySearch(onDiskUids, viewUids[i]);
+            MboxMessageDescriptor old = view.get(i);
+            // one no longer in the file cannot be read, and waits to be dropped
+            messages.add(at < 0
+                    ? new MboxMessageDescriptor(i + 1, -1, -1, old.getUniqueId())
+                    : renumbered(onDisk.get(at), i + 1));
+        }
+        uids = viewUids;
+        noteFile();
+    }
+
+    private static MboxMessageDescriptor renumbered(MboxMessageDescriptor msg, int number) {
+        return new MboxMessageDescriptor(number, msg.getStartOffset(), msg.getEndOffset(),
+                msg.getUniqueId());
+    }
+
+    /** Takes into the view what has arrived after its last message. */
+    private void takeArrivals() {
+        long last = uids.length == 0 ? 0 : uids[uids.length - 1];
+        for (int i = 0; i < onDisk.size(); i++) {
+            if (onDiskUids[i] > last) {
+                messages.add(renumbered(onDisk.get(i), messages.size() + 1));
+                uids = Arrays.copyOf(uids, uids.length + 1);
+                uids[uids.length - 1] = onDiskUids[i];
+                indexStale = true;
+            }
+        }
+    }
+
+    /** Drops a message from the view, moving those after it down. */
+    private void drop(int index) {
+        messages.remove(index);
+        for (int i = index; i < messages.size(); i++) {
+            messages.set(i, renumbered(messages.get(i), i + 1));
+        }
+        long[] left = new long[uids.length - 1];
+        System.arraycopy(uids, 0, left, 0, index);
+        System.arraycopy(uids, index + 1, left, index, left.length - index);
+        uids = left;
+        Set<Integer> marks = new HashSet<Integer>();
+        for (Integer marked : deletedMessages) {
+            if (marked.intValue() != index + 1) {
+                marks.add(marked.intValue() > index + 1
+                        ? Integer.valueOf(marked.intValue() - 1) : marked);
+            }
+        }
+        deletedMessages.clear();
+        deletedMessages.addAll(marks);
+        indexStale = true;
+    }
+
+    private void publish(MailboxChange.Type type, String uniqueId, long uid, Set<Flag> flags) {
         if (changes != null) {
-            changes.publish(changesKey,
-                    MailboxChange.message(type, getName(), uniqueId, flags, null));
+            changes.publish(changesKey, MailboxChange.message(type, getName(), uniqueId,
+                    flags, String.valueOf(uid)));
         }
     }
 
     @Override
     public void close(boolean expunge) throws IOException {
+        if (gate == null) {
+            return;
+        }
         MboxAsyncWriter unfinished = asyncWriter;
         if (unfinished != null) {
             unfinished.abort();
@@ -365,31 +579,31 @@ public final class MboxMailbox implements Mailbox {
             }
             
             // Save search index if modified
-            if (searchIndex != null && searchIndex.isDirty() && !readOnly) {
+            if (searchIndex != null && searchIndex.isDirty() && !readOnly && !indexStale) {
+                enter(true);
                 try {
                     searchIndex.save();
                 } catch (IOException e) {
                     LOGGER.log(Level.WARNING,
                             L10N.getString("warn.failed_save_search_index"), e);
+                } finally {
+                    leave();
                 }
             }
         } finally {
             deletedMessages.clear();
             messages.clear();
             searchIndex = null;
-            
-            if (lock != null) {
-                lock.release();
-                lock = null;
+            synchronized (MboxMailbox.class) {
+                if (gate.remover == this) {
+                    gate.remover = null;
+                }
             }
+            releaseGateRef(gatePath, gate);
+            gate = null;
             if (channel != null) {
                 channel.close();
                 channel = null;
-            }
-            if (gate != null) {
-                gate.permit.release();
-                releaseGateRef(gatePath, gate);
-                gate = null;
             }
         }
     }
@@ -441,6 +655,7 @@ public final class MboxMailbox implements Mailbox {
     @Override
     @Deprecated
     public ReadableByteChannel getMessageContent(int messageNumber) throws IOException {
+        sync();
         MboxMessageDescriptor msg = readableMessage(messageNumber);
         return new MboxContentChannel(channel, msg.getStartOffset(), msg.getEndOffset(),
                 Long.MAX_VALUE, MboxContentChannel.CHUNK);
@@ -458,23 +673,32 @@ public final class MboxMailbox implements Mailbox {
      */
     @Override
     public AsyncMessageContent openAsyncContent(int messageNumber) throws IOException {
-        MboxMessageDescriptor msg = readableMessage(messageNumber);
-        java.nio.channels.AsynchronousFileChannel async =
-                AsyncFileChannels.open(mboxFile, StandardOpenOption.READ);
+        enter(false);
         try {
-            long[] measured = MboxContentChannel.measure(channel, msg.getStartOffset(),
-                    msg.getEndOffset(), 0);
-            return new MboxAsyncContent(async, msg.getStartOffset(), msg.getEndOffset(),
-                    measured[0], measured[1], MboxContentChannel.CHUNK);
-        } catch (IOException | RuntimeException e) {
-            async.close();
-            throw e;
+            if (fileChanged()) {
+                rescan();
+            }
+            MboxMessageDescriptor msg = readableMessage(messageNumber);
+            java.nio.channels.AsynchronousFileChannel async =
+                    AsyncFileChannels.open(mboxFile, StandardOpenOption.READ);
+            try {
+                long[] measured = MboxContentChannel.measure(channel, msg.getStartOffset(),
+                        msg.getEndOffset(), 0);
+                return new MboxAsyncContent(async, msg.getStartOffset(), msg.getEndOffset(),
+                        measured[0], measured[1], MboxContentChannel.CHUNK);
+            } catch (IOException | RuntimeException e) {
+                async.close();
+                throw e;
+            }
+        } finally {
+            leave();
         }
     }
 
     @Override
     public long getMessageTopEndOffset(int messageNumber, int bodyLines)
             throws IOException {
+        sync();
         MboxMessageDescriptor msg = readableMessage(messageNumber);
         return MboxContentChannel.measure(channel, msg.getStartOffset(), msg.getEndOffset(),
                 bodyLines)[2];
@@ -488,12 +712,17 @@ public final class MboxMailbox implements Mailbox {
         if (deletedMessages.contains(messageNumber)) {
             throw new IOException("Message is deleted: " + messageNumber);
         }
-        return messages.get(messageNumber - 1);
+        MboxMessageDescriptor msg = messages.get(messageNumber - 1);
+        if (msg.getStartOffset() < 0) {
+            throw new IOException("Message has been removed: " + messageNumber);
+        }
+        return msg;
     }
 
     @Override
     @Deprecated
     public ReadableByteChannel getMessageTop(int messageNumber, int bodyLines) throws IOException {
+        sync();
         MboxMessageDescriptor msg = readableMessage(messageNumber);
         long end = MboxContentChannel.measure(channel, msg.getStartOffset(), msg.getEndOffset(),
                 bodyLines)[2];
@@ -571,6 +800,7 @@ public final class MboxMailbox implements Mailbox {
         if (searchIndex == null) {
             return null;
         }
+        ensureSearchIndex();
         MessageIndexEntry entry = searchIndex.getEntryByMessageNumber(messageNumber);
         if (entry == null) {
             return null;
@@ -624,44 +854,38 @@ public final class MboxMailbox implements Mailbox {
         if (appendBuffer != null || asyncWriter != null) {
             throw new IllegalStateException("Append already in progress");
         }
-        java.nio.channels.AsynchronousFileChannel out =
-                AsyncFileChannels.open(mboxFile, StandardOpenOption.WRITE);
+        Path spool = Files.createTempFile(mboxFile.getParent(), "append", ".tmp");
+        java.nio.channels.AsynchronousFileChannel out = null;
         try {
-            long size = channel.size();
-            ByteArrayOutputStream head = new ByteArrayOutputStream();
-            // A message must start at the beginning of a line
-            if (size > 0 && !endsWithLineFeed(size)) {
-                head.write(CR);
-                head.write(LF);
-            }
+            out = AsyncFileChannels.open(spool, StandardOpenOption.WRITE);
             OffsetDateTime date = internalDate != null ? internalDate : OffsetDateTime.now(ZoneOffset.UTC);
-            head.write(("From MAILER-DAEMON@localhost " + date.format(MBOX_DATE_FORMAT) + "\r\n")
-                    .getBytes(StandardCharsets.US_ASCII));
-            Set<Flag> copy = flags != null ? EnumSet.copyOf(flags) : null;
-            MboxAsyncWriter writer = new MboxAsyncWriter(out, size, copy, date);
+            Set<Flag> copy = flags != null && !flags.isEmpty() ? EnumSet.copyOf(flags) : null;
+            MboxAsyncWriter writer = new MboxAsyncWriter(out, spool, copy, date);
             asyncWriter = writer;
-            writer.submit(ByteBuffer.wrap(head.toByteArray()), null, 0, null, false);
+            writer.submit(ByteBuffer.wrap(fromLine(date)), null, 0, null, false);
             return writer;
         } catch (IOException | RuntimeException e) {
             asyncWriter = null;
-            out.close();
+            if (out != null) {
+                out.close();
+            }
+            Files.deleteIfExists(spool);
             throw e;
         }
     }
 
     /**
-     * Writes one message to the end of the file as chunks arrive. Each chunk
-     * is run through {@link FromLineTransform} (so a {@code From } line is
-     * stored as {@code >From }), given its place in the file and written;
-     * writes may complete in any order and the message is finished when they
-     * all have. If it is aborted, or a write fails, the file is cut back to
-     * the size it had. The mailbox is held exclusively by this session, so
-     * nothing else writes meanwhile.
+     * Takes one message as chunks arrive. Each chunk is run through
+     * {@link FromLineTransform} (so a {@code From } line is stored as
+     * {@code >From }) and written to a spool file; writes may complete in any
+     * order. When all have, {@link #commit} copies the message onto the
+     * mailbox, which is the only time the mailbox is held, so a slow sender
+     * does not keep others out. Abandoning it leaves the mailbox untouched.
      */
     private final class MboxAsyncWriter implements AsyncMessageWriter {
 
         private final java.nio.channels.AsynchronousFileChannel out;
-        private final long startSize;
+        private final Path spool;
         private final Set<Flag> flags;
         private final OffsetDateTime date;
         private final FromLineTransform escaper = FromLineTransform.escaping();
@@ -674,13 +898,12 @@ public final class MboxMailbox implements Mailbox {
         private boolean done;
         private CompletionHandler<Long, Void> finishWaiting;
 
-        MboxAsyncWriter(java.nio.channels.AsynchronousFileChannel out, long startSize,
+        MboxAsyncWriter(java.nio.channels.AsynchronousFileChannel out, Path spool,
                 Set<Flag> flags, OffsetDateTime date) {
             this.out = out;
-            this.startSize = startSize;
+            this.spool = spool;
             this.flags = flags;
             this.date = date;
-            this.writePosition = startSize;
         }
 
         @Override
@@ -829,23 +1052,18 @@ public final class MboxMailbox implements Mailbox {
             long uid;
             try {
                 out.close();
-                // Re-index to pick up the new message
-                indexMessages();
-                uid = uids[uids.length - 1];
-                if (searchIndex != null) {
-                    addMessageToSearchIndex(messages.get(messages.size() - 1), uid, flags, date);
+                FileChannel staged = FileChannel.open(spool, StandardOpenOption.READ);
+                try {
+                    uid = commit(null, staged, flags, date);
+                } finally {
+                    staged.close();
                 }
             } catch (IOException | RuntimeException e) {
                 cut();
                 handler.failed(e, null);
                 return;
             }
-            synchronized (this) {
-                done = true;
-            }
-            asyncWriter = null;
-            publish(MailboxChange.Type.MESSAGE_ADDED,
-                    messages.get(messages.size() - 1).getUniqueId(), flags);
+            cut();
             handler.completed(Long.valueOf(uid), null);
         }
 
@@ -868,7 +1086,7 @@ public final class MboxMailbox implements Mailbox {
             abort();
         }
 
-        /** Takes the half-written message back off the end of the file. */
+        /** Ends the append and removes the spool file. */
         private void cut() {
             synchronized (this) {
                 if (done) {
@@ -878,13 +1096,7 @@ public final class MboxMailbox implements Mailbox {
             }
             try {
                 out.close();
-            } catch (IOException e) {
-                // nothing more can be done with it
-            }
-            try {
-                if (channel.isOpen() && channel.size() > startSize) {
-                    channel.truncate(startSize);
-                }
+                Files.deleteIfExists(spool);
             } catch (IOException e) {
                 LOGGER.log(Level.WARNING, L10N.getString("warn.failed_truncate_after_aborted_append"), e);
             }
@@ -903,64 +1115,101 @@ public final class MboxMailbox implements Mailbox {
         OffsetDateTime dateToUse = appendDate;
         
         try {
-            byte[] messageContent = appendBuffer.toByteArray();
-            
             // Escape "From " lines in the body
-            messageContent = escapeFromLines(messageContent);
-            
-            // Build the From_ envelope line
-            // Format: "From sender@localhost Mon Jan  1 00:00:00 2025\r\n"
-            // Use CRLF to be consistent with RFC 5322 message content
-            String fromLine = "From MAILER-DAEMON@localhost " + 
-                dateToUse.format(MBOX_DATE_FORMAT) + "\r\n";
-            
-            // Position at end of file
-            long fileSize = channel.size();
-            channel.position(fileSize);
-            
-            // A message must start at the beginning of a line: complete the
-            // last line of a file that does not end with a line terminator
-            if (fileSize > 0 && !endsWithLineFeed(fileSize)) {
-                channel.position(fileSize);
-                channel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
-            }
-            
-            // Write From_ line
-            channel.write(ByteBuffer.wrap(fromLine.getBytes(StandardCharsets.US_ASCII)));
-            
-            // Write message content
-            channel.write(ByteBuffer.wrap(messageContent));
-            
-            // Ensure message ends with CRLF (RFC 5322 format)
+            byte[] messageContent = escapeFromLines(appendBuffer.toByteArray());
+            ByteArrayOutputStream whole = new ByteArrayOutputStream(messageContent.length + 64);
+            whole.write(fromLine(dateToUse));
+            whole.write(messageContent);
             if (messageContent.length == 0 || messageContent[messageContent.length - 1] != LF) {
-                channel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
+                whole.write(CR);
+                whole.write(LF);
             }
-
-            // The blank line that terminates every message. It is the
+            // The mbox blank line that terminates every message. It is the
             // separator that indexing strips, so writing it after each
             // message (not before the next) keeps a message's content the
             // same whether or not another message follows it.
-            channel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
-            
-            // Re-index to pick up new message
-            indexMessages();
-            
-            // Add to search index
-            long uid = uids[uids.length - 1];
-            if (searchIndex != null) {
-                MboxMessageDescriptor newMsg = messages.get(messages.size() - 1);
-                addMessageToSearchIndex(newMsg, uid, flagsToUse, dateToUse);
-            }
-            
-            // Return the new message's UID (using message number as UID for simplicity)
-            publish(MailboxChange.Type.MESSAGE_ADDED,
-                    messages.get(messages.size() - 1).getUniqueId(), flagsToUse);
-            return uid;
-            
+            whole.write(CR);
+            whole.write(LF);
+            return commit(ByteBuffer.wrap(whole.toByteArray()), null, flagsToUse, dateToUse);
         } finally {
             appendBuffer = null;
             appendFlags = null;
             appendDate = null;
+        }
+    }
+
+    /**
+     * The "From " envelope line, with CRLF for consistency with RFC 5322
+     * message content.
+     */
+    private static byte[] fromLine(OffsetDateTime date) {
+        return ("From MAILER-DAEMON@localhost " + date.format(MBOX_DATE_FORMAT) + "\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+    }
+
+    /**
+     * Adds a whole escaped message, from a buffer or else from a file, to the
+     * end of the mailbox. The file is held only for this copy.
+     *
+     * @return the new message's UID
+     */
+    private long commit(ByteBuffer data, FileChannel staged, Set<Flag> flags,
+            OffsetDateTime date) throws IOException {
+        long uid;
+        String uniqueId;
+        enter(true);
+        try {
+            if (fileChanged()) {
+                rescan();
+            }
+            long size = channel.size();
+            boolean written = false;
+            try {
+                channel.position(size);
+                // A message must start at the beginning of a line: complete
+                // the last line of a file that does not end with one
+                if (size > 0 && !endsWithLineFeed(size)) {
+                    channel.position(size);
+                    channel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
+                }
+                if (data != null) {
+                    while (data.hasRemaining()) {
+                        channel.write(data);
+                    }
+                } else {
+                    long length = staged.size();
+                    for (long done = 0; done < length; ) {
+                        done += staged.transferTo(done, length - done, channel);
+                    }
+                }
+                written = true;
+            } finally {
+                if (!written) {
+                    channel.truncate(size);
+                }
+                gate.generation++;
+            }
+            rescan();
+            takeArrivals();
+            uid = uids[uids.length - 1];
+            uniqueId = messages.get(messages.size() - 1).getUniqueId();
+        } finally {
+            leave();
+        }
+        if (searchIndex != null && !indexStale) {
+            addMessageToSearchIndex(messages.get(messages.size() - 1), uid, flags, date);
+        } else if (searchIndex != null) {
+            ensureSearchIndex();
+        }
+        publish(MailboxChange.Type.MESSAGE_ADDED, uniqueId, uid, flags);
+        return uid;
+    }
+
+    /** Rebuilds the search index if the view has moved on from it. */
+    private void ensureSearchIndex() {
+        if (indexStale) {
+            rebuildSearchIndex();
+            indexStale = false;
         }
     }
 
@@ -1270,69 +1519,93 @@ public final class MboxMailbox implements Mailbox {
             return;
         }
         
-        List<String> removed = new ArrayList<String>(deletedMessages.size());
-        for (int i = 0; i < messages.size(); i++) {
-            if (deletedMessages.contains(i + 1)) {
-                removed.add(messages.get(i).getUniqueId());
-                uidList.remove(uids[i]);
+        synchronized (MboxMailbox.class) {
+            if (gate.remover != null && gate.remover != this) {
+                throw new MailboxInUseException("Removal is reserved: " + name);
             }
         }
-
-        // Create temporary file
-        Path tempFile = Files.createTempFile(mboxFile.getParent(), "mbox", ".tmp");
-        
-        try (FileChannel tempChannel = FileChannel.open(tempFile, 
-                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
-            
-            // Copy non-deleted messages
+        List<String> removed = new ArrayList<String>(deletedMessages.size());
+        List<Long> removedUids = new ArrayList<Long>(deletedMessages.size());
+        enter(true);
+        try {
+            // rewrite the file as it is now, so that nothing delivered since
+            // this view last looked is lost
+            if (fileChanged()) {
+                rescan();
+            }
+            Set<Long> going = new HashSet<Long>();
             for (int i = 0; i < messages.size(); i++) {
-                int msgNum = i + 1;
-                if (!deletedMessages.contains(msgNum)) {
-                    MboxMessageDescriptor msg = messages.get(i);
-                    
-                    // Reconstruct the From_ line (use CRLF for RFC 5322 consistency)
-                    String fromLine = "From MAILER-DAEMON@localhost " + 
-                        OffsetDateTime.now(ZoneOffset.UTC).format(MBOX_DATE_FORMAT) + "\r\n";
-                    tempChannel.write(ByteBuffer.wrap(fromLine.getBytes(StandardCharsets.US_ASCII)));
-                    
-                    // Copy message content
-                    byte[] content = readMessageContent(msg.getStartOffset(), msg.getEndOffset());
-                    tempChannel.write(ByteBuffer.wrap(content));
-                    if (content.length == 0 || content[content.length - 1] != LF) {
-                        tempChannel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
-                    }
-                    // Blank-line separator, as written on append
-                    tempChannel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
+                if (deletedMessages.contains(i + 1)) {
+                    going.add(Long.valueOf(uids[i]));
+                    removed.add(messages.get(i).getUniqueId());
+                    removedUids.add(Long.valueOf(uids[i]));
                 }
             }
-        }
-        
-        // Release the lock and the channel for the file replacement: the
-        // channel is bound to the file being replaced, so it must be
-        // reopened on the new file or indexing and later appends would
-        // keep working on the old, now unlinked, contents.
-        lock.release();
-        channel.close();
-        
-        try {
-            // Replace original file
-            Files.move(tempFile, mboxFile, StandardCopyOption.REPLACE_EXISTING);
+
+            // Create temporary file
+            Path tempFile = Files.createTempFile(mboxFile.getParent(), "mbox", ".tmp");
+
+            try (FileChannel tempChannel = FileChannel.open(tempFile,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+
+                // Copy the messages that are staying
+                for (int i = 0; i < onDisk.size(); i++) {
+                    if (!going.contains(Long.valueOf(onDiskUids[i]))) {
+                        MboxMessageDescriptor msg = onDisk.get(i);
+
+                        // Reconstruct the From_ line (use CRLF for RFC 5322 consistency)
+                        String fromLine = "From MAILER-DAEMON@localhost " +
+                                OffsetDateTime.now(ZoneOffset.UTC).format(MBOX_DATE_FORMAT) + "\r\n";
+                        tempChannel.write(ByteBuffer.wrap(fromLine.getBytes(StandardCharsets.US_ASCII)));
+
+                        // Copy message content
+                        byte[] content = readMessageContent(msg.getStartOffset(), msg.getEndOffset());
+                        tempChannel.write(ByteBuffer.wrap(content));
+                        if (content.length == 0 || content[content.length - 1] != LF) {
+                            tempChannel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
+                        }
+                        // Blank-line separator, as written on append
+                        tempChannel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
+                    }
+                }
+            }
+
+            for (Long uid : removedUids) {
+                uidList.remove(uid.longValue());
+            }
+            uidList.save();
+
+            // The channel is bound to the file being replaced
+            lock.release();
+            channel.close();
+            try {
+                // Replace original file
+                Files.move(tempFile, mboxFile, StandardCopyOption.REPLACE_EXISTING);
+                gate.generation++;
+            } finally {
+                // Re-open on whatever file is now there
+                openChannel();
+                lockFile(true);
+            }
+
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                if (going.contains(Long.valueOf(uids[i]))) {
+                    drop(i);
+                }
+            }
+            deletedMessages.clear();
+            rescan();
         } finally {
-            // Re-open and re-acquire the lock on whatever file is now there
-            channel = FileChannel.open(mboxFile, StandardOpenOption.READ,
-                    StandardOpenOption.WRITE);
-            lock = channel.lock();
+            leave();
         }
-        
-        // Clear deleted set and re-index
-        deletedMessages.clear();
-        indexMessages();
-        
+
         // Rebuild search index after expunge
         rebuildSearchIndex();
+        indexStale = false;
 
-        for (String uniqueId : removed) {
-            publish(MailboxChange.Type.MESSAGE_EXPUNGED, uniqueId, null);
+        for (int i = 0; i < removed.size(); i++) {
+            publish(MailboxChange.Type.MESSAGE_EXPUNGED, removed.get(i),
+                    removedUids.get(i).longValue(), null);
         }
     }
 
@@ -1346,6 +1619,8 @@ public final class MboxMailbox implements Mailbox {
      */
     @Override
     public List<Integer> search(SearchCriteria criteria) throws IOException {
+        sync();
+        ensureSearchIndex();
         // If no search index, fall back to default implementation
         if (searchIndex == null) {
             return Mailbox.super.search(criteria);

@@ -66,6 +66,17 @@ public interface Mailbox {
     void close(boolean expunge) throws IOException;
 
     /**
+     * Reserves the right to remove messages from this mailbox, as RFC 1939
+     * section 4 requires for a POP3 session. Until this view is closed, no
+     * other view of the mailbox can expunge it, and nothing can delete it or
+     * move its messages away. Delivery and reading are unaffected.
+     *
+     * @return false if another view holds the reservation
+     * @throws IOException if the mailbox is not open
+     */
+    boolean reserveRemoval() throws IOException;
+
+    /**
      * Brings this open mailbox's view up to date with a change made through
      * another one, as told to a {@link MailboxListener}, without looking for
      * anything else. A change already in the view, or one to another

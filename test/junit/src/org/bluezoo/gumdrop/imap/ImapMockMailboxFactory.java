@@ -378,6 +378,11 @@ final class ImapMockMailboxFactory implements MailboxFactory {
         }
 
         @Override
+        public boolean reserveRemoval() throws IOException {
+            return delegate.reserveRemoval();
+        }
+
+        @Override
         public boolean apply(MailboxChange change) throws IOException {
             return delegate.apply(change);
         }

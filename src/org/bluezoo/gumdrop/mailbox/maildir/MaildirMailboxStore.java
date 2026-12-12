@@ -63,6 +63,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 
 /**
  * Mail store implementation using Maildir++ format.
@@ -616,6 +617,10 @@ public class MaildirMailboxStore implements MailboxStore {
     public Map<Integer, Long> moveMessages(Mailbox source,
             List<Integer> messageNumbers, String destinationMailbox)
             throws IOException {
+        // ask before copying, so a refused removal leaves no duplicate
+        if (source instanceof MaildirMailbox) {
+            ((MaildirMailbox) source).checkRemovable();
+        }
         Map<Integer, Long> uids = copyMessages(source, messageNumbers,
                 destinationMailbox);
         source.expungeMessages(messageNumbers);
@@ -756,6 +761,9 @@ public class MaildirMailboxStore implements MailboxStore {
         }
         
         Path mailboxPath = resolveMailboxPath(normalized);
+        if (MaildirMailbox.isRemovalReserved(mailboxPath)) {
+            throw new MailboxInUseException("Removal is reserved: " + mailboxName);
+        }
         
         // Only a real Maildir may be deleted: anything else under the user
         // directory is not ours to remove.
@@ -797,6 +805,9 @@ public class MaildirMailboxStore implements MailboxStore {
         }
         
         Path oldPath = resolveMailboxPath(normalizedOld);
+        if (MaildirMailbox.isRemovalReserved(oldPath)) {
+            throw new MailboxInUseException("Removal is reserved: " + oldName);
+        }
         resolveMailboxPath(normalizedNew);
         
         if (!Files.exists(oldPath)) {

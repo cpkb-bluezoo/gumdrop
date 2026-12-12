@@ -25,6 +25,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **A `Mailbox` gives a message's IMAP UID with `getUid(int)`.** IMAP no longer
   reads it from `getUniqueId`, which is now only the POP3 unique id. An
   implementation outside Gumdrop has to add it.
+- **A `Mailbox` reserves removal with `reserveRemoval()`.** It is a new abstract
+  method. POP3 calls it at login; until that view closes, no other can expunge
+  the mailbox, and it cannot be renamed or deleted. An implementation outside
+  Gumdrop has to add it.
 - **A `Mailbox` must stream, and the blocking way in is deprecated.**
   `openAsyncContent(int)` and `openAsyncAppend(Set, OffsetDateTime)` are now
   abstract, and neither may return `null` (an append that cannot be taken throws
@@ -219,6 +223,15 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- An mbox mailbox is no longer locked for as long as a session has it open. It
+  is locked only while it is read through, appended to or expunged, so mail can
+  be delivered to an `INBOX` that a client has selected; before, delivery waited
+  30 seconds and failed. An appended message is gathered in a temporary file and
+  copied on when complete.
+- POP3 has the maildrop to itself for removal (RFC 1939), with Maildir as well
+  as mbox: a second POP3 session for a user is refused with `-ERR [IN-USE]`, and
+  an IMAP `EXPUNGE` or `MOVE` meanwhile answers `NO`. Delivery and reading carry
+  on. IMAP `CLOSE` still succeeds, leaving the messages marked deleted.
 - IMAP UIDs in an mbox mailbox now stay with their messages. A UID was the
   message's position and `UIDVALIDITY` was always 1, so after an expunge a
   client's UIDs named other messages. The UIDs are now kept in a
@@ -237,8 +250,7 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   was never looked at again after `SELECT`, so `IDLE` and `NOOP` reported nothing.
   During `IDLE` each change is now sent as it happens, and the once-a-second
   `IDLE` timer is gone; otherwise it is sent at the next `NOOP`. Changes made by
-  other programs are still not seen, and an mbox mailbox cannot change while a
-  session has it open.
+  other programs are still not seen.
 - IMAP keeps the client's message numbers right when the selected mailbox changes
   under it:
   - A message removed by another session was reported as expunged only when the

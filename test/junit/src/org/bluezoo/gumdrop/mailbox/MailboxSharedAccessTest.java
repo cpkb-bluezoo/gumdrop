@@ -1,0 +1,259 @@
+/*
+ * MailboxSharedAccessTest.java
+ * Copyright (C) 2026 Chris Burdess
+ *
+ * This file is part of gumdrop, a multipurpose Java server.
+ * For more information please visit https://www.nongnu.org/gumdrop/
+ *
+ * gumdrop is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * gumdrop is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with gumdrop.
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package org.bluezoo.gumdrop.mailbox;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.ReadableByteChannel;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.bluezoo.gumdrop.mailbox.maildir.MaildirMailboxFactory;
+import org.bluezoo.gumdrop.mailbox.mbox.MboxMailboxFactory;
+import org.junit.After;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+/**
+ * Several views of one mailbox at once: delivery is never shut out, a view
+ * changes only when it applies a change, and a reservation keeps others from
+ * removing messages.
+ *
+ * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
+ */
+public class MailboxSharedAccessTest {
+
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
+
+    private final List<MailboxStore> stores = new ArrayList<MailboxStore>();
+    private final List<MailboxChange> heard = new ArrayList<MailboxChange>();
+    private MailboxFactory factory;
+
+    private void use(boolean mbox) throws IOException {
+        factory = mbox ? new MboxMailboxFactory(folder.newFolder("mbox").toPath())
+                : new MaildirMailboxFactory(folder.newFolder("maildir").toPath());
+        store().addListener(new MailboxListener() {
+            @Override
+            public void mailboxChanged(MailboxChange change) {
+                heard.add(change);
+            }
+        });
+    }
+
+    @After
+    public void tearDown() throws IOException {
+        for (MailboxStore store : stores) {
+            store.close();
+        }
+    }
+
+    private MailboxStore store() throws IOException {
+        MailboxStore store = factory.createStore();
+        store.open("editor");
+        stores.add(store);
+        return store;
+    }
+
+    private Mailbox inbox() throws IOException {
+        return store().openMailbox("INBOX", false);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void append(Mailbox box, String subject) throws IOException {
+        box.startAppendMessage(null, null);
+        box.appendMessageContent(ByteBuffer.wrap(("Subject: " + subject + "\r\n\r\nbody "
+                + subject + "\r\n").getBytes(StandardCharsets.US_ASCII)));
+        box.endAppendMessage();
+    }
+
+    private void deliver(String subject) throws IOException {
+        Mailbox box = inbox();
+        append(box, subject);
+        box.close(false);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String read(Mailbox box, int number) throws IOException {
+        ReadableByteChannel channel = box.getMessageContent(number);
+        ByteBuffer buffer = ByteBuffer.allocate(4096);
+        while (channel.read(buffer) > 0) {
+            // to the end
+        }
+        channel.close();
+        return new String(buffer.array(), 0, buffer.position(), StandardCharsets.US_ASCII);
+    }
+
+    private void apply(Mailbox box) throws IOException {
+        for (MailboxChange change : new ArrayList<MailboxChange>(heard)) {
+            box.apply(change);
+        }
+    }
+
+    private void expunge(Mailbox box, int number) throws IOException {
+        box.deleteMessage(number);
+        box.expunge();
+    }
+
+    private void deliveryWhileOpen() throws IOException {
+        deliver("one");
+        Mailbox view = inbox();
+        deliver("two");
+        assertEquals("not until it is applied", 1, view.getMessageCount());
+        apply(view);
+        assertEquals(2, view.getMessageCount());
+        assertTrue(read(view, 2).contains("body two"));
+        view.close(false);
+    }
+
+    private void removalElsewhere() throws IOException {
+        deliver("one");
+        deliver("same");
+        deliver("same");
+        deliver("four");
+        Mailbox view = inbox();
+        long third = view.getUid(3);
+        Mailbox other = inbox();
+        expunge(other, 2);
+        other.close(false);
+        assertEquals("numbers hold still", 4, view.getMessageCount());
+        assertTrue(read(view, 4).contains("body four"));
+        apply(view);
+        assertEquals(3, view.getMessageCount());
+        assertEquals("the twin that stayed", third, view.getUid(2));
+        assertTrue(read(view, 3).contains("body four"));
+        view.close(false);
+    }
+
+    private void expungeKeepsUnseenDelivery() throws IOException {
+        deliver("one");
+        Mailbox view = inbox();
+        deliver("two");
+        view.deleteMessage(1);
+        view.close(true);
+        Mailbox after = inbox();
+        assertEquals(1, after.getMessageCount());
+        assertTrue(read(after, 1).contains("body two"));
+        after.close(false);
+    }
+
+    private void reservation() throws IOException {
+        deliver("one");
+        Mailbox holder = inbox();
+        Mailbox other = inbox();
+        assertTrue(holder.reserveRemoval());
+        assertFalse(other.reserveRemoval());
+        deliver("two");
+        try {
+            expunge(other, 1);
+            fail("removal is reserved");
+        } catch (MailboxInUseException expected) {
+            // nothing was removed
+        }
+        other.close(false);
+        Mailbox check = inbox();
+        assertEquals(2, check.getMessageCount());
+        check.close(false);
+        expunge(holder, 1);
+        holder.close(false);
+        Mailbox next = inbox();
+        assertTrue("given up on close", next.reserveRemoval());
+        expunge(next, 1);
+        next.close(false);
+    }
+
+    private void reservedMailboxIsNotMovedAway() throws IOException {
+        store().createMailbox("Box");
+        Mailbox holder = store().openMailbox("Box", false);
+        assertTrue(holder.reserveRemoval());
+        try {
+            store().renameMailbox("Box", "Elsewhere");
+            fail("removal is reserved");
+        } catch (MailboxInUseException expected) {
+            // the messages stay put
+        }
+        try {
+            store().deleteMailbox("Box");
+            fail("removal is reserved");
+        } catch (MailboxInUseException expected) {
+            // likewise
+        }
+        holder.close(false);
+        store().renameMailbox("Box", "Elsewhere");
+    }
+
+    @Test(timeout = 30000)
+    public void mboxTakesDeliveryWhileOpen() throws IOException {
+        use(true);
+        deliveryWhileOpen();
+    }
+
+    @Test(timeout = 30000)
+    public void maildirTakesDeliveryWhileOpen() throws IOException {
+        use(false);
+        deliveryWhileOpen();
+    }
+
+    @Test(timeout = 30000)
+    public void mboxViewHoldsStillUntilToldOfARemoval() throws IOException {
+        use(true);
+        removalElsewhere();
+    }
+
+    @Test(timeout = 30000)
+    public void mboxExpungeKeepsADeliveryItNeverSaw() throws IOException {
+        use(true);
+        expungeKeepsUnseenDelivery();
+    }
+
+    @Test(timeout = 30000)
+    public void mboxReservesRemoval() throws IOException {
+        use(true);
+        reservation();
+    }
+
+    @Test(timeout = 30000)
+    public void maildirReservesRemoval() throws IOException {
+        use(false);
+        reservation();
+    }
+
+    @Test(timeout = 30000)
+    public void mboxKeepsAReservedMailbox() throws IOException {
+        use(true);
+        reservedMailboxIsNotMovedAway();
+    }
+
+    @Test(timeout = 30000)
+    public void maildirKeepsAReservedMailbox() throws IOException {
+        use(false);
+        reservedMailboxIsNotMovedAway();
+    }
+}

@@ -70,6 +70,7 @@ import java.util.logging.Logger;
 import java.util.zip.DataFormatException;
 
 import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.MailboxListener;
 import org.bluezoo.gumdrop.ByteStreamLexer;
 import org.bluezoo.gumdrop.Endpoint;
@@ -4991,6 +4992,12 @@ public final class ImapProtocolHandler
 
             @Override
             public void failed(Throwable error) {
+                if (error instanceof MailboxInUseException) {
+                    // another session holds removal: the mailbox is closed
+                    // and the messages stay marked for a later expunge
+                    completed(null);
+                    return;
+                }
                 events().warn("warn.failed_close_mailbox").thrown(error).emit();
                 recordSessionException(error);
                 sendTaggedNoQuietly(tag, "imap.err.internal_error");
@@ -5141,7 +5148,15 @@ public final class ImapProtocolHandler
 
             @Override
             public void failed(Throwable error) {
-                sendTaggedNoQuietly(tag, "imap.err.expunge_failed");
+                if (error instanceof MailboxInUseException) {
+                    try {
+                        sendTaggedNo(tag, "[INUSE] " + L10N.getString("imap.err.expunge_failed"));
+                    } catch (IOException e) {
+                        events().warn("warn.failed_send_expunge_response").thrown(e).emit();
+                    }
+                } else {
+                    sendTaggedNoQuietly(tag, "imap.err.expunge_failed");
+                }
             }
         });
     }

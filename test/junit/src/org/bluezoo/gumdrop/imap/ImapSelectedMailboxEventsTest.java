@@ -224,6 +224,31 @@ public class ImapSelectedMailboxEventsTest {
         done();
     }
 
+    @Test(timeout = 30000)
+    public void removalReservedElsewhereIsAnsweredAsInUse() throws Exception {
+        MailboxStore store = factory.createStore();
+        store.open("editor");
+        Mailbox held = store.openMailbox("INBOX", false);
+        assertTrue(held.reserveRemoval());
+        ok("CREATE Other");
+        ok("STORE 1 +FLAGS (\\Deleted)");
+        endpoint.clearResponses();
+        send("e1 EXPUNGE\r\n");
+        String line = endpoint.awaitLineStartingWith("e1 ");
+        assertTrue(line, line.startsWith("e1 NO [INUSE]"));
+        endpoint.clearResponses();
+        send("m1 MOVE 1 Other\r\n");
+        line = endpoint.awaitLineStartingWith("m1 ");
+        assertTrue(line, line.startsWith("m1 NO"));
+        ok("STATUS Other (MESSAGES)");
+        assertNotNull("no copy left behind", endpoint.findLineContaining("MESSAGES 0"));
+        // closing succeeds, leaving the message for later
+        ok("CLOSE");
+        assertEquals(1, held.getMessageCount());
+        held.close(false);
+        store.close();
+    }
+
     private static final class AcceptingRealm implements SynchronousRealm {
         private final String user;
         private final String pass;

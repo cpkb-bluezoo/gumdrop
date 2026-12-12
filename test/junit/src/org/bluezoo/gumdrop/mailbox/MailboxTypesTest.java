@@ -114,6 +114,11 @@ public class MailboxTypesTest {
         }
 
         @Override
+        public boolean reserveRemoval() throws IOException {
+            return true;
+        }
+
+        @Override
         public boolean apply(MailboxChange change) {
             return false;
         }

@@ -2617,6 +2617,7 @@ public final class Pop3ProtocolHandler
                 try {
                     s.open(user);
                     Mailbox m = s.openMailbox("INBOX", false);
+                    reserveMaildrop(m);
                     return new MailboxOpenResult(s, m);
                 } catch (IOException e) {
                     try {
@@ -2679,7 +2680,9 @@ public final class Pop3ProtocolHandler
         try {
             store = factory.createStore();
             store.open(user);
-            mailbox = store.openMailbox("INBOX", false);
+            Mailbox opened = store.openMailbox("INBOX", false);
+            reserveMaildrop(opened);
+            mailbox = opened;
             return true;
         } catch (IOException e) {
             events().warn("warn.failed_open_mailbox_for_user")
@@ -2694,8 +2697,27 @@ public final class Pop3ProtocolHandler
                 }
                 store = null;
             }
-            sendERR(L10N.getString("pop3.err.cannot_open_mailbox"));
+            sendERR(L10N.getString(e instanceof MailboxInUseException
+                    ? "pop3.err.mailbox_in_use" : "pop3.err.cannot_open_mailbox"));
             return false;
+        }
+    }
+
+    /**
+     * Takes the maildrop for this session (RFC 1939 section 4): no other may
+     * remove its messages until the session ends. Delivery carries on.
+     */
+    private static void reserveMaildrop(Mailbox opened) throws IOException {
+        boolean reserved = false;
+        try {
+            reserved = opened.reserveRemoval();
+            if (!reserved) {
+                throw new MailboxInUseException("Maildrop already locked");
+            }
+        } finally {
+            if (!reserved) {
+                opened.close(false);
+            }
         }
     }
 

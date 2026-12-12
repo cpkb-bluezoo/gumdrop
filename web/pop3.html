@@ -388,10 +388,12 @@ opens it, and opens the user's INBOX, off the I/O thread</li>
 <h4>Mailbox locking</h4>
 
 <p>
-POP3 expects exclusive access to the mailbox during a session. How that is
-achieved is up to the mailbox format: an mbox mailbox is held under a file lock
-for the session, and a second session on the same file waits for the first to
-finish, whereas Maildir has no whole-mailbox lock. See the
+RFC 1939 requires that the messages of a maildrop are not changed or removed
+under a POP3 session. The server reserves removal at login, with either mailbox
+format: a second POP3 session for the user is refused with
+<code>-ERR [IN-USE]</code>, and other sessions cannot expunge until the first
+ends. New mail is still delivered. A program outside Gumdrop is not bound by
+this. See the
 <a href="mailbox.html">Mailbox API documentation</a>.
 </p>
 

@@ -71,6 +71,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 
 /**
  * Maildir format mailbox implementation.
@@ -189,6 +190,17 @@ public final class MaildirMailbox implements Mailbox {
         MaildirKeywords sharedKeywords;
         /** RFC 8474 MAILBOXID, loaded/generated once alongside the UID list. */
         String sharedMailboxId;
+        /** The view holding the right to remove messages, if any. */
+        MaildirMailbox remover;
+    }
+
+    /** Whether a view holds the removal reservation for a maildir. */
+    static synchronized boolean isRemovalReserved(Path maildir) throws IOException {
+        if (!Files.exists(maildir)) {
+            return false;
+        }
+        JvmMailboxGate g = JVM_GATES.get(maildir.toRealPath());
+        return g != null && g.remover != null;
     }
 
     private Path gatePath;
@@ -431,6 +443,19 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     @Override
+    public boolean reserveRemoval() throws IOException {
+        if (gate == null) {
+            throw new IOException("Mailbox is closed");
+        }
+        synchronized (MaildirMailbox.class) {
+            if (gate.remover == null) {
+                gate.remover = this;
+            }
+            return gate.remover == this;
+        }
+    }
+
+    @Override
     public boolean apply(MailboxChange change) throws IOException {
         if (change.getUniqueId() == null || !change.getMailboxName().equals(getName())) {
             return false;
@@ -531,6 +556,11 @@ public final class MaildirMailbox implements Mailbox {
         } finally {
             abortAppendInProgress();
             if (gate != null) {
+                synchronized (MaildirMailbox.class) {
+                    if (gate.remover == this) {
+                        gate.remover = null;
+                    }
+                }
                 releaseGateRef(gatePath, gate);
                 gate = null;
             }
@@ -859,7 +889,31 @@ public final class MaildirMailbox implements Mailbox {
      * @param only the message numbers to remove, or null to remove every
      *        message marked or flagged as deleted
      */
+    /** Throws if another view holds the removal reservation. */
+    void checkRemovable() throws MailboxInUseException {
+        synchronized (MaildirMailbox.class) {
+            if (gate != null && gate.remover != null && gate.remover != this) {
+                throw new MailboxInUseException("Removal is reserved: " + getName());
+            }
+        }
+    }
+
+    private boolean hasDeletedFlag() {
+        for (MaildirMessageDescriptor msg : messages) {
+            if (msg.getParsedFilename().getFlags().contains(Flag.DELETED)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private List<Integer> doExpunge(Set<Integer> only) throws IOException {
+        synchronized (MaildirMailbox.class) {
+            if (gate != null && gate.remover != null && gate.remover != this
+                    && (only != null || !deletedMessages.isEmpty() || hasDeletedFlag())) {
+                throw new MailboxInUseException("Removal is reserved: " + getName());
+            }
+        }
         List<Integer> expunged = new ArrayList<>();
         List<Long> removedUids = new ArrayList<>();
         List<MaildirMessageDescriptor> toKeep = new ArrayList<>();

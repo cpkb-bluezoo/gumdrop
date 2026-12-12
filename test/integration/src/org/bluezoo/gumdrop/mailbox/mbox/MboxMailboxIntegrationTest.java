@@ -79,69 +79,19 @@ public class MboxMailboxIntegrationTest {
         return new MboxMailbox(mboxFile, "test", readOnly);
     }
 
-    // Regression test for issue #135: two MboxMailbox instances on the same
-    // file in the same JVM used to race straight to the OS-level FileLock
-    // and the second one would throw OverlappingFileLockException instead
-    // of blocking/queueing. A second open on a background thread must now
-    // block until the first session closes, then succeed - not fail.
+    // Java file locks belong to the whole JVM, so two views of one file in
+    // this process must never hold them at once; nor may an open view keep
+    // another out.
     @Test(timeout = 10000)
-    public void testConcurrentSameJvmSessionsQueueInsteadOfCrashing()
-            throws Exception {
-        MboxMailbox first = openSampleMailbox(true);
-
-        final java.util.concurrent.CountDownLatch secondStarted =
-                new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch secondAtGate =
-                new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.atomic.AtomicReference<MboxMailbox> secondRef =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        final java.util.concurrent.atomic.AtomicReference<Throwable> secondError =
-                new java.util.concurrent.atomic.AtomicReference<>();
-
-        MboxMailbox.beforeJvmGateAcquire = new Runnable() {
-            @Override
-            public void run() {
-                secondAtGate.countDown();
-            }
-        };
+    public void testSecondSessionOpensWhileTheFirstIsOpen() throws Exception {
+        MboxMailbox first = openSampleMailbox(false);
+        MboxMailbox second = new MboxMailbox(mboxFile, "test", false);
         try {
-            Thread opener = new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    secondStarted.countDown();
-                    try {
-                        secondRef.set(new MboxMailbox(mboxFile, "test", true));
-                    } catch (Throwable t) {
-                        secondError.set(t);
-                    }
-                }
-            });
-            opener.start();
-
-            assertTrue(secondStarted.await(5, java.util.concurrent.TimeUnit.SECONDS));
-            assertTrue("second open must be blocked on the JVM gate, not have "
-                            + "failed or returned",
-                    secondAtGate.await(5, java.util.concurrent.TimeUnit.SECONDS));
-            assertTrue("second open must still be blocked behind the first "
-                            + "session, not have failed or returned",
-                    opener.isAlive());
-
-            first.close(false);
-            opener.join(5000);
-
-            assertNull("second open must not have thrown "
-                            + "OverlappingFileLockException or any other error",
-                    secondError.get());
-            MboxMailbox second = secondRef.get();
-            assertNotNull("second open must have succeeded once the first "
-                            + "session closed", second);
-            try {
-                assertEquals(2, second.getMessageCount());
-            } finally {
-                second.close(false);
-            }
+            assertEquals(2, first.getMessageCount());
+            assertEquals(2, second.getMessageCount());
         } finally {
-            MboxMailbox.beforeJvmGateAcquire = null;
+            second.close(false);
+            first.close(false);
         }
     }
 }

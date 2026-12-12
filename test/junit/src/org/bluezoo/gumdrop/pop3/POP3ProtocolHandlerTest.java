@@ -1946,6 +1946,11 @@ public class POP3ProtocolHandlerTest {
         }
 
         @Override
+        public boolean reserveRemoval() throws IOException {
+            return true;
+        }
+
+        @Override
         public boolean apply(MailboxChange change) {
             return false;
         }

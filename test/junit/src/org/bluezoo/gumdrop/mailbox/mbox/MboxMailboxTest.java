@@ -76,21 +76,12 @@ public class MboxMailboxTest {
         MboxMailbox.gateWaitMillis = 30000L;
     }
 
-    @Test
-    public void aMailboxHeldByAnotherSessionIsNotWaitedForForever() throws IOException {
+    @Test(timeout = 30000)
+    public void anOpenMailboxDoesNotKeepOthersOut() throws IOException {
         MboxMailbox held = openSampleMailbox(false);
         MboxMailbox.gateWaitMillis = 20L;
-        try {
-            try {
-                new MboxMailbox(mboxFile, "test", false);
-                fail("the mailbox is in use");
-            } catch (org.bluezoo.gumdrop.mailbox.MailboxInUseException expected) {
-                // the caller is told, and the thread is free again
-            }
-        } finally {
-            held.close(false);
-        }
         new MboxMailbox(mboxFile, "test", false).close(false);
+        held.close(false);
     }
 
     private MboxMailbox openSampleMailbox(boolean readOnly) throws IOException {

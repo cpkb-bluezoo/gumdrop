@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 
 /**
  * Mail store implementation using mbox-format mailbox files.
@@ -480,6 +481,9 @@ public class MboxMailboxStore implements MailboxStore {
         }
         
         Path mailboxPath = resolveMailboxPath(normalized);
+        if (MboxMailbox.isRemovalReserved(mailboxPath)) {
+            throw new MailboxInUseException("Removal is reserved: " + mailboxName);
+        }
         
         if (!Files.exists(mailboxPath)) {
             throw new IOException("Mailbox does not exist: " + mailboxName);
@@ -530,6 +534,9 @@ public class MboxMailboxStore implements MailboxStore {
         boolean isInboxRename = INBOX.equalsIgnoreCase(normalizedOld);
         
         Path oldPath = resolveMailboxPath(normalizedOld);
+        if (MboxMailbox.isRemovalReserved(oldPath)) {
+            throw new MailboxInUseException("Removal is reserved: " + oldName);
+        }
         Path newPath = resolveMailboxPath(normalizedNew);
         
         if (!Files.exists(oldPath)) {
