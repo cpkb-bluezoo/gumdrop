@@ -100,6 +100,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
     private int maxLineLength = 8192;
     private int maxLiteralSize = 25 * 1024 * 1024;
     private boolean allowPlaintextLogin = false;
+    private int maxLoginAttempts = 5;
 
     // ── Listener management ──
 
@@ -262,6 +263,16 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         return this;
     }
 
+    public int getMaxLoginAttempts() {
+        return maxLoginAttempts;
+    }
+
+    /** See {@link ImapListener#maxLoginAttempts(int)}. */
+    public ImapServer maxLoginAttempts(int maxLoginAttempts) {
+        this.maxLoginAttempts = maxLoginAttempts;
+        return this;
+    }
+
     // ── Handler creation ──
 
     /**
@@ -385,6 +396,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         ep.maxLineLength(maxLineLength);
         ep.maxLiteralSize(maxLiteralSize);
         ep.allowPlaintextLogin(allowPlaintextLogin);
+        ep.maxLoginAttempts(maxLoginAttempts);
     }
 
     private void startListener(Gumdrop gumdrop, Object listener) {
@@ -447,6 +459,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
         private int maxLineLength = 8192;
         private int maxLiteralSize = 25 * 1024 * 1024;
         private boolean allowPlaintextLogin = false;
+        private int maxLoginAttempts = 5;
 
         private Composer() {
         }
@@ -566,6 +579,12 @@ public class ImapServer implements Server, ImapServerSessionProvider {
             return this;
         }
 
+        /** See {@link ImapListener#maxLoginAttempts(int)}. */
+        public Composer maxLoginAttempts(int maxLoginAttempts) {
+            this.maxLoginAttempts = maxLoginAttempts;
+            return this;
+        }
+
         public ImapServer server() {
             ImapServerSessionProvider provider = sessionProvider;
             if (provider == null && listeners.size() == 1) {
@@ -595,6 +614,7 @@ public class ImapServer implements Server, ImapServerSessionProvider {
             server.maxLineLength(maxLineLength);
             server.maxLiteralSize(maxLiteralSize);
             server.allowPlaintextLogin(allowPlaintextLogin);
+            server.maxLoginAttempts(maxLoginAttempts);
             for (int i = 0; i < listeners.size(); i++) {
                 server.addListener(listeners.get(i));
             }

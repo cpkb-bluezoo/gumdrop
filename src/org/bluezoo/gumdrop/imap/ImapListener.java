@@ -110,6 +110,7 @@ public class ImapListener extends TcpListener {
 
     // Security options
     protected boolean allowPlaintextLogin = false;
+    protected int maxLoginAttempts = 5;
 
     // RFC 4752 — GSSAPI/Kerberos authentication
     protected GssapiServer gssapiServer;
@@ -698,6 +699,29 @@ public class ImapListener extends TcpListener {
      */
     public ImapListener allowPlaintextLogin(boolean allowPlaintextLogin) {
         this.allowPlaintextLogin = allowPlaintextLogin;
+        return this;
+    }
+
+    /**
+     * Returns how many failed logins a connection may make before it is closed.
+     *
+     * @return the limit, or 0 for none
+     */
+    public int getMaxLoginAttempts() {
+        return maxLoginAttempts;
+    }
+
+    /**
+     * Sets how many failed logins a connection may make before it is closed,
+     * so that guessing has to pay for a new connection each time. This is apart
+     * from {@code maxAuthFailures}, which locks out an address across
+     * connections and is off unless set. The default is 5.
+     *
+     * @param maxLoginAttempts the limit, or 0 for none
+     * @return this
+     */
+    public ImapListener maxLoginAttempts(int maxLoginAttempts) {
+        this.maxLoginAttempts = maxLoginAttempts;
         return this;
     }
 

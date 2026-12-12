@@ -321,7 +321,7 @@ public final class ImapProtocolHandler
     private final ImapDeflateLayer.Sink inflatedSink = new ImapDeflateLayer.Sink() {
         @Override
         public boolean inflated(ByteBuffer plaintext) {
-            lexer.feed(plaintext);
+            feed(plaintext);
             return endpoint.isOpen();
         }
     };
@@ -347,6 +347,21 @@ public final class ImapProtocolHandler
     private Mailbox appendOpened = null;
     /** True once {@link #disconnected()} has run; late completions check it. */
     private boolean disconnected;
+    /**
+     * How many commands (realm or storage work) are being waited on. While
+     * any is, input is held back rather than run, so that a command sent
+     * behind another cannot overtake it or see its state half made.
+     */
+    private int holds;
+    /**
+     * Input held back while a command was in flight, or the incomplete token
+     * it ended with, in read mode. Run before anything newer.
+     */
+    private ByteBuffer retained;
+    /** Set when STARTTLS has begun: whatever followed it in the clear is dropped. */
+    private boolean dropInput;
+    /** Failed logins made on this connection. */
+    private int failedAuthAttempts;
     private long appendLiteralRemaining = 0;
     private String appendMailboxName = null;
     private long appendMessageSize = 0;
@@ -424,7 +439,7 @@ public final class ImapProtocolHandler
     @Override
     public void receive(ByteBuffer buffer) {
         if (deflateLayer == null) {
-            lexer.feed(buffer);
+            feed(buffer);
             return;
         }
         try {
@@ -435,9 +450,114 @@ public final class ImapProtocolHandler
         }
     }
 
+    /**
+     * Feeds plaintext (as read, or as decompressed) to the lexer, holding
+     * back what follows a command whose answer has not come yet.
+     *
+     * <p>Whatever the lexer leaves unconsumed at the end is the caller's to
+     * keep, as for {@link org.bluezoo.gumdrop.ByteStreamLexer#feed}, unless
+     * input is held, in which case it is taken over here.
+     */
+    private void feed(ByteBuffer plain) {
+        if (retained != null) {
+            // Held input, and any incomplete token it ended with, comes first
+            ByteBuffer merged = ByteBuffer.allocate(
+                    retained.remaining() + plain.remaining());
+            merged.put(retained);
+            merged.put(plain);
+            merged.flip();
+            retained = null;
+            feedOwned(merged);
+            return;
+        }
+        if (holds > 0) {
+            retain(plain);
+            return;
+        }
+        lex(plain);
+        if (dropInput) {
+            dropInput = false;
+            plain.position(plain.limit());
+        } else if (holds > 0 && plain.hasRemaining()) {
+            retain(plain);
+        }
+    }
+
+    /** As {@link #feed}, for a buffer that nobody else will keep the rest of. */
+    private void feedOwned(ByteBuffer buf) {
+        if (holds > 0 || !endpoint.isOpen()) {
+            retained = endpoint.isOpen() ? buf : null;
+            return;
+        }
+        lex(buf);
+        if (dropInput) {
+            dropInput = false;
+            return;
+        }
+        if (buf.hasRemaining() && endpoint.isOpen()) {
+            retained = buf;
+        }
+    }
+
+    /**
+     * Feeds the lexer for as long as it makes progress. It stops each time
+     * it gives up on a line that is too long, leaving the rest of the line
+     * for the next read, so a long line would otherwise be worked off one
+     * small piece per read.
+     */
+    private void lex(ByteBuffer buf) {
+        int before;
+        do {
+            before = buf.remaining();
+            lexer.feed(buf);
+        } while (buf.hasRemaining() && buf.remaining() < before
+                && holds == 0 && !dropInput && endpoint.isOpen());
+    }
+
+    /** Takes what is left of {@code plain} into {@link #retained}. */
+    private void retain(ByteBuffer plain) {
+        if (!plain.hasRemaining()) {
+            return;
+        }
+        ByteBuffer copy = ByteBuffer.allocate(plain.remaining());
+        copy.put(plain);
+        copy.flip();
+        retained = copy;
+    }
+
+    /** Starts waiting for a command: input is held until {@link #endHold()}. */
+    private void beginHold() {
+        if (holds++ == 0) {
+            endpoint.pauseRead();
+        }
+    }
+
+    /**
+     * Ends the wait begun by {@link #beginHold()} and, once no command is
+     * left in flight, runs the input held in the meantime.
+     */
+    private void endHold() {
+        if (--holds > 0) {
+            return;
+        }
+        holds = 0;
+        endpoint.resumeRead();
+        while (holds == 0 && retained != null && endpoint.isOpen()) {
+            ByteBuffer held = retained;
+            retained = null;
+            int before = held.remaining();
+            feedOwned(held);
+            if (retained != null && retained.remaining() == before) {
+                // nothing more can be made of it until more arrives
+                break;
+            }
+        }
+    }
+
     @Override
     public void disconnected() {
         disconnected = true;
+        retained = null;
         try {
             if (clientConnected != null) {
                 clientConnected.disconnected();
@@ -686,8 +806,13 @@ public final class ImapProtocolHandler
 
     @Override
     public void tokenTooLong() {
+        boolean alreadyDiscarding = lexerRecovery.isDiscarding();
         lexerRecovery.beginDiscard();
-        String tag = inProgressTag();
+        if (alreadyDiscarding) {
+            // the same over-long line, still being worked through
+            return;
+        }
+        String tag = tagForBadLine();
         // A segment this malformed makes the whole in-progress command
         // (including any literal-continuation state) unreliable; abandon
         // it entirely rather than trying to resume mid-command. The
@@ -851,6 +976,21 @@ public final class ImapProtocolHandler
         return pendingTagText.isEmpty() ? "*" : pendingTagText;
     }
 
+    /**
+     * The tag for the reply to a line that cannot be used. A line in the
+     * middle of a SASL exchange ends the exchange, and is answered under
+     * the tag of the AUTHENTICATE that began it; otherwise the next line
+     * would be read as one more response to it.
+     */
+    private String tagForBadLine() {
+        if (authState != AuthState.NONE) {
+            String tag = pendingAuthTag != null ? pendingAuthTag : "*";
+            resetAuthState();
+            return tag;
+        }
+        return inProgressTag();
+    }
+
     private void resetSegmentState() {
         segmentByteCount = 0;
         segmentError = null;
@@ -1008,9 +1148,21 @@ public final class ImapProtocolHandler
     // (or of a bare IDLE DONE / SASL continuation line), which dispatches.
     private void dispatchLine() {
         try {
+            dispatchLineNow();
+        } finally {
+            if (holds > 0) {
+                // A command is waiting on storage or the realm: leave what
+                // follows it in the buffer until it has been answered.
+                lexer.stopAfterLine();
+            }
+        }
+    }
+
+    private void dispatchLineNow() {
+        try {
             if (segmentError != null) {
                 String err = segmentError;
-                String tag = inProgressTag();
+                String tag = tagForBadLine();
                 resetCommandState();
                 sendTaggedBad(tag, err);
                 return;
@@ -1706,6 +1858,12 @@ public final class ImapProtocolHandler
         try {
             endpoint.startTLS();
             starttlsUsed = true;
+            // Whatever followed the command in the clear was not protected
+            // by TLS, and may have been put there by someone else: it is
+            // dropped, whether it is still in the buffer or held back.
+            retained = null;
+            dropInput = true;
+            lexer.stopAfterLine();
         } catch (IOException e) {
             events().error("warn.failed_init_tls").thrown(e).emit();
             closeEndpoint();
@@ -1776,8 +1934,23 @@ public final class ImapProtocolHandler
         try {
             sendTaggedNo(tag, "[AUTHENTICATIONFAILED] "
                     + L10N.getString("imap.err.auth_failed"));
+            closeIfTooManyFailures();
         } catch (IOException e) {
             events().warn("warn.failed_send_login_failure").thrown(e).emit();
+        }
+    }
+
+    /**
+     * Counts a failed login and, once the connection has made as many as the
+     * listener allows, says goodbye and closes it, so that guessing has to
+     * pay for a new connection each time.
+     */
+    private void closeIfTooManyFailures() throws IOException {
+        failedAuthAttempts++;
+        int limit = server.getMaxLoginAttempts();
+        if (limit > 0 && failedAuthAttempts >= limit) {
+            sendUntagged("BYE " + L10N.getString("imap.err.too_many_failed_logins"));
+            closeEndpoint();
         }
     }
 
@@ -2396,6 +2569,7 @@ public final class ImapProtocolHandler
         sendTaggedNo(pendingAuthTag, "[AUTHENTICATIONFAILED] "
                 + L10N.getString("imap.err.auth_failed"));
         resetAuthState();
+        closeIfTooManyFailures();
     }
 
     private void resetAuthState() {
@@ -2429,24 +2603,30 @@ public final class ImapProtocolHandler
     }
 
     /**
-     * Pauses reads while the realm answers, so that a pipelined command
-     * cannot race the result, and resumes them before the callback runs. The
-     * realm calls back on this connection's loop without having made the
-     * loop wait.
+     * Holds back input while the realm answers, so that a pipelined command
+     * cannot race the result, and runs it once the callback has. The realm
+     * calls back on this connection's loop without having made the loop
+     * wait.
      */
     private <T> RealmCallback<T> awaiting(final StorageExecutor.Callback<T> callback) {
-        endpoint.pauseRead();
+        beginHold();
         return new RealmCallback<T>() {
             @Override
             public void completed(T result) {
-                endpoint.resumeRead();
-                callback.completed(result);
+                try {
+                    callback.completed(result);
+                } finally {
+                    endHold();
+                }
             }
 
             @Override
             public void failed(Throwable cause) {
-                endpoint.resumeRead();
-                callback.failed(cause);
+                try {
+                    callback.failed(cause);
+                } finally {
+                    endHold();
+                }
             }
         };
     }
@@ -2681,23 +2861,29 @@ public final class ImapProtocolHandler
         }
 
         if (pauseReads) {
-            endpoint.pauseRead();
+            beginHold();
         }
         exec.submit(endpoint, op, new StorageExecutor.Callback<T>() {
             @Override
             public void completed(T result) {
-                if (pauseReads) {
-                    endpoint.resumeRead();
+                try {
+                    callback.completed(result);
+                } finally {
+                    if (pauseReads) {
+                        endHold();
+                    }
                 }
-                callback.completed(result);
             }
 
             @Override
             public void failed(Throwable error) {
-                if (pauseReads) {
-                    endpoint.resumeRead();
+                try {
+                    callback.failed(error);
+                } finally {
+                    if (pauseReads) {
+                        endHold();
+                    }
                 }
-                callback.failed(error);
             }
         });
     }

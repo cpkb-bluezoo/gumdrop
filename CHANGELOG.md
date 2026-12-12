@@ -12,6 +12,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **An IMAP connection is closed after 5 failed logins.** `LOGIN` and `AUTHENTICATE`
+  failures are counted per connection, and the fifth is answered with `* BYE` before
+  the connection closes, so guessing has to pay for a new connection each time. Set
+  `maxLoginAttempts` to another number, or 0 for no limit, to change it. This is
+  apart from `maxAuthFailures`, which locks out an address across connections and
+  is still off unless set.
 - SASL `PLAIN` with an authzid that differs from the authcid is refused (POP3, NNTP,
   IMAP, SMTP). A client that sent an authzid naming a different user, expecting it
   to be the login name or to be ignored, must send an empty authzid or the same name.
@@ -164,6 +170,21 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP ran every command in the input it had been given at once, whatever the
+  commands before it were waiting for. Pausing reads while the realm or the storage
+  answered did not hold back what had already been read, so a client could send
+  hundreds of `LOGIN` or `AUTHENTICATE PLAIN` guesses in one packet and have them all
+  checked before the first answer was seen, past a lockout and any delay. A `SELECT`
+  sent behind a `LOGIN` could also run before the login had finished, and two
+  commands that each opened something could finish in either order. Input behind a
+  command in flight is now kept until it has been answered, and then run in order,
+  and STARTTLS drops what followed it in the clear whether or not it was kept back.
+- A line too long in the middle of an IMAP `AUTHENTICATE` exchange did not end the
+  exchange: the error was sent under the wrong tag and the next line was read as one
+  more response. It now ends the exchange and is answered under the tag of the
+  `AUTHENTICATE`. A long line was also answered with another `BAD` for each 65 bytes
+  of it, and its remainder was left unread until more input arrived; it is now
+  answered once and read through.
 - IMAP leaked mailboxes and stores, and with `mbox` kept them locked for every later
   session. A mailbox or store that finished opening after the client had gone
   (`LOGIN`, `SELECT` or `APPEND`) was never closed. An `APPEND` that failed part-way,

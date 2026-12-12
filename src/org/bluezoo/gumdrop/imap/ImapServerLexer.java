@@ -82,6 +82,15 @@ final class ImapServerLexer extends ByteStreamLexer<ImapServerLexer.Token> {
         enterRaw(n);
     }
 
+    /**
+     * Makes {@link #feed} return after the line being dispatched, leaving the
+     * rest of the buffer unconsumed, so the handler can hold it back until
+     * the command in flight has been answered.
+     */
+    void stopAfterLine() {
+        requestStop();
+    }
+
     @Override
     protected boolean consume(byte b) {
         int pos = currentPosition();
