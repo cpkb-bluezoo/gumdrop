@@ -239,6 +239,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Security:** the MQTT server let clients use memory without limit. It now
+  limits unreleased QoS 2 messages (100 per client), retained messages (10,000),
+  sessions of disconnected clients (10,000), topic filters per `SUBSCRIBE` (100)
+  and data queued for a slow subscriber (8 MB, then messages are dropped).
 - **Security:** an MQTT client could take over another user's session, and
   receive its messages, by connecting with its client identifier. A session now
   belongs to the user name that made it.

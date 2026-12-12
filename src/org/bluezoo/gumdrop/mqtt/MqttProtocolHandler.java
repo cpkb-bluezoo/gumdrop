@@ -214,6 +214,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
     public void disconnected() {
         cancelTimers();
         connectionLost = true;
+        boolean keptSession = session != null && !session.isCleanSession() && !superseded();
         if (session != null && !cleanDisconnect && !superseded()) {
             WillManager.WillMessage will = willManager.remove(session.getClientId());
             if (will != null) {
@@ -224,6 +225,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             } else {
                 session.setEndpoint(null);
             }
+        }
+        if (keptSession) {
+            subscriptionManager.sessionOffline(session.getClientId());
         }
         if (cleanDisconnect) {
             endSessionSpan(null);
@@ -412,11 +416,19 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             acceptWill(packet, clientId);
         }
 
-        if (serverKeepAlive && version == MqttVersion.V5_0) {
-            // MQTT 5 section 3.2.2.3.14: tell the client the keep-alive it must honour
+        int receiveMaximum = listener.getMaxInflightMessages();
+        if (version == MqttVersion.V5_0 && (serverKeepAlive || receiveMaximum > 0)) {
             MqttProperties acceptedProperties = new MqttProperties();
-            acceptedProperties.setIntegerProperty(
-                    MqttProperties.SERVER_KEEP_ALIVE, keepAlive);
+            if (serverKeepAlive) {
+                // MQTT 5 section 3.2.2.3.14: the keep-alive the client must honour
+                acceptedProperties.setIntegerProperty(
+                        MqttProperties.SERVER_KEEP_ALIVE, keepAlive);
+            }
+            if (receiveMaximum > 0 && receiveMaximum <= 65535) {
+                // section 3.2.2.3.3
+                acceptedProperties.setIntegerProperty(
+                        MqttProperties.RECEIVE_MAXIMUM, receiveMaximum);
+            }
             sendPacket(MqttPacketEncoder.encodeConnAck(
                     sessionPresent, CONNACK_ACCEPTED, acceptedProperties, version));
         } else {
@@ -599,6 +611,12 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                     content.release();
                     sendPacket(MqttPacketEncoder.encodePubRec(
                             packetId, 0, MqttProperties.EMPTY, version));
+                    return;
+                }
+                int maxInflight = listener.getMaxInflightMessages();
+                if (maxInflight > 0 && qosManager.inboundCount() >= maxInflight) {
+                    content.release();
+                    protocolViolation(L10N.getString("err.too_many_unreleased"));
                     return;
                 }
                 QoSManager.InFlightMessage inFlight =
@@ -913,6 +931,11 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
             int index = topicFilters.size();
             topicFilters.add(topicFilter);
             returnCodes.add(0);
+            int maxFilters = listener.getMaxSubscribeFilters();
+            if (maxFilters > 0 && index >= maxFilters) {
+                returnCodes.set(index, SUBACK_FAILURE);
+                return;
+            }
             pending++;
 
             if (subscribeHandler != null) {
@@ -986,8 +1009,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
 
     private void routePublish(String topic, MqttMessageContent content,
                               QoS qos, boolean retain) {
-        if (retain) {
-            subscriptionManager.getRetainedStore().set(topic, content, qos);
+        if (retain && !subscriptionManager.getRetainedStore().set(topic, content, qos)) {
+            events().warn("warn.mqtt_retained_full").attr("topic", topic).emit();
+            retain = false; // still delivered now, and released like any other
         }
 
         Map<String, QoS> subscribers =
@@ -1024,8 +1048,21 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
      * Delivers a buffered (small) publish to a single subscriber session.
      * Encodes the full packet in one shot.
      */
+    /** Whether so much is waiting for a subscriber that it gets no more. */
+    private boolean backedUp(Endpoint target, String topic) {
+        int max = listener.getMaxQueuedBytes();
+        if (target == null || max <= 0 || target.pendingWriteBytes() <= max) {
+            return false;
+        }
+        events().warn("warn.mqtt_subscriber_backed_up").attr("topic", topic).emit();
+        return true;
+    }
+
     private void deliverBuffered(MqttSession targetSession, String topic,
                                  byte[] payload, QoS qos) {
+        if (backedUp(targetSession.getEndpoint(), topic)) {
+            return;
+        }
         int packetId = 0;
         if (qos != QoS.AT_MOST_ONCE) {
             packetId = targetSession.getQoSManager().nextPacketId();
@@ -1079,7 +1116,7 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                 continue;
             }
             Endpoint ep = targetSession.getEndpoint();
-            if (ep == null || !ep.isOpen()) {
+            if (ep == null || !ep.isOpen() || backedUp(ep, topic)) {
                 continue;
             }
 
@@ -1140,6 +1177,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
      */
     private void deliverToClient(String topic, MqttMessageContent content,
                                  QoS qos, boolean retain) {
+        if (backedUp(endpoint, topic)) {
+            return;
+        }
         int packetId = 0;
         if (qos != QoS.AT_MOST_ONCE && session != null) {
             packetId = session.getQoSManager().nextPacketId();

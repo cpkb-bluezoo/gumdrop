@@ -513,6 +513,24 @@ A session belongs to the user name that made it: a <code>CONNECT</code> naming
 its client identifier with another user name is refused.
 </p>
 
+<p>
+The server limits what clients can make it hold:
+</p>
+
+<table>
+<tr><th>Limit</th><th>Setting</th><th>Default</th></tr>
+<tr><td>Unreleased QoS 2 messages per client</td>
+<td><code>MqttListener.maxInflightMessages</code></td><td>100</td></tr>
+<tr><td>Topic filters per <code>SUBSCRIBE</code></td>
+<td><code>MqttListener.maxSubscribeFilters</code></td><td>100</td></tr>
+<tr><td>Data queued for a subscriber before messages are dropped</td>
+<td><code>MqttListener.maxQueuedBytes</code></td><td>8&nbsp;MB</td></tr>
+<tr><td>Retained messages</td>
+<td><code>RetainedMessageStore.setMaxMessages</code></td><td>10,000</td></tr>
+<tr><td>Sessions of disconnected clients, oldest discarded first</td>
+<td><code>SubscriptionManager.setMaxOfflineSessions</code></td><td>10,000</td></tr>
+</table>
+
 <h4>QoSManager</h4>
 
 <p>

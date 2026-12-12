@@ -758,4 +758,70 @@ public class MqttProtocolHandlerTest {
         assertEquals(1, endpoint.getWrites().size());
     }
 
+
+    // -- Limits --
+
+    @Test
+    public void unreleasedQos2MessagesAreLimited() {
+        listener.maxInflightMessages(2);
+        connect("c1");
+        publish("t", 2, false, 1, "a");
+        publish("t", 2, false, 2, "b");
+        publish("t", 2, false, 2, "b"); // a resend is not a third
+        assertTrue(endpoint.isOpen());
+        publish("t", 2, false, 3, "c");
+        assertFalse(endpoint.isOpen());
+    }
+
+    @Test
+    public void retainedMessagesAreLimited() {
+        subs.getRetainedStore().setMaxMessages(2);
+        connect("c1");
+        publish("a", 0, true, 0, "1");
+        publish("b", 0, true, 0, "2");
+        publish("c", 0, true, 0, "3");
+        publish("a", 0, true, 0, "4"); // replacing one still works
+        assertEquals(2, subs.getRetainedStore().size());
+        assertNull(subs.getRetainedStore().get("c"));
+        assertTrue(endpoint.isOpen());
+    }
+
+    @Test
+    public void theOldestOfflineSessionMakesWay() {
+        subs.setMaxOfflineSessions(1);
+        connectPersistent("first", null);
+        handler.disconnected();
+        connectAs("second", null, false);
+        subscribe(second, "secret/#");
+        second.disconnected();
+        assertNull(subs.getSession("first"));
+        assertTrue(subs.getSubscriptions("first").isEmpty());
+        assertNotNull(subs.getSession("second"));
+    }
+
+    @Test
+    public void filtersPerSubscribeAreLimited() {
+        listener.maxSubscribeFilters(2);
+        connect("c1");
+        send(MqttPacketEncoder.encodeSubscribe(7, new String[] {"a", "b", "c"},
+                new int[] {0, 0, 0}, MqttProperties.EMPTY, MqttVersion.V3_1_1));
+        byte[] ack = endpoint.getWrites().get(0);
+        assertEquals(0x80, ack[ack.length - 1] & 0xff);
+        assertEquals(2, subs.getSubscriptions("c1").size());
+    }
+
+    @Test
+    public void aBackedUpSubscriberIsNotSentMore() {
+        listener.maxQueuedBytes(1000);
+        BinaryRecordingEndpoint slow = otherClient("slow");
+        subs.subscribe("slow", "t", QoS.AT_MOST_ONCE);
+        connect("c1");
+        slow.setPendingWriteBytes(1001);
+        publish("t", 0, false, 0, "x");
+        assertTrue(slow.getWrites().isEmpty());
+        slow.setPendingWriteBytes(10);
+        publish("t", 0, false, 0, "y");
+        assertEquals(1, slow.getWrites().size());
+    }
+
 }

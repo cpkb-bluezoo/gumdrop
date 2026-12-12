@@ -89,6 +89,7 @@ public class RetainedMessageStore {
     }
 
     private final Node root = new Node();
+    private volatile int maxMessages = 10000;
 
     /**
      * Sets or removes a retained message for the given topic.
@@ -102,7 +103,28 @@ public class RetainedMessageStore {
      * @param content the message content (null or empty to remove)
      * @param qos the message QoS
      */
-    public void set(String topic, MqttMessageContent content, QoS qos) {
+    /**
+     * Sets how many topics may hold a retained message. Zero or less means no
+     * limit. The default is 10,000.
+     *
+     * @param max the limit
+     */
+    public void setMaxMessages(int max) {
+        this.maxMessages = max;
+    }
+
+    /**
+     * Stores, replaces or (with empty content) removes a topic's retained
+     * message.
+     *
+     * @return false if the store is full and the topic has no message to
+     *         replace, so this one was not kept
+     */
+    public boolean set(String topic, MqttMessageContent content, QoS qos) {
+        if (content != null && content.size() > 0 && maxMessages > 0
+                && store.size() >= maxMessages && !store.containsKey(topic)) {
+            return false;
+        }
         if (content == null || content.size() == 0) {
             RetainedMessage old = store.remove(topic);
             if (old != null) {
@@ -117,6 +139,7 @@ public class RetainedMessageStore {
             }
             addToTrie(topic, message);
         }
+        return true;
     }
 
     /**

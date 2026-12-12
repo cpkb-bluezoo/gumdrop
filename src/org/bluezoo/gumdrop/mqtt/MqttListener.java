@@ -55,6 +55,9 @@ public class MqttListener extends TcpListener {
 
     private int port = -1;
     private int maxPacketSize = 1_048_576; // 1 MB default
+    private int maxInflightMessages = 100;
+    private int maxSubscribeFilters = 100;
+    private int maxQueuedBytes = 8 * 1_048_576;
     private int defaultKeepAlive = 60;
     private Realm realm;
 
@@ -217,6 +220,56 @@ public class MqttListener extends TcpListener {
 
     public MqttListener maxPacketSize(int maxPacketSize) {
         this.maxPacketSize = maxPacketSize;
+        return this;
+    }
+
+    public int getMaxInflightMessages() {
+        return maxInflightMessages;
+    }
+
+    /**
+     * Sets how many QoS 2 messages a client may have sent and not yet
+     * released; one more closes the connection. MQTT 5 clients are told as the
+     * Receive Maximum. Zero or less means no limit. The default is 100.
+     *
+     * @param max the limit
+     * @return this listener
+     */
+    public MqttListener maxInflightMessages(int max) {
+        this.maxInflightMessages = max;
+        return this;
+    }
+
+    public int getMaxSubscribeFilters() {
+        return maxSubscribeFilters;
+    }
+
+    /**
+     * Sets how many topic filters one SUBSCRIBE may carry; those beyond it are
+     * refused. Zero or less means no limit. The default is 100.
+     *
+     * @param max the limit
+     * @return this listener
+     */
+    public MqttListener maxSubscribeFilters(int max) {
+        this.maxSubscribeFilters = max;
+        return this;
+    }
+
+    public int getMaxQueuedBytes() {
+        return maxQueuedBytes;
+    }
+
+    /**
+     * Sets how much may wait to be written to a subscriber before further
+     * messages for it are dropped. Zero or less means no limit. The default is
+     * 8 MB.
+     *
+     * @param bytes the limit
+     * @return this listener
+     */
+    public MqttListener maxQueuedBytes(int bytes) {
+        this.maxQueuedBytes = bytes;
         return this;
     }
 

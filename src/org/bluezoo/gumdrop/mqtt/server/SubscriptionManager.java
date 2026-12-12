@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.mqtt.server;
 
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,6 +45,10 @@ public class SubscriptionManager {
     private final ConcurrentHashMap<String, MqttSession> sessions =
             new ConcurrentHashMap<>();
 
+    // disconnected clients whose sessions are kept, longest offline first
+    private final Set<String> offline = new LinkedHashSet<String>();
+    private volatile int maxOfflineSessions = 10000;
+
     public TopicTree getTopicTree() {
         return topicTree;
     }
@@ -56,7 +61,32 @@ public class SubscriptionManager {
      * Registers a session. If a session with the same client ID already
      * exists, it is replaced (the old session should be disconnected first).
      */
-    public void registerSession(MqttSession session) {
+    /**
+     * Sets how many sessions of disconnected clients are kept; beyond it the
+     * one longest offline is discarded with its subscriptions. Zero or less
+     * means no limit. The default is 10,000.
+     *
+     * @param max the limit
+     */
+    public void setMaxOfflineSessions(int max) {
+        this.maxOfflineSessions = max;
+    }
+
+    /**
+     * Records that a session which outlives its connection has lost it.
+     *
+     * @param clientId the client identifier
+     */
+    public synchronized void sessionOffline(String clientId) {
+        offline.remove(clientId);
+        offline.add(clientId);
+        while (maxOfflineSessions > 0 && offline.size() > maxOfflineSessions) {
+            removeClient(offline.iterator().next());
+        }
+    }
+
+    public synchronized void registerSession(MqttSession session) {
+        offline.remove(session.getClientId());
         sessions.put(session.getClientId(), session);
     }
 
@@ -91,7 +121,8 @@ public class SubscriptionManager {
     /**
      * Removes all subscriptions and session state for a client.
      */
-    public void removeClient(String clientId) {
+    public synchronized void removeClient(String clientId) {
+        offline.remove(clientId);
         topicTree.unsubscribeAll(clientId);
         sessions.remove(clientId);
     }
