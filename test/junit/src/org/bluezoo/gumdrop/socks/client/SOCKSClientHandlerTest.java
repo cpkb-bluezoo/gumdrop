@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.socks.client;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
@@ -420,4 +422,47 @@ public class SOCKSClientHandlerTest {
             this.error = cause;
         }
     }
+
+    // -- Fields the protocol cannot carry --
+
+    private void assertRefused(SocksClientHandler handler) {
+        handler.connected(endpoint);
+        assertNotNull("accepted", innerHandler.error);
+        assertFalse(endpoint.isOpen());
+    }
+
+    private static String longText() {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < 256; i++) {
+            s.append('a');
+        }
+        return s.toString();
+    }
+
+    @Test
+    public void aHostNameTooLongForSocks5IsRefused() {
+        assertRefused(new SocksClientHandler(longText(), 80, new SocksClientConfig(), innerHandler));
+    }
+
+    @Test
+    public void credentialsTooLongForSocks5AreRefused() {
+        assertRefused(new SocksClientHandler("example.com", 80,
+                new SocksClientConfig().username(longText()).password("p"), innerHandler));
+        innerHandler.error = null;
+        endpoint = new StubEndpoint();
+        assertRefused(new SocksClientHandler("example.com", 80,
+                new SocksClientConfig().username("u").password(longText()), innerHandler));
+    }
+
+    @Test
+    public void aNulInASocks4FieldIsRefused() {
+        SocksClientConfig socks4 = new SocksClientConfig().version(SocksClientConfig.Version.SOCKS4);
+        assertRefused(new SocksClientHandler("example\0.com", 80, socks4, innerHandler));
+        innerHandler.error = null;
+        endpoint = new StubEndpoint();
+        assertRefused(new SocksClientHandler("192.0.2.1", 80,
+                new SocksClientConfig().version(SocksClientConfig.Version.SOCKS4)
+                        .username("u\0x"), innerHandler));
+    }
+
 }

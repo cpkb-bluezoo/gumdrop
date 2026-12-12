@@ -239,6 +239,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A SOCKS `BIND` naming its peer accepted a connection from anyone. The name
+  is now resolved and only its addresses are accepted.
+- SOCKS GSSAPI authentication accepted a Kerberos principal that maps to no
+  user.
+- The SOCKS client sent host names and credentials over 255 bytes, or with a
+  NUL in SOCKS4, which the proxy would misread. It now reports an error.
 - SOCKS relay slots were released twice after a failed upstream connect or a
   completed `BIND`, so a client could defeat `maxRelays`.
 - A SOCKS client that left while its destination was being resolved or

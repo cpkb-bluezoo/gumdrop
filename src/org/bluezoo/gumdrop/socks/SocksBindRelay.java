@@ -26,6 +26,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.channels.SocketChannel;
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -83,6 +84,8 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
 
     private SocksTransport.BindListener listener;
     private boolean closed;
+    // when the request named its peer, the addresses of that name
+    private List<InetAddress> expectedPeers;
 
     /**
      * Creates a new BIND relay.
@@ -119,6 +122,11 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
         this.idleTimeoutMs = idleTimeoutMs;
         this.expectedPeerAddress = expectedPeerAddress;
         this.callback = callback;
+    }
+
+    /** Accepts a connection only from one of these addresses. */
+    void expectPeers(List<InetAddress> peers) {
+        this.expectedPeers = peers;
     }
 
     /**
@@ -176,16 +184,19 @@ class SocksBindRelay implements AcceptSelectorLoop.RawAcceptHandler {
                 cancelIdleTimer();
 
                 // RFC 1928 section 4: validate incoming peer IP
-                if (expectedPeerAddress != null
-                        && !expectedPeerAddress.isAnyLocalAddress()
-                        && !peerAddress.getAddress()
-                                .equals(expectedPeerAddress)) {
+                boolean wrongPeer = expectedPeers != null
+                        ? !expectedPeers.contains(peerAddress.getAddress())
+                        : expectedPeerAddress != null
+                                && !expectedPeerAddress.isAnyLocalAddress()
+                                && !peerAddress.getAddress().equals(expectedPeerAddress);
+                if (wrongPeer) {
                     if (LOGGER.isLoggable(Level.FINE)) {
                         LOGGER.fine(MessageFormat.format(
                                 L10N.getString(
                                         "log.bind_peer_rejected"),
                                 peerAddress.getAddress(),
-                                expectedPeerAddress));
+                                expectedPeers != null
+                                        ? expectedPeers : expectedPeerAddress));
                     }
                     try {
                         accepted.close();

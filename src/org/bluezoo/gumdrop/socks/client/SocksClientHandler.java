@@ -323,6 +323,14 @@ public class SocksClientHandler implements ProtocolHandler {
     public void connected(Endpoint endpoint) {
         this.endpoint = endpoint;
 
+        String field = unsendableField();
+        if (field != null) {
+            reportError(new IOException(MessageFormat.format(
+                    L10N.getString("err.client_field_unsendable"), field)));
+            endpoint.close();
+            return;
+        }
+
         // The UDP ASSOCIATE constructor already rejects SOCKS4 (RFC 1928
         // section 7 has no SOCKS4 equivalent), so this check is never true for it.
         if (config.getVersion() == SocksClientConfig.Version.SOCKS4) {
@@ -440,6 +448,33 @@ public class SocksClientHandler implements ProtocolHandler {
             reportError(new IOException(
                     L10N.getString("err.client_handshake_failed"), cause));
         }
+    }
+
+    /**
+     * Names the first configured value the protocol cannot carry, or returns
+     * null. SOCKS5 gives each a one-octet length, and SOCKS4 ends each with a
+     * NUL; sent regardless, the proxy would read part of it as something else.
+     */
+    private String unsendableField() {
+        String username = config.getUsername();
+        if (config.getVersion() == SocksClientConfig.Version.SOCKS4) {
+            if (destHost.indexOf('\0') >= 0) {
+                return "host";
+            }
+            return username != null && username.indexOf('\0') >= 0 ? "username" : null;
+        }
+        if (destHost != null && destHost.getBytes(StandardCharsets.UTF_8).length > 255) {
+            return "host";
+        }
+        if (config.hasCredentials()) {
+            if (username.getBytes(StandardCharsets.UTF_8).length > 255) {
+                return "username";
+            }
+            if (config.getPassword().getBytes(StandardCharsets.UTF_8).length > 255) {
+                return "password";
+            }
+        }
+        return null;
     }
 
     /**

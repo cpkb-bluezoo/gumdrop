@@ -139,6 +139,11 @@ public class SocksProtocolHandler implements ProtocolHandler {
         this.transport = transport;
     }
 
+    /** Test seam: substitutes the exchange of a GSSAPI authentication under way. */
+    void useGssapiExchange(GssapiServer.GssapiExchange exchange) {
+        this.gssapiExchange = exchange;
+    }
+
     public void setConnectHandler(ConnectHandler handler) {
         this.connectHandler = handler;
     }
@@ -616,6 +621,15 @@ public class SocksProtocolHandler implements ProtocolHandler {
                                 new RealmCallback<String>() {
                     @Override
                     public void completed(String user) {
+                        if (user == null) {
+                            SocksServerMetrics m = getServerMetrics();
+                            if (m != null) {
+                                m.authFailure();
+                            }
+                            sendSOCKS5GSSAPIFailure();
+                            close();
+                            return;
+                        }
                         authenticatedUser = user;
                         gssapiAuthenticated();
                     }
@@ -1021,6 +1035,10 @@ public class SocksProtocolHandler implements ProtocolHandler {
         if (state == State.CLOSED) {
             return;
         }
+        if (request.getHost() != null && request.getAddress() == null) {
+            resolveAndBind(request);
+            return;
+        }
         // Apply destination policy to the DST.ADDR supplied in the BIND request.
         InetAddress dst = request.getAddress();
         if (dst != null && !dst.isAnyLocalAddress()
@@ -1038,23 +1056,67 @@ public class SocksProtocolHandler implements ProtocolHandler {
             return;
         }
 
+        startBind(request, null);
+    }
+
+    /** A BIND naming its peer accepts only an address of that name. */
+    private void resolveAndBind(final SocksRequest request) {
+        SelectorLoop loop = endpoint.getSelectorLoop();
+        if (loop == null) {
+            rejectBind(request, SOCKS5_REPLY_HOST_UNREACHABLE);
+            return;
+        }
+        state = State.CONNECT_AUTHORIZE;
+        transport.resolve(loop, request.getHost(), new ResolveCallback() {
+            @Override
+            public void onResolved(List<InetAddress> addresses) {
+                if (state == State.CLOSED) {
+                    return;
+                }
+                for (InetAddress addr : addresses) {
+                    if (!server.isDestinationAllowed(addr)) {
+                        SocksServerMetrics mtr = getServerMetrics();
+                        if (mtr != null) {
+                            mtr.destinationBlocked();
+                        }
+                        rejectBind(request, SOCKS5_REPLY_NOT_ALLOWED);
+                        return;
+                    }
+                }
+                startBind(request, addresses);
+            }
+
+            @Override
+            public void onError(String error) {
+                if (state != State.CLOSED) {
+                    rejectBind(request, SOCKS5_REPLY_HOST_UNREACHABLE);
+                }
+            }
+        });
+    }
+
+    private void rejectBind(SocksRequest request, byte socks5Reply) {
+        if (request.getVersion() == SOCKS4_VERSION) {
+            sendSOCKS4Reply(SOCKS4_REPLY_REJECTED);
+        } else {
+            sendSOCKS5Reply(socks5Reply, null);
+        }
+        close();
+    }
+
+    private void startBind(SocksRequest request, List<InetAddress> peers) {
         if (!server.acquireRelay()) {
             if (LOGGER.isLoggable(Level.FINE)) {
                 LOGGER.fine(L10N.getString("log.max_relays_reached"));
             }
-            if (request.getVersion() == SOCKS4_VERSION) {
-                sendSOCKS4Reply(SOCKS4_REPLY_REJECTED);
-            } else {
-                sendSOCKS5Reply(SOCKS5_REPLY_GENERAL_FAILURE, null);
-            }
-            close();
+            rejectBind(request, SOCKS5_REPLY_GENERAL_FAILURE);
             return;
         }
 
-        initiateBind(request);
+        initiateBind(request, peers);
     }
 
-    private void initiateBind(final SocksRequest request) {
+    private void initiateBind(final SocksRequest request, List<InetAddress> peers) {
         InetAddress expectedPeer = request.getAddress();
         if (expectedPeer != null && expectedPeer.isAnyLocalAddress()) {
             expectedPeer = null;
@@ -1078,6 +1140,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
                         }
                     });
 
+            if (peers != null) {
+                bindRelay.expectPeers(peers);
+            }
             InetSocketAddress bound = bindRelay.start();
 
             // Reply 1: BND.ADDR:BND.PORT of the listen socket

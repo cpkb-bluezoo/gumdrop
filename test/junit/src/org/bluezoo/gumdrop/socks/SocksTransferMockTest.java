@@ -21,6 +21,13 @@
 
 package org.bluezoo.gumdrop.socks;
 
+import org.bluezoo.gumdrop.auth.RealmCallback;
+import org.bluezoo.gumdrop.auth.Realm;
+import org.bluezoo.gumdrop.auth.MockGssapi;
+import org.bluezoo.gumdrop.auth.GssapiServer;
+import java.lang.reflect.Proxy;
+import java.lang.reflect.Method;
+import java.lang.reflect.InvocationHandler;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -767,6 +774,78 @@ public class SocksTransferMockTest {
         transport.lastResolve().callback.onResolved(
                 Collections.singletonList(addr(192, 0, 2, 50)));
         assertEquals("one", text(transport.upstreamPort().sent.get(0).bytes));
+    }
+
+
+    // -- BIND with a name for the peer --
+
+    private void bindToName() {
+        greet5();
+        feed(domain5(SOCKS5_CMD_BIND, "peer.test", 0));
+        assertTrue("listening before the peer is known", transport.listeners.isEmpty());
+        transport.lastResolve().callback.onResolved(
+                Collections.singletonList(addr4(192, 0, 2, 10)));
+    }
+
+    private static InetAddress addr4(int a, int b, int c, int d) {
+        try {
+            return addr(a, b, c, d);
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
+    public void aBindForANameRefusesOtherPeers() throws Exception {
+        bindToName();
+        transport.lastListener().accept(peerChannel("192.0.2.99"));
+        assertEquals(SOCKS5_REPLY_NOT_ALLOWED, lastReply()[1]);
+    }
+
+    @Test
+    public void aBindForANameAcceptsThatPeer() throws Exception {
+        bindToName();
+        transport.lastListener().accept(peerChannel("192.0.2.10"));
+        assertEquals(SOCKS5_REPLY_SUCCEEDED, lastReply()[1]);
+    }
+
+    @Test
+    public void aBindForANameThatDoesNotResolveIsRefused() throws Exception {
+        greet5();
+        feed(domain5(SOCKS5_CMD_BIND, "peer.test", 0));
+        transport.lastResolve().callback.onError("NXDOMAIN");
+        assertEquals(SOCKS5_REPLY_HOST_UNREACHABLE, lastReply()[1]);
+        assertTrue(transport.listeners.isEmpty());
+        assertEquals(0, server.getActiveRelayCount());
+    }
+
+    // -- GSSAPI --
+
+    @Test
+    public void aPrincipalThatMapsToNoUserIsRefused() throws Exception {
+        GssapiServer gssapi = MockGssapi.server();
+        listener.gssapiServer(gssapi);
+        listener.realm(nobodyRealm());
+        feed(new byte[] {5, 1, SOCKS5_AUTH_GSSAPI});
+        handler.useGssapiExchange(MockGssapi.established(gssapi, "stranger@EXAMPLE.COM"));
+        feed(new byte[] {1, 1, 0, 1, 42});
+        assertFalse("still connected", control.isOpen());
+        assertEquals((byte) 0xFF, lastReply()[1]);
+    }
+
+    /** A realm that knows no user for any principal. */
+    private static Realm nobodyRealm() {
+        return (Realm) Proxy.newProxyInstance(Realm.class.getClassLoader(),
+                new Class<?>[] {Realm.class}, new InvocationHandler() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public Object invoke(Object proxy, Method method, Object[] args) {
+                if ("mapKerberosPrincipal".equals(method.getName())) {
+                    ((RealmCallback<String>) args[1]).completed(null);
+                }
+                return "forSelectorLoop".equals(method.getName()) ? proxy : null;
+            }
+        });
     }
 
 }
