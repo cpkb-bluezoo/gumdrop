@@ -359,6 +359,17 @@ public class POP3HandlerStatesTest {
         POP3ProtocolHandlerTest.StubMailbox mailbox = factory.lastMailbox;
         run("QUIT", "proceed");
         assertTrue(last().startsWith("+OK"));
+        assertTrue(mailbox.closed);
+        assertFalse("nothing was marked", mailbox.closedWithExpunge);
+    }
+
+    @Test
+    public void testQuitExpungesAMailboxThatCannotRemoveByNumber() throws Exception {
+        login();
+        POP3ProtocolHandlerTest.StubMailbox mailbox = factory.lastMailbox;
+        mailbox.deleteMessage(1);
+        run("QUIT", "proceed");
+        assertTrue(last().startsWith("+OK"));
         assertTrue(mailbox.closedWithExpunge);
     }
 

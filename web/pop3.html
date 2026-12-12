@@ -381,7 +381,8 @@ method calls <code>proceed</code></li>
 <li>The protocol creates the user's <code>MailboxStore</code> from the factory,
 opens it, and opens the user's INBOX, off the I/O thread</li>
 <li>Client retrieves messages, marks deletions</li>
-<li>On QUIT, the deletions are committed (the mailbox is expunged)</li>
+<li>On QUIT, the messages marked in this session are removed, and no others: a
+message an IMAP client has only flagged as deleted stays</li>
 <li>The store is closed</li>
 </ol>
 

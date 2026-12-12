@@ -2476,7 +2476,7 @@ public final class Pop3ProtocolHandler
         if (exec == null) {
             try {
                 if (m != null) {
-                    m.close(true);
+                    commitDeletions(m);
                 }
                 if (s != null) {
                     s.close();
@@ -2496,7 +2496,7 @@ public final class Pop3ProtocolHandler
             @Override
             public Void call() throws IOException {
                 if (m != null) {
-                    m.close(true);
+                    commitDeletions(m);
                 }
                 if (s != null) {
                     s.close();
@@ -2701,6 +2701,37 @@ public final class Pop3ProtocolHandler
                     ? "pop3.err.mailbox_in_use" : "pop3.err.cannot_open_mailbox"));
             return false;
         }
+    }
+
+    /**
+     * The UPDATE state (RFC 1939 section 6): removes the messages this
+     * session marked with DELE, and no others, then closes the mailbox. A
+     * message an IMAP client has only flagged \Deleted stays.
+     */
+    private static void commitDeletions(Mailbox m) throws IOException {
+        // the numbers run to the last message listed, and past it for any
+        // marked ones after that
+        int last = 0;
+        Iterator<MessageDescriptor> listed = m.getMessageList();
+        while (listed.hasNext()) {
+            last = Math.max(last, listed.next().getMessageNumber());
+        }
+        List<Integer> marked = new ArrayList<Integer>();
+        for (int number = 1; number <= last || m.isDeleted(number); number++) {
+            if (m.isDeleted(number)) {
+                marked.add(Integer.valueOf(number));
+            }
+        }
+        boolean expungeOnClose = false;
+        if (!marked.isEmpty()) {
+            try {
+                m.expungeMessages(marked);
+            } catch (UnsupportedOperationException e) {
+                // a mailbox that can only expunge everything marked
+                expungeOnClose = true;
+            }
+        }
+        m.close(expungeOnClose);
     }
 
     /**

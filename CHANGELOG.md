@@ -155,7 +155,6 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **mbox mailboxes store flags.** `\Seen`, `\Answered`, `\Flagged`,
   `\Deleted` and `\Draft` are kept in the `.uidlist` file, so IMAP clients can
   mark and delete mail; before, `STORE` failed and `APPEND` flags were lost. A
-  POP3 `QUIT` also removes messages flagged `\Deleted`, as with Maildir.
   Keywords are not stored, and other programs' `Status:` headers are not read.
   An older Gumdrop reading the new `.uidlist` assigns new UIDs.
 - `ArcAuthenticationResults.formatAuthenticationResultsLine()` builds the plain
@@ -236,6 +235,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- POP3 `QUIT` also removed messages that an IMAP client had flagged `\Deleted`
+  but not expunged. It now removes only the messages the session marked with
+  `DELE` (RFC 1939).
 - IMAP `COMPRESS` cut short any line or response that compressed to more than
   8 KB, sending the rest only with whatever came next, so a large `FETCH` or
   `APPEND` could stall.
