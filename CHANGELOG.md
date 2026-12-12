@@ -239,6 +239,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- SOCKS GSSAPI authentication skipped the protection level exchange of RFC
+  1961 and checked the server's own message instead. The exchange is now made,
+  and the server chooses level 0 (no encapsulation), as `curl` accepts.
+- The SOCKS client resolved destination names itself, blocking the event loop
+  and revealing them to the local DNS server. Names are now sent to the proxy,
+  so a SOCKS4 proxy must support SOCKS4a to be given one.
 - A SOCKS `BIND` naming its peer accepted a connection from anyone. The name
   is now resolved and only its addresses are accepted.
 - SOCKS GSSAPI authentication accepted a Kerberos principal that maps to no

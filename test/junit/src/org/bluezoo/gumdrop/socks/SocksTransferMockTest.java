@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.socks;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertNull;
 import org.bluezoo.gumdrop.auth.RealmCallback;
 import org.bluezoo.gumdrop.auth.Realm;
 import org.bluezoo.gumdrop.auth.MockGssapi;
@@ -829,6 +831,7 @@ public class SocksTransferMockTest {
         feed(new byte[] {5, 1, SOCKS5_AUTH_GSSAPI});
         handler.useGssapiExchange(MockGssapi.established(gssapi, "stranger@EXAMPLE.COM"));
         feed(new byte[] {1, 1, 0, 1, 42});
+        feed(new byte[] {1, 2, 0, 2, 'W', 2});
         assertFalse("still connected", control.isOpen());
         assertEquals((byte) 0xFF, lastReply()[1]);
     }
@@ -846,6 +849,58 @@ public class SocksTransferMockTest {
                 return "forSelectorLoop".equals(method.getName()) ? proxy : null;
             }
         });
+    }
+
+
+    /** A realm that maps every principal to one user. */
+    private static Realm everybodyRealm() {
+        return (Realm) Proxy.newProxyInstance(Realm.class.getClassLoader(),
+                new Class<?>[] {Realm.class}, new InvocationHandler() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public Object invoke(Object proxy, Method method, Object[] args) {
+                if ("mapKerberosPrincipal".equals(method.getName())) {
+                    ((RealmCallback<String>) args[1]).completed("user");
+                }
+                return "forSelectorLoop".equals(method.getName()) ? proxy : null;
+            }
+        });
+    }
+
+    private void establishGssapi() {
+        GssapiServer gssapi = MockGssapi.server();
+        listener.gssapiServer(gssapi);
+        listener.realm(everybodyRealm());
+        feed(new byte[] {5, 1, SOCKS5_AUTH_GSSAPI});
+        handler.useGssapiExchange(MockGssapi.established(gssapi, "someone@EXAMPLE.COM"));
+        control.clearSent();
+        feed(new byte[] {1, 1, 0, 1, 42});
+    }
+
+    @Test
+    public void gssapiAnswersTheProtectionLevelWithNone() throws Exception {
+        establishGssapi();
+        assertNull("spoke before the client chose a level", lastReply());
+        feed(new byte[] {1, 2, 0, 2, 'W', 2});
+        assertArrayEquals(new byte[] {1, 2, 0, 2, 'W', 0}, lastReply());
+        feed(request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 80));
+        assertEquals(1, transport.connects.size());
+    }
+
+    @Test
+    public void gssapiRefusesARequestInPlaceOfTheProtectionLevel() throws Exception {
+        establishGssapi();
+        feed(request5(SOCKS5_CMD_CONNECT, ip(192, 0, 2, 10), 80));
+        assertFalse(control.isOpen());
+        assertTrue(transport.connects.isEmpty());
+    }
+
+    @Test
+    public void gssapiRefusesAProtectionLevelOfTheWrongSize() throws Exception {
+        establishGssapi();
+        feed(new byte[] {1, 2, 0, 3, 'W', 2, 2});
+        assertFalse(control.isOpen());
+        assertEquals((byte) 0xFF, lastReply()[1]);
     }
 
 }

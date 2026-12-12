@@ -451,6 +451,19 @@ public class SocksClientHandler implements ProtocolHandler {
     }
 
     /**
+     * Returns the address an IP literal stands for, or null for a name.
+     * A name is for the proxy to resolve: looking it up here would block the
+     * event loop and tell the local DNS server where the client is going.
+     */
+    private static InetAddress literalAddress(String host) {
+        try {
+            return InetAddress.ofLiteral(host);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
      * Names the first configured value the protocol cannot carry, or returns
      * null. SOCKS5 gives each a one-octet length, and SOCKS4 ends each with a
      * NUL; sent regardless, the proxy would read part of it as something else.
@@ -506,12 +519,7 @@ public class SocksClientHandler implements ProtocolHandler {
         state = (command == SOCKS5_CMD_BIND)
                 ? State.AWAITING_BIND_REPLY1_V4 : State.AWAITING_CONNECT_REPLY_V4;
 
-        InetAddress addr = null;
-        try {
-            addr = InetAddress.getByName(destHost);
-        } catch (UnknownHostException e) {
-            // Will use SOCKS4a
-        }
+        InetAddress addr = literalAddress(destHost);
 
         boolean useSocks4a = (addr == null) ||
                 !(addr instanceof Inet4Address);
@@ -682,12 +690,7 @@ public class SocksClientHandler implements ProtocolHandler {
     private void sendSOCKS5Request(byte cmd, State nextState) {
         state = nextState;
 
-        InetAddress addr = null;
-        try {
-            addr = InetAddress.getByName(destHost);
-        } catch (UnknownHostException e) {
-            // Use domain name
-        }
+        InetAddress addr = literalAddress(destHost);
 
         ByteBuffer buf;
         if (addr instanceof Inet4Address) {

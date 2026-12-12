@@ -96,6 +96,7 @@ public class SocksProtocolHandler implements ProtocolHandler {
         SOCKS5_AUTH_USERNAME_PASSWORD,
         SOCKS5_AUTHENTICATING,
         SOCKS5_AUTH_GSSAPI,
+        SOCKS5_GSSAPI_PROTECTION,
         SOCKS5_REQUEST,
         CONNECT_AUTHORIZE,
         CONNECTING_UPSTREAM,
@@ -235,6 +236,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
                     break;
                 case SOCKS5_AUTH_GSSAPI:
                     handleSOCKS5GSSAPI(data);
+                    break;
+                case SOCKS5_GSSAPI_PROTECTION:
+                    handleGSSAPIProtectionLevel(data);
                     break;
                 case SOCKS5_REQUEST:
                     handleSOCKS5Request(data);
@@ -592,59 +596,9 @@ public class SocksProtocolHandler implements ProtocolHandler {
                 if (serverToken != null && serverToken.length > 0) {
                     sendSOCKS5GSSAPIToken(serverToken);
                 }
-                // Extract authenticated principal via security layer
-                // negotiation. The server offers SECURITY_LAYER_NONE
-                // only - RFC 1961 section 5 per-message encapsulation is
-                // intentionally unsupported; TLS at the transport
-                // layer provides equivalent confidentiality and
-                // integrity protection.
-                Realm realm = listener.getRealm();
-                String gssPrincipal = null;
-                if (realm != null) {
-                    gssPrincipal = gssapiExchange
-                            .validateSecurityLayerResponse(
-                                    gssapiExchange
-                                            .generateSecurityLayerChallenge());
-                }
-                gssapiExchange.dispose();
-                gssapiExchange = null;
-                if (realm == null) {
-                    gssapiAuthenticated();
-                    return;
-                }
-                // The realm maps the Kerberos principal to a user without
-                // making this loop wait; the client's next bytes are ignored
-                // until it has.
-                state = State.SOCKS5_AUTHENTICATING;
-                realm.forSelectorLoop(endpoint.getSelectorLoop())
-                        .mapKerberosPrincipal(gssPrincipal,
-                                new RealmCallback<String>() {
-                    @Override
-                    public void completed(String user) {
-                        if (user == null) {
-                            SocksServerMetrics m = getServerMetrics();
-                            if (m != null) {
-                                m.authFailure();
-                            }
-                            sendSOCKS5GSSAPIFailure();
-                            close();
-                            return;
-                        }
-                        authenticatedUser = user;
-                        gssapiAuthenticated();
-                    }
-
-                    @Override
-                    public void failed(Throwable cause) {
-                        SocksServerMetrics m = getServerMetrics();
-                        if (m != null) {
-                            m.authFailure();
-                        }
-                        events().warn("log.gssapi_auth_failed").thrown(cause).emit();
-                        sendSOCKS5GSSAPIFailure();
-                        close();
-                    }
-                });
+                // RFC 1961 section 4: the client now says what protection
+                // it wants for what follows
+                state = State.SOCKS5_GSSAPI_PROTECTION;
             } else {
                 if (serverToken != null && serverToken.length > 0) {
                     sendSOCKS5GSSAPIToken(serverToken);
@@ -658,6 +612,94 @@ public class SocksProtocolHandler implements ProtocolHandler {
             sendSOCKS5GSSAPIFailure();
             close();
         }
+    }
+
+    /**
+     * RFC 1961 section 4: VER(0x01) + MTYP(0x02) + LEN(2) + TOKEN, the token
+     * wrapping the protection level the client asks for.
+     */
+    private void handleGSSAPIProtectionLevel(ByteBuffer data) {
+        if (data.remaining() < 4) {
+            return;
+        }
+        int startPos = data.position();
+        byte ver = data.get();
+        byte mtyp = data.get();
+        int tokenLen = ((data.get() & 0xFF) << 8) | (data.get() & 0xFF);
+        if (ver != SOCKS5_GSSAPI_VERSION || mtyp != SOCKS5_GSSAPI_MSG_ENCAPSULATION
+                || tokenLen > SOCKS5_GSSAPI_MAX_TOKEN_LENGTH) {
+            sendSOCKS5GSSAPIFailure();
+            close();
+            return;
+        }
+        if (data.remaining() < tokenLen) {
+            data.position(startPos);
+            return;
+        }
+        byte[] token = new byte[tokenLen];
+        data.get(token);
+
+        final byte[] reply;
+        String principal = null;
+        try {
+            principal = gssapiExchange.validateProtectionLevelRequest(token);
+            reply = gssapiExchange.generateProtectionLevelReply();
+        } catch (IOException e) {
+            gssapiFailed(e);
+            return;
+        }
+        gssapiExchange.dispose();
+        gssapiExchange = null;
+
+        Realm realm = listener.getRealm();
+        if (realm == null) {
+            sendGSSAPIProtectionLevel(reply);
+            gssapiAuthenticated();
+            return;
+        }
+        // The realm maps the Kerberos principal to a user without making
+        // this loop wait; the client's next bytes are ignored until it has.
+        state = State.SOCKS5_AUTHENTICATING;
+        realm.forSelectorLoop(endpoint.getSelectorLoop())
+                .mapKerberosPrincipal(principal, new RealmCallback<String>() {
+            @Override
+            public void completed(String user) {
+                if (user == null) {
+                    gssapiFailed(null);
+                    return;
+                }
+                authenticatedUser = user;
+                sendGSSAPIProtectionLevel(reply);
+                gssapiAuthenticated();
+            }
+
+            @Override
+            public void failed(Throwable cause) {
+                gssapiFailed(cause);
+            }
+        });
+    }
+
+    private void gssapiFailed(Throwable cause) {
+        SocksServerMetrics metrics = getServerMetrics();
+        if (metrics != null) {
+            metrics.authFailure();
+        }
+        if (cause != null) {
+            events().warn("log.gssapi_auth_failed").thrown(cause).emit();
+        }
+        sendSOCKS5GSSAPIFailure();
+        close();
+    }
+
+    private void sendGSSAPIProtectionLevel(byte[] token) {
+        ByteBuffer buf = ByteBuffer.allocate(4 + token.length);
+        buf.put(SOCKS5_GSSAPI_VERSION);
+        buf.put(SOCKS5_GSSAPI_MSG_ENCAPSULATION);
+        buf.putShort((short) token.length);
+        buf.put(token);
+        buf.flip();
+        endpoint.send(buf);
     }
 
     /** The GSSAPI context is established and the user known: the request follows. */

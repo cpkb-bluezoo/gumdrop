@@ -368,6 +368,68 @@ public final class GssapiServer {
         }
 
         /**
+         * RFC 1961 section 4 - reads the SOCKS client's wrapped protection
+         * level and returns its principal name. Any level is accepted, as
+         * {@link #generateProtectionLevelReply} chooses none whatever was
+         * asked for.
+         *
+         * @param wrapped the client's token
+         * @return the authenticated principal name from the GSS context
+         * @throws IOException if the token cannot be unwrapped or does not
+         *         hold one octet
+         */
+        public String validateProtectionLevelRequest(final byte[] wrapped)
+                throws IOException {
+            try {
+                byte[] level = Subject.callAs(serviceSubject,
+                        new Callable<byte[]>() {
+                            @Override
+                            public byte[] call() throws GSSException {
+                                return context.unwrap(wrapped, 0, wrapped.length,
+                                        new org.ietf.jgss.MessageProp(0, false));
+                            }
+                        });
+                if (level.length != 1) {
+                    throw new IOException(
+                            L10N.getString("err.gssapi_invalid_layer"));
+                }
+                return context.getSrcName().toString();
+            } catch (CompletionException e) {
+                throw new IOException(
+                        L10N.getString("err.gssapi_unwrap_failed"), e.getCause());
+            } catch (GSSException e) {
+                throw new IOException(
+                        L10N.getString("err.gssapi_context_failed"), e);
+            }
+        }
+
+        /**
+         * The SOCKS server's wrapped choice of protection level: 0, meaning
+         * that relayed data is not encapsulated. RFC 1961 defines levels 1 to
+         * 3 only, all of which require encapsulation; 0 is what curl and the
+         * NEC reference implementation use for none. TLS on the listener
+         * protects the connection.
+         *
+         * @return the token to send
+         * @throws IOException if it cannot be wrapped
+         */
+        public byte[] generateProtectionLevelReply() throws IOException {
+            final byte[] level = new byte[1];
+            try {
+                return Subject.callAs(serviceSubject, new Callable<byte[]>() {
+                    @Override
+                    public byte[] call() throws GSSException {
+                        return context.wrap(level, 0, level.length,
+                                new org.ietf.jgss.MessageProp(0, false));
+                    }
+                });
+            } catch (CompletionException e) {
+                throw new IOException(
+                        L10N.getString("err.gssapi_wrap_failed"), e.getCause());
+            }
+        }
+
+        /**
          * Disposes the GSS context and releases resources.
          */
         public void dispose() {

@@ -213,6 +213,11 @@ String&nbsp;servicePrincipal)</code>, which constructs a
 <code>GssapiServer</code> for that listener and returns the listener.
 </p>
 
+<p>With GSSAPI the server offers no per-message protection: it answers the
+client's protection level (RFC 1961 section 4) with 0, which <code>curl</code>
+accepts and a client insisting on the RFC's levels will not. Use a TLS
+listener to protect the connection.</p>
+
 <h3 id="listener-common">Common listener settings</h3>
 
 <p>

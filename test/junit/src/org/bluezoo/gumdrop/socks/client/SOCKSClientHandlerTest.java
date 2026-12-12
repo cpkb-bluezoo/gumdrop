@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.socks.client;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import org.bluezoo.gumdrop.Endpoint;
@@ -463,6 +464,31 @@ public class SOCKSClientHandlerTest {
         assertRefused(new SocksClientHandler("192.0.2.1", 80,
                 new SocksClientConfig().version(SocksClientConfig.Version.SOCKS4)
                         .username("u\0x"), innerHandler));
+    }
+
+
+    // -- Names are the proxy's to resolve --
+
+    @Test
+    public void aHostNameGoesToASocks5ProxyUnresolved() {
+        SocksClientHandler handler = new SocksClientHandler(
+                "localhost", 80, new SocksClientConfig(), innerHandler);
+        handler.connected(endpoint);
+        handler.receive(methodSelection((byte) 0x00));
+        byte[] request = endpoint.getLastSent();
+        assertEquals("address type", 3, request[3]);
+        assertEquals("localhost", new String(request, 5, request[4],
+                java.nio.charset.StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    public void aHostNameGoesToASocks4ProxyUnresolved() {
+        SocksClientHandler handler = new SocksClientHandler("localhost", 80,
+                new SocksClientConfig().version(SocksClientConfig.Version.SOCKS4), innerHandler);
+        handler.connected(endpoint);
+        byte[] request = endpoint.getLastSent();
+        assertEquals("SOCKS4a sends 0.0.0.1", 0, request[4]);
+        assertEquals("SOCKS4a sends 0.0.0.1", 1, request[7]);
     }
 
 }

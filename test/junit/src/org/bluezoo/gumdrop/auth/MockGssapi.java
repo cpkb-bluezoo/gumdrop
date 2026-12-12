@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.auth;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.Arrays;
 
 import javax.security.auth.Subject;
 
@@ -45,7 +46,11 @@ public final class MockGssapi {
         return new GssapiServer(new Subject(), null, "socks@example.test");
     }
 
-    /** An exchange whose context is established for the given principal. */
+    /**
+     * An exchange whose context is established for the given principal.
+     * Wrapping puts a {@code 'W'} before the message and unwrapping removes
+     * the first octet, so a test can see which messages were protected.
+     */
     public static GssapiServer.GssapiExchange established(GssapiServer server,
             final String principal) {
         final GSSName name = (GSSName) Proxy.newProxyInstance(
@@ -66,7 +71,16 @@ public final class MockGssapi {
                             return Boolean.TRUE;
                         }
                         if ("wrap".equals(n) || "unwrap".equals(n)) {
-                            return new byte[] {1, 0, 0, 0};
+                            byte[] in = (byte[]) args[0];
+                            int offset = ((Integer) args[1]).intValue();
+                            int length = ((Integer) args[2]).intValue();
+                            if ("unwrap".equals(n)) {
+                                return Arrays.copyOfRange(in, offset + 1, offset + length);
+                            }
+                            byte[] out = new byte[length + 1];
+                            out[0] = 'W';
+                            System.arraycopy(in, offset, out, 1, length);
+                            return out;
                         }
                         if ("getSrcName".equals(n)) {
                             return name;
