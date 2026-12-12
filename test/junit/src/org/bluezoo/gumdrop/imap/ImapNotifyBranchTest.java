@@ -22,6 +22,13 @@
 package org.bluezoo.gumdrop.imap;
 
 import org.junit.Test;
+import java.nio.ByteBuffer;
+import java.util.EnumSet;
+import java.nio.charset.StandardCharsets;
+import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.mailbox.Mailbox;
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
+import org.bluezoo.gumdrop.mailbox.MailboxStore;
 
 import static org.junit.Assert.*;
 
@@ -120,36 +127,28 @@ public class ImapNotifyBranchTest extends ImapSessionHarness {
     }
 
     @Test(timeout = 30000)
-    public void pollingReportsNewMessagesInWatchedMailboxes() throws Exception {
+    public void newMessagesInWatchedMailboxesAreReported() throws Exception {
         prepare();
         ok("SELECT INBOX");
         ok("NOTIFY SET STATUS (mailboxes (Other Missing) (MessageNew MessageExpunge))");
         assertSaw("* STATUS Other (MESSAGES 0");
         endpoint.clearResponses();
-        assertEquals(1, endpoint.fireTimers());
-        assertNotSaw("* STATUS");
-        appendSimple("Other", null, "fresh");
-        endpoint.clearResponses();
-        endpoint.fireTimers();
+        deliverElsewhere("Other");
         assertSaw("* STATUS Other (MESSAGES 1 UIDNEXT 2 UIDVALIDITY");
         assertNotSaw("HIGHESTMODSEQ");
-        endpoint.clearResponses();
-        endpoint.fireTimers();
-        assertNotSaw("* STATUS");
         ok("NOTIFY NONE");
-        assertEquals(0, endpoint.fireTimers());
+        endpoint.clearResponses();
+        deliverElsewhere("Other");
+        assertNotSaw("* STATUS");
     }
 
     @Test(timeout = 30000)
-    public void pollingWithoutInitialStatusBaselinesFirst() throws Exception {
+    public void changesAreReportedWithoutAnInitialStatus() throws Exception {
         prepare();
         ok("NOTIFY SET (subtree Other (MessageNew MessageExpunge))");
-        endpoint.clearResponses();
-        endpoint.fireTimers();
         assertNotSaw("* STATUS");
-        appendSimple("Other/Child", null, "child");
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        deliverElsewhere("Other/Child");
         assertSaw("* STATUS Other/Child (MESSAGES 1");
     }
 
@@ -161,15 +160,13 @@ public class ImapNotifyBranchTest extends ImapSessionHarness {
         ok("NOTIFY SET STATUS (mailboxes Other (MessageNew MessageExpunge FlagChange))");
         assertSaw("* STATUS Other (MESSAGES 0 UIDNEXT 1 UIDVALIDITY");
         assertSaw("HIGHESTMODSEQ 5)");
-        endpoint.fireTimers();
         mock.highestModSeq = 9;
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        announceFlagChange("Other");
         assertSaw("* STATUS Other (HIGHESTMODSEQ 9)");
         assertNotSaw("MESSAGES");
-        appendSimple("Other", null, "both");
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        deliverElsewhere("Other");
         assertSaw("* STATUS Other (MESSAGES 1");
         assertSaw("HIGHESTMODSEQ 9)");
     }
@@ -180,10 +177,9 @@ public class ImapNotifyBranchTest extends ImapSessionHarness {
         ok("ENABLE CONDSTORE");
         mock.highestModSeq = 5;
         ok("NOTIFY SET (mailboxes Other (MessageNew MessageExpunge))");
-        endpoint.fireTimers();
         mock.highestModSeq = 9;
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        announceFlagChange("Other");
         assertNotSaw("* STATUS");
     }
 
@@ -198,11 +194,13 @@ public class ImapNotifyBranchTest extends ImapSessionHarness {
         String tag = "t" + tagCounter;
         send(tag + " IDLE\r\n");
         endpoint.awaitLineStartingWith("+");
-        java.util.List<String> uids = new java.util.ArrayList<String>();
-        uids.add(mock.lastBox.delegate.getUniqueId(1));
-        mock.uidsOverride = uids;
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        MailboxStore other = mock.real.createStore();
+        other.open("editor");
+        Mailbox inbox = other.openMailbox("INBOX", false);
+        inbox.setFlags(2, EnumSet.of(Flag.DELETED), true);
+        inbox.close(true);
+        other.close();
         assertSaw("* 2 EXPUNGE");
         assertSaw("* 1 EXISTS");
         send("DONE\r\n");
@@ -211,28 +209,50 @@ public class ImapNotifyBranchTest extends ImapSessionHarness {
     }
 
     @Test(timeout = 30000)
-    public void pollingWaitsWhileACommandLiteralIsPending() throws Exception {
+    public void notificationsWaitWhileACommandLiteralIsPending() throws Exception {
         prepare();
         ok("NOTIFY SET (mailboxes Other (MessageNew MessageExpunge))");
-        endpoint.fireTimers();
-        appendSimple("Other", null, "x");
         endpoint.clearResponses();
         send("t90 LOGIN {6}\r\n");
-        endpoint.fireTimers();
+        deliverElsewhere("Other");
         assertNotSaw("* STATUS");
     }
 
     @Test(timeout = 30000)
-    public void disconnectStopsPollingAndFailuresAreSwallowed() throws Exception {
+    public void disconnectStopsNotificationsAndFailuresAreSwallowed() throws Exception {
         prepare();
         ok("NOTIFY SET (mailboxes Other (MessageNew MessageExpunge))");
-        endpoint.fireTimers();
         mock.failing.add("openMailbox");
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        announceFlagChange("Other");
+        announceMessage("Other");
         assertNotSaw("* STATUS");
         mock.failing.clear();
         handler.disconnected();
-        assertEquals(0, endpoint.fireTimers());
+        announceMessage("Other");
+        assertNotSaw("* STATUS");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void deliverElsewhere(String name) throws Exception {
+        MailboxStore other = mock.real.createStore();
+        other.open("editor");
+        Mailbox mailbox = other.openMailbox(name, false);
+        mailbox.startAppendMessage(EnumSet.noneOf(Flag.class), null);
+        mailbox.appendMessageContent(ByteBuffer.wrap(
+                "Subject: x\r\n\r\nx\r\n".getBytes(StandardCharsets.US_ASCII)));
+        mailbox.endAppendMessage();
+        mailbox.close(false);
+        other.close();
+    }
+
+    private void announceFlagChange(String name) {
+        mock.lastStore.announce(MailboxChange.message(MailboxChange.Type.FLAGS_CHANGED,
+                name, "1", EnumSet.of(Flag.SEEN), null));
+    }
+
+    private void announceMessage(String name) {
+        mock.lastStore.announce(MailboxChange.message(MailboxChange.Type.MESSAGE_ADDED,
+                name, "1", EnumSet.noneOf(Flag.class), null));
     }
 }

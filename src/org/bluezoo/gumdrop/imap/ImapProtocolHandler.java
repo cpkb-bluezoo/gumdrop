@@ -461,10 +461,12 @@ public final class ImapProtocolHandler
     public void receive(ByteBuffer buffer) {
         if (deflateLayer == null) {
             feed(buffer);
+            deliverWaiting();
             return;
         }
         try {
             deflateLayer.inflate(buffer, inflatedSink);
+            deliverWaiting();
         } catch (DataFormatException e) {
             events().warn("warn.compress_inflate_failed").thrown(e).emit();
             endpoint.close();
@@ -572,6 +574,9 @@ public final class ImapProtocolHandler
                 // nothing more can be made of it until more arrives
                 break;
             }
+        }
+        if (holds == 0) {
+            deliverWaiting();
         }
     }
 
@@ -933,10 +938,6 @@ public final class ImapProtocolHandler
         return qresyncEnabled;
     }
 
-    boolean isIdling() {
-        return idling;
-    }
-
     boolean isSelectedState() {
         return state == ImapState.SELECTED;
     }
@@ -971,10 +972,6 @@ public final class ImapProtocolHandler
 
     String getSelectedMailboxName() {
         return selectedMailboxName;
-    }
-
-    Endpoint getEndpoint() {
-        return endpoint;
     }
 
     /**
@@ -1907,7 +1904,15 @@ public final class ImapProtocolHandler
 
     /** Takes a change another view of this user's mail has made. */
     private void changed(MailboxChange change) {
-        if (disconnected || change.getUniqueId() == null) {
+        if (disconnected) {
+            return;
+        }
+        try {
+            notifySupport.changed(change);
+        } catch (IOException e) {
+            LOGGER.log(Level.FINE, L10N.getString("debug.error_sending_idle_updates"), e);
+        }
+        if (change.getUniqueId() == null) {
             return;
         }
         if (selectedMailbox == null) {
@@ -1930,8 +1935,26 @@ public final class ImapProtocolHandler
             return;
         }
         pendingChanges.add(change);
-        if (idling && holds == 0) {
+        reportIfUnasked();
+    }
+
+    /**
+     * Reports what is waiting for the selected mailbox if the client is to be
+     * told now: during IDLE, or if NOTIFY asked and nothing is in progress.
+     */
+    private void reportIfUnasked() {
+        if (holds == 0 && !pendingChanges.isEmpty() && selectedMailbox != null
+                && (idling || (notifySupport.wantsSelectedUpdates()
+                        && canDeliverUnsolicitedNotify()))) {
             reportMailboxChanges(null);
+        }
+    }
+
+    /** The connection may have stopped being busy: send what was waiting. */
+    private void deliverWaiting() {
+        if (!disconnected) {
+            reportIfUnasked();
+            notifySupport.flush();
         }
     }
 

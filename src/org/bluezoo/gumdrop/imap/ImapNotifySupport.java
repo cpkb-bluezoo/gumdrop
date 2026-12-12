@@ -21,10 +21,9 @@
 
 package org.bluezoo.gumdrop.imap;
 
-import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.StorageExecutor;
-import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
+import org.bluezoo.gumdrop.mailbox.MailboxChange;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
 
 import java.io.IOException;
@@ -50,7 +49,8 @@ public final class ImapNotifySupport {
     private static final ResourceBundle L10N =
             ResourceBundle.getBundle("org.bluezoo.gumdrop.imap.L10N");
 
-    private static final long NOTIFY_POLL_INTERVAL_MS = 1000L;
+    /** The most mailboxes or mailbox changes held before notifying. */
+    private static final int MAX_WAITING_CHANGES = 1000;
     private static final int MAX_WATCHED_MAILBOXES = 128;
 
     private static final Set<ImapNotifyEventType> SUPPORTED_EVENTS =
@@ -79,7 +79,6 @@ public final class ImapNotifySupport {
 
         boolean isSelectedState();
 
-        boolean isIdling();
 
         boolean isNotifyEnabled();
 
@@ -106,16 +105,17 @@ public final class ImapNotifySupport {
 
         String quoteMailboxName(String mailboxName);
 
-        Endpoint getEndpoint();
     }
 
     private final Host host;
     private ImapNotifyRequest subscription;
-    private TimerHandle pollTimerHandle;
-    /** Whether a poll is on a storage thread; at most one is at a time. */
-    private boolean polling;
-    private final Map<String, MailboxWatchState> watchStates =
-            new HashMap<String, MailboxWatchState>();
+    /** Whether a look at the store is under way; at most one is at a time. */
+    private boolean looking;
+    /** Mailboxes with messages changed that have not been looked at. */
+    private final Map<String, Interest> changedMailboxes =
+            new LinkedHashMap<String, Interest>();
+    /** Mailboxes created, removed or re-subscribed, not yet listed. */
+    private final List<MailboxChange> changedNames = new ArrayList<MailboxChange>();
 
     public ImapNotifySupport(Host host) {
         this.host = host;
@@ -127,9 +127,9 @@ public final class ImapNotifySupport {
     }
 
     public void disconnected() {
-        cancelPollTimer();
         subscription = null;
-        watchStates.clear();
+        changedMailboxes.clear();
+        changedNames.clear();
     }
 
     public void handleEnableNotify() {
@@ -236,7 +236,6 @@ public final class ImapNotifySupport {
             String name = observation.names.get(i);
             MailboxWatchState state = observation.states.get(i);
             host.sendUntagged(buildStatusLine(name, state, true, true));
-            watchStates.put(normalizeMailboxName(name), state);
         }
         if (host.isSelectedState() && host.getSelectedMailbox() != null) {
             host.sendSelectedMailboxUpdates();
@@ -249,50 +248,10 @@ public final class ImapNotifySupport {
                 + L10N.getString("imap.err.notify_overflow"));
     }
 
-    public void pollIfNeeded() {
-        if (!hasActiveSubscription() || !host.canDeliverUnsolicited()) {
-            return;
-        }
-        if (!host.isIdling() && !host.canDeliverUnsolicited()) {
-            return;
-        }
-        try {
-            deliverUpdates();
-        } catch (IOException e) {
-            // Best effort; connection may be closing.
-        }
-    }
-
     private void applySubscription(ImapNotifyRequest request) {
-        cancelPollTimer();
-        watchStates.clear();
+        changedMailboxes.clear();
+        changedNames.clear();
         subscription = request;
-        if (request != null && request.getForm() == ImapNotifyRequest.Form.SET) {
-            startPollTimer();
-        }
-    }
-
-    private void startPollTimer() {
-        if (host.getEndpoint() == null) {
-            return;
-        }
-        pollTimerHandle = host.getEndpoint().scheduleTimer(
-                NOTIFY_POLL_INTERVAL_MS, new Runnable() {
-            @Override
-            public void run() {
-                pollIfNeeded();
-                if (hasActiveSubscription()) {
-                    startPollTimer();
-                }
-            }
-        });
-    }
-
-    private void cancelPollTimer() {
-        if (pollTimerHandle != null) {
-            pollTimerHandle.cancel();
-            pollTimerHandle = null;
-        }
     }
 
     private String validateSetRequest(ImapNotifyRequest request) {
@@ -371,74 +330,232 @@ public final class ImapNotifySupport {
         return null;
     }
 
-    private void deliverUpdates() throws IOException {
-        if (subscription == null || subscription.getForm()
-                != ImapNotifyRequest.Form.SET) {
+    /**
+     * A store has changed something. Notes what a subscription wants to hear
+     * of it, then sends what it can. Changes to the selected mailbox are the
+     * connection's to report, not this class's.
+     */
+    void changed(MailboxChange change) throws IOException {
+        if (!hasActiveSubscription()) {
+            return;
+        }
+        if (change.getUniqueId() == null) {
+            changedNames.add(change);
+        } else {
+            String name = change.getMailboxName();
+            if (host.isSelectedState()
+                    && name.equalsIgnoreCase(host.getSelectedMailboxName())) {
+                return;
+            }
+            Interest interest = changedMailboxes.get(name);
+            if (interest == null) {
+                interest = new Interest();
+                changedMailboxes.put(name, interest);
+            }
+            if (change.getType() == MailboxChange.Type.FLAGS_CHANGED) {
+                interest.flags = true;
+            } else {
+                interest.messages = true;
+            }
+        }
+        if (changedMailboxes.size() + changedNames.size() > MAX_WAITING_CHANGES) {
+            applySubscription(null);
+            host.sendUntagged("OK [NOTIFICATIONOVERFLOW] "
+                    + L10N.getString("imap.err.notify_overflow"));
+            return;
+        }
+        flush();
+    }
+
+    /** Whether changes to the selected mailbox are to be sent unasked. */
+    boolean wantsSelectedUpdates() {
+        return hasActiveSubscription() && wantsSelectedMessageEvents();
+    }
+
+    /**
+     * Looks at what has changed, if anything has and the connection is free
+     * to. Called when a change arrives and when the connection stops being
+     * busy.
+     */
+    void flush() {
+        if (looking || !hasActiveSubscription()
+                || (changedMailboxes.isEmpty() && changedNames.isEmpty())
+                || !host.canDeliverUnsolicited() || host.isStorageBusy()) {
             return;
         }
         final MailboxStore store = host.getStore();
-        if (store == null || polling || host.isStorageBusy()) {
+        if (store == null) {
             return;
         }
-        if (host.isSelectedState() && host.getSelectedMailbox() != null
-                && wantsSelectedMessageEvents()) {
-            host.sendSelectedMailboxUpdates();
-        }
         final ImapNotifyRequest watching = subscription;
-        final String selected = host.isSelectedState()
-                ? host.getSelectedMailboxName() : null;
-        polling = true;
+        final Map<String, Interest> mailboxes =
+                new LinkedHashMap<String, Interest>(changedMailboxes);
+        final List<MailboxChange> names = new ArrayList<MailboxChange>(changedNames);
+        changedMailboxes.clear();
+        changedNames.clear();
+        looking = true;
         host.offload(new Callable<Observation>() {
             @Override
             public Observation call() throws IOException {
-                Observation observation = new Observation();
-                snapshot(store, selected,
-                        resolveWatched(store, selected, watching), observation);
-                return observation;
+                return observeChanges(store, watching, mailboxes, names);
             }
         }, new StorageExecutor.Callback<Observation>() {
             @Override
             public void completed(Observation observation) {
-                polling = false;
-                if (subscription != watching || !host.canDeliverUnsolicited()) {
-                    return;
+                looking = false;
+                if (subscription == watching) {
+                    try {
+                        report(observation);
+                    } catch (IOException e) {
+                        // Best effort; connection may be closing.
+                    }
                 }
-                try {
-                    report(observation);
-                } catch (IOException e) {
-                    // Best effort; connection may be closing.
-                }
+                flush();
             }
 
             @Override
             public void failed(Throwable error) {
-                polling = false;
+                looking = false;
             }
         });
     }
 
-    /** Sends what has changed since the mailboxes were last looked at. */
+    /**
+     * Keeps of the changes those the subscription's filters name, and looks
+     * at the mailboxes whose messages changed. Runs off the event loop.
+     */
+    private static Observation observeChanges(MailboxStore store,
+            ImapNotifyRequest request, Map<String, Interest> mailboxes,
+            List<MailboxChange> names) throws IOException {
+        Observation observation = new Observation();
+        String delimiter = String.valueOf(store.getHierarchyDelimiter());
+        observation.delimiter = delimiter;
+        Set<String> subscribed = null;
+        for (ImapNotifyEventGroup group : request.getEventGroups()) {
+            if (group.getMailboxFilter().getKind()
+                    == ImapNotifyMailboxFilter.Kind.SUBSCRIBED) {
+                subscribed = new LinkedHashSet<String>(store.listSubscribed("", "*"));
+                break;
+            }
+        }
+        for (Map.Entry<String, Interest> entry : mailboxes.entrySet()) {
+            String name = entry.getKey();
+            Interest changed = entry.getValue();
+            Set<ImapNotifyEventType> wanted =
+                    wantedFor(request, name, delimiter, subscribed, false);
+            Interest report = new Interest();
+            report.messages = changed.messages
+                    && (wanted.contains(ImapNotifyEventType.MESSAGE_NEW)
+                    || wanted.contains(ImapNotifyEventType.MESSAGE_EXPUNGE));
+            report.flags = changed.flags
+                    && wanted.contains(ImapNotifyEventType.FLAG_CHANGE);
+            if (report.messages || report.flags) {
+                MailboxWatchState state = snapshotMailbox(store, name);
+                if (state != null) {
+                    observation.names.add(name);
+                    observation.states.add(state);
+                    observation.interests.add(report);
+                }
+            }
+        }
+        for (MailboxChange change : names) {
+            boolean subscription = change.getType() == MailboxChange.Type.SUBSCRIBED
+                    || change.getType() == MailboxChange.Type.UNSUBSCRIBED;
+            ImapNotifyEventType event = subscription
+                    ? ImapNotifyEventType.SUBSCRIPTION_CHANGE
+                    : ImapNotifyEventType.MAILBOX_NAME;
+            // a name just unsubscribed is no longer in the list to match
+            boolean wanted = wantedFor(request, change.getMailboxName(), delimiter,
+                    subscribed, subscription).contains(event);
+            if (!wanted && change.getNewName() != null) {
+                wanted = wantedFor(request, change.getNewName(), delimiter,
+                        subscribed, false).contains(event);
+            }
+            if (wanted) {
+                observation.listed.add(change);
+            }
+        }
+        return observation;
+    }
+
+    /** The events a request asks for about one mailbox. */
+    private static Set<ImapNotifyEventType> wantedFor(ImapNotifyRequest request,
+            String name, String delimiter, Set<String> subscribed,
+            boolean subscriptionChange) {
+        Set<ImapNotifyEventType> wanted = EnumSet.noneOf(ImapNotifyEventType.class);
+        for (ImapNotifyEventGroup group : request.getEventGroups()) {
+            ImapNotifyMailboxFilter filter = group.getMailboxFilter();
+            if (group.isEventsNone() || filter.affectsSelectedMailbox()) {
+                continue;
+            }
+            boolean matches = false;
+            switch (filter.getKind()) {
+                case PERSONAL:
+                case INBOXES:
+                    matches = true;
+                    break;
+                case SUBSCRIBED:
+                    matches = subscriptionChange
+                            || (subscribed != null && subscribed.contains(name));
+                    break;
+                case SUBTREE:
+                    for (String root : filter.getMailboxNames()) {
+                        matches |= name.equals(root) || name.startsWith(root + delimiter);
+                    }
+                    break;
+                case MAILBOXES:
+                    matches = filter.getMailboxNames().contains(name);
+                    break;
+                default:
+                    break;
+            }
+            if (matches) {
+                for (ImapNotifyEventSpec spec : group.getEvents()) {
+                    wanted.add(spec.getType());
+                }
+            }
+        }
+        return wanted;
+    }
+
+    /** Sends STATUS for changed messages and LIST for changed names. */
     private void report(Observation observation) throws IOException {
         for (int i = 0; i < observation.names.size(); i++) {
             String name = observation.names.get(i);
-            MailboxWatchState current = observation.states.get(i);
-            Interest interest = observation.interests.get(i);
-            String key = normalizeMailboxName(name);
-            MailboxWatchState previous = watchStates.put(key, current);
-            if (previous == null) {
-                continue;
-            }
-            if (interest.messages
-                    && (current.messageCount != previous.messageCount
-                    || current.uidNext != previous.uidNext)) {
-                host.sendUntagged(buildStatusLine(name, current,
+            MailboxWatchState state = observation.states.get(i);
+            if (observation.interests.get(i).messages) {
+                host.sendUntagged(buildStatusLine(name, state,
                         true, host.isCondstoreEnabled()));
-            } else if (interest.flags && host.isCondstoreEnabled()
-                    && current.highestModseq != previous.highestModseq) {
-                host.sendUntagged(buildStatusLine(name, current,
-                        false, true));
+            } else if (host.isCondstoreEnabled()) {
+                host.sendUntagged(buildStatusLine(name, state, false, true));
             }
         }
+        for (MailboxChange change : observation.listed) {
+            sendList(change, observation.delimiter);
+        }
+    }
+
+    /** RFC 5465 sections 5.4 and 5.5: a LIST response for a changed name. */
+    private void sendList(MailboxChange change, String delimiter) throws IOException {
+        String name = change.getMailboxName();
+        String attributes = "";
+        String extended = "";
+        switch (change.getType()) {
+            case MAILBOX_DELETED:
+                attributes = "\\NonExistent";
+                break;
+            case SUBSCRIBED:
+                attributes = "\\Subscribed";
+                break;
+            case MAILBOX_RENAMED:
+                extended = " (\"OLDNAME\" (" + host.quoteMailboxName(name) + "))";
+                name = change.getNewName();
+                break;
+            default:
+                break;
+        }
+        host.sendUntagged("LIST (" + attributes + ") \"" + delimiter + "\" "
+                + host.quoteMailboxName(name) + extended);
     }
 
     private boolean wantsSelectedMessageEvents() {
@@ -628,6 +745,8 @@ public final class ImapNotifySupport {
     /** What a storage thread saw: the lists run in parallel. */
     private static final class Observation {
         boolean overflow;
+        String delimiter;
+        final List<MailboxChange> listed = new ArrayList<MailboxChange>();
         final List<String> names = new ArrayList<String>();
         final List<MailboxWatchState> states = new ArrayList<MailboxWatchState>();
         final List<Interest> interests = new ArrayList<Interest>();

@@ -166,26 +166,22 @@ public class IMAPNotifyDeliveryTest {
     }
 
     @Test(timeout = 30000)
-    public void testPollDeliversStatusForOtherMailbox() throws Exception {
+    public void testChangeDeliversStatusForOtherMailbox() throws Exception {
         prepare();
         ok("NOTIFY SET STATUS (personal (MessageNew MessageExpunge)) "
                 + "(selected (MessageNew MessageExpunge FlagChange))");
         assertNotNull(endpoint.findLineContaining("* STATUS"));
         ok("SELECT INBOX");
-        endpoint.fireTimers();
         appendTo("Other", "fresh");
-        endpoint.clearResponses();
-        endpoint.fireTimers();
         assertNotNull(endpoint.findLineContaining("STATUS Other"));
-        endpoint.fireTimers();
         appendTo("INBOX", "mine");
-        endpoint.fireTimers();
+        assertNotNull(endpoint.findLineContaining("* 1 EXISTS"));
         ok("NOTIFY NONE");
         assertEquals(0, endpoint.fireTimers());
     }
 
     @Test(timeout = 30000)
-    public void testIdleTicksDeliverNotifications() throws Exception {
+    public void testNotificationsDuringIdle() throws Exception {
         prepare();
         ok("ENABLE CONDSTORE");
         ok("SELECT INBOX");
@@ -196,19 +192,14 @@ public class IMAPNotifyDeliveryTest {
         endpoint.clearResponses();
         send(tag + " IDLE\r\n");
         endpoint.awaitLineStartingWith("+");
-        endpoint.fireTimers();
-        appendTo("Other", "one");
-        endpoint.fireTimers();
-        endpoint.fireTimers();
-        appendTo("INBOX", "inbox one");
-        endpoint.fireTimers();
+        assertEquals("nothing polls", 0, endpoint.fireTimers());
         send("DONE\r\n");
         String line = endpoint.awaitLineStartingWith(tag + " ");
         assertTrue(line, line.contains(" OK"));
     }
 
     @Test(timeout = 30000)
-    public void testDisconnectCancelsPolling() throws Exception {
+    public void testDisconnectLeavesNoTimers() throws Exception {
         prepare();
         ok("NOTIFY SET (personal (MessageNew MessageExpunge))");
         handler.disconnected();

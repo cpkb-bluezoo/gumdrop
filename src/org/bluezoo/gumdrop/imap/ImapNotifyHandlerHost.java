@@ -21,7 +21,6 @@
 
 package org.bluezoo.gumdrop.imap;
 
-import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.StorageExecutor;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxStore;
@@ -65,11 +64,6 @@ final class ImapNotifyHandlerHost implements ImapNotifySupport.Host {
     @Override
     public boolean isSelectedState() {
         return handler.isSelectedState();
-    }
-
-    @Override
-    public boolean isIdling() {
-        return handler.isIdling();
     }
 
     @Override
@@ -130,10 +124,5 @@ final class ImapNotifyHandlerHost implements ImapNotifySupport.Host {
     @Override
     public String quoteMailboxName(String mailboxName) {
         return handler.quoteMailboxName(mailboxName);
-    }
-
-    @Override
-    public Endpoint getEndpoint() {
-        return handler.getEndpoint();
     }
 }

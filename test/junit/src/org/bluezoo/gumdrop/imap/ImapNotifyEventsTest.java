@@ -54,13 +54,12 @@ import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
 import static org.junit.Assert.*;
 
 /**
- * The cost of RFC 5465 NOTIFY: looking at the watched mailboxes means
- * listing and opening them, so it happens on a storage thread, once per
- * tick, for a bounded number of mailboxes.
+ * RFC 5465 NOTIFY driven by the store's change events: nothing polls, only
+ * the mailbox that changed is looked at, and that off the event loop.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
-public class ImapNotifyCostTest {
+public class ImapNotifyEventsTest {
 
     private MemoryFileSystem mem;
     private Gumdrop gumdrop;
@@ -165,67 +164,103 @@ public class ImapNotifyCostTest {
     private static final String SET_PERSONAL =
             "NOTIFY SET (personal (MessageNew MessageExpunge))";
 
-    /** Subscribes, and lets one tick record how things stand. */
-    private void watching() {
-        ok(SET_PERSONAL);
-        endpoint.fireTimers();
-        storage.runAll();
+    private void watching(String command) {
+        ok(command);
         endpoint.clearResponses();
         opens = 0;
         lists = 0;
     }
 
-    @Test(timeout = 30000)
-    public void aTickLooksAtTheMailboxesOffTheEventLoop() {
-        watching();
-        endpoint.fireTimers();
-        assertEquals("no mailbox opened on the loop", 0, opens);
-        assertEquals("no listing on the loop", 0, lists);
-        assertEquals(1, storage.pendingCount());
-        storage.runAll();
-        assertTrue(opens > 0);
+    private MailboxStore elsewhere() throws Exception {
+        MailboxStore store = direct.createStore();
+        store.open("editor");
+        return store;
     }
 
     @Test(timeout = 30000)
-    public void aTickListsTheStoreOnceHoweverManyMailboxesThereAre() {
-        watching();
-        endpoint.fireTimers();
-        storage.runAll();
-        assertEquals(1, lists);
+    public void nothingIsPolled() {
+        watching(SET_PERSONAL);
+        assertEquals(0, endpoint.fireTimers());
+        assertEquals(0, storage.pendingCount());
     }
 
     @Test(timeout = 30000)
-    public void aChangeSeenByATickIsStillReported() throws Exception {
-        watching();
+    public void aDeliveryIsReportedByOpeningOnlyThatMailbox() throws Exception {
+        watching(SET_PERSONAL);
         append("Beta");
-        endpoint.clearResponses();
-        endpoint.fireTimers();
-        assertNull(endpoint.findLineContaining("STATUS Beta"));
+        assertEquals("nothing opened on the loop", 0, opens);
         storage.runAll();
-        assertNotNull(endpoint.findLineContaining("STATUS Beta"));
+        assertNotNull(endpoint.findLineContaining("STATUS Beta (MESSAGES 1"));
+        assertEquals(1, opens);
+        assertEquals(0, lists);
     }
 
     @Test(timeout = 30000)
-    public void aTickIsSkippedWhileTheLastOneIsStillRunning() {
-        watching();
-        endpoint.fireTimers();
-        endpoint.fireTimers();
-        endpoint.fireTimers();
-        assertEquals(1, storage.pendingCount());
-        storage.runAll();
-        endpoint.fireTimers();
-        assertEquals("and taken up again once it is done", 1, storage.pendingCount());
-    }
-
-    @Test(timeout = 30000)
-    public void aTickThatOutlivesItsSubscriptionReportsNothing() throws Exception {
-        watching();
+    public void deliveriesWaitingTogetherAreOneLook() throws Exception {
+        watching(SET_PERSONAL);
         append("Beta");
+        append("Beta");
+        append("Beta");
+        storage.runAll();
+        assertNotNull(endpoint.findLineContaining("STATUS Beta (MESSAGES 3"));
+        assertTrue("opened " + opens, opens <= 2);
+    }
+
+    @Test(timeout = 30000)
+    public void aMailboxTheFilterDoesNotNameIsNotReported() throws Exception {
+        watching("NOTIFY SET (mailboxes (Alpha) (MessageNew MessageExpunge))");
+        append("Beta");
+        storage.runAll();
+        assertNull(endpoint.findLineContaining("STATUS"));
+        assertEquals(0, opens);
+    }
+
+    @Test(timeout = 30000)
+    public void theSelectedMailboxIsReportedWithoutIdle() throws Exception {
+        ok("SELECT INBOX");
+        watching("NOTIFY SET (selected (MessageNew MessageExpunge))");
+        append("INBOX");
+        storage.runAll();
+        assertNotNull(endpoint.findLineStartingWith("* 1 EXISTS"));
+    }
+
+    @Test(timeout = 30000)
+    public void mailboxesCreatedRenamedAndDeletedAreListed() throws Exception {
+        watching("NOTIFY SET (personal (MailboxName))");
+        MailboxStore store = elsewhere();
+        store.createMailbox("Delta");
+        storage.runAll();
+        assertNotNull(endpoint.findLineStartingWith("* LIST () \"/\" Delta"));
+        store.renameMailbox("Delta", "Epsilon");
+        storage.runAll();
+        String renamed = endpoint.findLineContaining("OLDNAME");
+        assertNotNull(renamed);
+        assertTrue(renamed, renamed.contains("Epsilon") && renamed.contains("Delta"));
+        store.deleteMailbox("Epsilon");
+        storage.runAll();
+        assertNotNull(endpoint.findLineStartingWith("* LIST (\\NonExistent) \"/\" Epsilon"));
+    }
+
+    @Test(timeout = 30000)
+    public void subscriptionChangesAreListed() throws Exception {
+        watching("NOTIFY SET (personal (SubscriptionChange))");
+        MailboxStore store = elsewhere();
+        store.subscribe("Alpha");
+        storage.runAll();
+        assertNotNull(endpoint.findLineStartingWith("* LIST (\\Subscribed) \"/\" Alpha"));
         endpoint.clearResponses();
-        endpoint.fireTimers();
+        store.unsubscribe("Alpha");
+        storage.runAll();
+        assertNotNull(endpoint.findLineStartingWith("* LIST () \"/\" Alpha"));
+    }
+
+    @Test(timeout = 30000)
+    public void nothingIsReportedAfterNotifyNoneOrDisconnect() throws Exception {
+        watching(SET_PERSONAL);
+        append("Beta");
         handler.disconnected();
         storage.runAll();
-        assertNull(endpoint.findLineContaining("STATUS Beta"));
+        assertNull(endpoint.findLineContaining("STATUS"));
     }
 
     @Test(timeout = 30000)
@@ -240,18 +275,6 @@ public class ImapNotifyCostTest {
         storage.runAll();
         assertNotNull(endpoint.findLineContaining("STATUS Alpha"));
         assertNotNull(endpoint.findLineStartingWith("n1 OK"));
-    }
-
-    @Test(timeout = 30000)
-    public void aTickLooksAtNoMoreMailboxesThanASubscriptionMayName() {
-        watching();
-        for (int i = 0; i < 130; i++) {
-            ok("CREATE Extra" + i);
-        }
-        opens = 0;
-        endpoint.fireTimers();
-        storage.runAll();
-        assertTrue("opened " + opens, opens <= 128);
     }
 
     private static final class AcceptingRealm implements SynchronousRealm {

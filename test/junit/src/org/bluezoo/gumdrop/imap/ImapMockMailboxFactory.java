@@ -131,9 +131,19 @@ final class ImapMockMailboxFactory implements MailboxFactory {
 
     /** Mock store delegating to the real store. */
     final class Store implements MailboxStore {
+        /** Those listening, so a test can announce a change only the mock has. */
+        final List<MailboxListener> listeners = new ArrayList<MailboxListener>();
+
+        void announce(MailboxChange change) {
+            for (MailboxListener listener : listeners) {
+                listener.mailboxChanged(change);
+            }
+        }
+
         @Override
         public void addListener(MailboxListener listener) throws IOException {
             delegate.addListener(listener);
+            listeners.add(listener);
         }
 
         @Override
