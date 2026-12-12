@@ -48,7 +48,7 @@
         <junit.version>4.13.2</junit.version>
         <hamcrest.version>3.0</hamcrest.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <jacoco.asm.version>9.9</jacoco.asm.version>
+        <jacoco.asm.version>9.11.1</jacoco.asm.version>
     </properties>
 
     <!-- Dependabot scans this section to find the artifacts to update. -->
