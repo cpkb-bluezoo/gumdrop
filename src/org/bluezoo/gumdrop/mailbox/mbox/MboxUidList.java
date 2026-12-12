@@ -28,6 +28,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -40,7 +42,7 @@ import java.util.Set;
 import org.bluezoo.gumdrop.mailbox.Flag;
 
 /**
- * The IMAP UIDs and flags of an mbox file's messages, kept in a file beside it
+ * The IMAP UIDs, flags and internal dates of an mbox file's messages, kept in a file beside it
  * since mbox has nowhere to record them. A message is known again by the hash of
  * its content; of identical messages the earlier takes the lower UID.
  *
@@ -65,6 +67,7 @@ final class MboxUidList {
     private long uidNext = 1;
     private List<Long> uids = new ArrayList<Long>();
     private List<String> hashes = new ArrayList<String>();
+    private Map<Long, OffsetDateTime> dates = new HashMap<Long, OffsetDateTime>();
     private Map<Long, Set<Flag>> flags = new HashMap<Long, Set<Flag>>();
     private boolean dirty;
 
@@ -85,6 +88,7 @@ final class MboxUidList {
         uids.clear();
         hashes.clear();
         flags.clear();
+        dates.clear();
         uidNext = 1;
         uidValidity = 0;
         if (Files.exists(path)) {
@@ -102,17 +106,23 @@ final class MboxUidList {
                             uidNext = Long.parseLong(rest);
                         } else {
                             Long uid = Long.valueOf(first);
-                            int end = rest.indexOf(' ');
-                            if (end >= 0) {
-                                flags.put(uid, parseFlags(rest.substring(end + 1)));
-                                rest = rest.substring(0, end);
+                            // hash, then flags, then date
+                            String[] fields = rest.split(" ");
+                            if (fields.length > 1) {
+                                Set<Flag> set = parseFlags(fields[1]);
+                                if (!set.isEmpty()) {
+                                    flags.put(uid, set);
+                                }
+                            }
+                            if (fields.length > 2) {
+                                dates.put(uid, OffsetDateTime.parse(fields[2]));
                             }
                             uids.add(uid);
-                            hashes.add(rest);
+                            hashes.add(fields[0]);
                         }
                     }
                 }
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException | DateTimeParseException e) {
                 uidValidity = 0;
             } finally {
                 in.close();
@@ -122,6 +132,7 @@ final class MboxUidList {
             uids.clear();
             hashes.clear();
             flags.clear();
+            dates.clear();
             uidNext = 1;
             uidValidity = System.currentTimeMillis() / 1000L;
             dirty = true;
@@ -168,6 +179,7 @@ final class MboxUidList {
             uids = assigned;
             hashes = new ArrayList<String>(content);
             flags.keySet().retainAll(assigned);
+            dates.keySet().retainAll(assigned);
             dirty = true;
         }
         return result;
@@ -180,6 +192,7 @@ final class MboxUidList {
             uids.remove(i);
             hashes.remove(i);
             flags.remove(Long.valueOf(uid));
+            dates.remove(Long.valueOf(uid));
             dirty = true;
         }
     }
@@ -198,13 +211,17 @@ final class MboxUidList {
             for (int i = 0; i < uids.size(); i++) {
                 out.write(uids.get(i) + " " + hashes.get(i));
                 Set<Flag> set = flags.get(uids.get(i));
-                if (set != null) {
-                    out.write(' ');
-                    for (int f = 0; f < FLAGS.length; f++) {
+                OffsetDateTime date = dates.get(uids.get(i));
+                if (set != null || date != null) {
+                    out.write(set == null ? " -" : " ");
+                    for (int f = 0; set != null && f < FLAGS.length; f++) {
                         if (set.contains(FLAGS[f])) {
                             out.write(LETTERS.charAt(f));
                         }
                     }
+                }
+                if (date != null) {
+                    out.write(" " + date);
                 }
                 out.write('\n');
             }
@@ -255,6 +272,17 @@ final class MboxUidList {
             flags.put(Long.valueOf(uid), kept);
         }
         dirty = true;
+    }
+
+    /** When the message entered the mailbox, or null if not yet recorded. */
+    OffsetDateTime getInternalDate(long uid) {
+        return dates.get(Long.valueOf(uid));
+    }
+
+    void setInternalDate(long uid, OffsetDateTime date) {
+        if (!date.equals(dates.put(Long.valueOf(uid), date))) {
+            dirty = true;
+        }
     }
 
     long getUidValidity() {

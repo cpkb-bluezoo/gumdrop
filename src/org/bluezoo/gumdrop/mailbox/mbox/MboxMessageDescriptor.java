@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.mailbox.mbox;
 
+import java.time.OffsetDateTime;
+
 import org.bluezoo.gumdrop.mailbox.MessageDescriptor;
 
 /**
@@ -41,6 +43,10 @@ public class MboxMessageDescriptor implements MessageDescriptor {
     private final long startOffset;
     private final long endOffset;
     private final String uniqueId;
+    // where the message's From_ line starts and where what follows it ends
+    private final long fromOffset;
+    private final long regionEnd;
+    private final OffsetDateTime internalDate;
 
     /**
      * Creates a new mbox message descriptor.
@@ -55,6 +61,32 @@ public class MboxMessageDescriptor implements MessageDescriptor {
         this.startOffset = startOffset;
         this.endOffset = endOffset;
         this.uniqueId = uniqueId;
+        this.fromOffset = startOffset;
+        this.regionEnd = endOffset;
+        this.internalDate = null;
+    }
+
+    MboxMessageDescriptor(int messageNumber, long startOffset, long endOffset, String uniqueId,
+            long fromOffset, long regionEnd, OffsetDateTime internalDate) {
+        this.messageNumber = messageNumber;
+        this.startOffset = startOffset;
+        this.endOffset = endOffset;
+        this.uniqueId = uniqueId;
+        this.fromOffset = fromOffset;
+        this.regionEnd = regionEnd;
+        this.internalDate = internalDate;
+    }
+
+    long getFromOffset() {
+        return fromOffset;
+    }
+
+    long getRegionEnd() {
+        return regionEnd;
+    }
+
+    OffsetDateTime recordedDate() {
+        return internalDate;
     }
 
     @Override

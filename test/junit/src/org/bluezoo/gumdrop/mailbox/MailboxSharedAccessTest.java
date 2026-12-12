@@ -34,6 +34,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -427,6 +429,66 @@ public class MailboxSharedAccessTest {
         Mailbox again = inbox();
         assertEquals(validity, again.getUidValidity());
         assertEquals(uid, again.getUid(1));
+        again.close(false);
+    }
+
+
+    private static OffsetDateTime dateOf(Mailbox box, int number) throws IOException {
+        MessageDescriptor message = box.getMessage(number);
+        assertTrue("IMAP cannot read a date", message instanceof ImapMessageDescriptor);
+        return ((ImapMessageDescriptor) message).getInternalDate();
+    }
+
+    private Path userInbox() throws IOException {
+        Mailbox box = inbox();
+        box.close(false);
+        Path found = null;
+        DirectoryStream<Path> users = Files.newDirectoryStream(folder.getRoot().toPath()
+                .resolve("mbox"));
+        for (Path user : users) {
+            if (Files.exists(user.resolve("INBOX.mbox"))) {
+                found = user.resolve("INBOX.mbox");
+            }
+        }
+        users.close();
+        return found;
+    }
+
+    @Test(timeout = 30000)
+    public void mboxExpungeKeepsDatesAndFromLines() throws IOException {
+        use(true);
+        String kept = "From bob@example.org Fri Jan  2 11:00:00 2004\n"
+                + "Subject: two\n\n>From here\n\n";
+        Path file = userInbox();
+        Files.write(file, ("From alice@example.org Thu Jan  1 10:00:00 2004\n"
+                + "Subject: one\n\nbody\n\n" + kept).getBytes(StandardCharsets.US_ASCII));
+        OffsetDateTime date = OffsetDateTime.of(2004, 1, 2, 11, 0, 0, 0, ZoneOffset.UTC);
+        Mailbox box = inbox();
+        assertEquals(date, dateOf(box, 2));
+        expunge(box, 1);
+        assertEquals(date, dateOf(box, 1));
+        box.close(false);
+        assertEquals(kept, new String(Files.readAllBytes(file), StandardCharsets.US_ASCII));
+        Mailbox again = inbox();
+        assertEquals(date, dateOf(again, 1));
+        again.close(false);
+    }
+
+    @Test(timeout = 30000)
+    public void mboxAppendKeepsItsDate() throws IOException {
+        use(true);
+        OffsetDateTime date = OffsetDateTime.of(2001, 3, 4, 5, 6, 7, 0, ZoneOffset.ofHours(2));
+        Mailbox box = inbox();
+        box.startAppendMessage(null, date);
+        for (String chunk : new String[] { "Subject: x\r\n\r\nFr", "om me\r\nend" }) {
+            box.appendMessageContent(ByteBuffer.wrap(chunk.getBytes(StandardCharsets.US_ASCII)));
+        }
+        box.endAppendMessage();
+        assertEquals(date, dateOf(box, 1));
+        box.close(false);
+        Mailbox again = inbox();
+        assertEquals(date, dateOf(again, 1));
+        assertTrue(read(again, 1).endsWith("\r\nFrom me\r\nend\r\n"));
         again.close(false);
     }
 

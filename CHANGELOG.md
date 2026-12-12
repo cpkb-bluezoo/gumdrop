@@ -229,6 +229,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- IMAP `FETCH INTERNALDATE` on an mbox mailbox gave the current time, and an
+  expunge replaced every remaining message's `From ` line with a new one, losing
+  its sender and arrival date. The date is now kept in `.uidlist`, `COPY` carries
+  it over, and messages keep their `From ` lines.
+- An mbox expunge, and the blocking append, held each whole message in memory.
+  Both now go through a file a piece at a time.
 - The IMAP client threw on an `AUTHENTICATE` challenge that was not base64 and
   left the exchange open. It now cancels it with `*` and reports the login as
   failed.

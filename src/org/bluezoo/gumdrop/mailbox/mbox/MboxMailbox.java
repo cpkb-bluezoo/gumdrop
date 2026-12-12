@@ -28,6 +28,7 @@ import org.bluezoo.gumdrop.mailbox.MailboxInUseException;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageContent;
 import org.bluezoo.gumdrop.mailbox.AsyncMessageWriter;
 import org.bluezoo.gumdrop.mailbox.Flag;
+import org.bluezoo.gumdrop.mailbox.ImapMessageDescriptor;
 import org.bluezoo.gumdrop.mailbox.Mailbox;
 import org.bluezoo.gumdrop.mailbox.MailboxIdFile;
 import org.bluezoo.gumdrop.mailbox.MailboxRuntime;
@@ -45,7 +46,6 @@ import org.bluezoo.gumdrop.mailbox.index.MessageIndexEntry;
 import org.bluezoo.util.ByteArrays;
 import org.bluezoo.gumdrop.util.JulWarnings;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.CompletionHandler;
@@ -151,7 +151,10 @@ public final class MboxMailbox implements Mailbox {
     private Set<Integer> deletedMessages;
     
     /** Pending append data */
-    private ByteArrayOutputStream appendBuffer;
+    private Path appendSpool;
+    private FileChannel appendOut;
+    private FromLineTransform appendEscaper;
+    private int appendLast;
     // the append open through openAsyncAppend, if any
     private volatile MboxAsyncWriter asyncWriter;
     private OffsetDateTime appendDate;
@@ -526,7 +529,8 @@ public final class MboxMailbox implements Mailbox {
             MboxMessageDescriptor old = view.get(i);
             // one no longer in the file cannot be read, and waits to be dropped
             messages.add(at < 0
-                    ? new MboxMessageDescriptor(i + 1, -1, -1, old.getUniqueId())
+                    ? new MboxMessageDescriptor(i + 1, -1, -1, old.getUniqueId(), -1, -1,
+                            old.recordedDate())
                     : renumbered(onDisk.get(at), i + 1));
         }
         uids = viewUids;
@@ -535,7 +539,7 @@ public final class MboxMailbox implements Mailbox {
 
     private static MboxMessageDescriptor renumbered(MboxMessageDescriptor msg, int number) {
         return new MboxMessageDescriptor(number, msg.getStartOffset(), msg.getEndOffset(),
-                msg.getUniqueId());
+                msg.getUniqueId(), msg.getFromOffset(), msg.getRegionEnd(), msg.recordedDate());
     }
 
     /** Takes into the view what has arrived after its last message. */
@@ -591,6 +595,7 @@ public final class MboxMailbox implements Mailbox {
         if (unfinished != null) {
             unfinished.abort();
         }
+        discardAppend();
         try {
             if (expunge && !readOnly) {
                 Set<Integer> going = deleted();
@@ -670,7 +675,40 @@ public final class MboxMailbox implements Mailbox {
         if (deletedMessages.contains(messageNumber)) {
             return null;
         }
-        return messages.get(messageNumber - 1);
+        return new Described(messages.get(messageNumber - 1));
+    }
+
+    /** A message as IMAP sees it, with its flags as they are now. */
+    private final class Described extends MboxMessageDescriptor
+            implements ImapMessageDescriptor {
+
+        Described(MboxMessageDescriptor msg) {
+            super(msg.getMessageNumber(), msg.getStartOffset(), msg.getEndOffset(),
+                    msg.getUniqueId(), msg.getFromOffset(), msg.getRegionEnd(),
+                    msg.recordedDate());
+        }
+
+        @Override
+        public long getUID() {
+            return uids[getMessageNumber() - 1];
+        }
+
+        @Override
+        public Set<String> getFlags() {
+            Set<String> atoms = new HashSet<String>();
+            Set<Flag> set = viewFlags.get(Long.valueOf(getUID()));
+            if (set != null) {
+                for (Flag flag : set) {
+                    atoms.add(flag.getImapAtom());
+                }
+            }
+            return atoms;
+        }
+
+        @Override
+        public OffsetDateTime getInternalDate() {
+            return recordedDate();
+        }
     }
 
     @Override
@@ -935,25 +973,74 @@ public final class MboxMailbox implements Mailbox {
         if (readOnly) {
             throw new IOException("Mailbox is read-only");
         }
-        if (appendBuffer != null) {
+        if (appendOut != null) {
             throw new IllegalStateException("Append already in progress");
         }
         
-        appendBuffer = new ByteArrayOutputStream();
+        OffsetDateTime date = (internalDate != null) ? internalDate
+                : OffsetDateTime.now(ZoneOffset.UTC);
+        appendSpool = Files.createTempFile(mboxFile.getParent(), "append", ".tmp");
+        boolean started = false;
+        try {
+            appendOut = FileChannel.open(appendSpool, StandardOpenOption.READ,
+                    StandardOpenOption.WRITE);
+            writeFully(appendOut, ByteBuffer.wrap(fromLine(date)));
+            started = true;
+        } finally {
+            if (!started) {
+                discardAppend();
+            }
+        }
+        appendEscaper = FromLineTransform.escaping();
+        appendLast = -1;
         appendFlags = flags;
-        appendDate = (internalDate != null) ? internalDate : OffsetDateTime.now(ZoneOffset.UTC);
+        appendDate = date;
     }
 
     @Override
     @Deprecated
     public void appendMessageContent(ByteBuffer data) throws IOException {
-        if (appendBuffer == null) {
+        if (appendOut == null) {
             throw new IllegalStateException("No append in progress");
         }
-        
-        byte[] bytes = new byte[data.remaining()];
-        data.get(bytes);
-        appendBuffer.write(bytes);
+        ByteBuffer escaped = ByteBuffer.allocate(8192);
+        while (data.hasRemaining()) {
+            appendEscaper.receive(data, escaped);
+            spool(escaped);
+        }
+    }
+
+    /** Writes what has been escaped to the spool and empties the buffer. */
+    private void spool(ByteBuffer escaped) throws IOException {
+        escaped.flip();
+        if (escaped.hasRemaining()) {
+            appendLast = escaped.get(escaped.limit() - 1);
+            writeFully(appendOut, escaped);
+        }
+        escaped.clear();
+    }
+
+    private static void writeFully(FileChannel out, ByteBuffer data) throws IOException {
+        while (data.hasRemaining()) {
+            out.write(data);
+        }
+    }
+
+    private void discardAppend() throws IOException {
+        try {
+            if (appendOut != null) {
+                appendOut.close();
+            }
+        } finally {
+            appendOut = null;
+            appendEscaper = null;
+            appendFlags = null;
+            appendDate = null;
+            if (appendSpool != null) {
+                Files.deleteIfExists(appendSpool);
+                appendSpool = null;
+            }
+        }
     }
 
     /**
@@ -971,7 +1058,7 @@ public final class MboxMailbox implements Mailbox {
         if (readOnly) {
             throw new IOException("Mailbox is read-only");
         }
-        if (appendBuffer != null || asyncWriter != null) {
+        if (appendOut != null || asyncWriter != null) {
             throw new IllegalStateException("Append already in progress");
         }
         Path spool = Files.createTempFile(mboxFile.getParent(), "append", ".tmp");
@@ -1174,7 +1261,7 @@ public final class MboxMailbox implements Mailbox {
                 out.close();
                 FileChannel staged = FileChannel.open(spool, StandardOpenOption.READ);
                 try {
-                    uid = commit(null, staged, flags, date);
+                    uid = commit(staged, flags, date);
                 } finally {
                     staged.close();
                 }
@@ -1227,34 +1314,27 @@ public final class MboxMailbox implements Mailbox {
     @Override
     @Deprecated
     public long endAppendMessage() throws IOException {
-        if (appendBuffer == null) {
+        if (appendOut == null) {
             throw new IllegalStateException("No append in progress");
         }
-        
-        Set<Flag> flagsToUse = appendFlags;
-        OffsetDateTime dateToUse = appendDate;
-        
         try {
-            // Escape "From " lines in the body
-            byte[] messageContent = escapeFromLines(appendBuffer.toByteArray());
-            ByteArrayOutputStream whole = new ByteArrayOutputStream(messageContent.length + 64);
-            whole.write(fromLine(dateToUse));
-            whole.write(messageContent);
-            if (messageContent.length == 0 || messageContent[messageContent.length - 1] != LF) {
-                whole.write(CR);
-                whole.write(LF);
+            ByteBuffer tail = ByteBuffer.allocate(64);
+            boolean finished;
+            do {
+                finished = appendEscaper.finish(tail);
+                spool(tail);
+            } while (!finished);
+            if (appendLast != LF) {
+                writeFully(appendOut, ByteBuffer.wrap(new byte[]{CR, LF}));
             }
             // The mbox blank line that terminates every message. It is the
             // separator that indexing strips, so writing it after each
             // message (not before the next) keeps a message's content the
             // same whether or not another message follows it.
-            whole.write(CR);
-            whole.write(LF);
-            return commit(ByteBuffer.wrap(whole.toByteArray()), null, flagsToUse, dateToUse);
+            writeFully(appendOut, ByteBuffer.wrap(new byte[]{CR, LF}));
+            return commit(appendOut, appendFlags, appendDate);
         } finally {
-            appendBuffer = null;
-            appendFlags = null;
-            appendDate = null;
+            discardAppend();
         }
     }
 
@@ -1263,17 +1343,18 @@ public final class MboxMailbox implements Mailbox {
      * message content.
      */
     private static byte[] fromLine(OffsetDateTime date) {
-        return ("From MAILER-DAEMON@localhost " + date.format(MBOX_DATE_FORMAT) + "\r\n")
+        return ("From MAILER-DAEMON@localhost "
+                + date.withOffsetSameInstant(ZoneOffset.UTC).format(MBOX_DATE_FORMAT) + "\r\n")
                 .getBytes(StandardCharsets.US_ASCII);
     }
 
     /**
-     * Adds a whole escaped message, from a buffer or else from a file, to the
-     * end of the mailbox. The file is held only for this copy.
+     * Adds a whole escaped message, gathered in a file, to the end of the
+     * mailbox. The file is held only for this copy.
      *
      * @return the new message's UID
      */
-    private long commit(ByteBuffer data, FileChannel staged, Set<Flag> flags,
+    private long commit(FileChannel staged, Set<Flag> flags,
             OffsetDateTime date) throws IOException {
         long uid;
         String uniqueId;
@@ -1292,15 +1373,9 @@ public final class MboxMailbox implements Mailbox {
                     channel.position(size);
                     channel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
                 }
-                if (data != null) {
-                    while (data.hasRemaining()) {
-                        channel.write(data);
-                    }
-                } else {
-                    long length = staged.size();
-                    for (long done = 0; done < length; ) {
-                        done += staged.transferTo(done, length - done, channel);
-                    }
+                long length = staged.size();
+                for (long done = 0; done < length; ) {
+                    done += staged.transferTo(done, length - done, channel);
                 }
                 written = true;
             } finally {
@@ -1310,6 +1385,11 @@ public final class MboxMailbox implements Mailbox {
                 gate.generation++;
             }
             rescan();
+            // the date as given, which the From_ line holds only to a second in UTC
+            long added = onDiskUids[onDiskUids.length - 1];
+            uidList.setInternalDate(added, date);
+            uidList.save();
+            onDisk.set(onDisk.size() - 1, dated(onDisk.get(onDisk.size() - 1), date));
             takeArrivals();
             uid = uids[uids.length - 1];
             if (flags != null) {
@@ -1423,6 +1503,17 @@ public final class MboxMailbox implements Mailbox {
             content.add(msg.getUniqueId());
         }
         uids = uidList.assign(content);
+        for (int i = 0; i < uids.length; i++) {
+            MboxMessageDescriptor msg = messages.get(i);
+            OffsetDateTime date = uidList.getInternalDate(uids[i]);
+            if (date == null) {
+                date = fromLineDate(msg);
+                if (date != null) {
+                    uidList.setInternalDate(uids[i], date);
+                }
+            }
+            messages.set(i, dated(msg, date));
+        }
         try {
             uidList.save();
         } catch (IOException e) {
@@ -1488,7 +1579,8 @@ public final class MboxMailbox implements Mailbox {
         // UIDL / IDLE / NOOP never hash the full message on the SelectorLoop.
         String uniqueId = computeContentUniqueId(rfc822Start, rfc822End, start);
 
-        messages.add(new MboxMessageDescriptor(msgNum, rfc822Start, rfc822End, uniqueId));
+        messages.add(new MboxMessageDescriptor(msgNum, rfc822Start, rfc822End, uniqueId,
+                start, end, null));
     }
 
     /**
@@ -1545,87 +1637,6 @@ public final class MboxMailbox implements Mailbox {
     }
 
     /**
-     * Escapes "From " lines to ">From " in message body. Bulk-copies
-     * unchanged spans between matches rather than copying byte by byte.
-     */
-    private byte[] escapeFromLines(byte[] content) {
-        // Find where headers end
-        int headerEnd = findBlankLine(content);
-        if (headerEnd < 0 || headerEnd >= content.length) {
-            return content; // No body to escape
-        }
-
-        ByteArrayOutputStream out = new ByteArrayOutputStream(content.length + 100);
-
-        // Copy headers as-is
-        out.write(content, 0, headerEnd);
-
-        int spanStart = headerEnd;
-        boolean atLineStart = true;
-        int i = headerEnd;
-        while (i < content.length) {
-            if (atLineStart && matchesAt(content, i, FROM_PREFIX)) {
-                if (i > spanStart) {
-                    out.write(content, spanStart, i - spanStart);
-                }
-                out.write(ESCAPED_FROM_PREFIX, 0, ESCAPED_FROM_PREFIX.length);
-                i += FROM_PREFIX.length;
-                spanStart = i;
-                atLineStart = false;
-                continue;
-            }
-            atLineStart = (content[i] == LF);
-            i++;
-        }
-        if (i > spanStart) {
-            out.write(content, spanStart, i - spanStart);
-        }
-
-        return out.toByteArray();
-    }
-
-    /**
-     * Returns whether {@code content} contains {@code prefix} starting at
-     * {@code pos}.
-     */
-    private static boolean matchesAt(byte[] content, int pos, byte[] prefix) {
-        if (pos + prefix.length > content.length) {
-            return false;
-        }
-        for (int j = 0; j < prefix.length; j++) {
-            if (content[pos + j] != prefix[j]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Finds the position after the blank line separating headers from body.
-     * Accepts both LF and CRLF line endings.
-     * Returns -1 if not found.
-     */
-    private int findBlankLine(byte[] content) {
-        for (int i = 0; i < content.length - 1; i++) {
-            if (content[i] == LF) {
-                // After LF, check what follows for the blank line pattern
-                int next = i + 1;
-                
-                // Skip optional CR at start of next line (handles mixed line endings)
-                if (next < content.length && content[next] == CR) {
-                    next++;
-                }
-                
-                // Check for LF (which completes the blank line)
-                if (next < content.length && content[next] == LF) {
-                    return next + 1;
-                }
-            }
-        }
-        return -1;
-    }
-
-    /**
      * Expunges deleted messages by rewriting the mbox file.
      */
     /** Returns whether the last byte of the file (of the given size) is a line feed. */
@@ -1679,19 +1690,15 @@ public final class MboxMailbox implements Mailbox {
                     if (!going.contains(Long.valueOf(onDiskUids[i]))) {
                         MboxMessageDescriptor msg = onDisk.get(i);
 
-                        // Reconstruct the From_ line (use CRLF for RFC 5322 consistency)
-                        String fromLine = "From MAILER-DAEMON@localhost " +
-                                OffsetDateTime.now(ZoneOffset.UTC).format(MBOX_DATE_FORMAT) + "\r\n";
-                        tempChannel.write(ByteBuffer.wrap(fromLine.getBytes(StandardCharsets.US_ASCII)));
-
-                        // Copy message content
-                        byte[] content = readMessageContent(msg.getStartOffset(), msg.getEndOffset());
-                        tempChannel.write(ByteBuffer.wrap(content));
-                        if (content.length == 0 || content[content.length - 1] != LF) {
-                            tempChannel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
+                        long at = msg.getFromOffset();
+                        while (at < msg.getRegionEnd()) {
+                            long moved = channel.transferTo(at, msg.getRegionEnd() - at,
+                                    tempChannel);
+                            if (moved <= 0) {
+                                throw new IOException("Short read of mbox file: " + mboxFile);
+                            }
+                            at += moved;
                         }
-                        // Blank-line separator, as written on append
-                        tempChannel.write(ByteBuffer.wrap(new byte[]{CR, LF}));
                     }
                 }
             }
@@ -1822,7 +1829,7 @@ public final class MboxMailbox implements Mailbox {
                             parsedContext = new ParsedMessageContext(
                                     MboxMailbox.this, ctxNumber, ctxUid,
                                     ctxSize, indexed.getFlags(),
-                                    fromLineDate(msg));
+                                    msg.recordedDate());
                         }
                         return parsedContext;
                     }
@@ -1890,7 +1897,7 @@ public final class MboxMailbox implements Mailbox {
                     uid,
                     msg.getSize(),
                     getFlags(msgNum),
-                    fromLineDate(msg)
+                    msg.recordedDate()
                 );
             }
             
@@ -2121,6 +2128,12 @@ public final class MboxMailbox implements Mailbox {
         }
     }
 
+    private static MboxMessageDescriptor dated(MboxMessageDescriptor msg, OffsetDateTime date) {
+        return new MboxMessageDescriptor(msg.getMessageNumber(), msg.getStartOffset(),
+                msg.getEndOffset(), msg.getUniqueId(), msg.getFromOffset(), msg.getRegionEnd(),
+                date);
+    }
+
     /**
      * Returns the date of the "From " line that precedes a message, which is
      * the mbox's record of when it was delivered, or null if the line has no
@@ -2177,7 +2190,7 @@ public final class MboxMailbox implements Mailbox {
         long internalDateMillis = 0;
         OffsetDateTime effectiveDate = internalDate;
         if (effectiveDate == null) {
-            effectiveDate = fromLineDate(msg);
+            effectiveDate = msg.recordedDate();
         }
         if (effectiveDate != null) {
             internalDateMillis = effectiveDate.toInstant().toEpochMilli();

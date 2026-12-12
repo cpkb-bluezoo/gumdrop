@@ -348,7 +348,7 @@ Lines in the message body beginning with "From " are escaped by prepending
 <h4>Implementation Details</h4>
 
 <ul>
-<li><b>IMAP UIDs and flags</b> - kept in a <code>.uidlist</code> file beside
+<li><b>IMAP UIDs, flags and internal dates</b> - kept in a <code>.uidlist</code> file beside
 each mailbox, since mbox cannot record them; move or back up the two together.
 The <code>Status:</code> headers some mail programs write are not used</li>
 <li><b>File locking</b> - the file is locked only while it is scanned, appended
