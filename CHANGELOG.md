@@ -12,6 +12,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **A successful login no longer clears the failure count that leads to a lockout.**
+  A client with one valid account could otherwise interleave good logins with its
+  guesses and never be locked out. The count now starts again only when a lockout
+  ends. This applies to every protocol that sets `maxAuthFailures` or
+  `authLockoutTimeMs`, which are still off unless set. The methods that cleared it
+  are removed: `Listener.recordAuthSuccess` and the three
+  `AuthenticationRateLimiter.recordSuccess` methods.
 - **The IMAP client does not send credentials in the clear.** `LOGIN` and
   `AUTHENTICATE` now fail with an error unless the connection is encrypted, and so
   does a `PREAUTH` greeting, so a server (or anyone on the path) that hides

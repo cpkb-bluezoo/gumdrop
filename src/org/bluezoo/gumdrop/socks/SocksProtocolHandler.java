@@ -515,7 +515,6 @@ public class SocksProtocolHandler implements ProtocolHandler {
         SocksServerMetrics metrics = getServerMetrics();
         if (success) {
             authenticatedUser = username;
-            listener.recordAuthSuccess(endpoint.getRemoteAddress(), username);
             if (metrics != null) {
                 metrics.authSuccess();
             }

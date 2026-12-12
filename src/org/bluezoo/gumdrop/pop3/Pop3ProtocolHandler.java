@@ -3346,7 +3346,6 @@ public final class Pop3ProtocolHandler
     }
 
     private void recordAuthenticationSuccess(String mechanism) {
-        server.recordAuthSuccess(endpoint.getRemoteAddress(), username);
         if (sessionSpan != null && !sessionSpan.isEnded()) {
             sessionSpan.addAttribute(
                     "pop3.auth.mechanism", mechanism);

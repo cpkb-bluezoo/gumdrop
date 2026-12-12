@@ -3474,7 +3474,6 @@ public final class FtpProtocolHandler
     }
 
     private void recordAuthenticationSuccess(String mechanism) {
-        server.recordAuthSuccess(endpoint.getRemoteAddress(), user);
         addSessionAttribute("ftp.auth.mechanism", mechanism);
         addSessionAttribute("enduser.id", user);
         addSessionEvent("AUTH_SUCCESS");

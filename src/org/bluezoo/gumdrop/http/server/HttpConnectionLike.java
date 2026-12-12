@@ -131,14 +131,6 @@ abstract class HttpConnectionLike {
     }
 
     /**
-     * Records a successful authentication, clearing this client's failure count.
-     *
-     * @param username the authenticated user
-     */
-    void recordAuthSuccess(String username) {
-    }
-
-    /**
      * Registers a one-shot callback invoked when the transport is ready
      * for more data on the given stream.
      *

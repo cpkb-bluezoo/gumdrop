@@ -800,12 +800,6 @@ public final class Http3ServerHandler implements StreamAcceptHandler, H3ControlS
         }
     }
 
-    void recordAuthSuccess(String username) {
-        if (lockoutSource != null) {
-            lockoutSource.recordAuthSuccess(getRemoteAddress(), username);
-        }
-    }
-
     /**
      * Returns the telemetry configuration: the one this handler was given,
      * else one of its own, which prints log events through

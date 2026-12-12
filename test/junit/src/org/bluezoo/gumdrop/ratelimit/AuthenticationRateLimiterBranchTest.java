@@ -69,18 +69,14 @@ public class AuthenticationRateLimiterBranchTest {
         limiter.recordFailure(ip);
         assertTrue(limiter.isLocked(ip));
         assertTrue(limiter.isLocked("10.1.2.3"));
-        limiter.recordSuccess(ip);
-        assertFalse(limiter.isLocked(ip));
     }
 
     @Test
     public void testNullAddressIsIgnored() {
         InetAddress none = null;
         limiter.recordFailure(none);
-        limiter.recordSuccess(none);
         assertFalse(limiter.isLocked(none));
         limiter.recordFailure(none, "bob");
-        limiter.recordSuccess(none, "bob");
         assertEquals(0, limiter.getFailureCount("bob"));
     }
 
@@ -91,17 +87,10 @@ public class AuthenticationRateLimiterBranchTest {
         limiter.recordFailure(ip, "bob");
         assertEquals(2, limiter.getFailureCount("10.1.2.3"));
         assertEquals(1, limiter.getFailureCount("10.1.2.3:bob"));
-        limiter.recordSuccess(ip, null);
-        assertEquals(0, limiter.getFailureCount("10.1.2.3"));
-        assertEquals(1, limiter.getFailureCount("10.1.2.3:bob"));
-        limiter.recordSuccess(ip, "bob");
-        assertEquals(0, limiter.getFailureCount("10.1.2.3:bob"));
     }
 
     @Test
-    public void testSuccessForUnknownKeyAndNullKey() {
-        limiter.recordSuccess("never-failed");
-        limiter.recordSuccess((String) null);
+    public void testUnknownKeyAndNullKey() {
         limiter.recordFailure((String) null);
         assertEquals(0, limiter.getFailureCount("never-failed"));
         assertEquals(0, limiter.getFailureCount(null));

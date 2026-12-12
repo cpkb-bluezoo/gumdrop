@@ -1563,7 +1563,6 @@ public final class NntpProtocolHandler
             finishCommand();
             return;
         }
-        server.recordAuthSuccess(endpoint.getRemoteAddress(), user);
         events().info("log.auth_successful").attr("username", user).emit();
         authUser = user;
         recordAuthenticationSuccess(user);

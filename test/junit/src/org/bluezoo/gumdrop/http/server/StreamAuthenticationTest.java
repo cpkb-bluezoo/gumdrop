@@ -139,10 +139,8 @@ public class StreamAuthenticationTest {
         @Override public HttpAuthenticationProvider getAuthenticationProvider() { return authProvider; }
         boolean lockedOut;
         int failures;
-        String successUser;
         @Override boolean isAuthLockedOut() { return lockedOut; }
         @Override void recordAuthFailure() { failures++; }
-        @Override void recordAuthSuccess(String username) { successUser = username; }
         @Override public void onWritable(int streamId, Runnable callback) { }
         @Override public void pauseRead(int streamId) { }
         @Override public void resumeRead(int streamId) { }
@@ -299,14 +297,13 @@ public class StreamAuthenticationTest {
     }
 
     @Test
-    public void testSuccessIsReportedToClearTheCount() throws Exception {
+    public void testSuccessIsNotCountedAsAFailure() throws Exception {
         StubConnection conn = new StubConnection();
         conn.authProvider = new TestBasicProvider();
         Stream stream = new Stream(conn, 1);
         stream.addHeader(new Header(":method", "PUT"));
         stream.addHeader(new Header("Authorization", basicHeader(USERNAME, PASSWORD)));
         stream.streamEndHeaders();
-        assertEquals(USERNAME, conn.successUser);
         assertEquals(0, conn.failures);
     }
 

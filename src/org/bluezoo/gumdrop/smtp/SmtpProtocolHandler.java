@@ -3872,7 +3872,6 @@ public final class SmtpProtocolHandler
     }
 
     private void recordAuthenticationSuccess(String username, String mechanism) {
-        server.recordAuthSuccess(endpoint.getRemoteAddress(), username);
         addSessionAttribute("smtp.authenticated", true);
         addSessionAttribute("smtp.auth_user", username);
         addSessionAttribute("smtp.auth_mechanism", mechanism);

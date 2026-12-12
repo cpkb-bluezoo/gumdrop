@@ -81,16 +81,15 @@ public class AuthenticationRateLimiterTest {
     }
     
     @Test
-    public void testSuccessResetsFailureCount() {
+    public void testFailuresAddUpUntilTheLockoutEnds() {
         String key = "test-user";
         
         limiter.recordFailure(key);
         limiter.recordFailure(key);
         assertEquals(2, limiter.getFailureCount(key));
-        
-        limiter.recordSuccess(key);
-        assertEquals(0, limiter.getFailureCount(key));
         assertFalse(limiter.isLocked(key));
+        limiter.recordFailure(key);
+        assertTrue(limiter.isLocked(key));
     }
     
     @Test
@@ -134,7 +133,6 @@ public class AuthenticationRateLimiterTest {
         
         // Should not throw
         limiter.recordFailure((String) null);
-        limiter.recordSuccess((String) null);
     }
     
     @Test
@@ -145,8 +143,7 @@ public class AuthenticationRateLimiterTest {
         limiter.recordFailure(ip);
         assertEquals(2, limiter.getFailureCount(ip.getHostAddress()));
         
-        limiter.recordSuccess(ip);
-        assertEquals(0, limiter.getFailureCount(ip.getHostAddress()));
+        assertEquals(2, limiter.getFailureCount(ip.getHostAddress()));
     }
     
     @Test

@@ -2739,7 +2739,6 @@ public final class ImapProtocolHandler
             final String mechanism, final String tag,
             final Runnable onSuccess) throws IOException {
         authenticatedUser = username;
-        server.recordAuthSuccess(endpoint.getRemoteAddress(), username);
 
         if (notAuthenticatedHandler != null) {
             Principal principal = createPrincipal(username);

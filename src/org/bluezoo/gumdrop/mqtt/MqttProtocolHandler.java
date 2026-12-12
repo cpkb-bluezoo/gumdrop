@@ -319,7 +319,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                     if (m != null) {
                         m.authSuccess();
                     }
-                    listener.recordAuthSuccess(endpoint.getRemoteAddress(), connectPacket.getUsername());
                     authenticated(connectPacket, connectClientId);
                 }
 

@@ -39,7 +39,10 @@ import java.util.logging.Logger;
  * Rate limiter for failed authentication attempts to prevent brute-force attacks.
  *
  * <p>This class tracks failed authentication attempts and temporarily locks out
- * clients that exceed the failure threshold. The lockout duration increases
+ * clients that exceed the failure threshold. A successful login does not clear
+ * the count, since a client with one valid account could otherwise interleave
+ * good logins with its guesses and never be locked out; failures are forgotten
+ * when a lockout ends or after a quiet period. The lockout duration increases
  * with repeated failures (exponential backoff).
  *
  * <p>Supports tracking by:
@@ -63,7 +66,6 @@ import java.util.logging.Logger;
  * }
  * 
  * if (authenticate(username, password)) {
- *     limiter.recordSuccess(key);
  *     return AuthResult.SUCCESS;
  * } else {
  *     limiter.recordFailure(key);
@@ -156,12 +158,6 @@ public class AuthenticationRateLimiter {
                 }
                 lockoutUntil = now + duration;
             }
-        }
-
-        synchronized void recordSuccess() {
-            failureCount = 0;
-            lockoutUntil = 0;
-            // Don't reset lockoutCount - maintain history for repeat offenders
         }
 
         synchronized boolean isLocked(long now) {
@@ -336,48 +332,6 @@ public class AuthenticationRateLimiter {
         // Record for combined key
         if (ip != null && username != null) {
             recordFailure(ip.getHostAddress() + ":" + username);
-        }
-    }
-
-    /**
-     * Records a successful authentication, clearing failure tracking.
-     *
-     * @param key the tracking key
-     */
-    public void recordSuccess(String key) {
-        if (key == null) {
-            return;
-        }
-
-        FailureTracker tracker = trackers.get(key);
-        if (tracker != null) {
-            tracker.recordSuccess();
-        }
-
-        if (LOGGER.isLoggable(Level.FINEST)) {
-            LOGGER.finest(MessageFormat.format(L10N.getString("ratelimit.auth_success"), key));
-        }
-    }
-
-    /**
-     * Records a successful authentication for an IP address.
-     *
-     * @param ip the IP address
-     */
-    public void recordSuccess(InetAddress ip) {
-        recordSuccess(ip != null ? ip.getHostAddress() : null);
-    }
-
-    /**
-     * Records a successful authentication for an IP + username combination.
-     *
-     * @param ip the IP address
-     * @param username the username
-     */
-    public void recordSuccess(InetAddress ip, String username) {
-        recordSuccess(ip);
-        if (ip != null && username != null) {
-            recordSuccess(ip.getHostAddress() + ":" + username);
         }
     }
 

@@ -746,8 +746,10 @@ ImapListener listener = new ImapListener().port(993).secure(true).tls(tls)
 <p>
 Calling either method switches lockout on; with neither, nothing is locked
 out. Failures are counted per client address (and per address and user name).
-Each further lockout of the same client doubles the time, up to one hour, and a
-successful login clears the failure count. A client that is locked out is
+Each further lockout of the same client doubles the time, up to one hour. A
+successful login does not clear the failure count, so a client with one valid
+account cannot interleave good logins with its guesses to avoid being locked
+out; the count starts again when a lockout ends. A client that is locked out is
 refused before the realm is asked, even with the right password, so a guesser
 learns nothing during the lockout. Every protocol that authenticates enforces
 it:

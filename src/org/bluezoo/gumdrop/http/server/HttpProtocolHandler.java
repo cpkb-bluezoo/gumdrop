@@ -1430,11 +1430,6 @@ public class HttpProtocolHandler extends HttpConnectionLike
         server.recordAuthFailure(getRemoteSocketAddress(), null);
     }
 
-    @Override
-    void recordAuthSuccess(String username) {
-        server.recordAuthSuccess(getRemoteSocketAddress(), username);
-    }
-
     private void checkContinuationLimit() {
         continuationFramesInBlock++;
         if (continuationFramesInBlock > MAX_CONTINUATION_FRAMES_PER_BLOCK) {

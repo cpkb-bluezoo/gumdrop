@@ -313,15 +313,15 @@ public class ListenerConfigTest {
     }
 
     @Test
-    public void authSuccessResetsTheFailureCount() {
+    public void aSuccessfulLoginDoesNotClearTheFailureCount() {
         PlainListener l = new PlainListener();
         java.net.SocketAddress client = new java.net.InetSocketAddress("192.0.2.7", 40000);
         l.maxAuthFailures(3);
         l.recordAuthFailure(client, "alice");
         l.recordAuthFailure(client, "alice");
-        l.recordAuthSuccess(client, "alice");
         l.recordAuthFailure(client, "alice");
-        assertFalse(l.isAuthLockedOut(client));
+        assertTrue("a good login in between must not have bought fresh guesses",
+                l.isAuthLockedOut(client));
     }
 
     @Test

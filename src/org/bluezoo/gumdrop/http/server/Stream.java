@@ -889,9 +889,7 @@ class Stream implements HttpResponse {
                             return;
                         }
                         resumeRequestBody();
-                        if (result.success) {
-                            connection.recordAuthSuccess(result.username);
-                        } else if (authHeader != null) {
+                        if (!result.success && authHeader != null) {
                             connection.recordAuthFailure();
                         }
                         if (result.success) {

@@ -1176,21 +1176,6 @@ public abstract class Listener {
         }
     }
 
-    /**
-     * Records a successful authentication by this client, clearing its
-     * failure count.
-     *
-     * @param remoteAddress the client's address
-     * @param username the authenticated user, or null if not known
-     */
-    public void recordAuthSuccess(SocketAddress remoteAddress, String username) {
-        AuthenticationRateLimiter limiter = authRateLimiter;
-        InetAddress ip = ipOf(remoteAddress);
-        if (limiter != null && ip != null) {
-            limiter.recordSuccess(ip, username);
-        }
-    }
-
     private static InetAddress ipOf(SocketAddress remoteAddress) {
         return remoteAddress instanceof InetSocketAddress
                 ? ((InetSocketAddress) remoteAddress).getAddress() : null;
