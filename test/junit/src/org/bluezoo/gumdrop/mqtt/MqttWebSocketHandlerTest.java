@@ -245,7 +245,7 @@ public class MqttWebSocketHandlerTest {
     // -- What the session knows of its connection --
 
     /** A session on a known connection, whose timers the test fires. */
-    private static final class ConnectedSession extends StubSession {
+    private static class ConnectedSession extends StubSession {
         final List<Long> delays = new ArrayList<Long>();
         final List<Runnable> timers = new ArrayList<Runnable>();
         SelectorLoop loop;
@@ -338,6 +338,22 @@ public class MqttWebSocketHandlerTest {
         a.close();
         assertTrue("sent from the calling thread", connected.binary.isEmpty());
         assertEquals(0, connected.closes);
+    }
+
+
+    @Test
+    public void theAdapterReportsWhatIsStillToBeWritten() {
+        ConnectedSession connected = new ConnectedSession() {
+            @Override
+            public int pendingWriteBytes() {
+                return 100;
+            }
+        };
+        connected.loop = new SelectorLoop(0); // not running, so sends wait
+        MqttWebSocketHandler.WebSocketEndpointAdapter a =
+                new MqttWebSocketHandler.WebSocketEndpointAdapter(connected);
+        a.send(ByteBuffer.wrap(new byte[] {1, 2, 3}));
+        assertEquals(103, a.pendingWriteBytes());
     }
 
 }

@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.mqtt;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -136,6 +137,7 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
         private volatile boolean open = true;
         private TelemetryConfig telemetryConfig;
         private Trace trace;
+        private final AtomicInteger queued = new AtomicInteger();
         private long idleTimeoutMs;
         private Endpoint.IdleHandler idleHandler;
         private TimerHandle idleTimer;
@@ -160,12 +162,20 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
             // The caller reuses its buffer, so take a copy.
             final ByteBuffer copy = ByteBuffer.allocate(data.remaining());
             copy.put(data).flip();
+            queued.addAndGet(copy.remaining());
             loop.invokeLater(new Runnable() {
                 @Override
                 public void run() {
+                    queued.addAndGet(-copy.limit());
                     write(copy);
                 }
             });
+        }
+
+        @Override
+        public int pendingWriteBytes() {
+            // what waits for the loop, and what the session has yet to write
+            return queued.get() + session.pendingWriteBytes();
         }
 
         private void write(ByteBuffer data) {

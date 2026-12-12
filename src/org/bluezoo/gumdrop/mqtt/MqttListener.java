@@ -57,6 +57,8 @@ public class MqttListener extends TcpListener {
     private int maxPacketSize = 1_048_576; // 1 MB default
     private int maxInflightMessages = 100;
     private int maxSubscribeFilters = 100;
+    private int maxUnacknowledgedMessages = 1000;
+    private int maxSubscriptions = 1000;
     private int maxQueuedBytes = 8 * 1_048_576;
     private int defaultKeepAlive = 60;
     private Realm realm;
@@ -270,6 +272,39 @@ public class MqttListener extends TcpListener {
      */
     public MqttListener maxQueuedBytes(int bytes) {
         this.maxQueuedBytes = bytes;
+        return this;
+    }
+
+    public int getMaxUnacknowledgedMessages() {
+        return maxUnacknowledgedMessages;
+    }
+
+    /**
+     * Sets how many QoS 1 and 2 messages may be on their way to a client
+     * without its acknowledgement; further ones for it are dropped. Zero or
+     * less means no limit. The default is 1,000.
+     *
+     * @param max the limit
+     * @return this listener
+     */
+    public MqttListener maxUnacknowledgedMessages(int max) {
+        this.maxUnacknowledgedMessages = max;
+        return this;
+    }
+
+    public int getMaxSubscriptions() {
+        return maxSubscriptions;
+    }
+
+    /**
+     * Sets how many topic filters a client may be subscribed to; new ones
+     * beyond it are refused. Zero or less means no limit. The default is 1,000.
+     *
+     * @param max the limit
+     * @return this listener
+     */
+    public MqttListener maxSubscriptions(int max) {
+        this.maxSubscriptions = max;
         return this;
     }
 

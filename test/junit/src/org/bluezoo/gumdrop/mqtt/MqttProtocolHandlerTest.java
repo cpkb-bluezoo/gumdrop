@@ -906,4 +906,35 @@ public class MqttProtocolHandlerTest {
         assertTrue(watcher.getWrites().isEmpty());
     }
 
+
+    @Test
+    public void unacknowledgedDeliveriesAreLimited() {
+        listener.maxUnacknowledgedMessages(2);
+        BinaryRecordingEndpoint deaf = otherClient("deaf");
+        subs.subscribe("deaf", "t", QoS.AT_LEAST_ONCE);
+        connect("c1");
+        for (int i = 1; i <= 4; i++) {
+            publish("t", 1, false, i, "x");
+        }
+        assertEquals(2, deaf.getWrites().size());
+        assertEquals(2, subs.getSession("deaf").getQoSManager().outboundCount());
+    }
+
+    @Test
+    public void subscriptionsPerClientAreLimited() {
+        listener.maxSubscriptions(2);
+        connect("c1");
+        subscribe(handler, "a");
+        subscribe(handler, "b");
+        endpoint.clearWrites();
+        subscribe(handler, "c");
+        byte[] ack = endpoint.getWrites().get(0);
+        assertEquals(0x80, ack[ack.length - 1] & 0xff);
+        endpoint.clearWrites();
+        subscribe(handler, "a"); // renewing one held is not a new one
+        ack = endpoint.getWrites().get(0);
+        assertEquals(0, ack[ack.length - 1]);
+        assertEquals(2, subs.getSubscriptions("c1").size());
+    }
+
 }

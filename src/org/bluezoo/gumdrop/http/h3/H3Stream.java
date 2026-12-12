@@ -1590,6 +1590,11 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             return H3Stream.this.scheduleTimer(delayMs, callback);
         }
 
+        @Override
+        public int pendingWriteBytes() {
+            return H3Stream.this.pendingResponseBytes();
+        }
+
         void notifyError(Throwable cause) {
             error(cause);
         }

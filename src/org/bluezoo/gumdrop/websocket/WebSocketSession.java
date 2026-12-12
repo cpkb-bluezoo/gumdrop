@@ -178,4 +178,15 @@ public interface WebSocketSession {
         return null;
     }
 
+
+    /**
+     * Returns how much has been accepted for sending and not yet written to the
+     * connection, or 0 if this session cannot say.
+     *
+     * @return the number of bytes waiting
+     */
+    default int pendingWriteBytes() {
+        return 0;
+    }
+
 }

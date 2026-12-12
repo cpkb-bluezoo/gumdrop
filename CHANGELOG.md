@@ -239,6 +239,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Security:** an MQTT client could still use memory without limit by not
+  acknowledging messages, by subscribing to ever more topics, or by reading
+  slowly over WebSocket. Unacknowledged messages and subscriptions are now
+  limited to 1,000 per client, and `WebSocketSession.pendingWriteBytes` lets
+  the queue limit apply over WebSocket.
 - MQTT over WebSocket never enforced keep-alive, ignored the authentication
   lockout and started a thread for each connection. `WebSocketSession` gains
   `getRemoteAddress`, `getSelectorLoop` and `scheduleTimer`, which the server

@@ -2283,6 +2283,11 @@ class Stream implements HttpResponse {
             return Stream.this.scheduleTimer(delayMs, callback);
         }
 
+        @Override
+        public int pendingWriteBytes() {
+            return Stream.this.pendingResponseBytes();
+        }
+
         void notifyTransportClosed(int code, String reason) {
             if (isOpen()) {
                 abnormalClose(code, reason);

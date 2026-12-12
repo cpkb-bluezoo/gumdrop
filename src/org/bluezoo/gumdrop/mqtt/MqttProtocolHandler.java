@@ -29,6 +29,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.UUID;
@@ -956,6 +957,11 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                         topicFilter,
                         QoS.fromValue(qos));
             } else {
+                if (!maySubscribe(topicFilter)) {
+                    returnCodes.set(index, SUBACK_FAILURE);
+                    pending--;
+                    return;
+                }
                 QoS requestedQoS = QoS.fromValue(qos);
                 subscriptionManager.subscribe(session.getClientId(),
                         topicFilter, requestedQoS);
@@ -992,6 +998,12 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
                         return;
                     }
                     resolved = true;
+                    if (!maySubscribe(topicFilters.get(index))) {
+                        returnCodes.set(index, SUBACK_FAILURE);
+                        pending--;
+                        checkComplete();
+                        return;
+                    }
                     subscriptionManager.subscribe(session.getClientId(),
                             topicFilters.get(index), grantedQoS);
                     returnCodes.set(index, grantedQoS.getValue());
@@ -1073,9 +1085,28 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         return true;
     }
 
+    /** Whether a client owes so many acknowledgements that it gets no more. */
+    private boolean unacknowledged(MqttSession target, QoS qos, String topic) {
+        int max = listener.getMaxUnacknowledgedMessages();
+        if (qos == QoS.AT_MOST_ONCE || max <= 0
+                || target.getQoSManager().outboundCount() < max) {
+            return false;
+        }
+        events().warn("warn.mqtt_unacknowledged_drop").attr("topic", topic).emit();
+        return true;
+    }
+
+    /** Whether the client may hold this filter: one it has, or one of the allowed number. */
+    private boolean maySubscribe(String topicFilter) {
+        int max = listener.getMaxSubscriptions();
+        Set<String> held = subscriptionManager.getSubscriptions(session.getClientId());
+        return max <= 0 || held.size() < max || held.contains(topicFilter);
+    }
+
     private void deliverBuffered(MqttSession targetSession, String topic,
                                  byte[] payload, QoS qos) {
-        if (backedUp(targetSession.getEndpoint(), topic)) {
+        if (backedUp(targetSession.getEndpoint(), topic)
+                || unacknowledged(targetSession, qos, topic)) {
             return;
         }
         int packetId = 0;
@@ -1137,6 +1168,9 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
 
             QoS effectiveQoS = qos.getValue() <= entry.getValue().getValue()
                     ? qos : entry.getValue();
+            if (unacknowledged(targetSession, effectiveQoS, topic)) {
+                continue;
+            }
             int packetId = 0;
             if (effectiveQoS != QoS.AT_MOST_ONCE) {
                 packetId = targetSession.getQoSManager().nextPacketId();
@@ -1192,7 +1226,8 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
      */
     private void deliverToClient(String topic, MqttMessageContent content,
                                  QoS qos, boolean retain) {
-        if (backedUp(endpoint, topic)) {
+        if (backedUp(endpoint, topic)
+                || session != null && unacknowledged(session, qos, topic)) {
             return;
         }
         int packetId = 0;

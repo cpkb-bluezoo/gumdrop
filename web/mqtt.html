@@ -525,6 +525,10 @@ The server limits what clients can make it hold:
 <td><code>MqttListener.maxSubscribeFilters</code></td><td>100</td></tr>
 <tr><td>Data queued for a subscriber before messages are dropped</td>
 <td><code>MqttListener.maxQueuedBytes</code></td><td>8&nbsp;MB</td></tr>
+<tr><td>Unacknowledged messages to a client, then dropped</td>
+<td><code>MqttListener.maxUnacknowledgedMessages</code></td><td>1,000</td></tr>
+<tr><td>Subscriptions per client</td>
+<td><code>MqttListener.maxSubscriptions</code></td><td>1,000</td></tr>
 <tr><td>Retained messages</td>
 <td><code>RetainedMessageStore.setMaxMessages</code></td><td>10,000</td></tr>
 <tr><td>Sessions of disconnected clients, oldest discarded first</td>
