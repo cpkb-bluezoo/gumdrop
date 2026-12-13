@@ -21,7 +21,6 @@
 
 package org.bluezoo.gumdrop.webdav;
 
-import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import org.bluezoo.gumdrop.http.HeaderFields;
 import org.bluezoo.gonzalez.XMLWriter;
 import org.bluezoo.util.ByteArrays;
@@ -67,6 +66,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
 import java.text.MessageFormat;
 import java.text.ParseException;
+import java.util.Queue;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -546,7 +547,8 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
         // Clean up resources
         closeWriteChannel();
-        closeReadChannel();
+        // not the read channel: the response it feeds may still be going out,
+        // and it is closed at the end of the file or when the message fails
         webdavParser = null;
     }
 
@@ -640,7 +642,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         boolean notModified;    // 304 Not Modified
         long lastModified;      // for 200/304 Last-Modified header
         String entityTag;         // for 200/304 ETag header
-        byte[] listingHtml;     // directory-listing body, if a directory
+        Path listing;           // the directory to list, if it is one
         Path file;              // file to serve (200 with body)
         long size;              // file size
         String contentType;     // file content type
@@ -698,8 +700,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             if (indexFile != null) {
                 target = indexFile;
             } else {
-                plan.listingHtml =
-                        buildDirectoryListing(target, requestPath);
+                plan.listing = target;
                 return plan;
             }
         }
@@ -741,12 +742,15 @@ class FileHandler extends DefaultHttpRequestHandler {
             return;
         }
 
-        if (plan.listingHtml != null) {
+        if (plan.listing != null) {
             response.status(HttpStatus.OK.code);
             response.header("Content-Type", "text/html; charset=utf-8");
-            response.longHeader("Content-Length", plan.listingHtml.length);
-            body(response).write(ByteBuffer.wrap(plan.listingHtml));
-            end(response);
+            if ("GET".equals(method)) {
+                // generated as it is sent, so its length is not known
+                new ListingStream(response, plan.listing, requestPath).next();
+            } else {
+                response.endMessage();
+            }
             return;
         }
 
@@ -821,10 +825,7 @@ class FileHandler extends DefaultHttpRequestHandler {
                     @Override
                     public void run() {
                         attachment.flip();
-                        if (attachment.hasRemaining()) {
-                            body(response).write(attachment);
-                        }
-                        body(response).whenDrained(new Runnable() {
+                        writeThen(response, attachment, new Runnable() {
                             @Override
                             public void run() {
                                 ByteBufferPool.release(attachment);
@@ -1744,23 +1745,34 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
-    // the body of this handler's response, held until there is room for it
-    private ResponseBodyWriter bodyWriter;
-
-    private ResponseBodyWriter body(HttpResponse response) {
-        if (bodyWriter == null) {
-            bodyWriter = new ResponseBodyWriter(response);
+    /** Offers a buffer until it has all been taken, then goes on. */
+    private static void writeThen(final HttpResponse response, final ByteBuffer data,
+            final Runnable then) {
+        if (data.hasRemaining()) {
+            response.bodyContent(data);
         }
-        return bodyWriter;
+        if (!data.hasRemaining()) {
+            then.run();
+            return;
+        }
+        response.onWritable(new Runnable() {
+            @Override
+            public void run() {
+                writeThen(response, data, then);
+            }
+        });
     }
+
+    // the XML body of this handler's response, if it has one
+    private XmlBody xmlBody;
 
     /** Ends the response once all of its body has been taken. */
     private void end(final HttpResponse response) {
-        if (bodyWriter == null) {
+        if (xmlBody == null) {
             response.endMessage();
             return;
         }
-        bodyWriter.whenDrained(new Runnable() {
+        xmlBody.whenDrained(new Runnable() {
             @Override
             public void run() {
                 response.endMessage();
@@ -1768,26 +1780,62 @@ class FileHandler extends DefaultHttpRequestHandler {
         });
     }
 
-    /** A {@link WritableByteChannel} whose writes are body chunks of a response. */
-    private static final class ChunkChannel implements WritableByteChannel {
+    /**
+     * The body of an XML response. The writer reuses its buffer, so what the
+     * response has no room for is kept here; whatever generates the XML waits
+     * for this to drain before going on, so it holds no more than one step's
+     * output.
+     */
+    private static final class XmlBody implements WritableByteChannel {
 
-        private final ResponseBodyWriter body;
+        private final HttpResponse response;
+        private final Queue<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
         private boolean open = true;
 
-        ChunkChannel(ResponseBodyWriter body) {
-            this.body = body;
+        XmlBody(HttpResponse response) {
+            this.response = response;
         }
 
         @Override
         public int write(ByteBuffer src) {
             int n = src.remaining();
-            if (n == 0) {
-                return 0;
+            if (unsent.isEmpty() && src.hasRemaining()) {
+                response.bodyContent(src);
             }
-            byte[] copy = new byte[n];
-            src.get(copy);
-            body.write(ByteBuffer.wrap(copy));
+            if (src.hasRemaining()) {
+                ByteBuffer rest = ByteBuffer.allocate(src.remaining());
+                rest.put(src);
+                rest.flip();
+                unsent.add(rest);
+            }
             return n;
+        }
+
+        /** Offers what is kept; returns whether all of it has been taken. */
+        boolean drain() {
+            ByteBuffer next = unsent.peek();
+            while (next != null) {
+                response.bodyContent(next);
+                if (next.hasRemaining()) {
+                    return false;
+                }
+                unsent.remove();
+                next = unsent.peek();
+            }
+            return true;
+        }
+
+        void whenDrained(final Runnable then) {
+            if (drain()) {
+                then.run();
+                return;
+            }
+            response.onWritable(new Runnable() {
+                @Override
+                public void run() {
+                    whenDrained(then);
+                }
+            });
         }
 
         @Override
@@ -1811,7 +1859,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             throws IOException {
         response.status(status.code);
         response.header("Content-Type", DavConstants.CONTENT_TYPE_XML);
-        return new XMLWriter(new ChunkChannel(body(response)), XML_BUFFER_SIZE);
+        return new XMLWriter(xmlBody = new XmlBody(response), XML_BUFFER_SIZE);
     }
 
     /** One batch of PROPFIND resources, with what is read for them off the loop. */
@@ -2132,18 +2180,35 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
 
         private void write(PropfindBatch batch, Map<Path, Map<String, DeadProperty>> dead) {
+            writeFrom(0, batch, dead);
+        }
+
+        // one resource at a time, each taken before the next is written
+        private void writeFrom(final int from, final PropfindBatch batch,
+                final Map<Path, Map<String, DeadProperty>> dead) {
             if (aborted) {
                 release();
                 return;
             }
             try {
-                propfindLocks = batch.locks;
-                for (int i = 0; i < batch.resources.size(); i++) {
+                for (int i = from; i < batch.resources.size(); i++) {
                     Path resource = batch.resources.get(i);
+                    propfindLocks = batch.locks;
                     writeResourceResponse(xml, resource, type, requestedProps,
                             dead.get(resource), batch.attrs);
+                    propfindLocks = null;
+                    xml.flush();
+                    if (!xmlBody.drain()) {
+                        final int following = i + 1;
+                        xmlBody.whenDrained(new Runnable() {
+                            @Override
+                            public void run() {
+                                writeFrom(following, batch, dead);
+                            }
+                        });
+                        return;
+                    }
                 }
-                propfindLocks = null;
                 if (batch.done) {
                     davEnd(xml, DavConstants.ELEM_MULTISTATUS);
                     xml.close();
@@ -2155,7 +2220,7 @@ class FileHandler extends DefaultHttpRequestHandler {
                 fail(e);
                 return;
             }
-            body(response).whenDrained(new Runnable() {
+            xmlBody.whenDrained(new Runnable() {
                 @Override
                 public void run() {
                     response.onWritable(new Runnable() {
@@ -3730,79 +3795,143 @@ class FileHandler extends DefaultHttpRequestHandler {
         return "application/octet-stream";
     }
 
+    /** How many directory entries are formatted before they are sent. */
+    private static final int LISTING_BATCH_SIZE = 64;
+
     /**
-     * Renders an HTML directory listing to UTF-8 bytes. This performs the
-     * blocking directory enumeration ({@code listFiles}, per-entry
-     * {@code isDirectory}/{@code length}) and must therefore run off the loop.
+     * A directory listing, generated a batch of entries at a time off the
+     * loop. The next batch is not formatted until this one has been taken.
      */
-    private byte[] buildDirectoryListing(Path directory, String requestPath) {
-        String displayPath = requestPath;
-        if (displayPath == null || displayPath.isEmpty()) {
-            displayPath = "/";
-        }
-        if (!displayPath.endsWith("/")) {
-            displayPath += "/";
-        }
-        final String relativePath = displayPath;
-        
-        StringBuilder html = new StringBuilder();
-        html.append("<!DOCTYPE html>\n");
-        html.append("<html><head><title>Directory listing for ").append(escapeHtml(relativePath)).append("</title></head>\n");
-        html.append("<body>\n");
-        html.append("<h1>Directory listing for ").append(escapeHtml(relativePath)).append("</h1>\n");
-        html.append("<hr>\n<ul>\n");
-        
-        if (!relativePath.equals("/")) {
-            String parentPath = relativePath.substring(0, relativePath.lastIndexOf('/', relativePath.length() - 2) + 1);
-            html.append("<li><a href=\"").append(escapeHtml(parentPath)).append("\">../</a></li>\n");
-        }
-        
-        try {
-            List<Path> entries = listChildren(directory);
-            Collections.sort(entries, new DirectoryListingComparator());
+    private final class ListingStream {
 
-            List<Path> none = new ArrayList<Path>();
-            for (Path file : entries) {
+        private final HttpResponse response;
+        private final Path directory;
+        private final String relativePath;
+        private List<Path> entries;
+        private int index;
+        private boolean done;
+
+        ListingStream(HttpResponse response, Path directory, String requestPath) {
+            this.response = response;
+            this.directory = directory;
+            String displayPath = requestPath;
+            if (displayPath == null || displayPath.isEmpty()) {
+                displayPath = "/";
+            }
+            if (!displayPath.endsWith("/")) {
+                displayPath += "/";
+            }
+            this.relativePath = displayPath;
+        }
+
+        void next() {
+            offload(response, new Callable<byte[]>() {
+                @Override
+                public byte[] call() {
+                    return nextBatch();
+                }
+            }, new StorageExecutor.Callback<byte[]>() {
+                @Override
+                public void completed(byte[] batch) {
+                    send(ByteBuffer.wrap(batch));
+                }
+
+                @Override
+                public void failed(Throwable error) {
+                    events().error("severe.error_processing_get_head").thrown(error).emit();
+                    response.cancel();
+                }
+            });
+        }
+
+        private void send(ByteBuffer batch) {
+            writeThen(response, batch, new Runnable() {
+                @Override
+                public void run() {
+                    if (done) {
+                        response.endMessage();
+                        return;
+                    }
+                    response.onWritable(new Runnable() {
+                        @Override
+                        public void run() {
+                            ListingStream.this.next();
+                        }
+                    });
+                }
+            });
+        }
+
+        private byte[] nextBatch() {
+            StringBuilder html = new StringBuilder();
+            if (entries == null) {
+                appendHeading(html);
                 try {
-                    String filename = file.getFileName().toString();
-                    if (isSidecarName(filename)) {
-                        continue;
-                    }
-                    if (Files.isSymbolicLink(file)
-                            && !isSafeToFollowLink(file, none, null)) {
-                        logLinkLeftOut(file);
-                        continue;
-                    }
-                    boolean isDirectory = Files.isDirectory(file);
-                    String displayName = isDirectory
-                            ? filename + "/" : filename;
-
-                    html.append("<li><a href=\"");
-                    html.append(escapeHtml(relativePath));
-                    html.append(escapeHtml(filename));
-                    html.append(isDirectory ? "/" : "");
-                    html.append("\">");
-                    html.append(escapeHtml(displayName));
-                    html.append("</a>");
-
-                    if (!isDirectory) {
-                        html.append(" (").append(formatFileSize(Files.size(file))).append(")");
-                    }
-
-                    html.append("</li>\n");
+                    entries = listChildren(directory);
+                    Collections.sort(entries, new DirectoryListingComparator());
                 } catch (Exception e) {
-                    // Skip
+                    entries = new ArrayList<Path>();
+                    html.append("<li><em>Error reading directory contents</em></li>\n");
                 }
             }
-        } catch (Exception e) {
-            html.append("<li><em>Error reading directory contents</em></li>\n");
+            int end = Math.min(entries.size(), index + LISTING_BATCH_SIZE);
+            while (index < end) {
+                appendEntry(html, entries.get(index++));
+            }
+            if (index == entries.size()) {
+                done = true;
+                html.append("</ul>\n<hr>\n");
+                html.append("<address>gumdrop Server</address>\n");
+                html.append("</body></html>\n");
+            }
+            return html.toString().getBytes(StandardCharsets.UTF_8);
         }
+
+        private void appendHeading(StringBuilder html) {
+            html.append("<!DOCTYPE html>\n");
+            html.append("<html><head><title>Directory listing for ").append(escapeHtml(relativePath)).append("</title></head>\n");
+            html.append("<body>\n");
+            html.append("<h1>Directory listing for ").append(escapeHtml(relativePath)).append("</h1>\n");
+            html.append("<hr>\n<ul>\n");
         
-        html.append("</ul>\n<hr>\n");
-        html.append("<address>gumdrop Server</address>\n");
-        html.append("</body></html>\n");
-        
-        return html.toString().getBytes(StandardCharsets.UTF_8);
+            if (!relativePath.equals("/")) {
+                String parentPath = relativePath.substring(0, relativePath.lastIndexOf('/', relativePath.length() - 2) + 1);
+                html.append("<li><a href=\"").append(escapeHtml(parentPath)).append("\">../</a></li>\n");
+            }
+        }
+
+        private void appendEntry(StringBuilder html, Path file) {
+            try {
+                String filename = file.getFileName().toString();
+                if (isSidecarName(filename)) {
+                    return;
+                }
+                if (Files.isSymbolicLink(file)
+                        && !isSafeToFollowLink(file, new ArrayList<Path>(), null)) {
+                    logLinkLeftOut(file);
+                    return;
+                }
+                boolean isDirectory = Files.isDirectory(file);
+                String displayName = isDirectory
+                        ? filename + "/" : filename;
+
+                html.append("<li><a href=\"");
+                html.append(escapeHtml(relativePath));
+                html.append(escapeHtml(filename));
+                html.append(isDirectory ? "/" : "");
+                html.append("\">");
+                html.append(escapeHtml(displayName));
+                html.append("</a>");
+
+                if (!isDirectory) {
+                    html.append(" (").append(formatFileSize(Files.size(file))).append(")");
+                }
+
+                html.append("</li>\n");
+            } catch (Exception e) {
+                // Skip
+            }
+        }
     }
 
     private String escapeHtml(String text) {

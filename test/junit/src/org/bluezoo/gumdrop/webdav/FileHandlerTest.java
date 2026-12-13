@@ -50,6 +50,7 @@ import java.security.Principal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -635,6 +636,98 @@ public class FileHandlerTest {
         assertTrue(xml, xml.contains("alias"));
         assertTrue("reports the size of the target: " + xml,
                 xml.contains(String.valueOf(HELLO.length())));
+    }
+
+    // -- A transport that takes little at a time --
+
+    /** Takes at most 100 bytes a call, and says when to go on only when driven. */
+    static class ThrottledState extends RecordingState {
+        final LinkedBlockingQueue<Runnable> waiting = new LinkedBlockingQueue<Runnable>();
+        int largestOffered;
+
+        @Override
+        public void bodyContent(ByteBuffer data) {
+            largestOffered = Math.max(largestOffered, data.remaining());
+            ByteBuffer piece = data.duplicate();
+            piece.limit(piece.position() + Math.min(100, piece.remaining()));
+            data.position(piece.limit());
+            super.bodyContent(piece);
+        }
+
+        @Override
+        public void onWritable(Runnable callback) {
+            if (callback != null) {
+                waiting.add(callback);
+            }
+        }
+
+        // a connection runs everything on one thread: the driving one
+        @Override
+        public void execute(Runnable task) {
+            waiting.add(task);
+        }
+    }
+
+    private ThrottledState getThrottled(String method, String path,
+            Map<String, String> extraHeaders) throws Exception {
+        FileHandler handler = newHandler(true);
+        List<Header> req = new ArrayList<Header>();
+        HeaderFields.add(req, ":method", method);
+        HeaderFields.add(req, ":path", path);
+        if (extraHeaders != null) {
+            for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
+                HeaderFields.add(req, e.getKey(), e.getValue());
+            }
+        }
+        ThrottledState st = new ThrottledState();
+        respondTo(handler, st);
+        MessageEvents.headers(handler, req);
+        handler.endMessage();
+        while (!st.await(0, TimeUnit.SECONDS)) {
+            Runnable next = st.waiting.poll(5, TimeUnit.SECONDS);
+            if (next != null) {
+                next.run();
+            } else {
+                assertTrue("response stalled", st.await(0, TimeUnit.SECONDS));
+            }
+        }
+        return st;
+    }
+
+    @Test
+    public void aFileIsSentAsItIsTaken() throws Exception {
+        byte[] content = new byte[100000];
+        for (int i = 0; i < content.length; i++) {
+            content[i] = (byte) (i % 251);
+        }
+        Files.write(root.resolve("big.bin"), content);
+        ThrottledState st = getThrottled("GET", "/big.bin", null);
+        assertArrayEquals(content, st.body());
+    }
+
+    @Test
+    public void aLargeDirectoryIsListedAPieceAtATime() throws Exception {
+        for (int i = 0; i < 2000; i++) {
+            Files.write(subDir.resolve("entry-" + (10000 + i) + ".txt"), new byte[1]);
+        }
+        ThrottledState st = getThrottled("GET", "/sub/", null);
+        String listing = new String(st.body(), StandardCharsets.UTF_8);
+        assertTrue(listing.contains("entry-10000.txt"));
+        assertTrue(listing.contains("entry-11999.txt"));
+        assertTrue(listing.trim().endsWith("</html>"));
+        assertTrue("listing was held whole: " + st.largestOffered,
+                st.largestOffered < 32 * 1024);
+    }
+
+    @Test
+    public void aPropfindIsSentAsItIsTaken() throws Exception {
+        for (int i = 0; i < 200; i++) {
+            Files.write(subDir.resolve("entry-" + (10000 + i) + ".txt"), new byte[1]);
+        }
+        ThrottledState st = getThrottled("PROPFIND", "/sub/", headers("depth", "1"));
+        String xml = new String(st.body(), StandardCharsets.UTF_8);
+        assertTrue(xml.contains("entry-10199.txt"));
+        assertTrue(xml.trim().endsWith("multistatus>"));
     }
 
     // -- Recording HttpResponse double --

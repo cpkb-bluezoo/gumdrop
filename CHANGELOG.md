@@ -309,6 +309,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **WebDAV replies are generated as they are sent.** A file, directory
+  listing or `PROPFIND` reply is read or written only as the response takes
+  it, not queued in memory. A directory listing no longer has a
+  `Content-Length`.
+- **A WebDAV download could be cut off** when the end of the request arrived
+  after the response had started: the handler closed the file then.
 - **An HTTP/2 client request waiting for a free stream lost its body and its
   end.** Past the server's concurrent stream limit, data written was
   discarded with a warning and the request was never completed.
