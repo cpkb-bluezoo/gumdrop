@@ -6102,14 +6102,29 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         long packetNumber = sendPacketNumber[level.ordinal()]++;
         int pnLength = PacketNumberCodec.encodedLength(packetNumber, -1);
         int packetType = level == EncryptionLevel.INITIAL ? LongHeaderCodec.TYPE_INITIAL : LongHeaderCodec.TYPE_HANDSHAKE;
-        byte[] header = longHeader
-                ? LongHeaderCodec.build(packetType, version.getWireValue(), peerConnectionId, ourConnectionId,
-                        packetType == LongHeaderCodec.TYPE_INITIAL ? retryToken : EMPTY_TOKEN,
-                        packetNumber, pnLength, frameBytes + QuicAeadAlgorithm.TAG_LENGTH)
-                : ShortHeaderCodec.build(peerConnectionId, sendKeyPhase, packetNumber, pnLength);
+        // RFC 9000 section 14.1: a client expands every datagram carrying an
+        // Initial packet, this one included
+        int minSize = !isServer && level == EncryptionLevel.INITIAL ? MIN_DATAGRAM_SIZE : 0;
+        int paddingBytes = 0;
+        byte[] header;
+        while (true) {
+            header = longHeader
+                    ? LongHeaderCodec.build(packetType, version.getWireValue(), peerConnectionId, ourConnectionId,
+                            packetType == LongHeaderCodec.TYPE_INITIAL ? retryToken : EMPTY_TOKEN,
+                            packetNumber, pnLength, frameBytes + paddingBytes + QuicAeadAlgorithm.TAG_LENGTH)
+                    : ShortHeaderCodec.build(peerConnectionId, sendKeyPhase, packetNumber, pnLength);
+            int shortfall = minSize - (header.length + frameBytes + paddingBytes + QuicAeadAlgorithm.TAG_LENGTH);
+            if (shortfall <= 0) {
+                break;
+            }
+            paddingBytes += shortfall;
+        }
 
-        ByteBuffer payload = ByteBuffer.allocate(frameBytes);
+        ByteBuffer payload = ByteBuffer.allocate(frameBytes + paddingBytes);
         QuicFrameWriter.writeConnectionClose(payload, applicationError, errorCode, 0, reason);
+        if (paddingBytes > 0) {
+            QuicFrameWriter.writePadding(payload, paddingBytes);
+        }
         payload.flip();
         byte[] plaintext = new byte[payload.remaining()];
         payload.get(plaintext);

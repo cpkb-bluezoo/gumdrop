@@ -67,4 +67,48 @@ public class QuicLoopbackInitialPaddingTest {
         assertTrue("the server's first datagram carrying an ack-eliciting Initial packet is "
                 + first + " bytes, under the 1200 byte minimum", first >= MIN_DATAGRAM_SIZE);
     }
+
+    /** RFC 9000 section 14.1: every one of them, acknowledgements included. */
+    @Test
+    public void everyClientDatagramCarryingAnInitialIsExpanded() throws Exception {
+        for (String groups : new String[] { "x25519", "X25519MLKEM768:x25519" }) {
+            QuicLoopback lb = new QuicLoopback();
+            lb.serverFactory.setNamedGroups(groups);
+            lb.clientFactory.setNamedGroups(groups);
+            lb.startFactories();
+            lb.startServer(new ConnCapture());
+            ConnCapture client = new ConnCapture();
+            lb.startClient(null, client);
+            lb.pump();
+            assertTrue(client.conn.isEstablished());
+            assertClientInitialsExpanded(groups, lb);
+        }
+    }
+
+    @Test
+    public void aCloseSentInAnInitialIsExpanded() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.startFactories();
+        lb.startServer(new ConnCapture());
+        ConnCapture client = new ConnCapture();
+        lb.startClient(null, client);
+        // before anything has come back, only Initial keys exist
+        lb.clientEngine.close();
+        lb.pump();
+        assertClientInitialsExpanded("closed at once", lb);
+    }
+
+    private static void assertClientInitialsExpanded(String what, QuicLoopback lb) {
+        int seen = 0;
+        for (int i = 0; i < lb.toServerLog.size(); i++) {
+            byte[] datagram = lb.toServerLog.get(i);
+            // long header, packet type Initial (version 1)
+            if ((datagram[0] & 0xf0) == 0xc0) {
+                seen++;
+                assertTrue(what + ": client datagram " + i + " with an Initial packet is only "
+                        + datagram.length + " bytes", datagram.length >= MIN_DATAGRAM_SIZE);
+            }
+        }
+        assertTrue(seen > 0);
+    }
 }

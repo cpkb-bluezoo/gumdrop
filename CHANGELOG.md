@@ -264,6 +264,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
+- A QUIC client that closed a connection while only Initial keys existed sent
+  a datagram far under the 1200 bytes RFC 9000 requires, which a server may
+  drop.
 - A nameserver transport whose packets are silently dropped, as behind a
   blocked port, cost a two-second wait before the next was tried. The next is
   now tried alongside it after 250 ms, and plain UDP one second after the last
