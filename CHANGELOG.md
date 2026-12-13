@@ -253,6 +253,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The HTTP/2 client removed `Content-Length` from requests, so servers that
+  require it rejected a POST (Cloudflare's DNS over HTTPS among them).
 - The DoH client dropped a query sent before its connection was up, which
   included a resolver's first lookup. It is now held and sent once connected.
 - The DoQ client accepted any trusted certificate, whoever it was issued to. The

@@ -1499,14 +1499,19 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
 
         List<Header> headers = request.getHeaders();
         if (headers != null) {
+            // a body encoded here no longer has the length the caller counted
+            boolean keepContentLength = request.getRequestContentCoding() == null;
             for (Header header : headers) {
                 String name = header.getName().toLowerCase();
                 // RFC 9113 section 8.2.2: strip HTTP/1 framing headers
                 // (Connection, Keep-Alive, Proxy-Connection, Transfer-Encoding,
-                // Upgrade, TE other than "trailers"), which a server must reject
+                // Upgrade, TE other than "trailers"), which a server must reject.
+                // Content-Length is allowed (section 8.1.1), and some servers
+                // require it of a request with a body
                 String headerValue = header.getValue();
+                boolean length = keepContentLength && "content-length".equals(name);
                 if ("host".equals(name)
-                        || HttpVersion.isHttp1FramingHeader(name, headerValue)) {
+                        || (!length && HttpVersion.isHttp1FramingHeader(name, headerValue))) {
                     continue;
                 }
                 headerList.add(new Header(name, header.getValue()));

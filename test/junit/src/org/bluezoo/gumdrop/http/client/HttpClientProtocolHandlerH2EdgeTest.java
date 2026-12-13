@@ -365,6 +365,25 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         return sb.toString();
     }
 
+    // -- request fields --
+
+    /** RFC 9113 allows Content-Length, and some servers require it of a POST. */
+    @Test
+    public void theRequestLengthIsSent() throws Exception {
+        ready();
+        HttpRequest declared = handler.post("/declared", null);
+        declared.header("Content-Length", "3");
+        declared.bodyContent(ByteBuffer.wrap(new byte[3]));
+        declared.endMessage();
+        HttpRequest counted = handler.post("/counted", null);
+        counted.bodyContent(ByteBuffer.wrap(new byte[5]));
+        counted.endMessage();
+
+        List<Map<String, String>> sent = decodeAll(framesOfType(HEADERS));
+        assertEquals("3", sent.get(0).get("content-length"));
+        assertEquals("5", sent.get(1).get("content-length"));
+    }
+
     // -- responses without a handler --
 
     @Test
