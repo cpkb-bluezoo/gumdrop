@@ -454,6 +454,30 @@ public class GrpcStreamingServerTest {
         assertEquals(1, state.resumeCount);
     }
 
+    @Test
+    public void aMessageIsRefusedWhileOneIsStillBeingSent() throws Exception {
+        CapturingState state = new CapturingState();
+        Recorder recorder = new Recorder();
+        GrpcHandler handler = handlerFor(state, recorder, WATCH);
+        handler.endHeaders();
+
+        state.accept = 3;
+        recorder.reply("first");
+        assertFalse(recorder.call.isReady());
+        try {
+            recorder.reply("second");
+            fail("a second message should be refused");
+        } catch (IllegalStateException expected) {
+        }
+        recorder.call.close();
+        assertEquals("the trailers wait for the message", 0, state.completeCount);
+
+        state.accept = -1;
+        state.writable.run();
+        assertEquals(java.util.Arrays.asList("first"), replies(state));
+        assertEquals(1, state.completeCount);
+    }
+
     /** The messages of the response body, as the {@code message} fields. */
     private static List<String> replies(CapturingState state) throws Exception {
         List<String> out = new ArrayList<String>();

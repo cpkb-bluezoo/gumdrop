@@ -199,6 +199,29 @@ public class GrpcClientStreamingTest {
     }
 
     @Test
+    public void aMessageIsRefusedWhileOneIsStillBeingSent() throws Exception {
+        GrpcClientCall call = client.call(http, COLLECT, handler);
+        http.request.accept = 3;
+        call.send(message("first"));
+        try {
+            call.send(message("second"));
+            fail("a second message should be refused");
+        } catch (IllegalStateException expected) {
+        }
+        call.halfClose();
+        assertFalse("the end waits for the message", http.request.ended);
+
+        http.request.accept = -1;
+        http.request.writable.run();
+        assertTrue(http.request.ended);
+        int sent = 0;
+        for (byte[] piece : http.request.body) {
+            sent += piece.length;
+        }
+        assertEquals(GrpcFraming.HEADER_SIZE + "first".length(), sent);
+    }
+
+    @Test
     public void serverStreamingDeliversEachResponseMessage() throws Exception {
         client.call(http, WATCH, message("req"), handler);
         HttpResponseHandler r = http.request.handler;

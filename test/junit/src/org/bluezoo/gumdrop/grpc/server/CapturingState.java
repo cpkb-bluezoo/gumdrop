@@ -75,12 +75,16 @@ final class CapturingState implements HttpResponse {
         headers.endHeaders();
     }
 
+    /** How many bytes of each write are taken; negative for all. */
+    int accept = -1;
+
     @Override
     public void bodyContent(ByteBuffer data) {
         bodySeen = true;
         headers.bodyContent();
         if (data.hasRemaining()) {
-            byte[] chunk = new byte[data.remaining()];
+            byte[] chunk = new byte[accept < 0
+                    ? data.remaining() : Math.min(accept, data.remaining())];
             data.get(chunk);
             body.write(chunk, 0, chunk.length);
         }

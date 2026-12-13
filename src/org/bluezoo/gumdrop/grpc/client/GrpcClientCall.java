@@ -41,15 +41,35 @@ public interface GrpcClientCall {
 
     /**
      * Sends a request message on a call that was started without one, for an
-     * RPC that streams its requests. The message is framed and sent at once.
-     * Does nothing if the call has ended.
+     * RPC that streams its requests. The message is framed and sent as the
+     * connection has room for it. One message at a time is held: another is
+     * refused until this one has gone, so wait while {@link #isReady()} is
+     * {@code false}. Does nothing if the call has ended.
      *
      * @param message the serialised request message
      * @throws IllegalStateException if the request has been ended already,
      *         with {@link #halfClose()} or by the call having been made with
-     *         its one request message
+     *         its one request message, or if the previous message is still
+     *         being sent
      */
     void send(java.nio.ByteBuffer message);
+
+    /**
+     * Whether {@link #send} will accept a message now.
+     *
+     * @return false while a message is still being sent, and once the request
+     *         has ended
+     */
+    boolean isReady();
+
+    /**
+     * Registers a one-shot callback for when the previous message has gone and
+     * the connection has room. Replaces any callback pending. Does nothing
+     * once the request has ended.
+     *
+     * @param callback the callback, run on the connection's thread
+     */
+    void onReady(Runnable callback);
 
     /**
      * Ends the request stream (half-close): the client will send no more

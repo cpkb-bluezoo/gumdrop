@@ -12,6 +12,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **gRPC sends one message at a time.** Sending a message while the previous
+  one has not yet gone now throws `IllegalStateException`, on the server and
+  the client, instead of queueing it. Check `isReady()` and wait with
+  `onReady`. `GrpcClientCall` has both methods now.
 - **The server's `HttpResponse.bodyContent` may take only part of the
   buffer**, as the client's `HttpRequest.bodyContent` does. A handler that
   writes once and ends the message now loses what was not taken: give the

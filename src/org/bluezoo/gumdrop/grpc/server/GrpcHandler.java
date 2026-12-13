@@ -21,7 +21,6 @@
 
 package org.bluezoo.gumdrop.grpc.server;
 
-import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.security.Principal;
@@ -450,19 +449,33 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
         response.status(status.code);
         response.header("content-type", "text/plain");
         final HttpResponse target = response;
-        ResponseBodyWriter body = new ResponseBodyWriter(target);
-        body.write(ByteBuffer.wrap(message.getBytes()));
-        body.whenDrained(new Runnable() {
+        final ByteBuffer body = ByteBuffer.wrap(message.getBytes());
+        new Runnable() {
             @Override
             public void run() {
-                target.endMessage();
+                target.bodyContent(body);
+                if (body.hasRemaining()) {
+                    target.onWritable(this);
+                } else {
+                    target.endMessage();
+                }
             }
-        });
+        }.run();
     }
 
     private final class GrpcCallImpl implements GrpcCall {
 
-        private ResponseBodyWriter bodyWriter;
+        // the one message the response has not yet taken all of, and what
+        // waits for it to go
+        private ByteBuffer sending;
+        private Runnable afterSending;
+        private Runnable readyCallback;
+        private final Runnable resume = new Runnable() {
+            @Override
+            public void run() {
+                sendPending();
+            }
+        };
 
         private final HttpResponse responseState;
         private boolean started;
@@ -492,6 +505,9 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
                 return false;
             }
             closed = true;
+            sending = null;
+            afterSending = null;
+            readyCallback = null;
             stopDeadline();
             notifyCancelled();
             return true;
@@ -550,13 +566,18 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
                         GrpcCompression.acceptEncoding(encodings));
                 sendMetadata(responseMetadata);
             }
+            readyCallback = null;
             // the trailers follow the last of the messages
-            bodyWriter().whenDrained(new Runnable() {
+            if (sending == null) {
+                sendOutcome(status, message, trailersOnly);
+                return;
+            }
+            afterSending = new Runnable() {
                 @Override
                 public void run() {
                     sendOutcome(status, message, trailersOnly);
                 }
-            });
+            };
         }
 
         private void sendOutcome(int status, String message, boolean trailersOnly) {
@@ -615,8 +636,7 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
 
         @Override
         public boolean isReady() {
-            return (bodyWriter == null || bodyWriter.pendingBytes() == 0)
-                    && responseState.pendingResponseBytes() == 0;
+            return sending == null && responseState.pendingResponseBytes() == 0;
         }
 
         @Override
@@ -624,19 +644,32 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
             if (closed) {
                 return;
             }
-            bodyWriter().whenDrained(new Runnable() {
-                @Override
-                public void run() {
-                    responseState.onWritable(callback);
-                }
-            });
+            if (sending != null) {
+                readyCallback = callback;
+                return;
+            }
+            responseState.onWritable(callback);
         }
 
-        private ResponseBodyWriter bodyWriter() {
-            if (bodyWriter == null) {
-                bodyWriter = new ResponseBodyWriter(responseState);
+        private void sendPending() {
+            if (sending == null) {
+                return;
             }
-            return bodyWriter;
+            responseState.bodyContent(sending);
+            if (sending.hasRemaining()) {
+                responseState.onWritable(resume);
+                return;
+            }
+            sending = null;
+            if (afterSending != null) {
+                Runnable task = afterSending;
+                afterSending = null;
+                task.run();
+            } else if (readyCallback != null) {
+                Runnable callback = readyCallback;
+                readyCallback = null;
+                responseState.onWritable(callback);
+            }
         }
 
         @Override
@@ -677,6 +710,10 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
             if (closed) {
                 return;
             }
+            if (sending != null) {
+                throw new IllegalStateException(
+                        "The previous message is still being sent: wait for onReady");
+            }
             if (!started) {
                 started = true;
                 responseState.status(HttpStatus.OK.code);
@@ -690,7 +727,8 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
                 }
                 sendMetadata(responseMetadata);
             }
-            bodyWriter().write(framed);
+            sending = framed;
+            sendPending();
             if (!rpc.isServerStreaming()) {
                 // a single response message ends the call
                 close();

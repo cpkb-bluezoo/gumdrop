@@ -21,7 +21,6 @@
 
 package org.bluezoo.gumdrop.grpc.client;
 
-import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -157,7 +156,7 @@ public class GrpcClient {
                                 GrpcCallOptions options) {
         ByteBuffer framed = frame(compression, requestMessage);
         CallHandle call = open(httpClient, path, handler, responseTypeName, options);
-        call.body.write(framed);
+        call.write(framed);
         call.halfClose();
         return call;
     }
@@ -271,7 +270,6 @@ public class GrpcClient {
             request.header("grpc-encoding", compression.token());
         }
         call.request = request;
-        call.body = new RequestBodyWriter(request);
         call.compression = compression;
         if (options == null) {
             return call;
@@ -302,15 +300,22 @@ public class GrpcClient {
     private static final class CallHandle implements GrpcClientCall {
 
         HttpRequest request;
-        // holds the messages the transport has not yet taken
-        RequestBodyWriter body;
+        // the one message the request has not yet taken all of, and what
+        // waits for it to go
+        private ByteBuffer sending;
+        private Runnable readyCallback;
+        private final Runnable resume = new Runnable() {
+            @Override
+            public void run() {
+                sendPending();
+            }
+        };
         Coding compression;
         boolean requestEnded;
         /** The response has ended or failed: nothing more is sent. */
         boolean finished;
         TimerHandle deadlineTimer;
         private boolean cancelled;
-        /** Framed request data the transport has not taken yet. */
 
         /** The call is over: nothing more is sent and its deadline no longer matters. */
         void finish() {
@@ -327,34 +332,78 @@ public class GrpcClient {
                 return;
             }
             cancelled = true;
+            sending = null;
+            readyCallback = null;
             finish();
             request.cancel();
         }
 
         @Override
-        public void send(ByteBuffer message) {
+        public synchronized void send(ByteBuffer message) {
             if (requestEnded) {
                 throw new IllegalStateException("The request has ended");
             }
             if (cancelled || finished) {
                 return;
             }
-            body.write(frame(compression, message));
+            if (sending != null) {
+                throw new IllegalStateException(
+                        "The previous message is still being sent: wait for onReady");
+            }
+            write(frame(compression, message));
+        }
+
+        synchronized void write(ByteBuffer framed) {
+            sending = framed;
+            sendPending();
         }
 
         @Override
-        public void halfClose() {
+        public synchronized boolean isReady() {
+            return sending == null && !requestEnded && !cancelled && !finished;
+        }
+
+        @Override
+        public synchronized void onReady(Runnable callback) {
+            if (requestEnded || cancelled || finished) {
+                return;
+            }
+            if (sending != null) {
+                readyCallback = callback;
+                return;
+            }
+            request.onWritable(callback);
+        }
+
+        @Override
+        public synchronized void halfClose() {
             if (requestEnded || cancelled || finished) {
                 return;
             }
             requestEnded = true;
-            // after whatever the transport has not yet taken
-            body.whenDrained(new Runnable() {
-                @Override
-                public void run() {
-                    request.endMessage();
-                }
-            });
+            // otherwise once the last message has gone
+            if (sending == null) {
+                request.endMessage();
+            }
+        }
+
+        private synchronized void sendPending() {
+            if (sending == null) {
+                return;
+            }
+            request.bodyContent(sending);
+            if (sending.hasRemaining()) {
+                request.onWritable(resume);
+                return;
+            }
+            sending = null;
+            if (requestEnded) {
+                request.endMessage();
+            } else if (readyCallback != null) {
+                Runnable callback = readyCallback;
+                readyCallback = null;
+                request.onWritable(callback);
+            }
         }
     }
 

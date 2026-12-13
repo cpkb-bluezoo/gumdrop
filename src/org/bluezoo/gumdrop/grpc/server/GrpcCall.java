@@ -98,9 +98,11 @@ public interface GrpcCall {
     void close(int status, String message);
 
     /**
-     * Whether the response can take more messages without queueing them.
-     * A handler that sends many messages checks this, and when it is
-     * {@code false} waits for {@link #onReady(Runnable)}.
+     * Whether the response can take another message. One message at a time
+     * is held while it is being sent, and sending another before it has gone
+     * throws {@link IllegalStateException}, so a handler that sends many
+     * messages checks this, and when it is {@code false} waits for
+     * {@link #onReady(Runnable)}.
      *
      * @return true if the transport has drained what was sent
      */
