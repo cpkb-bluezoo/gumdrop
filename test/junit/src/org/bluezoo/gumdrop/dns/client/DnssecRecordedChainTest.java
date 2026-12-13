@@ -182,6 +182,29 @@ public class DnssecRecordedChainTest {
         }
     }
 
+    /** Every zone in the chain is known from the signature: ask at once. */
+    @Test
+    public void testTheWholeChainIsAskedForBeforeAnyAnswerArrives() throws Exception {
+        DnssecRecordedData data = DnssecRecordedData.load("cloudflare.com.zone");
+        CannedResolver resolver = new CannedResolver();
+        data.installIn(resolver);
+        resolver.put(".", DnsType.DS, message(Collections.<DnsResourceRecord>emptyList(),
+                Collections.<DnsResourceRecord>emptyList()));
+        resolver.hold();
+        DnssecChainValidator validator =
+                new DnssecChainValidator(resolver, new DnssecTrustAnchor());
+        validator.clock(Clock.fixed(Instant.ofEpochSecond(data.getCapturedAt() + 60),
+                ZoneOffset.UTC));
+        validator.validate(message(data.getAnswer(),
+                Collections.<DnsResourceRecord>emptyList()), callback);
+
+        assertEquals("[cloudflare.com/DNSKEY, cloudflare.com/DS, com/DNSKEY, com/DS, /DNSKEY]",
+                resolver.asked.toString());
+        resolver.answerAll();
+        assertEquals(DnssecStatus.SECURE, status);
+        assertEquals("nothing is asked for twice", 5, resolver.asked.size());
+    }
+
     @Test
     public void testUnsignedZoneIsInsecure() throws Exception {
         assertEquals(DnssecStatus.INSECURE,

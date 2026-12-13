@@ -23,6 +23,7 @@ package org.bluezoo.gumdrop.dns.client;
 
 import org.bluezoo.gumdrop.dns.DnsQuestion;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.nio.charset.StandardCharsets;
@@ -87,8 +88,13 @@ public final class DnssecChainValidator {
     private static final int MAX_DELEGATION_DEPTH = 40;
     private static final int TYPE_DNAME = 39;
 
+    // bounds the lookups a response can have asked for in advance
+    private static final int MAX_PREFETCHES = 32;
+
     private final DnsResolver resolver;
     private final DnssecTrustAnchor trustAnchor;
+    // the lookups of the one validation this instance is doing
+    private final Map<String, Lookup> lookups = new HashMap<String, Lookup>();
     private Clock clock = Clock.systemUTC();
 
     /**
@@ -127,6 +133,13 @@ public final class DnssecChainValidator {
      */
     public void validate(DnsMessage response,
                          DnssecValidationCallback callback) {
+        // each validation has lookups of its own
+        DnssecChainValidator validation = new DnssecChainValidator(resolver, trustAnchor);
+        validation.clock = clock;
+        validation.start(response, callback);
+    }
+
+    private void start(DnsMessage response, DnssecValidationCallback callback) {
         if (response.getRcode() != DnsMessage.RCODE_NOERROR
                 && response.getRcode() != DnsMessage.RCODE_NXDOMAIN) {
             // an error report, with nothing in it to believe or not
@@ -138,8 +151,91 @@ public final class DnssecChainValidator {
             callback.onValidated(DnssecStatus.INDETERMINATE, response);
             return;
         }
-        validateAnswers(new ArrayList<List<DnsResourceRecord>>(sets.values()), 0,
-                DnssecStatus.SECURE, response, callback);
+        List<List<DnsResourceRecord>> answers =
+                new ArrayList<List<DnsResourceRecord>>(sets.values());
+        for (int i = 0; i < answers.size(); i++) {
+            prefetchChain(answers.get(i), response.getAnswers());
+        }
+        validateAnswers(answers, 0, DnssecStatus.SECURE, response, callback);
+    }
+
+    /**
+     * Asks together for the keys and delegations between a record set's
+     * signer and the trust anchor. The signature names the first zone, and
+     * the zones above it are its suffixes, so none of these lookups has to
+     * wait for another. A suffix that turns out not to be a zone costs one
+     * unused query; a zone the guess missed is asked for when reached.
+     */
+    private void prefetchChain(List<DnsResourceRecord> rrset,
+                               List<DnsResourceRecord> section) {
+        List<DnsResourceRecord> rrsigs = currentSignatures(signaturesFor(rrset, section));
+        if (rrsigs.isEmpty()) {
+            return;
+        }
+        String zone = rrsigs.get(0).getRRSIGSignerName();
+        if (!isAtOrBelow(rrset.get(0).getName(), zone)
+                || !recordsOwnedBy(section, DnsType.DNSKEY, zone).isEmpty()) {
+            return;
+        }
+        for (int depth = 0; depth < MAX_CHAIN_DEPTH && lookups.size() < MAX_PREFETCHES; depth++) {
+            String name = DnssecValidator.canonicalizeName(zone);
+            lookup(zone, DnsType.DNSKEY);
+            if (name.isEmpty() || hasAnchor(name)) {
+                return;
+            }
+            lookup(zone, DnsType.DS);
+            zone = parentZone(name);
+        }
+    }
+
+    /** One question, and whoever is waiting for its answer. */
+    private static final class Lookup implements DnsQueryCallback {
+        private final List<DnsQueryCallback> waiting = new ArrayList<DnsQueryCallback>();
+        private DnsMessage answer;
+        private String error;
+
+        @Override
+        public void onResponse(DnsMessage message) {
+            answer = message;
+            for (int i = 0; i < waiting.size(); i++) {
+                waiting.get(i).onResponse(message);
+            }
+            waiting.clear();
+        }
+
+        @Override
+        public void onError(String message) {
+            error = message;
+            for (int i = 0; i < waiting.size(); i++) {
+                waiting.get(i).onError(message);
+            }
+            waiting.clear();
+        }
+
+        void deliverTo(DnsQueryCallback callback) {
+            if (answer != null) {
+                callback.onResponse(answer);
+            } else if (error != null) {
+                callback.onError(error);
+            } else {
+                waiting.add(callback);
+            }
+        }
+    }
+
+    private Lookup lookup(String name, DnsType type) {
+        String key = DnssecValidator.canonicalizeName(name) + "/" + type.name();
+        Lookup lookup = lookups.get(key);
+        if (lookup == null) {
+            lookup = new Lookup();
+            lookups.put(key, lookup);
+            resolver.fetch(name, type, lookup);
+        }
+        return lookup;
+    }
+
+    private void fetch(String name, DnsType type, DnsQueryCallback callback) {
+        lookup(name, type).deliverTo(callback);
     }
 
     /** Groups records by owner and type, leaving out signatures. */
@@ -517,7 +613,7 @@ public final class DnssecChainValidator {
             return;
         }
         final String child = names.get(index);
-        resolver.fetch(child, DnsType.DS, new DnsQueryCallback() {
+        fetch(child, DnsType.DS, new DnsQueryCallback() {
             @Override
             public void onResponse(DnsMessage answer) {
                 delegationStep(names, index, child, answer, response, callback);
@@ -1051,7 +1147,7 @@ public final class DnssecChainValidator {
             final DnssecValidationCallback callback,
             final int depth) {
 
-        resolver.fetch(signerZone, DnsType.DNSKEY,
+        fetch(signerZone, DnsType.DNSKEY,
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dnskeyResponse) {
@@ -1096,7 +1192,7 @@ public final class DnssecChainValidator {
             final DnssecValidationCallback callback,
             final int depth) {
 
-        resolver.fetch(zone, DnsType.DS,
+        fetch(zone, DnsType.DS,
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dsResponse) {
@@ -1262,7 +1358,7 @@ public final class DnssecChainValidator {
             return;
         }
 
-        resolver.fetch(parentZone, DnsType.DNSKEY,
+        fetch(parentZone, DnsType.DNSKEY,
                 new DnsQueryCallback() {
                     @Override
                     public void onResponse(DnsMessage dnskeyResponse) {

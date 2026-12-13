@@ -264,6 +264,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
+- DNSSEC validation asked for the keys and delegations of a chain one after
+  another. It now asks for them together.
 - `HttpClient` waited out its HTTP/3 handshake deadline after a handshake had
   already failed. It now falls back to TCP, or reports the error, at once.
 - QUIC clients, DNS over QUIC and HTTP/3 among them, ignored the

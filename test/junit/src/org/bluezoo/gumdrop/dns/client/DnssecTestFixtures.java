@@ -385,6 +385,19 @@ public final class DnssecTestFixtures {
         private final Map<String, DnsMessage> responses = new HashMap<String, DnsMessage>();
         private final Map<String, String> errors = new HashMap<String, String>();
         public final List<String> asked = new ArrayList<String>();
+        private final List<Runnable> held = new ArrayList<Runnable>();
+        private boolean holding;
+
+        /** Keeps answers back until {@link #answerAll}. */
+        public void hold() {
+            holding = true;
+        }
+
+        public void answerAll() {
+            while (!held.isEmpty()) {
+                held.remove(0).run();
+            }
+        }
 
         private static String key(String name, DnsType type) {
             String n = name.toLowerCase();
@@ -408,9 +421,22 @@ public final class DnssecTestFixtures {
         }
 
         @Override
-        public void query(String name, DnsType type, DnsQueryCallback callback) {
-            String key = key(name, type);
+        public void query(String name, DnsType type, final DnsQueryCallback callback) {
+            final String key = key(name, type);
             asked.add(key);
+            if (holding) {
+                held.add(new Runnable() {
+                    @Override
+                    public void run() {
+                        answer(key, callback);
+                    }
+                });
+            } else {
+                answer(key, callback);
+            }
+        }
+
+        private void answer(String key, DnsQueryCallback callback) {
             String error = errors.get(key);
             if (error != null) {
                 callback.onError(error);
