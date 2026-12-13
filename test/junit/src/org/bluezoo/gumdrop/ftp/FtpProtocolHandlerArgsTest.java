@@ -172,6 +172,13 @@ public class FtpProtocolHandlerArgsTest {
     }
 
     @Test
+    public void testRestartMarkerIsEchoedAsGiven() {
+        login();
+        String r = cmd("REST 1234567");
+        assertTrue(r, r.startsWith("350") && r.contains("1234567"));
+    }
+
+    @Test
     public void testSiteMultiLineResponseFormats() {
         login();
         scripted.siteResult = FtpFileOperationResult.SUCCESS;

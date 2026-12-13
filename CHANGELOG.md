@@ -281,6 +281,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The FTP server's replies to `EPSV` and `REST` wrote numbers with digit
+  grouping (`(|||57,178|)`), which an FTP client cannot read.
 - The resolver's protocols are now chosen with `DnsResolver.protocols`, for
   example `"doq,dot,udp"` or `"doq,doh"`, in order of preference; without
   `udp` nothing is sent in clear. **DNS over HTTPS is no longer used unless

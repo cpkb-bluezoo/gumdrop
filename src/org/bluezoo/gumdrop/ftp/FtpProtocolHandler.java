@@ -1762,7 +1762,8 @@ public final class FtpProtocolHandler
             int actualPort = dataCoordinator.setupPassiveMode(0);
 
             String response = L10N.getString("ftp.entering_extended_passive");
-            reply(229, MessageFormat.format(response, actualPort));
+            // as text: MessageFormat would group a number's digits
+            reply(229, MessageFormat.format(response, String.valueOf(actualPort)));
 
         } catch (NumberFormatException e) {
             reply(501, L10N.getString("ftp.err.invalid_epsv_arguments"));
@@ -2256,7 +2257,7 @@ public final class FtpProtocolHandler
             long marker = Long.parseLong(args.trim());
             restartOffset = marker;
             String restartMsg = L10N.getString("ftp.restart_marker");
-            reply(350, MessageFormat.format(restartMsg, marker));
+            reply(350, MessageFormat.format(restartMsg, String.valueOf(marker)));
         } catch (NumberFormatException e) {
             reply(501, L10N.getString("ftp.err.syntax_error_parameters"));
         }

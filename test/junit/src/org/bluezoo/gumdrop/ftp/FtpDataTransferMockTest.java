@@ -376,6 +376,12 @@ public class FtpDataTransferMockTest {
         String r = cmd("EPSV");
         assertTrue(r, r.startsWith("229"));
         assertEquals(1, transport.listeners.size());
+        // RFC 2428: digits only, whatever the locale does with numbers
+        String port = r.substring(r.indexOf("|||") + 3, r.lastIndexOf('|'));
+        assertTrue("a port of four digits or more: " + r, port.length() >= 4);
+        for (int i = 0; i < port.length(); i++) {
+            assertTrue(r, Character.isDigit(port.charAt(i)));
+        }
     }
 
     // -- Listings --
