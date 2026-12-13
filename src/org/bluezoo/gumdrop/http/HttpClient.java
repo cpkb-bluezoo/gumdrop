@@ -26,6 +26,7 @@ import org.bluezoo.gumdrop.tls.KeystoreFormat;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
@@ -266,7 +267,7 @@ public class HttpClient implements AltSvcListener {
     public HttpClient(SelectorLoop selectorLoop, InetAddress host,
                       int port) {
         this.selectorLoop = selectorLoop;
-        this.host = host.getHostAddress();
+        this.host = nameOf(host);
         this.hostAddress = host;
         this.port = port;
         this.socketPath = null;
@@ -363,9 +364,16 @@ public class HttpClient implements AltSvcListener {
             throw new NullPointerException("hostAddress");
         }
         this.hostAddress = hostAddress;
-        this.host = hostAddress.getHostAddress();
+        this.host = nameOf(hostAddress);
         this.socketPath = null;
         return this;
+    }
+
+    // The name an address was given with, without looking one up. Loopback
+    // keeps its literal: the name it comes with was not the caller's choice
+    private static String nameOf(InetAddress address) {
+        return address.isLoopbackAddress() ? address.getHostAddress()
+                : new InetSocketAddress(address, 0).getHostString();
     }
 
     public HttpClient port(int port) {

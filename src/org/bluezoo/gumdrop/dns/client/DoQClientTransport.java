@@ -27,6 +27,7 @@ import org.bluezoo.gumdrop.client.ClientConnect;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -201,9 +202,11 @@ public class DoQClientTransport implements DnsClientTransport {
                         markConnected(conn, false);
                     }
                 },
-                // There is no name, only the address: the certificate has to
-                // carry it (RFC 9250 section 5.1)
-                loop, server.getHostAddress());
+                // The server's name if its address came with one, else the
+                // address: the certificate has to carry it (RFC 9250
+                // section 5.1)
+                loop, server.isLoopbackAddress() ? server.getHostAddress()
+                        : new InetSocketAddress(server, 0).getHostString());
     }
 
     private void runDeferredSends() {

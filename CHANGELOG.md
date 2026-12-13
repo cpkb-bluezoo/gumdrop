@@ -253,6 +253,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- AdGuard's IPv6 addresses refused every encrypted lookup, because no server
+  name was sent. The built-in public resolvers are now asked for by name and
+  their certificates checked against it. The same applies to any
+  non-loopback `InetAddress` that carries a name, including in `HttpClient`, which
+  previously used the address for the TLS name and `Host` header.
 - A DNS query made from a thread other than the resolver's loop was sent by
   that thread, racing the loop for the connection. It is now handed to the
   loop, so an error such as the resolver not being open arrives from there too.

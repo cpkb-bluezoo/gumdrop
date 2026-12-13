@@ -143,8 +143,8 @@ public class DoHClientTransport implements DnsClientTransport {
         if (port <= 0) {
             port = DEFAULT_DOH_PORT;
         }
-        String hostAddress = server.getHostAddress();
-        httpClient = newHttpClient(loop, hostAddress, port);
+        // by address, not string, so that a name carried with it is kept
+        httpClient = newHttpClient(loop, server, port);
         httpClient.secure(true);
         if (tls != null) {
             httpClient.tls(tls);
@@ -196,7 +196,7 @@ public class DoHClientTransport implements DnsClientTransport {
      * Creates the underlying HTTP client. Package-private seam so tests can
      * substitute a client that needs no network.
      */
-    HttpClient newHttpClient(SelectorLoop loop, String host, int port) {
+    HttpClient newHttpClient(SelectorLoop loop, InetAddress host, int port) {
         return new HttpClient(loop, host, port);
     }
 

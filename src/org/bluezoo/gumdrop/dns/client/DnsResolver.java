@@ -606,27 +606,34 @@ public class DnsResolver {
      * can reach it and skipped while it cannot.
      */
     void addWellKnownPublicFallbacks() {
+        // The name each provider's certificate carries. It is asked for in
+        // the TLS handshake, which some refuse without it
         String[][] pairs = {
-                {"2620:fe::fe", "9.9.9.9"},
-                {"2a10:50c0::1:ff", "94.140.14.140"},
-                {"2606:4700:4700::1111", "1.1.1.1"},
-                {"2001:4860:4860::8888", "8.8.8.8"},
-                {"2620:fe::9", "149.112.112.112"},
-                {"2a10:50c0::2:ff", "94.140.14.141"},
-                {"2606:4700:4700::1001", "1.0.0.1"},
-                {"2001:4860:4860::8844", "8.8.4.4"},
+                {"dns.quad9.net", "2620:fe::fe", "9.9.9.9"},
+                {"unfiltered.adguard-dns.com", "2a10:50c0::1:ff", "94.140.14.140"},
+                {"one.one.one.one", "2606:4700:4700::1111", "1.1.1.1"},
+                {"dns.google", "2001:4860:4860::8888", "8.8.8.8"},
+                {"dns.quad9.net", "2620:fe::9", "149.112.112.112"},
+                {"unfiltered.adguard-dns.com", "2a10:50c0::2:ff", "94.140.14.141"},
+                {"one.one.one.one", "2606:4700:4700::1001", "1.0.0.1"},
+                {"dns.google", "2001:4860:4860::8844", "8.8.4.4"},
         };
         for (int i = 0; i < pairs.length; i++) {
             try {
                 int v6Index = servers.size();
-                addServer(pairs[i][0]);
-                addServer(pairs[i][1]);
+                addServer(named(pairs[i][0], pairs[i][1]), DEFAULT_PORT);
+                addServer(named(pairs[i][0], pairs[i][2]), DEFAULT_PORT);
                 ipv6Partner.put(Integer.valueOf(v6Index), Integer.valueOf(v6Index + 1));
                 ipv6Provider.put(Integer.valueOf(v6Index), Integer.valueOf(i % FALLBACK_PROVIDERS));
             } catch (UnknownHostException e) {
                 // IP literals should not fail
             }
         }
+    }
+
+    /** An address literal carrying its server's name; nothing is looked up. */
+    private static InetAddress named(String name, String literal) throws UnknownHostException {
+        return InetAddress.getByAddress(name, InetAddress.getByName(literal).getAddress());
     }
 
     // -- Well-known IPv6 fallbacks: eligibility and planning --

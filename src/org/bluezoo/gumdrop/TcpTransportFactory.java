@@ -909,7 +909,9 @@ public class TcpTransportFactory extends TransportFactory {
             if (peer.isLoopbackAddress()) {
                 return "localhost";
             }
-            return peer.getHostAddress();
+            // The name the address was given with, if any, without looking
+            // one up; otherwise the literal
+            return new InetSocketAddress(peer, 0).getHostString();
         }
         return null;
     }
