@@ -179,6 +179,13 @@ public class FtpProtocolHandlerArgsTest {
     }
 
     @Test
+    public void testWorkingDirectoryReply() {
+        login();
+        String r = cmd("PWD");
+        assertTrue(r, r.startsWith("257 \"/\" ") && !r.contains("{"));
+    }
+
+    @Test
     public void testSiteMultiLineResponseFormats() {
         login();
         scripted.siteResult = FtpFileOperationResult.SUCCESS;

@@ -281,6 +281,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- Most FTP server replies carried the reply code twice (`220 220 ...`), some
+  with a second code that contradicted the first, and `PWD` answered with a
+  literal `{0}`. Messages in the FTP bundles no longer include a code.
 - The FTP server's replies to `EPSV` and `REST` wrote numbers with digit
   grouping (`(|||57,178|)`), which an FTP client cannot read.
 - The resolver's protocols are now chosen with `DnsResolver.protocols`, for

@@ -292,10 +292,10 @@ public final class FtpProtocolHandler
                 if (customBanner != null && !customBanner.isEmpty()) {
                     reply(220, customBanner);
                 } else {
-                    reply(220, L10N.getString("ftp.welcome_banner").substring(4));
+                    reply(220, L10N.getString("ftp.welcome_banner"));
                 }
             } else {
-                reply(220, L10N.getString("ftp.welcome_banner").substring(4));
+                reply(220, L10N.getString("ftp.welcome_banner"));
             }
         } catch (IOException e) {
             events().warn("warn.failed_send_welcome_banner").thrown(e).emit();
@@ -1515,7 +1515,7 @@ public final class FtpProtocolHandler
         restartOffset = 0;
         renameFrom = null;
         dataCoordinator.cleanup();
-        reply(220, L10N.getString("ftp.welcome_banner").substring(4));
+        reply(220, L10N.getString("ftp.welcome_banner"));
     }
 
     // RFC 959 section 4.1.1: QUIT <CRLF>
@@ -1653,7 +1653,7 @@ public final class FtpProtocolHandler
                     localAddr.getAddress(), remote);
             String pasvResponse = dataCoordinator.generatePassiveResponse(pasvHost);
 
-            reply(227, pasvResponse.substring(4));
+            reply(227, pasvResponse.substring(4)); // it has its own code
 
         } catch (NumberFormatException e) {
             String message = L10N.getString("ftp.err.invalid_pasv_arguments");
@@ -2509,7 +2509,8 @@ public final class FtpProtocolHandler
 
     // RFC 959 section 4.1.3: PWD <CRLF>
     private void doPwd(String args) throws IOException {
-        reply(257, "\"" + quoted(currentDirectory) + "\" " + L10N.getString("ftp.directory_created").substring(4));
+        reply(257, MessageFormat.format(L10N.getString("ftp.current_directory"),
+                quoted(currentDirectory)));
     }
 
     // RFC 959 section 4.1.3: LIST [<SP> <pathname>] <CRLF>
@@ -3527,7 +3528,7 @@ public final class FtpProtocolHandler
             if (greeting != null && !greeting.isEmpty()) {
                 reply(220, greeting);
             } else {
-                reply(220, L10N.getString("ftp.welcome_banner").substring(4));
+                reply(220, L10N.getString("ftp.welcome_banner"));
             }
         } catch (IOException e) {
             events().warn("warn.failed_send_welcome_banner").thrown(e).emit();
