@@ -423,16 +423,28 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         if (cacheEnabled && cache != null) {
             if (cache.isNegativelyCached(question.getName(), nxDomainCut)) {
                 if (metrics != null) { metrics.cacheHit(); }
-                callback.onResponse(withAuthorities(
+                DnsMessage denial = withAuthorities(
                         query.createErrorResponse(DnsMessage.RCODE_NXDOMAIN),
-                        cache.lookupNegativeAuthorities(question.getName(), nxDomainCut)));
+                        cache.lookupNegativeAuthorities(question.getName(), nxDomainCut));
+                if (cache.lookupNegativeStatus(question.getName(), nxDomainCut)
+                        == DnssecStatus.SECURE) {
+                    denial = withAuthenticatedData(denial);
+                }
+                callback.onResponse(denial);
                 return;
             }
+            // read on both sides of the records, in case they are replaced
+            DnssecStatus before = cache.lookupStatus(question);
             List<DnsResourceRecord> cached = cache.lookup(question);
             if (cached != null) {
                 if (metrics != null) { metrics.cacheHit(); }
-                callback.onResponse(withAuthorities(query.createResponse(cached),
-                        cache.lookupAuthorities(question)));
+                DnsMessage answer = withAuthorities(query.createResponse(cached),
+                        cache.lookupAuthorities(question));
+                if (before == DnssecStatus.SECURE
+                        && cache.lookupStatus(question) == DnssecStatus.SECURE) {
+                    answer = withAuthenticatedData(answer);
+                }
+                callback.onResponse(answer);
                 return;
             }
             if (metrics != null) { metrics.cacheMiss(); }
@@ -591,7 +603,7 @@ public final class UpstreamRelayHandler implements DnsQueryHandler {
         }
         if (response.getRcode() == DnsMessage.RCODE_NXDOMAIN) {
             cache.cacheNegative(question.getName(),
-                    response.getAuthorities());
+                    response.getAuthorities(), status);
         } else if (!response.getAnswers().isEmpty()) {
             cache.cache(question, response.getAnswers(), response.getAuthorities(), status);
         }

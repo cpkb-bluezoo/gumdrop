@@ -264,6 +264,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
+- The DNS relay set the AD (authenticated data) flag on a validated answer
+  the first time only. Answers and name denials served from its cache carry
+  it too.
 - DNSSEC validation asked for the keys and delegations of a chain one after
   another, and did the same to prove a zone unsigned. It now asks for them
   together.

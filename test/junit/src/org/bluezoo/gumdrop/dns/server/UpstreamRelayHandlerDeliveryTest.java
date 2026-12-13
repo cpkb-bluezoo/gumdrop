@@ -257,6 +257,11 @@ public class UpstreamRelayHandlerDeliveryTest {
                 response(q, 0, answers, none()));
         assertTrue(c.response.isAuthenticatedData());
         assertNotNull(((DnsCache) get(handler, "cache")).lookup(q));
+
+        Capture cached = ask("www.example.com.", DnsType.A);
+        assertEquals("the address and its signature", 2, cached.response.getAnswers().size());
+        assertTrue("validated once is validated from the cache too",
+                cached.response.isAuthenticatedData());
     }
 
     @Test
@@ -269,6 +274,10 @@ public class UpstreamRelayHandlerDeliveryTest {
                 response(q, 0, rrset, none()));
         assertFalse(c.response.isAuthenticatedData());
         assertEquals(1, c.response.getAnswers().size());
+
+        Capture cached = ask("www.example.com.", DnsType.A);
+        assertEquals(1, cached.response.getAnswers().size());
+        assertFalse(cached.response.isAuthenticatedData());
     }
 
     @Test
@@ -287,6 +296,11 @@ public class UpstreamRelayHandlerDeliveryTest {
         Capture c = deliver(DnsMessage.createQuery(1, "b.example.com.", DnsType.A), q, up);
         assertTrue(c.response.isAuthenticatedData());
         assertEquals(DnsMessage.RCODE_NXDOMAIN, c.response.getRcode());
+
+        Capture cached = ask("b.example.com.", DnsType.A);
+        assertEquals(DnsMessage.RCODE_NXDOMAIN, cached.response.getRcode());
+        assertTrue("a validated denial is still one from the cache",
+                cached.response.isAuthenticatedData());
 
         // NODATA with NSEC is also a denial
         DnsQuestion q2 = question("a.example.com.", DnsType.AAAA);

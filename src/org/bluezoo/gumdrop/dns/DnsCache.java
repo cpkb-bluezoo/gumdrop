@@ -297,6 +297,24 @@ public class DnsCache {
     }
 
     /**
+     * Returns the DNSSEC validation status of a live negative entry.
+     *
+     * @param name the domain name
+     * @param nxDomainCut whether an ancestor's entry may answer for it
+     * @return the DNSSEC status, or null if not cached or not validated
+     */
+    public DnssecStatus lookupNegativeStatus(String name, boolean nxDomainCut) {
+        for (String candidate : negativeLookupNames(name, nxDomainCut)) {
+            CacheEntry entry = cache.get(
+                    new CacheKey(candidate, DnsType.ANY, DnsClass.IN, true));
+            if (entry != null && !entry.isExpired()) {
+                return entry.dnssecStatus;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Checks if a name is negatively cached (NXDOMAIN), applying RFC 8020
      * NXDOMAIN cut by default (any ancestor name with a live negative entry).
      *
@@ -446,9 +464,22 @@ public class DnsCache {
      */
     public void cacheNegative(String name,
                               List<DnsResourceRecord> authorities) {
+        cacheNegative(name, authorities, null);
+    }
+
+    /**
+     * Caches a negative (NXDOMAIN) response with its DNSSEC validation status.
+     *
+     * @param name the non-existent domain name
+     * @param authorities the authority section from the NXDOMAIN response
+     * @param dnssecStatus the DNSSEC validation status, or null if not validated
+     */
+    public void cacheNegative(String name,
+                              List<DnsResourceRecord> authorities,
+                              DnssecStatus dnssecStatus) {
         int ttl = computeNegativeTTL(authorities);
         CacheKey key = new CacheKey(name, DnsType.ANY, DnsClass.IN, true);
-        CacheEntry entry = new CacheEntry(null, ttl);
+        CacheEntry entry = new CacheEntry(null, ttl, dnssecStatus);
         entry.authorities = proofRecords(authorities);
         addToCache(key, entry);
     }
