@@ -60,6 +60,25 @@ final class MockDataConnector
         /** Closes on being sent to, as a real endpoint does past its output limit. */
         boolean dropsOnSend;
         int idleCloseRequests;
+        /** Holds output until {@link #drain} is called. */
+        boolean stalls;
+        int unsent;
+        int largestSend;
+        private Runnable writeReady;
+
+        void drain() {
+            unsent = 0;
+            Runnable r = writeReady;
+            writeReady = null;
+            if (r != null) {
+                r.run();
+            }
+        }
+
+        @Override
+        public int pendingWriteBytes() {
+            return unsent;
+        }
 
         byte[] sentBytes() {
             return sent.toByteArray();
@@ -73,6 +92,10 @@ final class MockDataConnector
             }
             byte[] b = new byte[data.remaining()];
             data.get(b);
+            largestSend = Math.max(largestSend, b.length);
+            if (stalls) {
+                unsent += b.length;
+            }
             sent.write(b, 0, b.length);
         }
 
@@ -130,6 +153,7 @@ final class MockDataConnector
 
         @Override
         public void onWriteReady(Runnable callback) {
+            writeReady = callback;
         }
 
         @Override

@@ -30,6 +30,8 @@ import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
+import java.util.Deque;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -135,6 +137,7 @@ public final class FtpClientProtocolHandler
     private boolean dataConnClosed;
     // the upload in progress did not get all of its data away
     private boolean uploadTruncated;
+    private static final int UPLOAD_PIECE_SIZE = 32 * 1024;
     private boolean controlAckReceived;
     private final java.io.ByteArrayOutputStream listingBuffer = new java.io.ByteArrayOutputStream();
     private List<FtpFileEntry> pendingListEntries;
@@ -1354,6 +1357,20 @@ public final class FtpClientProtocolHandler
         private final boolean activeMode;
         private Endpoint ep;
         private boolean uploadCloseScheduled;
+        private final Deque<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
+        private boolean awaitingDrain;
+        private boolean finishRequested;
+        private Runnable readyCallback;
+        private final Runnable drained = new Runnable() {
+            @Override
+            public void run() {
+                // may be run both by the transport and by awaitDrain
+                if (awaitingDrain && ep.isOpen() && !uploadCloseScheduled) {
+                    awaitingDrain = false;
+                    advance();
+                }
+            }
+        };
 
         UploadDataHandler(String pathname, boolean append, StorReplyHandler callback,
                 boolean activeMode) {
@@ -1411,37 +1428,119 @@ public final class FtpClientProtocolHandler
         }
 
         // -- ClientDataSink --
+        // Each call is carried out on the data connection's thread, which
+        // alone touches the queue and the flags.
 
         @Override
         public void write(ByteBuffer data) {
-            ep.send(data);
-            // an endpoint closes itself rather than hold more than its limit
-            if (!ep.isOpen()) {
-                uploadTruncated = true;
+            if (ep == null) {
+                return;
             }
+            final ByteBuffer copy = ByteBuffer.allocate(data.remaining());
+            copy.put(data);
+            copy.flip();
+            ep.execute(new Runnable() {
+                @Override
+                public void run() {
+                    if (finishRequested || dataConnClosed) {
+                        return;
+                    }
+                    unsent.add(copy);
+                    if (!awaitingDrain) {
+                        advance();
+                    }
+                }
+            });
+        }
+
+        @Override
+        public void onWriteReady(final Runnable ready) {
+            if (ep == null) {
+                return;
+            }
+            ep.execute(new Runnable() {
+                @Override
+                public void run() {
+                    if (finishRequested || dataConnClosed) {
+                        return;
+                    }
+                    readyCallback = ready;
+                    if (!awaitingDrain) {
+                        awaitDrain();
+                    }
+                }
+            });
         }
 
         @Override
         public void finish() {
-            if (ep == null || dataConnClosed || uploadCloseScheduled) {
+            if (ep == null) {
                 return;
             }
-            if (ep.isSecure()) {
-                uploadCloseScheduled = true;
-                ep.closeWhenOutboundIdle();
-            } else {
-                completeUploadClose();
+            ep.execute(new Runnable() {
+                @Override
+                public void run() {
+                    if (finishRequested || dataConnClosed) {
+                        return;
+                    }
+                    finishRequested = true;
+                    // otherwise the last piece to be sent closes
+                    if (unsent.isEmpty()) {
+                        closeUpload();
+                    }
+                }
+            });
+        }
+
+        /** Sends the next piece, or does what was waiting for the last. */
+        private void advance() {
+            ByteBuffer next = unsent.peek();
+            if (next != null) {
+                ByteBuffer piece = next.slice();
+                int length = Math.min(piece.remaining(), UPLOAD_PIECE_SIZE);
+                piece.limit(length);
+                next.position(next.position() + length);
+                if (!next.hasRemaining()) {
+                    unsent.remove();
+                }
+                ep.send(piece);
+                // an endpoint closes itself rather than hold more than its limit
+                if (!ep.isOpen()) {
+                    uploadTruncated = true;
+                    unsent.clear();
+                    return;
+                }
+                awaitDrain();
+            } else if (finishRequested) {
+                closeUpload();
+            } else if (readyCallback != null) {
+                Runnable ready = readyCallback;
+                readyCallback = null;
+                ready.run();
             }
         }
 
-        private void completeUploadClose() {
-            if (uploadCloseScheduled || ep == null || dataConnClosed) {
+        private void awaitDrain() {
+            awaitingDrain = true;
+            ep.onWriteReady(drained);
+            // with nothing pending the transport will not call back
+            if (ep.pendingWriteBytes() == 0) {
+                ep.execute(drained);
+            }
+        }
+
+        private void closeUpload() {
+            if (uploadCloseScheduled) {
                 return;
             }
             uploadCloseScheduled = true;
-            ep.close();
-            dataConnClosed = true;
-            maybeCompleteTransfer();
+            if (ep.isSecure()) {
+                ep.closeWhenOutboundIdle();
+            } else {
+                ep.close();
+                dataConnClosed = true;
+                maybeCompleteTransfer();
+            }
         }
     }
 

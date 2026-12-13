@@ -38,6 +38,7 @@ import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.testsupport.StubSocketChannel;
 import org.bluezoo.gumdrop.testsupport.TestGumdrop;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -122,7 +123,7 @@ public class FtpClientDataTransferMockTest {
     }
 
     /** Records an upload, writing {@code data} and finishing when the sink is ready. */
-    private static final class Upload implements StorReplyHandler {
+    private static class Upload implements StorReplyHandler {
         final byte[] data;
         int readyCount;
         boolean complete;
@@ -390,6 +391,88 @@ public class FtpClientDataTransferMockTest {
         reply("226 stored\r\n");
         assertFalse(up.complete);
         assertNotNull(up.failure);
+    }
+
+    private static byte[] pattern(int length) {
+        byte[] data = new byte[length];
+        for (int i = 0; i < length; i++) {
+            data[i] = (byte) i;
+        }
+        return data;
+    }
+
+    private MockDataConnector.MockDataEndpoint stalledUpload(StorReplyHandler up) {
+        handler.stor("u.bin", dataAddress, up);
+        MockDataConnector.Connect c = connector.lastConnect();
+        MockDataConnector.MockDataEndpoint ep = new MockDataConnector.MockDataEndpoint();
+        ep.stalls = true;
+        c.handler.connected(ep);
+        return ep;
+    }
+
+    /** However much is written, the connection is given a piece at a time. */
+    @Test
+    public void aLargeWriteIsSentAsTheConnectionDrains() {
+        byte[] data = pattern(100000);
+        Upload up = new Upload(data);
+        MockDataConnector.MockDataEndpoint ep = stalledUpload(up);
+        assertTrue(ep.sentBytes().length < data.length);
+        assertTrue("finish waits for the rest", ep.isOpen());
+        while (ep.isOpen()) {
+            ep.drain();
+        }
+        assertArrayEquals(data, ep.sentBytes());
+        assertTrue(ep.largestSend <= 32768);
+        reply("226 stored\r\n");
+        assertTrue(up.complete);
+    }
+
+    /** Lets a large file be written a piece at a time. */
+    @Test
+    public void onWriteReadyRunsWhenWhatWasWrittenHasGone() {
+        final byte[] data = pattern(70000);
+        final List<String> ready = new ArrayList<String>();
+        Upload up = new Upload(data) {
+            @Override
+            public void handleReadyToSend(final ClientDataSink sink) {
+                ByteBuffer buffer = ByteBuffer.wrap(data.clone());
+                sink.write(buffer);
+                assertEquals("consumed", 0, buffer.remaining());
+                java.util.Arrays.fill(buffer.array(), (byte) 0); // ours again
+                sink.onWriteReady(new Runnable() {
+                    @Override
+                    public void run() {
+                        ready.add("drained");
+                        sink.finish();
+                    }
+                });
+            }
+        };
+        MockDataConnector.MockDataEndpoint ep = stalledUpload(up);
+        assertTrue(ready.isEmpty());
+        while (ep.isOpen()) {
+            ep.drain();
+        }
+        assertEquals(1, ready.size());
+        assertArrayEquals(data, ep.sentBytes());
+    }
+
+    @Test
+    public void onWriteReadyRunsWhenThereIsNothingToSend() {
+        final List<String> ready = new ArrayList<String>();
+        Upload up = new Upload(new byte[0]) {
+            @Override
+            public void handleReadyToSend(final ClientDataSink sink) {
+                sink.onWriteReady(new Runnable() {
+                    @Override
+                    public void run() {
+                        ready.add("ready");
+                    }
+                });
+            }
+        };
+        stalledUpload(up);
+        assertEquals(1, ready.size());
     }
 
     @Test

@@ -165,6 +165,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- `ClientDataSink.onWriteReady` in the FTP client, to write a large upload a
+  piece at a time. `write` now accepts any amount; before, more than 4 MiB at
+  once lost the upload.
 - **mbox mailboxes store flags.** `\Seen`, `\Answered`, `\Flagged`,
   `\Deleted` and `\Draft` are kept in the `.uidlist` file, so IMAP clients can
   mark and delete mail; before, `STORE` failed and `APPEND` flags were lost. A

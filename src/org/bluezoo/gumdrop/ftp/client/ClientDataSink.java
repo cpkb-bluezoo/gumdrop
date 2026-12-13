@@ -33,11 +33,24 @@ import java.nio.ByteBuffer;
 public interface ClientDataSink {
 
     /**
-     * Writes a chunk of file content to the data connection.
+     * Writes a chunk of file content to the data connection. The data is
+     * consumed, and copied: the buffer is the caller's again on return.
+     * Any amount may be written, but what has not yet been sent is held in
+     * memory, so a large file is better written a piece at a time, each
+     * piece after {@link #onWriteReady}.
      *
      * @param data the content to write
      */
     void write(ByteBuffer data);
+
+    /**
+     * Asks to be told, once, when everything written so far has been sent.
+     * The callback runs on the connection's thread. A second request
+     * replaces the first; it is not run if the transfer fails.
+     *
+     * @param callback what to run
+     */
+    void onWriteReady(Runnable callback);
 
     /**
      * Signals that all content has been written. Closes the data

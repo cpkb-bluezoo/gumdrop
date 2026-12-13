@@ -729,7 +729,8 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         AtomicReference<Exception> error = new AtomicReference<>();
         AtomicReference<String> downloaded = new AtomicReference<>();
         String fileName = "protp-" + System.nanoTime() + ".txt";
-        String content = "PROT P data connection encryption round trip.";
+        // far more than a connection will hold unsent
+        String content = new String(new char[6 * 1024 * 1024]).replace((char) 0, 'x');
 
         client.connect(new TestGreeting(latch, error) {
             @Override
@@ -767,10 +768,18 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
                                     ClientAuthenticatedState a) {
                                 a.stor(fileName, addr, new TestStorHandler(latch, error) {
                                     @Override
-                                    public void handleReadyToSend(ClientDataSink sink) {
-                                        sink.write(ByteBuffer.wrap(
-                                                content.getBytes(StandardCharsets.UTF_8)));
-                                        sink.finish();
+                                    public void handleReadyToSend(final ClientDataSink sink) {
+                                        final byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+                                        final int most = bytes.length - 1024;
+                                        sink.write(ByteBuffer.wrap(bytes, 0, most));
+                                        sink.onWriteReady(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                sink.write(ByteBuffer.wrap(
+                                                        bytes, most, bytes.length - most));
+                                                sink.finish();
+                                            }
+                                        });
                                     }
 
                                     @Override
