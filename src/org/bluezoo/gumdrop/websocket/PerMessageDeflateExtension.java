@@ -65,7 +65,6 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
     private static final int DEFAULT_WINDOW_BITS = 15;
     private static final int MIN_WINDOW_BITS = 8;
     private static final int BUFFER_SIZE = 1024;
-    private static final int MAX_DECOMPRESSED_SIZE = 4 * 1024 * 1024;
 
     private boolean serverNoContextTakeover;
     private boolean clientNoContextTakeover;
@@ -73,6 +72,9 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
     private int clientMaxWindowBits = DEFAULT_WINDOW_BITS;
 
     private boolean isClient;
+    // the most a message may expand to: the connection's message limit,
+    // 0 for none
+    private long maxDecodedSize = WebSocketConnection.DEFAULT_MAX_MESSAGE_SIZE;
     private Deflater deflater;
     private Inflater inflater;
 
@@ -197,6 +199,11 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
      */
     @Override
     public byte[] encode(byte[] payload) {
+        if (payload.length == 0) {
+            // RFC 7692 section 7.2.3.6: an empty uncompressed block, which
+            // the compressor does not produce for no input
+            return new byte[] {0x00};
+        }
         if (mustResetDeflater()) {
             deflater.reset();
         }
@@ -248,7 +255,7 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
             while (!inflater.finished() && !inflater.needsInput()) {
                 int len = inflater.inflate(buf);
                 if (len > 0) {
-                    if (out.size() + len > MAX_DECOMPRESSED_SIZE) {
+                    if (maxDecodedSize > 0 && out.size() + len > maxDecodedSize) {
                         throw new WebSocketMessageTooBigException(
                                 "permessage-deflate: decompressed size limit exceeded");
                     }
@@ -273,6 +280,11 @@ public class PerMessageDeflateExtension implements WebSocketExtension {
             inflater.end();
             inflater = null;
         }
+    }
+
+    /** Sets the most a message may expand to, 0 for no limit. */
+    void setMaxDecodedSize(long size) {
+        maxDecodedSize = size;
     }
 
     // -- Configuration (call before negotiation to set preferences) --

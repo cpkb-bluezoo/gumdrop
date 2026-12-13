@@ -321,6 +321,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **WebSocket messages over 4 MiB can be sent over HTTP/1.1.** The
+  connection was closed, by client or server, as if the peer were not
+  reading.
+- **An empty WebSocket message is no longer corrupted by
+  `permessage-deflate`.** The receiver got three bytes of rubbish.
+- **A compressed WebSocket message may be as large as `maxMessageSize`.** It
+  was limited to 4 MiB whatever that was set to.
 - **A lost HTTP/3 connection or a reset stream no longer completes a
   request.** A server handler was told that a partly received request had
   ended; its `failed` is now called, as over HTTP/1.1 and HTTP/2.

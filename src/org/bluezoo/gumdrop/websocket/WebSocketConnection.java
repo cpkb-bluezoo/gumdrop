@@ -833,7 +833,13 @@ public abstract class WebSocketConnection {
         if (rsv1 && !extensions.isEmpty()) {
             try {
                 for (int i = extensions.size() - 1; i >= 0; i--) {
-                    decoded = extensions.get(i).decode(decoded);
+                    WebSocketExtension extension = extensions.get(i);
+                    if (extension instanceof PerMessageDeflateExtension) {
+                        // stop expanding at the limit, not after it
+                        ((PerMessageDeflateExtension) extension)
+                                .setMaxDecodedSize(maxMessageSize);
+                    }
+                    decoded = extension.decode(decoded);
                 }
                 if (maxMessageSize > 0 && decoded.length > maxMessageSize) {
                     throw new WebSocketMessageTooBigException(

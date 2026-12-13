@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.http.server;
 
 import org.bluezoo.gumdrop.http.HeaderFields;
+import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayList;
 import org.bluezoo.gumdrop.http.Capsule;
@@ -2305,6 +2306,19 @@ class Stream implements HttpResponse {
         private static final int SEND_WINDOW = 256 * 1024;
         // handed to the connection's thread and not yet given to the response
         private final AtomicInteger inFlight = new AtomicInteger();
+        // the rest is used on the connection's thread only: frames not yet
+        // wholly written, and what is waiting on them
+        private final ArrayDeque<ByteBuffer> frames = new ArrayDeque<ByteBuffer>();
+        private Runnable readyCallback;
+        private boolean closePending;
+        private boolean closeNormally;
+
+        private final Runnable writeMore = new Runnable() {
+            @Override
+            public void run() {
+                writeFrames();
+            }
+        };
 
         @Override
         public boolean isReady() {
@@ -2316,16 +2330,10 @@ class Stream implements HttpResponse {
             Stream.this.execute(new Runnable() {
                 @Override
                 public void run() {
-                    Stream.this.onWritable(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (isReady()) {
-                                callback.run();
-                            } else {
-                                onReady(callback);
-                            }
-                        }
-                    });
+                    readyCallback = callback;
+                    if (frames.isEmpty()) {
+                        Stream.this.onWritable(writeMore);
+                    }
                 }
             });
         }
@@ -2335,33 +2343,70 @@ class Stream implements HttpResponse {
             final ByteBuffer frame = frameData;
             // WebSocketSession may be used from application threads; the
             // connection's I/O must run on its own selector loop.
-            final int length = frame.remaining();
-            inFlight.addAndGet(length);
+            inFlight.addAndGet(frame.remaining());
             Stream.this.execute(new Runnable() {
                 @Override
                 public void run() {
-                    inFlight.addAndGet(-length);
-                    try {
-                        sendResponseBody(frame, false);
-                    } catch (ProtocolException e) {
-                        events().warn("warn.websocket_frame_send_failed").thrown(e).emit();
+                    frames.add(frame);
+                    if (frames.size() == 1) {
+                        writeFrames();
                     }
                 }
             });
         }
-        
+
+        // gives the response as much as it has room for, keeping the rest
+        private void writeFrames() {
+            while (!frames.isEmpty() && state != State.CLOSED) {
+                ByteBuffer frame = frames.peek();
+                int n = Math.min(frame.remaining(), connection.responseBodyRoom(streamId));
+                if (n <= 0) {
+                    Stream.this.onWritable(writeMore);
+                    return;
+                }
+                ByteBuffer piece = frame.duplicate();
+                piece.limit(piece.position() + n);
+                frame.position(frame.position() + n);
+                inFlight.addAndGet(-n);
+                try {
+                    sendResponseBody(piece, false);
+                } catch (ProtocolException e) {
+                    events().warn("warn.websocket_frame_send_failed").thrown(e).emit();
+                }
+                if (!frame.hasRemaining()) {
+                    frames.poll();
+                }
+            }
+            if (closePending) {
+                Stream.this.streamClose(closeNormally);
+            } else if (readyCallback != null && state != State.CLOSED) {
+                if (isReady()) {
+                    Runnable callback = readyCallback;
+                    readyCallback = null;
+                    callback.run();
+                } else {
+                    Stream.this.onWritable(writeMore);
+                }
+            }
+        }
+
         @Override
         public void close(boolean normalClose) throws IOException {
             final boolean normal = normalClose;
             Stream.this.execute(new Runnable() {
                 @Override
                 public void run() {
-                    Stream.this.streamClose(normal);
+                    if (frames.isEmpty()) {
+                        Stream.this.streamClose(normal);
+                    } else {
+                        closePending = true;
+                        closeNormally = normal;
+                    }
                 }
             });
         }
     }
-    
+
     /**
      * Sends an error response with the specified status code.
      */

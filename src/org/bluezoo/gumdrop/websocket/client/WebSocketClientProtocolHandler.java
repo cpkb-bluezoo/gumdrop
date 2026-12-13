@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.websocket.client;
 
+import java.util.ArrayDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -285,6 +286,18 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         private static final int SEND_WINDOW = 256 * 1024;
         // handed to the connection's thread and not yet given to the endpoint
         private final AtomicInteger inFlight = new AtomicInteger();
+        // the rest is used on the connection's thread only: frames not yet
+        // wholly written, and what is waiting on them
+        private final ArrayDeque<ByteBuffer> frames = new ArrayDeque<ByteBuffer>();
+        private Runnable readyCallback;
+        private boolean closePending;
+
+        private final Runnable writeMore = new Runnable() {
+            @Override
+            public void run() {
+                writeFrames();
+            }
+        };
 
         @Override
         public boolean isReady() {
@@ -301,10 +314,14 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
             ep.execute(new Runnable() {
                 @Override
                 public void run() {
+                    readyCallback = callback;
+                    if (!frames.isEmpty()) {
+                        return;     // run once they are written
+                    }
                     if (ep.pendingWriteBytes() > 0) {
-                        ep.onWriteReady(callback);
+                        ep.onWriteReady(writeMore);
                     } else {
-                        ep.scheduleTimer(0L, callback);
+                        ep.scheduleTimer(0L, writeMore);
                     }
                 }
             });
@@ -319,15 +336,52 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
             // Application threads may call WebSocketSession.sendText() etc;
             // the I/O must run on the connection's own selector loop.
             final ByteBuffer frame = frameData;
-            final int length = frame.remaining();
-            inFlight.addAndGet(length);
+            inFlight.addAndGet(frame.remaining());
             ep.execute(new Runnable() {
                 @Override
                 public void run() {
-                    inFlight.addAndGet(-length);
-                    ep.send(frame);
+                    frames.add(frame);
+                    if (frames.size() == 1) {
+                        writeFrames();
+                    }
                 }
             });
+        }
+
+        // gives the endpoint as much as it has room for, keeping the rest
+        private void writeFrames() {
+            Endpoint ep = endpoint;
+            if (ep == null || !ep.isOpen()) {
+                frames.clear();
+                return;
+            }
+            while (!frames.isEmpty()) {
+                ByteBuffer frame = frames.peek();
+                int n = Math.min(frame.remaining(), SEND_WINDOW - ep.pendingWriteBytes());
+                if (n <= 0) {
+                    ep.onWriteReady(writeMore);
+                    return;
+                }
+                ByteBuffer piece = frame.duplicate();
+                piece.limit(piece.position() + n);
+                frame.position(frame.position() + n);
+                inFlight.addAndGet(-n);
+                ep.send(piece);
+                if (!frame.hasRemaining()) {
+                    frames.poll();
+                }
+            }
+            if (closePending) {
+                ep.close();
+            } else if (readyCallback != null) {
+                if (isReady()) {
+                    Runnable callback = readyCallback;
+                    readyCallback = null;
+                    callback.run();
+                } else {
+                    ep.onWriteReady(writeMore);
+                }
+            }
         }
 
         @Override
@@ -337,7 +391,11 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
                 ep.execute(new Runnable() {
                     @Override
                     public void run() {
-                        ep.close();
+                        if (frames.isEmpty()) {
+                            ep.close();
+                        } else {
+                            closePending = true;
+                        }
                     }
                 });
             }

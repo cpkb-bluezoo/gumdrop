@@ -99,6 +99,56 @@ public class WebSocketConnectionTest {
         assertEquals(1, connection.sentFrames.size());
     }
 
+    // -- permessage-deflate (RFC 7692) --
+
+    private static PerMessageDeflateExtension serverDeflate() {
+        PerMessageDeflateExtension server = new PerMessageDeflateExtension();
+        server.acceptOffer(new java.util.HashMap<String, String>());
+        return server;
+    }
+
+    private static PerMessageDeflateExtension clientDeflate() {
+        PerMessageDeflateExtension client = new PerMessageDeflateExtension();
+        client.acceptResponse(new java.util.HashMap<String, String>());
+        return client;
+    }
+
+    @Test
+    public void anEmptyMessageSurvivesCompression() throws IOException {
+        PerMessageDeflateExtension client = clientDeflate();
+        PerMessageDeflateExtension server = serverDeflate();
+        byte[] text = "after".getBytes("US-ASCII");
+
+        assertEquals(0, server.decode(client.encode(new byte[0])).length);
+        assertEquals(0, server.decode(client.encode(new byte[0])).length);
+        assertArrayEquals(text, server.decode(client.encode(text)));
+    }
+
+    private TestConnection compressedMessage(long limit, byte[] message) throws IOException {
+        TestConnection conn = createOpenConnection();
+        conn.setMaxMessageSize(limit);
+        conn.setExtensions(java.util.Collections.<WebSocketExtension>singletonList(serverDeflate()));
+        ByteBuffer frame = new WebSocketFrame(WebSocketFrame.OPCODE_BINARY,
+                clientDeflate().encode(message), true, true).encode();
+        conn.processIncomingData(frame);
+        return conn;
+    }
+
+    @Test
+    public void aCompressedMessageMayBeAsLargeAsAnyOther() throws IOException {
+        TestConnection conn = compressedMessage(
+                WebSocketConnection.DEFAULT_MAX_MESSAGE_SIZE, new byte[5 * 1024 * 1024]);
+        assertNotNull(conn.lastBinaryMessage);
+        assertEquals(5 * 1024 * 1024, conn.lastBinaryMessage.remaining());
+    }
+
+    @Test
+    public void aCompressedMessageOverTheLimitIsRefused() throws IOException {
+        TestConnection conn = compressedMessage(1000, new byte[5000]);
+        assertNull(conn.lastBinaryMessage);
+        assertNotNull(conn.lastError);
+    }
+
     private static class TestConnection extends WebSocketConnection {
         String lastTextMessage;
         ByteBuffer lastBinaryMessage;
