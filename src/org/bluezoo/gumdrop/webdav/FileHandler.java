@@ -179,7 +179,8 @@ class FileHandler extends DefaultHttpRequestHandler {
     
     // PUT/WebDAV request body state
     private AsyncFile asyncWriteChannel;
-    private long writePosition = 0;
+    // writes of the body submitted and not yet complete
+    private int pendingWrites = 0;
     private long bytesReceived = 0;
     private boolean fileExistedBeforePut = false;
     private boolean requestBodyExpected = false;
@@ -333,12 +334,10 @@ class FileHandler extends DefaultHttpRequestHandler {
                 resolvePrivilegeRoles(principal.getName(), new Runnable() {
                     @Override
                     public void run() {
-                        startRequest();
                         List<Runnable> held = heldEvents;
                         heldEvents = null;
-                        for (Runnable event : held) {
-                            event.run();
-                        }
+                        startRequest();
+                        replay(held);
                     }
                 });
                 return;
@@ -446,36 +445,40 @@ class FileHandler extends DefaultHttpRequestHandler {
         int len = data.remaining();
         ByteBuffer copy = ByteBufferPool.acquire(len);
         copy.put(data).flip();
+        // Pieces already read arrive before the first write completes, so
+        // each has its place in the file from the start
+        final long offset = bytesReceived;
         bytesReceived += len;
+        pendingWrites++;
         
         if (requestContentLength > 0 && bytesReceived >= requestContentLength) {
             allRequestBodyReceived = true;
         }
         
         response.pauseRequestBody();
-        long pos = writePosition;
-        asyncWriteChannel.write(copy, pos, copy, new CompletionHandler<Integer, ByteBuffer>() {
+        asyncWriteChannel.write(copy, offset, copy, new CompletionHandler<Integer, ByteBuffer>() {
             @Override
             public void completed(Integer result, ByteBuffer attachment) {
-                int bytesWritten = result;
                 final CompletionHandler<Integer, ByteBuffer> handler = this;
                 response.execute(new Runnable() {
                     @Override
                     public void run() {
-                        // The channel has already advanced the buffer's
-                        // position past the bytes it wrote.
-                        writePosition += bytesWritten;
                         if (attachment.hasRemaining()) {
-                            // Partial write - retry with remaining data
-                            asyncWriteChannel.write(attachment, writePosition,
-                                    attachment, handler);
-                        } else {
-                            ByteBufferPool.release(attachment);
-                            response.resumeRequestBody();
-                            if (allRequestBodyReceived
-                                    && writePosition >= bytesReceived) {
-                                finalizePutRequest(response);
+                            // Partial write - retry with remaining data.
+                            // The position is how much has been written.
+                            if (asyncWriteChannel != null) {
+                                asyncWriteChannel.write(attachment,
+                                        offset + attachment.position(), attachment, handler);
                             }
+                            return;
+                        }
+                        ByteBufferPool.release(attachment);
+                        if (--pendingWrites > 0) {
+                            return;
+                        }
+                        response.resumeRequestBody();
+                        if (allRequestBodyReceived) {
+                            finalizePutRequest(response);
                         }
                     }
                 });
@@ -517,7 +520,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         // Finalize PUT request when body ends
         if (requestBodyExpected && asyncWriteChannel != null) {
             allRequestBodyReceived = true;
-            if (writePosition >= bytesReceived) {
+            if (pendingWrites == 0) {
                 finalizePutRequest(response);
             }
         }
@@ -545,8 +548,11 @@ class FileHandler extends DefaultHttpRequestHandler {
             pendingNoBodyAction = null;
             action.run();
         }
-        // Clean up resources
-        closeWriteChannel();
+        // Clean up resources; a file still being written is closed once
+        // it has been
+        if (pendingWrites == 0) {
+            closeWriteChannel();
+        }
         // not the read channel: the response it feeds may still be going out,
         // and it is closed at the end of the file or when the message fails
         webdavParser = null;
@@ -1106,6 +1112,8 @@ class FileHandler extends DefaultHttpRequestHandler {
 
         // Pause body until the write channel is open (AFC.open is offloaded).
         response.pauseRequestBody();
+        // what has already been read still arrives: keep it for the channel
+        heldEvents = new ArrayList<Runnable>();
         final StorageExecutor storage = storageExecutor(response);
         offload(response, new Callable<PutPlan>() {
             @Override
@@ -1116,6 +1124,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             @Override
             public void completed(PutPlan plan) {
                 emitPutPlan(response, plan);
+                replayHeldEvents();
             }
 
             @Override
@@ -1123,6 +1132,7 @@ class FileHandler extends DefaultHttpRequestHandler {
                 response.resumeRequestBody();
                 events().error("severe.error_processing_put").thrown(error).emit();
                 sendError(response, HttpStatus.INTERNAL_SERVER_ERROR);
+                replayHeldEvents();
             }
         });
     }
@@ -1181,7 +1191,6 @@ class FileHandler extends DefaultHttpRequestHandler {
 
         fileExistedBeforePut = plan.existed;
         asyncWriteChannel = plan.channel;
-        writePosition = 0;
 
         if (requestContentLength == 0) {
             response.resumeRequestBody();
@@ -1189,6 +1198,23 @@ class FileHandler extends DefaultHttpRequestHandler {
         } else {
             requestBodyExpected = true;
             response.resumeRequestBody();
+        }
+    }
+
+    // delivers what was kept while the request could not yet take it
+    private void replayHeldEvents() {
+        List<Runnable> held = heldEvents;
+        heldEvents = null;
+        replay(held);
+    }
+
+    // an event run here may find the request holding again, and be kept
+    private static void replay(List<Runnable> held) {
+        if (held == null) {
+            return;
+        }
+        for (Runnable event : held) {
+            event.run();
         }
     }
 

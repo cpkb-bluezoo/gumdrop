@@ -321,6 +321,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **A large `PUT` to the file and WebDAV handlers no longer corrupts the
+  file.** Pieces of the body overwrote one another, and the request was
+  answered as a success or failed with 500.
 - **WebSocket messages over 4 MiB can be sent over HTTP/1.1.** The
   connection was closed, by client or server, as if the peer were not
   reading.
