@@ -645,6 +645,27 @@ public class SmtpSessionHandlerFlowTest {
         send("HELP");
     }
 
+    /**
+     * RFC 3207 section 4.2: input held back while a message was delivered
+     * is as much cleartext as input still in the endpoint's buffer.
+     */
+    @Test
+    public void testNothingRetainedAfterStarttlsIsProcessed() {
+        handler = new SmtpProtocolHandler(new StartTlsListener(), script);
+        script.holdCompletion = true;
+        toRcpt();
+        expect("DATA", "354");
+        raw("hello\r\n.\r\n");
+        raw("STARTTLS\r\nMAIL FROM:<evil@example.com>\r\n");
+        endpoint.sentData.clear();
+
+        script.heldEnd.acceptMessageDelivery("Q1", script);
+
+        List<String> responses = endpoint.getResponses();
+        assertEquals(responses.toString(), 2, responses.size());
+        assertTrue(responses.get(1), responses.get(1).startsWith("220"));
+    }
+
     @Test
     public void testStarttlsBadSequence() {
         StartTlsListener tlsListener = new StartTlsListener();

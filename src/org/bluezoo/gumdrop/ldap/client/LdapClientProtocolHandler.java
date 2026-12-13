@@ -1269,7 +1269,25 @@ public class LdapClientProtocolHandler
         if (messageId == startTLSMessageId) {
             startTLSMessageId = -1;
 
-            if (result.isSuccess()) {
+            if (result.isSuccess() && (decoder.next() != null || decoder.hasPartialData())) {
+                // Whatever followed the response was sent in the clear, and
+                // may have been put there by someone else. A server sends
+                // nothing until the TLS handshake (RFC 4511 section 4.14.2),
+                // so the connection is not to be trusted (CVE-2011-0411).
+                StartTLSResultHandler callback = startTLSCallback;
+                startTLSCallback = null;
+                IOException injected = new IOException(L10N.getString("err.data_before_tls"));
+                events().warn("warn.ldap_starttls_failed").thrown(injected).emit();
+                if (callback != null) {
+                    callback.handleStartTLSFailure(
+                            new LdapResult(LdapResultCode.PROTOCOL_ERROR, "",
+                                    injected.getMessage(), null),
+                            this);
+                } else {
+                    handler.onError(injected);
+                }
+                close();
+            } else if (result.isSuccess()) {
                 // Upgrade to TLS - securityEstablished will call the callback
                 try {
                     if (endpoint != null) {

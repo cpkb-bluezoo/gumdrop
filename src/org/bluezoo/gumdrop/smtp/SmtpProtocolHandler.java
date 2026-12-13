@@ -1622,6 +1622,10 @@ public final class SmtpProtocolHandler
         try {
             reply(220, "2.0.0 Ready to start TLS");
             endpoint.startTLS();
+            // Whatever followed the command was sent in the clear and is
+            // dropped. The endpoint discards what is in its buffer; stopping
+            // here also abandons input held back during a delivery.
+            lexer.enterContentMode();
             state = SmtpState.INITIAL;
             heloName = null;
             extendedSMTP = false;

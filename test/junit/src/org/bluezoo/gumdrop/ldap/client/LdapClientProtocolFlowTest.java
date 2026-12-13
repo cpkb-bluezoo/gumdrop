@@ -317,6 +317,34 @@ public class LdapClientProtocolFlowTest {
         assertTrue(all.tlsEstablished);
     }
 
+    /**
+     * CVE-2011-0411 class: what follows the response was not protected by
+     * TLS, and must not be read as though it were.
+     */
+    @Test
+    public void testDataFollowingTheStartTlsResponseIsRefused() {
+        byte[] forged = bytes(result(2, 0x61, 0, "", "", null, null));
+        // whole, or short of its end so that a later byte would complete it
+        int[] lengths = { forged.length, forged.length - 1, 1 };
+        for (int i = 0; i < lengths.length; i++) {
+            setUp();
+            protocol.startTLS(all);
+            byte[] ok = bytes(result(1, 0x78, 0, "", "", null, null));
+            ByteBuffer segment = ByteBuffer.allocate(ok.length + lengths[i]);
+            segment.put(ok).put(forged, 0, lengths[i]).flip();
+            protocol.receive(segment);
+
+            assertNotNull("StartTLS must fail", all.failure);
+            assertFalse(protocol.isOpen());
+        }
+    }
+
+    private static byte[] bytes(ByteBuffer buffer) {
+        byte[] out = new byte[buffer.remaining()];
+        buffer.duplicate().get(out);
+        return out;
+    }
+
     @Test
     public void testStartTlsRefused() {
         protocol.startTLS(all);

@@ -264,6 +264,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
+- Security: the LDAP client read data that followed the STARTTLS response,
+  sent in the clear, as part of the TLS session, so someone able to alter the
+  traffic could forge the reply to the first request made over TLS. STARTTLS
+  now fails when anything follows the response.
+- Security: the SMTP server processed commands that followed STARTTLS in the
+  clear when they had been held back during a message delivery.
 - The DNS relay set the AD (authenticated data) flag on a validated answer
   the first time only. Answers and name denials served from its cache carry
   it too.
