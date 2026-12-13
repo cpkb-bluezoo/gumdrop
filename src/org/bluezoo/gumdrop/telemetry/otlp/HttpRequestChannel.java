@@ -21,13 +21,14 @@
 
 package org.bluezoo.gumdrop.telemetry.otlp;
 
-import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import org.bluezoo.gumdrop.http.client.HttpRequest;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.ClosedChannelException;
 import java.nio.channels.WritableByteChannel;
+import java.util.ArrayDeque;
+import java.util.Queue;
 
 /**
  * A {@link WritableByteChannel} that writes to an {@link HttpRequest} body.
@@ -53,7 +54,18 @@ class HttpRequestChannel implements WritableByteChannel {
     private final HttpRequest request;
     private boolean open;
 
-    private final RequestBodyWriter body;
+    // telemetry is serialised in one go, so what the request has no room for
+    // is queued here until it has
+    private final Queue<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
+    private boolean awaitingRoom;
+    private final Runnable resume = new Runnable() {
+        @Override
+        public void run() {
+            awaitingRoom = false;
+            send();
+        }
+    };
+
     /**
      * Creates a channel that writes to the given HTTP request.
      *
@@ -63,13 +75,12 @@ class HttpRequestChannel implements WritableByteChannel {
      */
     HttpRequestChannel(HttpRequest request) {
         this.request = request;
-        this.body = new RequestBodyWriter(request);
         this.open = true;
     }
 
     /**
-     * Takes all of {@code src}. What the request has no room for yet is held
-     * here and sent as room is found.
+     * Takes all of {@code src}, queueing what the request has no room for
+     * yet.
      */
     @Override
     public synchronized int write(ByteBuffer src) throws IOException {
@@ -83,7 +94,10 @@ class HttpRequestChannel implements WritableByteChannel {
         ByteBuffer copy = ByteBuffer.allocate(remaining);
         copy.put(src);
         copy.flip();
-        body.write(copy);
+        unsent.add(copy);
+        if (!awaitingRoom) {
+            send();
+        }
         return remaining;
     }
 
@@ -97,12 +111,26 @@ class HttpRequestChannel implements WritableByteChannel {
     public synchronized void close() throws IOException {
         if (open) {
             open = false;
-            body.whenDrained(new Runnable() {
-                @Override
-                public void run() {
-                    request.endMessage();
-                }
-            });
+            if (unsent.isEmpty()) {
+                request.endMessage();
+            }
+        }
+    }
+
+    private synchronized void send() {
+        ByteBuffer next = unsent.peek();
+        while (next != null) {
+            request.bodyContent(next);
+            if (next.hasRemaining()) {
+                awaitingRoom = true;
+                request.onWritable(resume);
+                return;
+            }
+            unsent.remove();
+            next = unsent.peek();
+        }
+        if (!open) {
+            request.endMessage();
         }
     }
 }

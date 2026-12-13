@@ -198,17 +198,20 @@ public class HttpClientQueuedRequestIntegrationTest extends AbstractServerIntegr
                 HttpRequest holding = protocol.post("/", holder);
                 holding.endHeaders();
                 final HttpRequest waiting = protocol.post("/", waiter);
-                ByteBuffer data = ByteBuffer.wrap(new byte[size]);
+                final ByteBuffer data = ByteBuffer.wrap(new byte[size]);
                 waiting.bodyContent(data);
                 takenWhileWaiting.set(Integer.valueOf(data.position()));
-                RequestBodyWriter body = new RequestBodyWriter(waiting);
-                body.write(data);
-                body.whenDrained(new Runnable() {
+                new Runnable() {
                     @Override
                     public void run() {
-                        waiting.endMessage();
+                        waiting.bodyContent(data);
+                        if (data.hasRemaining()) {
+                            waiting.onWritable(this);
+                        } else {
+                            waiting.endMessage();
+                        }
                     }
-                });
+                }.run();
                 holding.endMessage();
             }
         });

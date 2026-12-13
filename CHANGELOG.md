@@ -24,9 +24,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   `onReady`. `GrpcClientCall` has both methods now.
 - **The server's `HttpResponse.bodyContent` may take only part of the
   buffer**, as the client's `HttpRequest.bodyContent` does. A handler that
-  writes once and ends the message now loses what was not taken: give the
-  data to a `ResponseBodyWriter` and end from `whenDrained`, or drive the
-  writes from `onWritable`. It used to take everything, and a response over
+  writes once and ends the message now loses what was not taken: while data
+  remains, call it again from `onWritable`, and end once it has all gone. It used to take everything, and a response over
   4 MiB written in one call was lost. `onWritable` is now also called when
   nothing was waiting to be sent. An implementation or test double of
   `HttpResponse` must advance the buffer's position over what it takes.
@@ -36,8 +35,7 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   `HttpRequest.onWritable` callback. It used to take everything, and an
   HTTP/1.1 upload over 4 MiB written in one call dropped the connection,
   leaving the server with what looked like a complete request. This applies to HTTP/1.1,
-  HTTP/2 and HTTP/3. `RequestBodyWriter` holds what was not taken for code
-  that already has its data.
+  HTTP/2 and HTTP/3.
 - **The HTTP client fails a response that runs until the connection closes if
   TLS ends without `close_notify`**, since it may have been cut off. Responses
   with `Content-Length` or chunked encoding are not affected.

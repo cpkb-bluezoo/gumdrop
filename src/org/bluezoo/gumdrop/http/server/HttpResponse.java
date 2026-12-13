@@ -352,8 +352,7 @@ public interface HttpResponse {
      * no more room. What has been taken is not retained, so those bytes of
      * the buffer are the caller's again. {@link #endMessage} knows nothing of
      * what was not taken. The first call ends the header section if that has
-     * not been done. A {@link ResponseBodyWriter} does the waiting for a
-     * handler that has its data ready.
+     * not been done.
      *
      * @param data the body data to send
      * @throws IllegalStateException if the response has been completed

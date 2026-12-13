@@ -41,7 +41,6 @@ import org.bluezoo.gumdrop.http.HttpServer;
 import org.bluezoo.gumdrop.http.server.Http2Listener;
 import org.bluezoo.gumdrop.http.server.HttpRequestHandler;
 import org.bluezoo.gumdrop.http.server.HttpResponse;
-import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import org.bluezoo.gumdrop.http.server.HttpStreamHandler;
 import org.bluezoo.gumdrop.testsupport.CollectingRequestHandler;
 import org.junit.Test;
@@ -87,14 +86,18 @@ public class HttpResponseBackpressureIntegrationTest extends AbstractServerInteg
         public void requestComplete(HttpResponse state) {
             state.status(200);
             final HttpResponse response = state;
-            ResponseBodyWriter body = new ResponseBodyWriter(response);
-            body.write(ByteBuffer.wrap(new byte[SIZE]));
-            body.whenDrained(new Runnable() {
+            final ByteBuffer data = ByteBuffer.wrap(new byte[SIZE]);
+            new Runnable() {
                 @Override
                 public void run() {
-                    response.endMessage();
+                    response.bodyContent(data);
+                    if (data.hasRemaining()) {
+                        response.onWritable(this);
+                    } else {
+                        response.endMessage();
+                    }
                 }
-            });
+            }.run();
         }
     }
 
