@@ -12,6 +12,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The FTP server refuses a `PROT P` upload that ends without TLS
+  `close_notify`** (reply 450), since it cannot be told from one that was cut
+  off. Clients that close the data connection without sending it must be
+  fixed or updated.
 - **`LdapRealm` no longer sends passwords unencrypted to another machine.** If
   `host` is not `localhost` or a loopback address, set `secure` or `startTLS`,
   or `allowPlaintext(true)` to keep the old behaviour; otherwise every
@@ -165,6 +169,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- `Endpoint.isInputTruncated`, true of a secure connection that has had no
+  `close_notify` from its peer.
 - `ClientDataSink.onWriteReady` in the FTP client, to write a large upload a
   piece at a time. `write` now accepts any amount; before, more than 4 MiB at
   once lost the upload.

@@ -188,6 +188,20 @@ public interface Endpoint {
     boolean isSecure();
 
     /**
+     * Whether what was received on a secure connection may have been cut
+     * short: the peer has not said, with a TLS {@code close_notify}, that it
+     * sent all it meant to. A protocol in which the end of the connection
+     * marks the end of the data must check this before accepting the data
+     * as whole.
+     *
+     * @return true for a secure connection that has had no
+     *         {@code close_notify}; false otherwise
+     */
+    default boolean isInputTruncated() {
+        return false;
+    }
+
+    /**
      * Returns security metadata for this endpoint.
      *
      * <p>When {@link #isSecure()} returns true, this provides details about

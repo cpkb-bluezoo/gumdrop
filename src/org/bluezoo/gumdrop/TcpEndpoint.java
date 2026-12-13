@@ -130,6 +130,9 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
 
     private boolean disconnectDelivered;
 
+    // the peer's TLS close_notify has arrived
+    private volatile boolean closeNotifyReceived;
+
     // Write-completion callback for backpressure support.
     // Invoked on the SelectorLoop thread after netOut has been fully drained.
     private Runnable writeCompleteCallback;
@@ -1545,6 +1548,15 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
                 trace.getRootSpan().recordException(e);
             }
         }
+    }
+
+    void closeNotifyReceived() {
+        closeNotifyReceived = true;
+    }
+
+    @Override
+    public boolean isInputTruncated() {
+        return isSecure() && !closeNotifyReceived;
     }
 
     void doClose() {

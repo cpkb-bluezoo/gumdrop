@@ -37,6 +37,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.Queue;
+import java.util.ResourceBundle;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -79,6 +80,9 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public class FtpDataConnectionCoordinator {
+
+    private static final ResourceBundle L10N =
+            ResourceBundle.getBundle("org.bluezoo.gumdrop.ftp.L10N");
     
     private static final Logger LOGGER = Logger.getLogger(FtpDataConnectionCoordinator.class.getName());
 
@@ -1970,6 +1974,14 @@ public class FtpDataConnectionCoordinator {
             finished = true;
             disconnectPending = false;
             closeChannelsLocked();
+            if (dataEndpoint.isInputTruncated()) {
+                // the end of the connection is the end of the file only if
+                // TLS says the peer meant it
+                notifyTransferHandler(false);
+                callback.transferFailed(new IOException(
+                        L10N.getString("err.upload_truncated")));
+                return;
+            }
             notifyTransferHandler(true);
             callback.transferComplete(totalBytesTransferred);
         }

@@ -21,6 +21,12 @@
 
 package org.bluezoo.gumdrop.ftp;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.TrustManager;
+import java.net.Socket;
+import java.io.InputStream;
+import java.io.IOException;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -1203,6 +1209,104 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
             error.set(new FtpException("Service closing: " + message));
             latch.countDown();
         }
+    }
+
+    /**
+     * A TLS data connection that just ends has not said that it was the end:
+     * what arrived may be part of the file.
+     */
+    @Test
+    public void anUploadEndedWithoutCloseNotifyIsNotAccepted() throws Exception {
+        String[] versions = { "TLSv1.3", "TLSv1.2" };
+        for (int i = 0; i < versions.length; i++) {
+            String reply = secureUpload(versions[i], false);
+            assertTrue(versions[i] + ": " + reply, reply.startsWith("450"));
+        }
+    }
+
+    @Test
+    public void anUploadEndedWithCloseNotifyIsAccepted() throws Exception {
+        String[] versions = { "TLSv1.3", "TLSv1.2" };
+        for (int i = 0; i < versions.length; i++) {
+            String reply = secureUpload(versions[i], true);
+            assertTrue(versions[i] + ": " + reply, reply.startsWith("226"));
+        }
+    }
+
+    /** Uploads a little over PROT P and returns the server's final reply. */
+    private String secureUpload(String version, boolean closeNotify) throws Exception {
+        SSLContext context = SSLContext.getInstance(version);
+        context.init(null, new TrustManager[] { certManager.createClientTrustManager() }, null);
+        Socket plain = new Socket(TEST_HOST, FTP_PORT);
+        try {
+            plain.setSoTimeout(10000);
+            readReply(plain.getInputStream());
+            command(plain, "AUTH TLS");
+            SSLSocket control = (SSLSocket) context.getSocketFactory()
+                    .createSocket(plain, TEST_HOST, FTP_PORT, true);
+            command(control, "USER testuser");
+            command(control, "PASS testpass");
+            command(control, "PBSZ 0");
+            command(control, "PROT P");
+            command(control, "TYPE I");
+            String passive = command(control, "EPSV");
+            int port = passivePort(passive);
+            Socket transport = new Socket(TEST_HOST, port);
+            send(control, "STOR cut-" + System.nanoTime() + ".txt");
+            SSLSocket data = (SSLSocket) context.getSocketFactory()
+                    .createSocket(transport, TEST_HOST, port, false);
+            data.setSoTimeout(10000);
+            data.startHandshake();
+            String preliminary = readReply(control.getInputStream());
+            assertTrue(preliminary, preliminary.startsWith("1"));
+            data.getOutputStream().write("part of a file".getBytes(StandardCharsets.US_ASCII));
+            data.getOutputStream().flush();
+            if (closeNotify) {
+                data.shutdownOutput();
+            } else {
+                transport.shutdownOutput(); // TCP ends, TLS was not asked
+            }
+            String reply = readReply(control.getInputStream());
+            transport.close();
+            return reply;
+        } finally {
+            plain.close();
+        }
+    }
+
+    // 229 (|||port|), or the 227 form (h1,h2,h3,h4,p1,p2)
+    private static int passivePort(String reply) {
+        int bars = reply.indexOf("|||");
+        if (bars >= 0) {
+            return Integer.parseInt(reply.substring(bars + 3, reply.indexOf('|', bars + 3)));
+        }
+        int close = reply.lastIndexOf(')');
+        int low = reply.lastIndexOf(',', close);
+        int high = reply.lastIndexOf(',', low - 1);
+        return Integer.parseInt(reply.substring(high + 1, low)) * 256
+                + Integer.parseInt(reply.substring(low + 1, close));
+    }
+
+    private static void send(Socket socket, String line) throws IOException {
+        socket.getOutputStream().write((line + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        socket.getOutputStream().flush();
+    }
+
+    private static String command(Socket socket, String line) throws IOException {
+        send(socket, line);
+        return readReply(socket.getInputStream());
+    }
+
+    // one line, and no further: TLS may follow on the same socket
+    private static String readReply(InputStream in) throws IOException {
+        StringBuilder line = new StringBuilder();
+        for (int c = in.read(); c != '\n'; c = in.read()) {
+            if (c < 0) {
+                throw new IOException("connection closed after " + line);
+            }
+            line.append((char) c);
+        }
+        return line.toString().trim();
     }
 
     private abstract static class TestAuthTlsHandler implements AuthTlsReplyHandler {

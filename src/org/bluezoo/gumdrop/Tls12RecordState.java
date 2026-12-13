@@ -356,6 +356,7 @@ final class Tls12RecordState implements TlsRecordSink {
 
     @Override
     public void peerClosed() {
+        tcpEndpoint.closeNotifyReceived();
         handleClosed("peer-closed");
     }
 
