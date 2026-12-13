@@ -111,8 +111,13 @@ public final class H3Writer {
      * @param data the payload bytes
      */
     public static void writeData(ByteBuffer out, byte[] data) {
+        writeData(out, ByteBuffer.wrap(data));
+    }
+
+    // frames straight from a buffer, consuming it, for this package's senders
+    static void writeData(ByteBuffer out, ByteBuffer data) {
         VarInt.encode(H3FrameHandler.TYPE_DATA, out);
-        VarInt.encode(data.length, out);
+        VarInt.encode(data.remaining(), out);
         out.put(data);
     }
 

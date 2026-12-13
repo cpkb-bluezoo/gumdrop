@@ -273,6 +273,17 @@ public class H3Request implements HttpRequest {
         if (remaining == 0) {
             return;
         }
+        // on the connection's thread, with nothing queued ahead, the stream
+        // frames the data before returning: no snapshot is needed
+        if (requestStarted && !sendDeferred && h3Stream != null && firstChunk == null
+                && inFlight.get() == 0 && h3Handler.onLoopThread()) {
+            ByteBuffer piece = data.duplicate();
+            piece.limit(piece.position() + remaining);
+            data.position(data.position() + remaining);
+            bodyStarted = true;
+            h3Handler.sendRequestBody(h3Stream, piece, false);
+            return;
+        }
         final byte[] snapshot = new byte[remaining];
         data.get(snapshot);
         // counted until it has been given to the stream

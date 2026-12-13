@@ -37,6 +37,7 @@ import java.util.logging.Logger;
 import java.util.ArrayList;
 
 import org.bluezoo.gumdrop.Endpoint;
+import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.StreamAcceptHandler;
@@ -383,6 +384,12 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
      *
      * @param task the task to run
      */
+    /** Whether the caller is on the connection's own thread. */
+    boolean onLoopThread() {
+        SelectorLoop loop = quicConnection.getSelectorLoop();
+        return loop != null && Thread.currentThread() == loop.getThread();
+    }
+
     void execute(Runnable task) {
         quicConnection.getSelectorLoop().invokeLater(task);
     }
@@ -608,7 +615,7 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
             if (contentCoding) {
                 sendRequestBodyEncodedOnLoop(clientStream, body.get(i), false);
             } else {
-                sendRequestBodyOnLoop(streamId, body.get(i), false);
+                sendRequestBodyOnLoop(streamId, ByteBuffer.wrap(body.get(i)), false);
             }
         }
         List<Header> trailers = clientStream.takePendingTrailers();
@@ -638,12 +645,18 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
      * @param fin true if this is the last body data
      */
     void sendRequestBody(final long streamId, ByteBuffer data, final boolean fin) {
+        if (onLoopThread()) {
+            sendRequestBodyOnLoop(streamId, data, fin);
+            data.position(data.limit());
+            return;
+        }
+        // the data is the caller's again when this returns
         final byte[] snapshot = new byte[data.remaining()];
         data.get(snapshot);
         execute(new Runnable() {
             @Override
             public void run() {
-                sendRequestBodyOnLoop(streamId, snapshot, fin);
+                sendRequestBodyOnLoop(streamId, ByteBuffer.wrap(snapshot), fin);
             }
         });
     }
@@ -660,17 +673,20 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
      * @param fin true if this is the last body data
      */
     void sendRequestBody(H3ClientStream clientStream, ByteBuffer data, boolean fin) {
+        if (clientStream.getEndpoint() != null
+                && clientStream.getRequestOutboundContentCoding() == null) {
+            // framed before this returns: nothing to keep
+            sendRequestBodyOnLoop(clientStream.getStreamId(), data, fin);
+            data.position(data.limit());
+            return;
+        }
         byte[] snapshot = new byte[data.remaining()];
         data.get(snapshot);
         if (clientStream.getEndpoint() == null) {
             clientStream.queueRequestBody(snapshot, fin);
             return;
         }
-        if (clientStream.getRequestOutboundContentCoding() != null) {
-            sendRequestBodyEncodedOnLoop(clientStream, snapshot, fin);
-            return;
-        }
-        sendRequestBodyOnLoop(clientStream.getStreamId(), snapshot, fin);
+        sendRequestBodyEncodedOnLoop(clientStream, snapshot, fin);
     }
 
     /**
@@ -741,7 +757,7 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
             while ((encoded = encoder.readEncoded()) != null) {
                 byte[] bytes = new byte[encoded.remaining()];
                 encoded.get(bytes);
-                sendRequestBodyOnLoop(clientStream.getStreamId(), bytes, false);
+                sendRequestBodyOnLoop(clientStream.getStreamId(), ByteBuffer.wrap(bytes), false);
             }
             if (fin) {
                 clientStream.closeRequestContentEncoder();
@@ -762,7 +778,7 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
      * Writes a DATA frame (and optionally closes the stream) on the
      * connection's {@code SelectorLoop} thread.
      */
-    private void sendRequestBodyOnLoop(long streamId, byte[] bytes, boolean fin) {
+    private void sendRequestBodyOnLoop(long streamId, ByteBuffer data, boolean fin) {
         H3ClientStream clientStream = streams.get(Long.valueOf(streamId));
         if (clientStream == null) {
             if (LOGGER.isLoggable(Level.FINE)) {
@@ -774,12 +790,13 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
             return;
         }
         Endpoint endpoint = clientStream.getEndpoint();
-        if (bytes.length > 0) {
-            ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(bytes.length));
-            H3Writer.writeData(out, bytes);
+        int length = data.remaining();
+        if (length > 0) {
+            ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(length));
+            H3Writer.writeData(out, data);
             out.flip();
             if (H3Qlog.on(quicConnection)) {
-                H3Qlog.frameCreated(quicConnection, streamId, H3Qlog.dataFrame(bytes.length));
+                H3Qlog.frameCreated(quicConnection, streamId, H3Qlog.dataFrame(length));
             }
             endpoint.send(out);
         }

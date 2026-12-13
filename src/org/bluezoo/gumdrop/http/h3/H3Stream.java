@@ -2049,11 +2049,10 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     }
 
     private void sendBodyWire(ByteBuffer data) {
-        int length = data.remaining();
-        byte[] bytes = new byte[length];
-        data.get(bytes);
         if (connection != null
                 && !connection.claimResponseBodySlot(streamId)) {
+            byte[] bytes = new byte[data.remaining()];
+            data.get(bytes);
             if (heldBody == null) {
                 heldBody = new ByteArrayOutputStream();
             }
@@ -2065,7 +2064,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             }
             return;
         }
-        emitBody(bytes);
+        emitBody(data);
     }
 
     private void finishResponseContentEncoder() {
@@ -2226,12 +2225,13 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         return heldBytes + endpoint.pendingWriteBytes();
     }
 
-    private void emitBody(byte[] bytes) {
-        ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(bytes.length));
-        H3Writer.writeData(out, bytes);
+    private void emitBody(ByteBuffer data) {
+        int length = data.remaining();
+        ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(length));
+        H3Writer.writeData(out, data);
         out.flip();
         if (H3Qlog.on(endpoint)) {
-            H3Qlog.frameCreated(endpoint, streamId, H3Qlog.dataFrame(bytes.length));
+            H3Qlog.frameCreated(endpoint, streamId, H3Qlog.dataFrame(length));
         }
         int queued = out.remaining();
         endpoint.send(out);

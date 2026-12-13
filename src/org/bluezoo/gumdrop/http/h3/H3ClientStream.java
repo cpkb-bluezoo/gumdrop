@@ -392,12 +392,10 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
     void sendRawData(ByteBuffer frameData) {
         int length = frameData.remaining();
         final ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(length));
-        byte[] bytes = new byte[length];
-        frameData.get(bytes);
-        H3Writer.writeData(out, bytes);
+        H3Writer.writeData(out, frameData);
         out.flip();
         if (H3Qlog.on(H3Qlog.sinkOf(endpoint))) {
-            H3Qlog.frameCreated(H3Qlog.sinkOf(endpoint), streamId, H3Qlog.dataFrame(bytes.length));
+            H3Qlog.frameCreated(H3Qlog.sinkOf(endpoint), streamId, H3Qlog.dataFrame(length));
         }
         // Callers (WebSocket sessions) may be on any application thread;
         // the QUIC endpoint is owned by the connection's selector loop.

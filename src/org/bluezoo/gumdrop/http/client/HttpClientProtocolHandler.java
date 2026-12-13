@@ -1278,12 +1278,8 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 events().warn("warn.unknown_stream_data").emit();
                 return;
             }
-            ByteBuffer copy = ByteBufferPool.acquire(data.remaining());
-            copy.put(data);
-            copy.flip();
-            request.unsentBody.addAndGet(copy.remaining());
-            endpoint.getSelectorLoop().invokeLater(
-                    new SendDataTask(streamId, copy, true, request.unsentBody));
+            request.unsentBody.addAndGet(data.remaining());
+            sendData(streamId, data, true, request.unsentBody);
             return;
         }
         sendHTTP11Data(request, data);
@@ -1606,16 +1602,26 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             return 0;
         }
 
-        ByteBuffer copy = ByteBufferPool.acquire(written);
+        request.unsentBody.addAndGet(written);
+        sendData(streamId, data, false, request.unsentBody);
+        return written;
+    }
+
+    // Consumes data. On the connection's thread it is framed, or copied to
+    // wait for the flow-control window, before this returns; from any other
+    // it is copied to cross over.
+    private void sendData(int streamId, ByteBuffer data, boolean endStream,
+            AtomicInteger unsent) {
+        SelectorLoop loop = endpoint.getSelectorLoop();
+        if (Thread.currentThread() == loop.getThread()) {
+            new SendDataTask(streamId, data, endStream, unsent, false).run();
+            data.position(data.limit());
+            return;
+        }
+        ByteBuffer copy = ByteBufferPool.acquire(data.remaining());
         copy.put(data);
         copy.flip();
-
-        final int fStreamId = streamId;
-        request.unsentBody.addAndGet(written);
-        endpoint.getSelectorLoop().invokeLater(
-                new SendDataTask(fStreamId, copy, false, request.unsentBody));
-
-        return written;
+        loop.invokeLater(new SendDataTask(streamId, copy, endStream, unsent, true));
     }
 
     // RFC 9113 section 8.1: trailers are a final HEADERS frame ending the
@@ -1636,7 +1642,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
 
         final int fStreamId = streamId;
-        endpoint.getSelectorLoop().invokeLater(new SendDataTask(fStreamId, EMPTY_BUFFER.duplicate(), true, null));
+        endpoint.getSelectorLoop().invokeLater(new SendDataTask(fStreamId, EMPTY_BUFFER.duplicate(), true, null, false));
     }
 
     private void sendHTTP2Reset(int streamId) {
@@ -3494,8 +3500,12 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         // the request's count of body not yet framed, if this is body
         private final AtomicInteger unsent;
 
+        // whether data is a copy of ours, to go back to the pool
+        private final boolean pooled;
+
         SendDataTask(int streamId, ByteBuffer data, boolean endStream,
-                AtomicInteger unsent) {
+                AtomicInteger unsent, boolean pooled) {
+            this.pooled = pooled;
             this.unsent = unsent;
             this.streamId = streamId;
             this.data = data;
@@ -3545,7 +3555,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 events().warn(endStream ? "warn.error_ending_h2_stream" : "warn.error_sending_h2_data")
                         .thrown(e).emit();
             } finally {
-                ByteBufferPool.release(data);
+                if (pooled) {
+                    ByteBufferPool.release(data);
+                }
             }
         }
     }
