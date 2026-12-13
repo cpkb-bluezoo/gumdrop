@@ -35,6 +35,34 @@ import java.util.ArrayDeque;
  */
 public class BERDecoderTest {
 
+    /** A sequence of the given number of NULLs, two bytes apiece. */
+    private static ByteBuffer manyNulls(int count) {
+        int length = count * 2;
+        ByteBuffer message = ByteBuffer.allocate(5 + length);
+        message.put((byte) 0x30).put((byte) 0x83);
+        message.put((byte) (length >> 16)).put((byte) (length >> 8)).put((byte) length);
+        for (int i = 0; i < count; i++) {
+            message.put((byte) 0x05).put((byte) 0x00);
+        }
+        message.flip();
+        return message;
+    }
+
+    /** A few bytes each, but every one of them an object. */
+    @Test(expected = Asn1Exception.class)
+    public void testTooManyElementsInOneMessage() throws Asn1Exception {
+        new BerDecoder().receive(manyNulls(500001));
+    }
+
+    @Test
+    public void testTheElementLimitIsPerMessage() throws Asn1Exception {
+        BerDecoder decoder = new BerDecoder();
+        for (int i = 0; i < 2; i++) {
+            decoder.receive(manyNulls(400000));
+            assertEquals(400000, decoder.next().getChildCount());
+        }
+    }
+
     // Test decoding primitive types
 
     @Test

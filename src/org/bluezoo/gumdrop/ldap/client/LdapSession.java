@@ -162,6 +162,10 @@ public interface LdapSession {
      * the same connection. On success, a new {@link LdapSession} is
      * provided with the new identity.
      * 
+     * <p>A name with no password is refused without being sent, since a
+     * directory may report it as successful having checked nothing (RFC 4513
+     * section 5.1.2). Both empty is an anonymous bind.</p>
+     *
      * @param dn the distinguished name to bind as
      * @param password the password for authentication
      * @param callback receives the bind result

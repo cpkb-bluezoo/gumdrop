@@ -12,6 +12,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The LDAP client refuses a simple bind with a name and no password.** The
+  callback is told of the failure and nothing is sent. This includes an
+  `LdapRealm` given a `bindDN` without a `bindPassword`; leave both unset to
+  bind anonymously.
 - **`LdapRealm` matches roles by name, not by substring.** The role, with any
   `rolePrefix`, must equal a whole value of the role attribute, the first
   component of a DN, or that component's value. A configuration that relied on
@@ -260,6 +264,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **LDAP realm: a login or role check took the first of several matching
   entries.** A user or certificate filter that matches more than one entry is
   now refused, and roles are not added up across them.
+- **LDAP: one message could expand into millions of objects.** A message is
+  now limited to 500,000 elements.
 - **LDAP client: a reply could be forged across STARTTLS.** Data following the
   response in clear was read as part of the TLS session. STARTTLS now fails
   when anything follows it.

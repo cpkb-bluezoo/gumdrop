@@ -257,6 +257,16 @@ public class LdapClientProtocolHandler
         if (password == null) {
             password = "";
         }
+        if (password.isEmpty() && !dn.isEmpty()) {
+            // an "unauthenticated" bind, which a directory may report as
+            // successful without having checked anything (RFC 4513 section
+            // 5.1.2)
+            callback.handleBindFailure(
+                    new LdapResult(LdapResultCode.UNWILLING_TO_PERFORM, "",
+                            L10N.getString("err.bind_without_password"), null),
+                    this);
+            return;
+        }
 
         int messageId = nextMessageId.getAndIncrement();
         pendingCallbacks.put(messageId, callback);

@@ -319,7 +319,17 @@ public final class BerDecoder {
     /** Deepest nesting of constructed elements accepted from a peer. */
     private static final int MAX_NESTING = 64;
 
+    /**
+     * Most elements accepted within one message. Two bytes on the wire make
+     * an object, so the size limit alone does not bound the memory used.
+     */
+    private static final int MAX_ELEMENTS = 500000;
+
+    // elements found so far in the message being parsed
+    private int elements;
+
     private List<Asn1Element> parseChildren(byte[] data) throws Asn1Exception {
+        elements = 0;
         List<Asn1Element> children = new ArrayList<Asn1Element>();
         int pos = 0;
         int end = data.length;
@@ -346,6 +356,9 @@ public final class BerDecoder {
             int depth) throws Asn1Exception {
         if (depth > MAX_NESTING) {
             throw new Asn1Exception("Elements nested too deeply");
+        }
+        if (++elements > MAX_ELEMENTS) {
+            throw new Asn1Exception("Too many elements in one message");
         }
         if (pos >= end) {
             throw new Asn1Exception("Truncated element in constructed type");

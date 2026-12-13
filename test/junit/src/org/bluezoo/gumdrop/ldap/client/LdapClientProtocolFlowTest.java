@@ -84,6 +84,18 @@ public class LdapClientProtocolFlowTest {
         assertEquals(LdapResultCode.INVALID_CREDENTIALS, all.failure.getResultCode());
     }
 
+    /** RFC 4513 section 5.1.2: a directory may call this a success. */
+    @Test
+    public void testANameWithNoPasswordIsNotSent() {
+        String[] passwords = { "", null };
+        for (int i = 0; i < passwords.length; i++) {
+            all.failure = null;
+            protocol.bind("cn=a", passwords[i], all);
+            assertTrue(endpoint.sentBuffers.isEmpty());
+            assertEquals(LdapResultCode.UNWILLING_TO_PERFORM, all.failure.getResultCode());
+        }
+    }
+
     @Test
     public void testBindAnonymousAndRebind() {
         protocol.bindAnonymous(all);
