@@ -225,6 +225,9 @@ public class H3Request implements HttpRequest {
                     public void run() {
                         sendDeferred = false;
                         h3Stream = h3Handler.startRequest(h3Headers, handler, endStream);
+                        if (responsePaused) {
+                            applyResponsePause();
+                        }
                         streamId = h3Stream.getStreamId();
                     }
                 };
@@ -319,6 +322,35 @@ public class H3Request implements HttpRequest {
             held += stream.unsentRequestBytes();
         }
         return (int) Math.max(0, REQUEST_BODY_WINDOW - held);
+    }
+
+    @Override
+    public void pauseResponseBody() {
+        setResponsePaused(true);
+    }
+    
+    @Override
+    public void resumeResponseBody() {
+        setResponsePaused(false);
+    }
+
+    private boolean responsePaused;
+
+    private void setResponsePaused(boolean paused) {
+        responsePaused = paused;
+        h3Handler.execute(new Runnable() {
+            @Override
+            public void run() {
+                applyResponsePause();
+            }
+        });
+    }
+
+    // also called once the request has its stream
+    private void applyResponsePause() {
+        if (h3Stream != null) {
+            h3Stream.setResponsePaused(responsePaused);
+        }
     }
 
     @Override

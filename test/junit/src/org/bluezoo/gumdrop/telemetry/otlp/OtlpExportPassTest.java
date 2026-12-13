@@ -121,6 +121,14 @@ public class OtlpExportPassTest {
             }
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { }
 
         @Override

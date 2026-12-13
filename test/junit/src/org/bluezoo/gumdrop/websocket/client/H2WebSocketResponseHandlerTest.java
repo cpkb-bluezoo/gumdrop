@@ -73,6 +73,14 @@ public class H2WebSocketResponseHandlerTest {
             body.add(b);
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { }
         @Override public void endMessage() { ended = true; }
         @Override public void cancel() { }

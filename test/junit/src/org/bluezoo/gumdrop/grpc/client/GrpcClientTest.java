@@ -94,6 +94,14 @@ public class GrpcClientTest {
             body.add(b);
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { }
         @Override public void endMessage() { ended = true; }
         boolean cancelled;

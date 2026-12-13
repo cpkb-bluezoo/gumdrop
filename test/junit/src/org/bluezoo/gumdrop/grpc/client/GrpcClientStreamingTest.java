@@ -105,6 +105,14 @@ public class GrpcClientStreamingTest {
 
         Runnable writable;
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { writable = callback; }
         @Override public void endMessage() { ended = true; }
         @Override public void cancel() { cancelled = true; }

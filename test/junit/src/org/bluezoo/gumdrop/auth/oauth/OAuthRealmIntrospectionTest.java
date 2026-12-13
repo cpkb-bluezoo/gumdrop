@@ -110,6 +110,14 @@ public class OAuthRealmIntrospectionTest {
             body.append(new String(b, StandardCharsets.UTF_8));
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { }
 
         @Override

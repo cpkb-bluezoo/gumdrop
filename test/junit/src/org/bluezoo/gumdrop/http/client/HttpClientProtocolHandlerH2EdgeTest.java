@@ -440,6 +440,32 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         assertEquals(1, r.closeCalls);
     }
 
+    private int streamWindowUpdates(int streamId) {
+        int n = 0;
+        for (Frame f : framesOfType(WINDOW_UPDATE)) {
+            if (f.streamId == streamId) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    @Test
+    public void aPausedResponseGetsNoMoreWindowUntilResumed() throws Exception {
+        ready();
+        Recorder r = new Recorder();
+        HttpRequest request = handler.get("/", r);
+        request.endMessage();
+        headers(1, false, ":status", "200");
+        request.pauseResponseBody();
+        for (int i = 0; i < 3; i++) {
+            data(1, new byte[16000], false);
+        }
+        assertEquals(0, streamWindowUpdates(1));
+        request.resumeResponseBody();
+        assertEquals(1, streamWindowUpdates(1));
+    }
+
     @Test
     public void emptyDataFrameEndsTheStreamWithoutWindowUpdate() throws Exception {
         ready();

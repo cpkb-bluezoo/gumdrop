@@ -199,6 +199,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- **The HTTP client can pause a response body**, with
+  `HttpRequest.pauseResponseBody()` and `resumeResponseBody()`, as a server
+  can pause a request body. An implementation or test double of
+  `HttpRequest` must provide both.
 - `Endpoint.isInputTruncated`, true of a secure connection that has had no
   `close_notify` from its peer.
 - `ClientDataSink.onWriteReady` in the FTP client, to write a large upload a

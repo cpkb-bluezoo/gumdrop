@@ -32,6 +32,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.MessageFormat;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -1071,6 +1073,64 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         } else {
             sendHTTP11Request(request, hasBody);
         }
+        if (pausedResponses.contains(request)) {
+            applyResponsePause(request, true);
+        }
+    }
+
+    // requests whose response the application has paused
+    private final Set<HttpStream> pausedResponses = new HashSet<HttpStream>();
+
+    @Override
+    void setResponsePaused(final HttpStream request, final boolean paused) {
+        if (runOnSelectorLoop(new Runnable() {
+            @Override
+            public void run() {
+                setResponsePaused(request, paused);
+            }
+        })) {
+            return;
+        }
+        boolean changed = paused ? pausedResponses.add(request) : pausedResponses.remove(request);
+        if (changed && endpoint != null) {
+            applyResponsePause(request, paused);
+        }
+    }
+
+    // RFC 9113 section 6.9: a paused stream is given no more window, so the
+    // other streams carry on; HTTP/1.1 has only the connection to stop
+    private void applyResponsePause(HttpStream request, boolean paused) {
+        if (negotiatedVersion == HttpVersion.HTTP_2_0) {
+            int streamId = findStreamId(request);
+            if (streamId < 0 || h2FlowControl == null) {
+                return;     // not sent yet: applied when it is
+            }
+            if (paused) {
+                h2FlowControl.pauseStream(streamId);
+                return;
+            }
+            int increment = h2FlowControl.resumeStream(streamId);
+            if (increment > 0) {
+                try {
+                    h2Writer.writeWindowUpdate(streamId, increment);
+                    h2Writer.flush();
+                } catch (IOException e) {
+                    events().warn("warn.error_sending_window_update").thrown(e).emit();
+                }
+            }
+            return;
+        }
+        if (currentStream != request) {
+            return;
+        }
+        if (paused) {
+            // silence is expected while nothing is being read
+            cancelIdleTimeout();
+            endpoint.pauseRead();
+        } else {
+            resetIdleTimeout();
+            endpoint.resumeRead();
+        }
     }
 
     private PendingRequest waitingForStream(HttpStream request) {
@@ -1374,6 +1434,10 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
 
     @Override
     public void cancelRequest(HttpStream request) {
+        if (pausedResponses.remove(request) && endpoint != null
+                && negotiatedVersion != HttpVersion.HTTP_2_0) {
+            applyResponsePause(request, false);
+        }
         // Also check the pending queue before active streams
         for (Iterator<PendingRequest> it = pendingRequests.iterator();
                 it.hasNext(); ) {
@@ -2028,6 +2092,10 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
 
     // RFC 9112 section 9.3: persistent connection ready for reuse after response
     private void completeResponse() {
+        if (currentStream != null && pausedResponses.remove(currentStream)) {
+            // the next response on this connection is to be read
+            applyResponsePause(currentStream, false);
+        }
         HttpResponseHandler responseHandler = null;
         if (currentStream != null) {
             responseHandler = currentStream.getHandler();
@@ -3011,6 +3079,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     }
 
     private void completeStream(HttpStream stream, int streamId) {
+        pausedResponses.remove(stream);
         activeStreams.remove(streamId);
         streamIdByRequest.remove(stream);
         if (h2FlowControl != null) {

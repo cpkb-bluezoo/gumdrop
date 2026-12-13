@@ -121,6 +121,14 @@ public class OtlpChannelAndLoggingTest {
 
         Runnable writable;
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { writable = callback; }
 
         @Override

@@ -93,6 +93,14 @@ public class GrpcClientCompressionTest {
             body.add(b);
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { }
         @Override public void endMessage() { }
         @Override public void cancel() { cancelled = true; }

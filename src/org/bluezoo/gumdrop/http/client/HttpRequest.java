@@ -241,6 +241,19 @@ public interface HttpRequest {
     void onWritable(Runnable callback);
 
     /**
+     * Stops the response body being read, until
+     * {@link #resumeResponseBody}, so that flow control holds the server
+     * back while the handler cannot take more. What has already been read
+     * from the connection is still delivered. Over HTTP/1.1, where the
+     * connection carries one response at a time, reading of the connection
+     * stops.
+     */
+    void pauseResponseBody();
+
+    /** Resumes reading a response body paused by {@link #pauseResponseBody}. */
+    void resumeResponseBody();
+
+    /**
      * Ends the request: the header section is sent if it has not been, and
      * the body, if there was one, is complete. No more can be sent.
      *

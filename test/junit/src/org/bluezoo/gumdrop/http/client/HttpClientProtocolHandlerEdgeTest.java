@@ -254,6 +254,27 @@ public class HttpClientProtocolHandlerEdgeTest {
         return r;
     }
 
+    @Test
+    public void pausingAResponseStopsReadingTheConnection() {
+        newHandler(true);
+        HttpRequest request = handler.get("/p", new Recorder());
+        request.endMessage();
+        request.pauseResponseBody();
+        assertTrue(endpoint.isReadPaused());
+        request.resumeResponseBody();
+        assertFalse(endpoint.isReadPaused());
+    }
+
+    @Test
+    public void aResponseThatEndsWhilePausedLeavesTheConnectionReading() {
+        newHandler(true);
+        HttpRequest request = handler.get("/p", new Recorder());
+        request.endMessage();
+        request.pauseResponseBody();
+        feed("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+        assertFalse(endpoint.isReadPaused());
+    }
+
     private static int count(String haystack, String needle) {
         int n = 0;
         int from = 0;

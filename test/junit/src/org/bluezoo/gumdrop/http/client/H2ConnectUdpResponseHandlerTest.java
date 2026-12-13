@@ -215,6 +215,14 @@ public class H2ConnectUdpResponseHandlerTest {
             sentChunks.add(bytes);
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { waiting = callback; }
 
         @Override

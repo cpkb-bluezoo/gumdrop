@@ -528,6 +528,16 @@ class HttpStream implements HttpRequest {
     }
 
     @Override
+    public void pauseResponseBody() {
+        connection.setResponsePaused(this, true);
+    }
+    
+    @Override
+    public void resumeResponseBody() {
+        connection.setResponsePaused(this, false);
+    }
+
+    @Override
     public void onWritable(Runnable callback) {
         if (!cancelled) {
             connection.onWritable(this, callback);

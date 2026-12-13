@@ -102,6 +102,9 @@ abstract class HttpClientConnectionOps {
      */
     abstract void cancelRequest(HttpStream request);
 
+    /** Stops or restarts reading the response to a request. */
+    abstract void setResponsePaused(HttpStream request, boolean paused);
+
     /**
      * When true, plaintext supplied via {@link HttpRequest#requestBodyContent}
      * is compressed if {@code Content-Encoding} is set to a supported coding.

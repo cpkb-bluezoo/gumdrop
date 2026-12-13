@@ -432,6 +432,11 @@ public class HttpStreamTest {
         }
 
         @Override
+        void setResponsePaused(HttpStream request, boolean paused) {
+            events.add("paused:" + paused);
+        }
+
+        @Override
         public void cancelRequest(HttpStream request) {
             events.add("cancel");
         }

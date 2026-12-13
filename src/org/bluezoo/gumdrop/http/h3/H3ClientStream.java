@@ -200,6 +200,9 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
     @Override
     public void connected(Endpoint endpoint) {
         this.endpoint = endpoint;
+        if (responsePaused) {
+            endpoint.pauseRead();
+        }
         this.streamId = ((QuicStreamEndpoint) endpoint).getStreamId();
         if (H3Qlog.on(H3Qlog.sinkOf(endpoint))) {
             H3Qlog.streamTypeSet(H3Qlog.sinkOf(endpoint), H3Qlog.INITIATOR_LOCAL, streamId, H3Qlog.STREAM_TYPE_REQUEST);
@@ -219,6 +222,21 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
     // request body queued here until the stream exists
     private final AtomicInteger queuedBytes = new AtomicInteger();
     private Runnable writableCallback;
+
+    private boolean responsePaused;
+
+    /** Stops or restarts reading the response, on the connection's thread. */
+    void setResponsePaused(boolean paused) {
+        responsePaused = paused;
+        if (endpoint == null) {
+            return;     // applied once the stream is connected
+        }
+        if (paused) {
+            endpoint.pauseRead();
+        } else {
+            endpoint.resumeRead();
+        }
+    }
 
     /** Request body accepted for this stream and not yet sent. */
     int unsentRequestBytes() {

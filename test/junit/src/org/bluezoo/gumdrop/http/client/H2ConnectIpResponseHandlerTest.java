@@ -242,6 +242,14 @@ public class H2ConnectIpResponseHandlerTest {
             sentChunks.add(bytes);
         }
 
+        @Override
+        public void pauseResponseBody() {
+        }
+        
+        @Override
+        public void resumeResponseBody() {
+        }
+
         @Override public void onWritable(Runnable callback) { }
 
         @Override
