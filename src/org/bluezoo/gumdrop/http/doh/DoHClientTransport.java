@@ -94,6 +94,7 @@ public class DoHClientTransport implements DnsClientTransport {
     private final List<byte[]> waiting = new ArrayList<byte[]>();
     /** True from {@link #open} until the connection is up or has failed. */
     private boolean connecting;
+    private volatile boolean closed;
 
     private String path = DEFAULT_PATH;
     private TlsConfig tls;
@@ -186,6 +187,7 @@ public class DoHClientTransport implements DnsClientTransport {
             public void onDisconnected() {
                 abandonConnecting();
                 connected = false;
+                closed = true;
             }
         });
     }
@@ -251,6 +253,11 @@ public class DoHClientTransport implements DnsClientTransport {
 
         request.bodyContent(ByteBuffer.wrap(queryBytes));
         request.endMessage();
+    }
+
+    @Override
+    public boolean isClosed() {
+        return closed;
     }
 
     @Override

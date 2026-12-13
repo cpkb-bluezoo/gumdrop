@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.dns.client;
 import org.bluezoo.gumdrop.dns.DnsType;
 import org.bluezoo.gumdrop.dns.DnsQueryCallback;
 import org.bluezoo.gumdrop.dns.DnsMessage;
+import org.bluezoo.gumdrop.dns.DnsResourceRecord;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.TimerHandle;
 
@@ -317,12 +318,70 @@ public class DNSResolverTransportPreferenceTest {
         resolver.close();
     }
 
+    // -- A transport that answered, then closed (an idle connection) --
+
+    @Test
+    public void aClosedTransportIsReopenedForTheNextQuery() throws Exception {
+        RecordingTransport first = new RecordingTransport();
+        RecordingTransport second = new RecordingTransport();
+        TestableResolver resolver = new TestableResolver();
+        resolver.transports.put(DnsTransportType.DOQ, first);
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        first.handler.onReceive(someResponse());
+
+        // the server closes the idle connection
+        first.closed = true;
+        first.handler.onClosed();
+        assertFalse("an idle close says nothing about the transport",
+                DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"), DnsTransportType.DOQ));
+
+        resolver.transports.put(DnsTransportType.DOQ, second);
+        resolver.query("reopen.example.", DnsType.A, ignore());
+        assertEquals(0, first.sent);
+        assertEquals(1, second.sent);
+        resolver.close();
+    }
+
+    @Test
+    public void anErrorOnATransportThatHasAnsweredDoesNotRuleItOut() throws Exception {
+        RecordingTransport doq = new RecordingTransport();
+        TestableResolver resolver = new TestableResolver();
+        resolver.transports.put(DnsTransportType.DOQ, doq);
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        doq.handler.onReceive(someResponse());
+        doq.handler.onError(new IOException("connection reset"));
+        assertFalse(DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"),
+                DnsTransportType.DOQ));
+        resolver.close();
+    }
+
+    private static ByteBuffer someResponse() {
+        return DnsMessage.createQuery(1, "earlier.example.", DnsType.A)
+                .createResponse(new ArrayList<DnsResourceRecord>()).serialize();
+    }
+
+    private static DnsQueryCallback ignore() {
+        return new DnsQueryCallback() {
+            @Override
+            public void onResponse(DnsMessage response) {
+            }
+
+            @Override
+            public void onError(String error) {
+                // closing the resolver fails what is still waiting
+            }
+        };
+    }
+
     // -- Test doubles --
 
     private static class RecordingTransport implements DnsClientTransport {
         DnsClientTransportHandler handler;
         int openedPort = Integer.MIN_VALUE;
         int sent;
+        boolean closed;
         final List<Long> delays = new ArrayList<Long>();
         final List<Runnable> timers = new ArrayList<Runnable>();
 
@@ -331,6 +390,11 @@ public class DNSResolverTransportPreferenceTest {
                          DnsClientTransportHandler handler) {
             this.handler = handler;
             this.openedPort = port;
+        }
+
+        @Override
+        public boolean isClosed() {
+            return closed;
         }
 
         @Override

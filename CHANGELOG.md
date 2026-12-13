@@ -253,6 +253,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A DNS resolver kept using an encrypted connection after the server closed it, so
+  every later query to that server failed, and an idle DNS over TLS connection
+  closing marked DoT as unsupported. The connection is now reopened.
 - The HTTP/2 client removed `Content-Length` from requests, so servers that
   require it rejected a POST (Cloudflare's DNS over HTTPS among them).
 - The DoH client dropped a query sent before its connection was up, which

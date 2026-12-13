@@ -1405,7 +1405,32 @@ public class DnsResolver {
         return null;
     }
 
+    /**
+     * Replaces a transport that answered and has since closed, typically an
+     * idle connection. One that never answered is left to
+     * {@link #fallBackToNextTransport}.
+     */
+    private void reopenIfClosed(int index) {
+        DnsClientTransport old = transports.get(index);
+        if (transportPrototype != null || !old.isClosed() || isUnproven(index)) {
+            return;
+        }
+        InetSocketAddress server = servers.get(index);
+        try {
+            transports.set(index, openBestTransport(server, new TransportCallback(index)));
+            old.close();
+        } catch (IOException e) {
+            // the query times out and goes to the next server
+            if (LOGGER.isLoggable(Level.FINE)) {
+                LOGGER.log(Level.FINE, MessageFormat.format(
+                        L10N.getString("debug.transport_open_failed"),
+                        callbacks.get(Integer.valueOf(index)).transportType, server), e);
+            }
+        }
+    }
+
     private void sendToServer(final PendingQuery pending) {
+        reopenIfClosed(pending.serverIndex);
         DnsClientTransport transport = transports.get(pending.serverIndex);
         long wait = isUnproven(pending.serverIndex)
                 ? Math.min(timeoutMs, ENCRYPTED_PROBE_MS) : timeoutMs;
@@ -2474,9 +2499,18 @@ public class DnsResolver {
             // this session still recover via the existing per-server
             // retry-on-timeout in handleTimeout().
             DnsTransportType type = transportType;
-            if (type != null && type != DnsTransportType.PLAIN
+            if (!answered && type != null && type != DnsTransportType.PLAIN
                     && serverIndex >= 0 && serverIndex < servers.size()) {
                 DnsServerCapabilityCache.markUnsupported(servers.get(serverIndex), type);
+            }
+        }
+
+        @Override
+        public void onClosed() {
+            // servers close idle connections; only a connection that closes
+            // before answering anything is a failure
+            if (!answered) {
+                onError(new IOException("Connection closed by server"));
             }
         }
     }

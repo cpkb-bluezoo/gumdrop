@@ -80,4 +80,15 @@ public interface DnsClientTransport {
      */
     void close();
 
+    /**
+     * Whether a connection this transport opened has since closed, so that
+     * nothing more can be sent on it. The caller then opens another transport.
+     * A transport without a connection keeps the default.
+     *
+     * @return true if the transport can no longer be used
+     */
+    default boolean isClosed() {
+        return false;
+    }
+
 }

@@ -298,6 +298,12 @@ public class DoQClientTransport implements DnsClientTransport {
     }
 
     @Override
+    public boolean isClosed() {
+        QuicConnection conn = quicConnection;
+        return conn != null && conn.isClosed();
+    }
+
+    @Override
     public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
         return engine.scheduleTimer(delayMs, callback);
     }

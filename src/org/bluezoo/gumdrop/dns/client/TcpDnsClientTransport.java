@@ -79,6 +79,7 @@ public class TcpDnsClientTransport implements DnsClientTransport {
     private boolean secure;
     private int defaultPort = DEFAULT_TCP_PORT;
     private TcpEndpoint endpoint;
+    private volatile boolean closed;
 
     /**
      * RFC 7858 section 4.2: SPKI fingerprints for the Strict usage profile.
@@ -205,7 +206,7 @@ public class TcpDnsClientTransport implements DnsClientTransport {
             port = defaultPort;
         }
         this.endpoint = factory.connect(loop.getGumdrop(), server, port,
-                new TcpProtocolHandler(handler), loop);
+                new TcpProtocolHandler(handler, this, null), loop);
     }
 
     /**
@@ -247,6 +248,11 @@ public class TcpDnsClientTransport implements DnsClientTransport {
     }
 
     // RFC 1035 section 4.2.2: prefix each message with 2-byte big-endian length
+    @Override
+    public boolean isClosed() {
+        return closed;
+    }
+
     @Override
     public void send(ByteBuffer data) {
         int length = data.remaining();
@@ -336,6 +342,9 @@ public class TcpDnsClientTransport implements DnsClientTransport {
 
         @Override
         public void disconnected() {
+            if (transport != null) {
+                transport.closed = true;
+            }
             if (accumulator != null) {
                 ByteBufferPool.release(accumulator);
                 accumulator = null;
