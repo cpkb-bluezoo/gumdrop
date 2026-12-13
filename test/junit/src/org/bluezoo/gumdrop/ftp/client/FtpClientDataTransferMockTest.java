@@ -126,6 +126,7 @@ public class FtpClientDataTransferMockTest {
         final byte[] data;
         int readyCount;
         boolean complete;
+        boolean unfinished;
         String failure;
 
         Upload(byte[] data) {
@@ -141,8 +142,10 @@ public class FtpClientDataTransferMockTest {
         public void handleReadyToSend(ClientDataSink sink) {
             readyCount++;
             sink.write(ByteBuffer.wrap(data));
-            sink.finish();
-            sink.finish();
+            if (!unfinished) {
+                sink.finish();
+                sink.finish();
+            }
         }
 
         @Override
@@ -352,6 +355,41 @@ public class FtpClientDataTransferMockTest {
         c.handler.disconnected();
         reply("226 stored\r\n");
         assertTrue(up.complete);
+    }
+
+    /** The server is content with what arrived; the client knows it was not all. */
+    @Test
+    public void anUploadWhoseConnectionIsDroppedWhileWritingFails() {
+        for (int i = 0; i < 2; i++) {
+            boolean secure = i == 1;
+            Upload up = new Upload(bytes("too much"));
+            handler.stor("u.bin", dataAddress, up);
+            MockDataConnector.Connect c = connector.lastConnect();
+            MockDataConnector.MockDataEndpoint ep = new MockDataConnector.MockDataEndpoint();
+            ep.secure = secure;
+            ep.dropsOnSend = true;
+            c.handler.connected(ep);
+            if (secure) {
+                c.handler.securityEstablished(null);
+            }
+            c.handler.disconnected();
+            reply("226 stored\r\n");
+            assertFalse(up.complete);
+            assertNotNull(up.failure);
+        }
+    }
+
+    @Test
+    public void anUploadCutOffBeforeFinishFails() {
+        Upload up = new Upload(bytes("the first part"));
+        up.unfinished = true;
+        handler.stor("u.bin", dataAddress, up);
+        MockDataConnector.Connect c = connector.lastConnect();
+        c.handler.connected(new MockDataConnector.MockDataEndpoint());
+        c.handler.disconnected();
+        reply("226 stored\r\n");
+        assertFalse(up.complete);
+        assertNotNull(up.failure);
     }
 
     @Test

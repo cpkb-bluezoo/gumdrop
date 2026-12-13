@@ -57,6 +57,8 @@ final class MockDataConnector
         final ByteArrayOutputStream sent = new ByteArrayOutputStream();
         boolean open = true;
         boolean secure;
+        /** Closes on being sent to, as a real endpoint does past its output limit. */
+        boolean dropsOnSend;
         int idleCloseRequests;
 
         byte[] sentBytes() {
@@ -65,6 +67,10 @@ final class MockDataConnector
 
         @Override
         public void send(ByteBuffer data) {
+            if (dropsOnSend) {
+                open = false;
+                return;
+            }
             byte[] b = new byte[data.remaining()];
             data.get(b);
             sent.write(b, 0, b.length);

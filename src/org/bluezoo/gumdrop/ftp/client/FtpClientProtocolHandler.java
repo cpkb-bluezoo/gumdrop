@@ -133,6 +133,8 @@ public final class FtpClientProtocolHandler
     }
     private Endpoint dataEndpoint;
     private boolean dataConnClosed;
+    // the upload in progress did not get all of its data away
+    private boolean uploadTruncated;
     private boolean controlAckReceived;
     private final java.io.ByteArrayOutputStream listingBuffer = new java.io.ByteArrayOutputStream();
     private List<FtpFileEntry> pendingListEntries;
@@ -766,6 +768,7 @@ public final class FtpClientProtocolHandler
         this.currentCallback = callback;
         this.dataEndpoint = null;
         this.dataConnClosed = false;
+        this.uploadTruncated = false;
         this.controlAckReceived = false;
         this.listingBuffer.reset();
         this.pendingListEntries = null;
@@ -1125,6 +1128,12 @@ public final class FtpClientProtocolHandler
         if (callback == null) {
             return;
         }
+        if (uploadTruncated && callback instanceof StorReplyHandler) {
+            // whatever the server says, it does not have the whole file
+            uploadTruncated = false;
+            failActiveTransfer(0, L10N.getString("err.upload_truncated"));
+            return;
+        }
         currentCallback = null;
         state = FtpState.AUTHENTICATED;
         dataEndpoint = null;
@@ -1388,6 +1397,9 @@ public final class FtpClientProtocolHandler
         @Override
         public void disconnected() {
             if (!dataConnClosed) {
+                if (!uploadCloseScheduled) {
+                    uploadTruncated = true; // closed before finish()
+                }
                 dataConnClosed = true;
                 maybeCompleteTransfer();
             }
@@ -1403,6 +1415,10 @@ public final class FtpClientProtocolHandler
         @Override
         public void write(ByteBuffer data) {
             ep.send(data);
+            // an endpoint closes itself rather than hold more than its limit
+            if (!ep.isOpen()) {
+                uploadTruncated = true;
+            }
         }
 
         @Override

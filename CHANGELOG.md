@@ -294,6 +294,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   work; a value containing `:=`, `~=`, `>=` or `<=` changed the kind of match.
   A filter that cannot be parsed is now rejected with an
   `IllegalArgumentException`; some were previously sent as "match anything".
+- The FTP client reported an upload as complete when its own data connection
+  had been closed with data unsent, leaving a short or empty file on the
+  server. `handleTransferFailed` is now called.
 - The DNS relay set the AD (authenticated data) flag on a validated answer
   the first time only. Answers and name denials served from its cache carry
   it too.

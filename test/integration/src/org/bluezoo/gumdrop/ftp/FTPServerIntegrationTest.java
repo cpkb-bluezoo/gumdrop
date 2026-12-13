@@ -721,7 +721,6 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
      * what the unfixed bug would have produced, without needing to
      * inspect TLS handshake bytes directly.
      */
-    @Ignore("PROT P STOR/RETR flaky: TLS data-channel shutdown can complete before upload bytes are persisted; re-enable after graceful secure close is fixed.")
     @Test
     public void testProtPStorRetrRoundTrip() throws Exception {
         FTPTestClient client = createClient(FTP_PORT);
