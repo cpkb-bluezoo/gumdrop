@@ -114,6 +114,7 @@ public class RequestApiTest {
         final List<String[]> sentFields = new ArrayList<String[]>();
         boolean sent;
         boolean completed;
+        final CountDownLatch ended = new CountDownLatch(1);
         int status;
         String pending;
 
@@ -140,13 +141,14 @@ public class RequestApiTest {
             sentFields.add(new String[] { name, value });
         }
         @Override public void endHeaders() { }
-        @Override public void bodyContent(ByteBuffer data) { }
+        @Override public void bodyContent(ByteBuffer data) { data.position(data.limit()); }
         @Override public void endMessage() {
             if (!sent) {
                 sent = true;
                 status = 200;
             }
             completed = true;
+            ended.countDown();
         }
         @Override public void execute(Runnable task) { task.run(); }
         @Override public void onWritable(Runnable callback) { }
@@ -1322,6 +1324,7 @@ public class RequestApiTest {
         assertTrue(done.await(10, TimeUnit.SECONDS));
         assertFalse(r.isAsyncStarted());
         assertTrue(((AsyncContextImpl) ac).isCompleted());
-        assertTrue(state.completed);
+        // listeners hear of completion before the response is ended
+        assertTrue(state.ended.await(10, TimeUnit.SECONDS));
     }
 }

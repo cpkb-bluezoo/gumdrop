@@ -113,6 +113,7 @@ public class HttpResponseDefaultsTest {
 
         @Override
         public void bodyContent(ByteBuffer data) {
+            data.position(data.limit());
         }
 
         @Override

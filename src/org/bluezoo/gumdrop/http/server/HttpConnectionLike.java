@@ -147,6 +147,16 @@ abstract class HttpConnectionLike {
     abstract void onWritable(int streamId, Runnable callback);
 
     /**
+     * How many bytes of response body the stream has room for now.
+     *
+     * @param streamId the stream
+     * @return the room, 0 if there is none
+     */
+    int responseBodyRoom(int streamId) {
+        return Integer.MAX_VALUE;
+    }
+
+    /**
      * Pauses delivery of request body data for the given stream.
      *
      * <p>For HTTP/1.1, this removes {@code OP_READ} from the

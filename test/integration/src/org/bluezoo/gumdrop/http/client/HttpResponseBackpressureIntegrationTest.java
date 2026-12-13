@@ -1,5 +1,5 @@
 /*
- * HttpResponseOverflowIntegrationTest.java
+ * HttpResponseBackpressureIntegrationTest.java
  * Copyright (C) 2025 Chris Burdess
  *
  * This file is part of gumdrop, a multipurpose Java server.
@@ -41,6 +41,7 @@ import org.bluezoo.gumdrop.http.HttpServer;
 import org.bluezoo.gumdrop.http.server.Http2Listener;
 import org.bluezoo.gumdrop.http.server.HttpRequestHandler;
 import org.bluezoo.gumdrop.http.server.HttpResponse;
+import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import org.bluezoo.gumdrop.http.server.HttpStreamHandler;
 import org.bluezoo.gumdrop.testsupport.CollectingRequestHandler;
 import org.junit.Test;
@@ -49,18 +50,18 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
- * A response the connection cannot hold must not reach the client as a
- * successful one.
+ * A response far larger than a connection will hold unsent, written as the
+ * connection finds room for it.
  *
  * <p>Integration test: opens loopback sockets.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
-public class HttpResponseOverflowIntegrationTest extends AbstractServerIntegrationTest {
+public class HttpResponseBackpressureIntegrationTest extends AbstractServerIntegrationTest {
 
     private static final int PORT = 18096;
-    // well over the 4 MiB a connection will hold unsent
-    private static final int SIZE = 6 * 1024 * 1024;
+    // far over the 4 MiB a connection will hold unsent
+    private static final int SIZE = 16 * 1024 * 1024;
 
     @Override
     protected Collection<? extends Server> buildServers() throws Exception {
@@ -85,22 +86,29 @@ public class HttpResponseOverflowIntegrationTest extends AbstractServerIntegrati
         @Override
         public void requestComplete(HttpResponse state) {
             state.status(200);
-            state.bodyContent(ByteBuffer.wrap(new byte[SIZE]));
-            state.endMessage();
+            final HttpResponse response = state;
+            ResponseBodyWriter body = new ResponseBodyWriter(response);
+            body.write(ByteBuffer.wrap(new byte[SIZE]));
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    response.endMessage();
+                }
+            });
         }
     }
 
     @Test
-    public void aLostHttp1ResponseIsNotReportedAsComplete() throws Exception {
-        assertNotComplete(false);
+    public void aLargeHttp1ResponseArrivesWhole() throws Exception {
+        assertArrivesWhole(false);
     }
 
     @Test
-    public void aLostHttp2ResponseIsNotReportedAsComplete() throws Exception {
-        assertNotComplete(true);
+    public void aLargeHttp2ResponseArrivesWhole() throws Exception {
+        assertArrivesWhole(true);
     }
 
-    private void assertNotComplete(boolean h2) throws Exception {
+    private void assertArrivesWhole(boolean h2) throws Exception {
         TcpTransportFactory factory = new TcpTransportFactory();
         factory.start();
         final CountDownLatch connected = new CountDownLatch(1);
@@ -154,8 +162,7 @@ public class HttpResponseOverflowIntegrationTest extends AbstractServerIntegrati
         assertTrue(done.await(10, TimeUnit.SECONDS));
         protocol.close();
 
-        if (received.get().longValue() != SIZE) {
-            assertEquals("reported with " + received.get() + " bytes", "failed", outcome.get());
-        }
+        assertEquals("complete", outcome.get());
+        assertEquals(SIZE, received.get().longValue());
     }
 }

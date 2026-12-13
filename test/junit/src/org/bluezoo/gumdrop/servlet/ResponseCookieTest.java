@@ -97,7 +97,7 @@ public class ResponseCookieTest {
         @Override public void status(int code) { }
         @Override public void header(String name, ByteBuffer rawValue) { }
         @Override public void endHeaders() { }
-        @Override public void bodyContent(ByteBuffer data) { }
+        @Override public void bodyContent(ByteBuffer data) { data.position(data.limit()); }
         @Override public void endMessage() { }
         @Override public void execute(Runnable task) { task.run(); }
         @Override public void onWritable(Runnable callback) { }

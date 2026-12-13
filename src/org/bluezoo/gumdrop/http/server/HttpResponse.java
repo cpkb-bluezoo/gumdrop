@@ -342,11 +342,18 @@ public interface HttpResponse {
     void endHeaders();
 
     /**
-     * Sends response body data.
+     * Sends as much response body data as there is room for, which may be
+     * none of it.
      *
-     * <p>Can be called multiple times for streaming responses. The buffer
-     * contents are sent; the buffer itself is not retained after this call.
-     * The first call ends the header section if that has not been done.
+     * <p>May be called any number of times. What is taken is shown by the
+     * buffer's position, which is advanced over it. If the buffer still
+     * {@link ByteBuffer#hasRemaining has remaining} data, call again with it
+     * from the {@link #onWritable} callback; calling again at once will find
+     * no more room. What has been taken is not retained, so those bytes of
+     * the buffer are the caller's again. {@link #endMessage} knows nothing of
+     * what was not taken. The first call ends the header section if that has
+     * not been done. A {@link ResponseBodyWriter} does the waiting for a
+     * handler that has its data ready.
      *
      * @param data the body data to send
      * @throws IllegalStateException if the response has been completed

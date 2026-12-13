@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.servlet;
 
+import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.http.server.DefaultHttpRequestHandler;
 import org.bluezoo.gumdrop.http.Header;
@@ -336,6 +337,10 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         // worker that outruns the I/O thread is never held back.
         long unsent = queuedResponseBytes.get();
         unsent += (long) state.pendingResponseBytes();
+        ResponseBodyWriter held = bodyWriter;
+        if (held != null) {
+            unsent += held.pendingBytes();
+        }
         return unsent <= (long) PENDING_RESPONSE_HIGH_WATERMARK;
     }
 
@@ -375,6 +380,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
     // Body bytes queued by writeBody() for the connection's I/O thread
     // that it has not passed to the transport yet.
     private final AtomicLong queuedResponseBytes = new AtomicLong();
+
+    // What the transport has had no room for; made on the I/O thread
+    private volatile ResponseBodyWriter bodyWriter;
 
     void writeBody(ByteBuffer buf) {
         writeBody(buf, false);
@@ -430,6 +438,21 @@ public class ServletHandler extends DefaultHttpRequestHandler {
      * Queues body data for the connection's I/O thread to pass to the
      * transport.
      */
+    @Override
+    public void failed(Exception cause) {
+        // nothing more will be taken: let what waits for that go on
+        if (bodyWriter != null) {
+            bodyWriter.abort();
+        }
+    }
+
+    private ResponseBodyWriter bodyWriter() {
+        if (bodyWriter == null) {
+            bodyWriter = new ResponseBodyWriter(state);
+        }
+        return bodyWriter;
+    }
+
     private void queueBody(final ByteBuffer chunk) {
         // Fire-and-forget: state.execute() preserves submission order (it
         // is backed by the connection's SelectorLoop task queue), so this
@@ -443,7 +466,7 @@ public class ServletHandler extends DefaultHttpRequestHandler {
             @Override
             public void run() {
                 try {
-                    state.bodyContent(chunk);
+                    bodyWriter().write(chunk);
                 } finally {
                     queuedResponseBytes.addAndGet(-length);
                 }
@@ -530,7 +553,16 @@ public class ServletHandler extends DefaultHttpRequestHandler {
      * that is none there is no write left to complete, and so nothing
      * that would ever notify: the callback then runs at once.
      */
-    private void registerWritable(Runnable callback) {
+    private void registerWritable(final Runnable callback) {
+        if (bodyWriter != null && bodyWriter.pendingBytes() > 0) {
+            bodyWriter.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    registerWritable(callback);
+                }
+            });
+            return;
+        }
         if (state.pendingResponseBytes() == 0) {
             callback.run();
         } else {
@@ -680,16 +712,20 @@ public class ServletHandler extends DefaultHttpRequestHandler {
     private void sendResponse(final Runnable onComplete) {
         SelectorLoop loop = state.getSelectorLoop();
         if (loop == null) {
-            try {
-                sendResponseDirect();
-            } finally {
-                if (onComplete != null) {
-                    onComplete.run();
-                }
-            }
+            finishResponse(onComplete);
             return;
         }
         loop.invokeLater(new Runnable() {
+            public void run() {
+                finishResponse(onComplete);
+            }
+        });
+    }
+
+    // on the I/O thread: once all of the body has been taken
+    private void finishResponse(final Runnable onComplete) {
+        Runnable finish = new Runnable() {
+            @Override
             public void run() {
                 try {
                     sendResponseDirect();
@@ -699,7 +735,12 @@ public class ServletHandler extends DefaultHttpRequestHandler {
                     }
                 }
             }
-        });
+        };
+        if (bodyWriter == null) {
+            finish.run();
+        } else {
+            bodyWriter.whenDrained(finish);
+        }
     }
 
     /**

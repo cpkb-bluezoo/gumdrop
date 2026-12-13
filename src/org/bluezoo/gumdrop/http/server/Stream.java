@@ -2588,9 +2588,26 @@ class Stream implements HttpResponse {
             throw new IllegalStateException(MessageFormat.format(
                     L10N.getString("err.response_body_late"), responseState));
         }
+        ByteBuffer piece = data;
+        boolean overLength = responseDeclaredLength >= 0
+                && responseBodyBytes + data.remaining() > responseDeclaredLength;
+        // a response to HEAD is not sent, and one that is longer than it
+        // said is refused whole
+        if (!overLength && !"HEAD".equals(method)) {
+            int n = Math.min(data.remaining(), connection.responseBodyRoom(streamId));
+            if (n <= 0) {
+                return;
+            }
+            piece = data.duplicate();
+            piece.limit(piece.position() + n);
+            data.position(data.position() + n);
+        }
         try {
             // Send DATA frame without END_STREAM
-            sendResponseBody(data, false);
+            sendResponseBody(piece, false);
+            if (piece == data) {
+                data.position(data.limit());
+            }
         } catch (ProtocolException e) {
             throw new IllegalStateException("Failed to send response body", e);
         }

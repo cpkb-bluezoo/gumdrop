@@ -251,6 +251,7 @@ public class ServletResponseBackpressureTest {
         public void bodyContent(ByteBuffer data) {
             int length = data.remaining();
             delivered += (long) length;
+            data.position(data.limit());
             if (!holdsData) {
                 return;
             }

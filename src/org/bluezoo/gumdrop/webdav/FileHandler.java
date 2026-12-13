@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.webdav;
 
+import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import org.bluezoo.gumdrop.http.HeaderFields;
 import org.bluezoo.gonzalez.XMLWriter;
 import org.bluezoo.util.ByteArrays;
@@ -744,8 +745,8 @@ class FileHandler extends DefaultHttpRequestHandler {
             response.status(HttpStatus.OK.code);
             response.header("Content-Type", "text/html; charset=utf-8");
             response.longHeader("Content-Length", plan.listingHtml.length);
-            response.bodyContent(ByteBuffer.wrap(plan.listingHtml));
-            response.endMessage();
+            body(response).write(ByteBuffer.wrap(plan.listingHtml));
+            end(response);
             return;
         }
 
@@ -755,7 +756,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             if (plan.entityTag != null) {
                 response.header("ETag", plan.entityTag);
             }
-            response.endMessage();
+            end(response);
             return;
         }
 
@@ -782,7 +783,7 @@ class FileHandler extends DefaultHttpRequestHandler {
                         // ignore
                     }
                 }
-                response.endMessage();
+                end(response);
             }
         } else {
             if (plan.channel != null) {
@@ -792,7 +793,7 @@ class FileHandler extends DefaultHttpRequestHandler {
                     // ignore
                 }
             }
-            response.endMessage();
+            end(response);
         }
     }
 
@@ -810,7 +811,7 @@ class FileHandler extends DefaultHttpRequestHandler {
                     response.execute(new Runnable() {
                         @Override
                         public void run() {
-                            response.endMessage();
+                            end(response);
                         }
                     });
                     return;
@@ -821,13 +822,18 @@ class FileHandler extends DefaultHttpRequestHandler {
                     public void run() {
                         attachment.flip();
                         if (attachment.hasRemaining()) {
-                            response.bodyContent(attachment);
+                            body(response).write(attachment);
                         }
-                        ByteBufferPool.release(attachment);
-                        response.onWritable(new Runnable() {
+                        body(response).whenDrained(new Runnable() {
                             @Override
                             public void run() {
-                                readNextChunk(response);
+                                ByteBufferPool.release(attachment);
+                                response.onWritable(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        readNextChunk(response);
+                                    }
+                                });
                             }
                         });
                     }
@@ -869,7 +875,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             // include "access-control" as a field in this header.
             response.header(DavConstants.HEADER_DAV, aclEnabled ? "1,2,access-control" : "1,2");
         }
-        response.endMessage();
+        end(response);
     }
 
     /**
@@ -986,7 +992,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
         if (plan.status == HttpStatus.NO_CONTENT) {
             response.status(HttpStatus.NO_CONTENT.code);
-            response.endMessage();
+            end(response);
         } else {
             sendError(response, plan.status);
         }
@@ -1072,7 +1078,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         davEnd(xml, DavConstants.ELEM_MULTISTATUS);
         xml.close();
 
-        response.endMessage();
+        end(response);
     }
 
     /**
@@ -1209,7 +1215,7 @@ class FileHandler extends DefaultHttpRequestHandler {
 
         response.status(status.code);
         response.longHeader("Content-Length", 0);
-        response.endMessage();
+        end(response);
 
         events().info("info.put_completed").attr("path", String.valueOf(path)).emit();
     }
@@ -1338,7 +1344,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         if (status == HttpStatus.CREATED || status == HttpStatus.NO_CONTENT
                 || status == HttpStatus.OK) {
             response.status(status.code);
-            response.endMessage();
+            end(response);
         } else {
             sendError(response, status);
         }
@@ -1658,7 +1664,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             public void completed(Boolean unlocked) {
                 if (unlocked.booleanValue()) {
                     response.status(HttpStatus.NO_CONTENT.code);
-                    response.endMessage();
+                    end(response);
                     events().info("info.unlocked").attr("path", String.valueOf(path)).emit();
                 } else {
                     sendError(response, HttpStatus.CONFLICT);
@@ -1738,14 +1744,38 @@ class FileHandler extends DefaultHttpRequestHandler {
         }
     }
 
+    // the body of this handler's response, held until there is room for it
+    private ResponseBodyWriter bodyWriter;
+
+    private ResponseBodyWriter body(HttpResponse response) {
+        if (bodyWriter == null) {
+            bodyWriter = new ResponseBodyWriter(response);
+        }
+        return bodyWriter;
+    }
+
+    /** Ends the response once all of its body has been taken. */
+    private void end(final HttpResponse response) {
+        if (bodyWriter == null) {
+            response.endMessage();
+            return;
+        }
+        bodyWriter.whenDrained(new Runnable() {
+            @Override
+            public void run() {
+                response.endMessage();
+            }
+        });
+    }
+
     /** A {@link WritableByteChannel} whose writes are body chunks of a response. */
     private static final class ChunkChannel implements WritableByteChannel {
 
-        private final HttpResponse response;
+        private final ResponseBodyWriter body;
         private boolean open = true;
 
-        ChunkChannel(HttpResponse response) {
-            this.response = response;
+        ChunkChannel(ResponseBodyWriter body) {
+            this.body = body;
         }
 
         @Override
@@ -1756,7 +1786,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             }
             byte[] copy = new byte[n];
             src.get(copy);
-            response.bodyContent(ByteBuffer.wrap(copy));
+            body.write(ByteBuffer.wrap(copy));
             return n;
         }
 
@@ -1777,11 +1807,11 @@ class FileHandler extends DefaultHttpRequestHandler {
      * first chunk goes out, which is not before the buffer is full or the
      * writer is closed.
      */
-    private static XMLWriter startXmlResponse(HttpResponse response, HttpStatus status)
+    private XMLWriter startXmlResponse(HttpResponse response, HttpStatus status)
             throws IOException {
         response.status(status.code);
         response.header("Content-Type", DavConstants.CONTENT_TYPE_XML);
-        return new XMLWriter(new ChunkChannel(response), XML_BUFFER_SIZE);
+        return new XMLWriter(new ChunkChannel(body(response)), XML_BUFFER_SIZE);
     }
 
     /** One batch of PROPFIND resources, with what is read for them off the loop. */
@@ -2118,17 +2148,22 @@ class FileHandler extends DefaultHttpRequestHandler {
                     davEnd(xml, DavConstants.ELEM_MULTISTATUS);
                     xml.close();
                     propfindStream = null;
-                    response.endMessage();
+                    end(response);
                     return;
                 }
             } catch (IOException e) {
                 fail(e);
                 return;
             }
-            response.onWritable(new Runnable() {
+            body(response).whenDrained(new Runnable() {
                 @Override
                 public void run() {
-                    next();
+                    response.onWritable(new Runnable() {
+                        @Override
+                        public void run() {
+                            next();
+                        }
+                    });
                 }
             });
         }
@@ -2651,7 +2686,7 @@ class FileHandler extends DefaultHttpRequestHandler {
             davEnd(xml, DavConstants.ELEM_MULTISTATUS);
             xml.close();
 
-            response.endMessage();
+            end(response);
         } catch (IOException e) {
             events().error("severe.proppatch_response_error").thrown(e).emit();
         }
@@ -2702,7 +2737,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         davEnd(xml, DavConstants.ELEM_MULTISTATUS);
         xml.close();
 
-        response.endMessage();
+        end(response);
     }
 
     /**
@@ -2828,7 +2863,7 @@ class FileHandler extends DefaultHttpRequestHandler {
         davEnd(xml, DavConstants.ELEM_PROP);
         xml.close();
         
-        response.endMessage();
+        end(response);
         events().info("info.locked")
                 .attr("path", String.valueOf(path))
                 .attr("token", lock.getToken()).emit();
@@ -3430,7 +3465,7 @@ class FileHandler extends DefaultHttpRequestHandler {
     private void sendError(HttpResponse response, HttpStatus status) {
         response.status(status.code);
         response.longHeader("Content-Length", 0);
-        response.endMessage();
+        end(response);
     }
 
     // -------------------------------------------------------------------------

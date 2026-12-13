@@ -12,6 +12,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The server's `HttpResponse.bodyContent` may take only part of the
+  buffer**, as the client's `HttpRequest.bodyContent` does. A handler that
+  writes once and ends the message now loses what was not taken: give the
+  data to a `ResponseBodyWriter` and end from `whenDrained`, or drive the
+  writes from `onWritable`. It used to take everything, and a response over
+  4 MiB written in one call was lost. `onWritable` is now also called when
+  nothing was waiting to be sent. An implementation or test double of
+  `HttpResponse` must advance the buffer's position over what it takes.
 - **`HttpRequest.bodyContent` returns nothing and may take only part of the
   buffer.** It takes what there is room for and advances the buffer's
   position. If data remains, call it again with the same buffer from the new

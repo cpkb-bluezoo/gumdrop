@@ -155,6 +155,7 @@ public class WebSocketServletStreamsTest {
 
         @Override
         public void bodyContent(ByteBuffer data) {
+            data.position(data.limit());
         }
 
         @Override

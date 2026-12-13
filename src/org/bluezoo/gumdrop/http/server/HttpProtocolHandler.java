@@ -1573,33 +1573,62 @@ public class HttpProtocolHandler extends HttpConnectionLike
 
     // -- Backpressure / flow control (HttpConnectionLike) --
 
+    // how much response body may be waiting to go
+    private static final int RESPONSE_BODY_WINDOW = 256 * 1024;
+
+    private final Runnable fireH2WriteCallbacks = new Runnable() {
+        @Override
+        public void run() {
+            // only for streams that flow control is not holding back: those
+            // are called when their queue has drained (drainPendingData)
+            int[] ids = h2WriteCallbacks.keys();
+            for (int i = 0; i < ids.length; i++) {
+                if (pendingResponseBytes(ids[i]) == 0) {
+                    Runnable callback = h2WriteCallbacks.remove(ids[i]);
+                    if (callback != null) {
+                        callback.run();
+                    }
+                }
+            }
+        }
+    };
+
+    @Override
+    int responseBodyRoom(int streamId) {
+        if (endpoint == null) {
+            return Integer.MAX_VALUE;
+        }
+        if (h2FlowControl != null && pendingResponseBytes(streamId) > 0) {
+            return 0;
+        }
+        return Math.max(0, RESPONSE_BODY_WINDOW - endpoint.pendingWriteBytes());
+    }
+
     @Override
     public void onWritable(int streamId, Runnable callback) {
         if (h2FlowControl != null) {
-            if (callback != null) {
-                h2WriteCallbacks.put(streamId, callback);
-            } else {
+            if (callback == null) {
                 h2WriteCallbacks.remove(streamId);
+                return;
             }
-            // Also register on the TCP endpoint so we know when the
-            // socket is writable (connection-level backpressure).
-            if (!h2WriteCallbacks.isEmpty()) {
-                endpoint.onWriteReady(new Runnable() {
-                    @Override
-                    public void run() {
-                        h2WriteCallbacks.drainEach(new IntObjectHashMap.EntryConsumer<Runnable>() {
-                            @Override
-                            public void accept(int streamId, Runnable callback) {
-                                callback.run();
-                            }
-                        });
-                    }
-                });
-            } else {
-                endpoint.onWriteReady(null);
+            h2WriteCallbacks.put(streamId, callback);
+            if (pendingResponseBytes(streamId) == 0) {
+                whenOutputDrained(fireH2WriteCallbacks);
             }
+        } else if (callback == null) {
+            endpoint.onWriteReady(null);
         } else {
+            whenOutputDrained(callback);
+        }
+    }
+
+    private void whenOutputDrained(Runnable callback) {
+        if (endpoint.pendingWriteBytes() > 0) {
             endpoint.onWriteReady(callback);
+        } else {
+            // nothing is waiting to be sent, so the transport will not call;
+            // a timer does, and not from inside this call
+            endpoint.scheduleTimer(0L, callback);
         }
     }
 

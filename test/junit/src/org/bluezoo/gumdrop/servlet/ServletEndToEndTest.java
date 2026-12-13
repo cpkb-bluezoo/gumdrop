@@ -668,6 +668,7 @@ public class ServletEndToEndTest {
             byte[] b = new byte[data.remaining()];
             data.get(b);
             result.body.write(b, 0, b.length);
+            data.position(data.limit());
         }
         @Override public void endMessage() {
             if (result.headerCalls == 0) {

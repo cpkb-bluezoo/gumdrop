@@ -1129,6 +1129,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
     }
 
+    // how much response body may be waiting to go
+    private static final int RESPONSE_BODY_WINDOW = 256 * 1024;
+
     @Override
     public void bodyContent(ByteBuffer data) {
         if (pushOpen) {
@@ -1145,8 +1148,16 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                     HTTP_L10N.getString("err.response_body_late"), "trailers"));
         }
         int len = data.remaining();
-        if (responseDeclaredLength >= 0
-                && responseBodyBytes + len > responseDeclaredLength) {
+        boolean overLength = responseDeclaredLength >= 0
+                && responseBodyBytes + len > responseDeclaredLength;
+        if (!overLength && !"HEAD".equals(method)) {
+            len = Math.min(len,
+                    Math.max(0, RESPONSE_BODY_WINDOW - endpoint.pendingWriteBytes()));
+            if (len == 0) {
+                return;
+            }
+        }
+        if (overLength) {
             long total = responseBodyBytes + len;
             long declared = responseDeclaredLength;
             abortResponseLength(total);
@@ -1157,9 +1168,13 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
         responseBodyBytes += len;
         if ("HEAD".equals(method)) {
+            data.position(data.limit());
             return;
         }
-        sendBody(data);
+        ByteBuffer piece = data.duplicate();
+        piece.limit(piece.position() + len);
+        data.position(data.position() + len);
+        sendBody(piece);
     }
 
     @Override
@@ -1666,7 +1681,12 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
 
     @Override
     public void onWritable(Runnable callback) {
-        endpoint.onWriteReady(callback);
+        if (callback != null && endpoint.pendingWriteBytes() == 0) {
+            // nothing is waiting to be sent, so the stream will not call
+            endpoint.scheduleTimer(0L, callback);
+        } else {
+            endpoint.onWriteReady(callback);
+        }
     }
 
     @Override

@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.grpc.server;
 
+import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.security.Principal;
@@ -448,11 +449,20 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
     private void sendError(HttpResponse response, HttpStatus status, String message) {
         response.status(status.code);
         response.header("content-type", "text/plain");
-        response.bodyContent(ByteBuffer.wrap(message.getBytes()));
-        response.endMessage();
+        final HttpResponse target = response;
+        ResponseBodyWriter body = new ResponseBodyWriter(target);
+        body.write(ByteBuffer.wrap(message.getBytes()));
+        body.whenDrained(new Runnable() {
+            @Override
+            public void run() {
+                target.endMessage();
+            }
+        });
     }
 
     private final class GrpcCallImpl implements GrpcCall {
+
+        private ResponseBodyWriter bodyWriter;
 
         private final HttpResponse responseState;
         private boolean started;
@@ -526,13 +536,13 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
         }
 
         @Override
-        public void close(int status, String message) {
+        public void close(final int status, final String message) {
             if (closed) {
                 return;
             }
             closed = true;
             stopDeadline();
-            boolean trailersOnly = !started;
+            final boolean trailersOnly = !started;
             if (trailersOnly) {
                 responseState.status(HttpStatus.OK.code);
                 responseState.header("content-type", CONTENT_TYPE_GRPC);
@@ -540,6 +550,16 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
                         GrpcCompression.acceptEncoding(encodings));
                 sendMetadata(responseMetadata);
             }
+            // the trailers follow the last of the messages
+            bodyWriter().whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    sendOutcome(status, message, trailersOnly);
+                }
+            });
+        }
+
+        private void sendOutcome(int status, String message, boolean trailersOnly) {
             sendMetadata(trailingMetadata);
             // in the trailers when messages have been sent: the call's outcome
             // is carried there, and a gRPC client that does not see grpc-status
@@ -595,12 +615,28 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
 
         @Override
         public boolean isReady() {
-            return responseState.pendingResponseBytes() == 0;
+            return (bodyWriter == null || bodyWriter.pendingBytes() == 0)
+                    && responseState.pendingResponseBytes() == 0;
         }
 
         @Override
-        public void onReady(Runnable callback) {
-            responseState.onWritable(callback);
+        public void onReady(final Runnable callback) {
+            if (closed) {
+                return;
+            }
+            bodyWriter().whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    responseState.onWritable(callback);
+                }
+            });
+        }
+
+        private ResponseBodyWriter bodyWriter() {
+            if (bodyWriter == null) {
+                bodyWriter = new ResponseBodyWriter(responseState);
+            }
+            return bodyWriter;
         }
 
         @Override
@@ -654,7 +690,7 @@ public class GrpcHandler extends DefaultHttpRequestHandler {
                 }
                 sendMetadata(responseMetadata);
             }
-            responseState.bodyContent(framed);
+            bodyWriter().write(framed);
             if (!rpc.isServerStreaming()) {
                 // a single response message ends the call
                 close();
