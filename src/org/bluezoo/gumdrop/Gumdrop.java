@@ -122,6 +122,11 @@ public class Gumdrop {
     // Active channel handlers (internal bookkeeping for selector dispatch)
     private final Set<ChannelHandler> activeHandlers;
 
+    // Work in flight that must finish before an automatic shutdown, and
+    // whether one was put off because of it. Guarded by lifecycleLock.
+    private int holds;
+    private boolean shutdownDeferred;
+
     // Active client connections (gates auto-shutdown)
     private final Set<ClientEndpoint> activeClients;
 
@@ -703,6 +708,40 @@ public class Gumdrop {
     }
 
     /**
+     * Postpones automatic shutdown while work is in flight that no client
+     * endpoint or server accounts for, such as a DNS lookup. Every call must
+     * be matched by one of {@link #releaseHold}. This does not start the
+     * runtime, does not affect {@link #shutdown()}, and on its own never
+     * causes one: a runtime that would have stayed up still does.
+     */
+    public void holdOpen() {
+        synchronized (lifecycleLock) {
+            holds++;
+        }
+    }
+
+    /**
+     * Releases a {@link #holdOpen}. If an automatic shutdown was put off and
+     * this was the last hold, it happens now, provided there is still nothing
+     * else to keep the runtime up.
+     */
+    public void releaseHold() {
+        Thread shutdownThread = null;
+        synchronized (lifecycleLock) {
+            if (holds > 0) {
+                holds--;
+            }
+            if (holds == 0 && shutdownDeferred) {
+                shutdownDeferred = false;
+                shutdownThread = scheduleAutoShutdownIfIdleLocked();
+            }
+        }
+        if (shutdownThread != null) {
+            shutdownThread.start();
+        }
+    }
+
+    /**
      * Deregisters an active client connection.
      *
      * <p>Called when a client connection closes, fails, or is explicitly
@@ -962,6 +1001,10 @@ public class Gumdrop {
             return null;
         }
         if (pendingAsyncShutdown != null) {
+            return null;
+        }
+        if (holds > 0) {
+            shutdownDeferred = true;
             return null;
         }
         // Always dispatch to a separate thread, even when not called from a
@@ -1278,6 +1321,10 @@ public class Gumdrop {
         // Clear active clients and handlers
         activeClients.clear();
         activeHandlers.clear();
+        synchronized (lifecycleLock) {
+            holds = 0;
+            shutdownDeferred = false;
+        }
 
         // Stop scheduled timer
         if (scheduledTimer != null) {

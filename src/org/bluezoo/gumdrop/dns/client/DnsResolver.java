@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 import org.bluezoo.gumdrop.TimerHandle;
@@ -1293,7 +1294,7 @@ public class DnsResolver {
         ByteBuffer serialized = queryMsg.serialize();
         long expiry = System.currentTimeMillis() + timeoutMs;
         final PendingQuery pending =
-                new PendingQuery(queryId, name, type, additionalTypes, callback, expiry,
+                new PendingQuery(queryId, name, type, additionalTypes, holdRuntime(callback), expiry,
                         plan.length == 0 ? 0 : plan[0], serialized, cnameDepth);
         pending.internal = internal;
         pending.plan = plan;
@@ -1302,6 +1303,47 @@ public class DnsResolver {
     }
 
     // -- Internal Methods --
+
+    /**
+     * Keeps the runtime from shutting itself down until the query is answered
+     * or times out: until {@code callback} has been called, with either, and
+     * has returned, by which time anything it started has registered itself.
+     */
+    private DnsQueryCallback holdRuntime(final DnsQueryCallback callback) {
+        final Gumdrop gumdrop = selectorLoop == null ? null : selectorLoop.getGumdrop();
+        if (gumdrop == null) {
+            return callback;
+        }
+        gumdrop.holdOpen();
+        return new DnsQueryCallback() {
+            private boolean released;
+
+            @Override
+            public void onResponse(DnsMessage response) {
+                try {
+                    callback.onResponse(response);
+                } finally {
+                    release();
+                }
+            }
+
+            @Override
+            public void onError(String error) {
+                try {
+                    callback.onError(error);
+                } finally {
+                    release();
+                }
+            }
+
+            private void release() {
+                if (!released) {
+                    released = true;
+                    gumdrop.releaseHold();
+                }
+            }
+        };
+    }
 
     private void deliverCachedResponse(final String name, final DnsType type,
                                        final List<DnsResourceRecord> records,
