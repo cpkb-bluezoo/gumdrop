@@ -1314,16 +1314,14 @@ public class DnsResolver {
         if (gumdrop == null) {
             return callback;
         }
-        gumdrop.holdOpen();
+        final Gumdrop.Hold hold = gumdrop.hold();
         return new DnsQueryCallback() {
-            private boolean released;
-
             @Override
             public void onResponse(DnsMessage response) {
                 try {
                     callback.onResponse(response);
                 } finally {
-                    release();
+                    hold.release();
                 }
             }
 
@@ -1332,14 +1330,7 @@ public class DnsResolver {
                 try {
                     callback.onError(error);
                 } finally {
-                    release();
-                }
-            }
-
-            private void release() {
-                if (!released) {
-                    released = true;
-                    gumdrop.releaseHold();
+                    hold.release();
                 }
             }
         };

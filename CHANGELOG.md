@@ -255,7 +255,7 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 - The runtime could shut itself down while a DNS lookup was in flight, if the
   last client connection ended meanwhile, and the lookup's callback never ran.
-  `Gumdrop.holdOpen()` and `releaseHold()` now let such work postpone it.
+  Such work now postpones it with the handle `Gumdrop.hold()` returns.
 - QUIC never enforced its idle timeout, so a connection the peer had silently
   dropped stayed open for ever, and DNS over QUIC failed after a quiet spell. A
   connection with nothing received for the smaller of the two advertised

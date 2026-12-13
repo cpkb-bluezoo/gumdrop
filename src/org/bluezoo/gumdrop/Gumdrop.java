@@ -122,9 +122,9 @@ public class Gumdrop {
     // Active channel handlers (internal bookkeeping for selector dispatch)
     private final Set<ChannelHandler> activeHandlers;
 
-    // Work in flight that must finish before an automatic shutdown, and
-    // whether one was put off because of it. Guarded by lifecycleLock.
-    private int holds;
+    // Holds on an automatic shutdown, and whether one was put off because
+    // of them. Guarded by lifecycleLock.
+    private final Set<Hold> holds = new HashSet<Hold>();
     private boolean shutdownDeferred;
 
     // Active client connections (gates auto-shutdown)
@@ -708,30 +708,52 @@ public class Gumdrop {
     }
 
     /**
-     * Postpones automatic shutdown while work is in flight that no client
-     * endpoint or server accounts for, such as a DNS lookup. Every call must
-     * be matched by one of {@link #releaseHold}. This does not start the
-     * runtime, does not affect {@link #shutdown()}, and on its own never
-     * causes one: a runtime that would have stayed up still does.
+     * A postponement of automatic shutdown, taken with {@link #hold}. It
+     * belongs to whoever took it: releasing it affects no other hold.
      */
-    public void holdOpen() {
-        synchronized (lifecycleLock) {
-            holds++;
+    public final class Hold {
+
+        private Hold() {
         }
+
+        /**
+         * Releases this hold. If an automatic shutdown was put off and this
+         * was the last hold, it happens now, provided there is still nothing
+         * else to keep the runtime up. Releasing a hold again, or after the
+         * runtime has shut down, does nothing.
+         */
+        public void release() {
+            releaseHold(this);
+        }
+
     }
 
     /**
-     * Releases a {@link #holdOpen}. If an automatic shutdown was put off and
-     * this was the last hold, it happens now, provided there is still nothing
-     * else to keep the runtime up.
+     * Postpones automatic shutdown while work is in flight that no client
+     * endpoint or server accounts for, such as a DNS lookup. Release the
+     * returned hold when the work ends.
+     *
+     * <p>A hold does not start the runtime and on its own never causes it to
+     * stop. It does not stand in the way of {@link #shutdown()}, which ends
+     * every hold. A hold asked for while the runtime is shutting down
+     * postpones nothing.
+     *
+     * @return the hold, to be released by the caller
      */
-    public void releaseHold() {
+    public Hold hold() {
+        Hold hold = new Hold();
+        synchronized (lifecycleLock) {
+            if (!shutdownInProgress && pendingAsyncShutdown == null) {
+                holds.add(hold);
+            }
+        }
+        return hold;
+    }
+
+    private void releaseHold(Hold hold) {
         Thread shutdownThread = null;
         synchronized (lifecycleLock) {
-            if (holds > 0) {
-                holds--;
-            }
-            if (holds == 0 && shutdownDeferred) {
+            if (holds.remove(hold) && holds.isEmpty() && shutdownDeferred) {
                 shutdownDeferred = false;
                 shutdownThread = scheduleAutoShutdownIfIdleLocked();
             }
@@ -1003,7 +1025,7 @@ public class Gumdrop {
         if (pendingAsyncShutdown != null) {
             return null;
         }
-        if (holds > 0) {
+        if (!holds.isEmpty()) {
             shutdownDeferred = true;
             return null;
         }
@@ -1196,6 +1218,8 @@ public class Gumdrop {
             doShutdown();
         } finally {
             synchronized (lifecycleLock) {
+                holds.clear();
+                shutdownDeferred = false;
                 started = false;
                 draining = false;
                 shutdownInProgress = false;
@@ -1321,10 +1345,6 @@ public class Gumdrop {
         // Clear active clients and handlers
         activeClients.clear();
         activeHandlers.clear();
-        synchronized (lifecycleLock) {
-            holds = 0;
-            shutdownDeferred = false;
-        }
 
         // Stop scheduled timer
         if (scheduledTimer != null) {

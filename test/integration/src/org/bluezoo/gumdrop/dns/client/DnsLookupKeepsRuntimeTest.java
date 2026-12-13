@@ -101,6 +101,64 @@ public class DnsLookupKeepsRuntimeTest {
         }
     }
 
+    @Test
+    public void releasingOneHoldTwiceDoesNotReleaseAnother() throws Exception {
+        Gumdrop gumdrop = Gumdrop.boot(GumdropConfig.create().drainTimeoutMs(0));
+        TcpTransportFactory factory = new TcpTransportFactory();
+        try {
+            Gumdrop.Hold mine = gumdrop.hold();
+            Gumdrop.Hold theirs = gumdrop.hold();
+            ClientEndpoint only = new ClientEndpoint(factory, "localhost", 1);
+            gumdrop.addClient(only);
+            gumdrop.removeClient(only);
+            mine.release();
+            mine.release();
+            assertStillRunning(gumdrop, factory);
+            theirs.release();
+            gumdrop.awaitShutdown();
+            assertFalse(gumdrop.isStarted());
+        } finally {
+            if (gumdrop.isStarted()) {
+                gumdrop.shutdown();
+            }
+        }
+    }
+
+    @Test
+    public void shutdownIsNotBlockedAndEndsEveryHold() throws Exception {
+        Gumdrop gumdrop = Gumdrop.boot(GumdropConfig.create().drainTimeoutMs(0));
+        TcpTransportFactory factory = new TcpTransportFactory();
+        try {
+            Gumdrop.Hold old = gumdrop.hold();
+            gumdrop.shutdown();
+            assertFalse("a hold does not stand in its way", gumdrop.isStarted());
+
+            gumdrop.start();
+            Gumdrop.Hold current = gumdrop.hold();
+            ClientEndpoint only = new ClientEndpoint(factory, "localhost", 1);
+            gumdrop.addClient(only);
+            gumdrop.removeClient(only);
+            old.release(); // from the run that ended: nothing to do with this one
+            assertStillRunning(gumdrop, factory);
+            current.release();
+            gumdrop.awaitShutdown();
+            assertFalse(gumdrop.isStarted());
+        } finally {
+            if (gumdrop.isStarted()) {
+                gumdrop.shutdown();
+            }
+        }
+    }
+
+    // Adding a client waits out any shutdown already decided on
+    private static void assertStillRunning(Gumdrop gumdrop, TcpTransportFactory factory)
+            throws Exception {
+        ClientEndpoint probe = new ClientEndpoint(factory, "localhost", 2);
+        gumdrop.addClient(probe);
+        assertTrue("still running", gumdrop.isStarted());
+        gumdrop.removeClient(probe);
+    }
+
     private static final class SilentTransport implements DnsClientTransport {
         private Runnable timer;
 
