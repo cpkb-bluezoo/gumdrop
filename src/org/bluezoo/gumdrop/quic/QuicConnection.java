@@ -726,6 +726,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
     private SecurityInfo securityInfo;
     private TimerHandle timerHandle;
+    // RFC 9000 section 10.1
+    private TimerHandle idleTimerHandle;
+    private long lastActivityNanos;
+    private boolean sentSinceReceive;
 
     // Issue #561: bulk stream data waits here for pacing credit (RFC 9002
     // section 7.7). streamBudget notes how long the wait is, flush arms a
@@ -2559,6 +2563,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         cancelPacingTimer();
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
         QuicVersionNegotiationException failure = new QuicVersionNegotiationException();
         tearDownStreams(failure);
         // The handler for the not-yet-opened first stream would otherwise
@@ -2583,6 +2588,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         cancelPacingTimer();
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
         engine.onConnectionClosed(this);
     }
 
@@ -2875,6 +2881,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // packet that itself contained nothing but ACK/PADDING/
             // CONNECTION_CLOSE would let two endpoints that just did that
             // to each other keep acking one another's ACKs forever.
+            noteReceivedForIdleTimeout();
             if (dispatcher.ackEliciting) {
                 int space = level.ordinal();
                 if (ackElicitingUnacked[space]++ == 0) {
@@ -4390,6 +4397,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             observer.migrationCompleted(this, candidate.remote);
         }
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
 
         if (attempt.destinationConnectionId != null) {
             // RFC 9000 section 9.6.2: the preferred_address connection ID
@@ -5491,6 +5499,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // lost.
         boolean inFlight = ackEliciting || paddingBytes > 0;
         lossDetector.onPacketSent(level, packetNumber, nowMicros(), ackEliciting, inFlight, packet.length);
+        if (ackEliciting) {
+            noteAckElicitingSentForIdleTimeout();
+        }
         if (metrics != null) {
             metrics.packetSent(packet.length);
         }
@@ -5625,6 +5636,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         PacketProtection.xorPacketNumberBytes(packet, pnOffset, pnLength, mask);
 
         sentZeroRttStream.put(Long.valueOf(packetNumber), sentThisPacket);
+        noteAckElicitingSentForIdleTimeout();
         lossDetector.onPacketSent(EncryptionLevel.ONE_RTT, packetNumber, nowMicros(), true, true,
                 packet.length);
         if (metrics != null) {
@@ -5700,6 +5712,94 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
         }
         return false;
+    }
+
+    // RFC 9000 section 10.1: the smaller of the two advertised values, where
+    // zero asks for none, and never less than three probe timeouts
+    private long idleTimeoutMillis() {
+        long local = localTransportParameters.getMaxIdleTimeout();
+        long peer = peerTransportParameters == null ? 0 : peerTransportParameters.getMaxIdleTimeout();
+        long timeout;
+        if (local <= 0) {
+            timeout = peer;
+        } else {
+            timeout = peer <= 0 ? local : Math.min(local, peer);
+        }
+        if (timeout <= 0) {
+            return 0;
+        }
+        RttEstimator rtt = lossDetector.getRttEstimator();
+        long probeMicros = rtt.getSmoothedRtt() + Math.max(4 * rtt.getRttVar(), 1000L)
+                + peerMaxAckDelayMicros();
+        return Math.max(timeout, microsToMillisCeil(3 * probeMicros));
+    }
+
+    private void noteReceivedForIdleTimeout() {
+        lastActivityNanos = nowNanos();
+        sentSinceReceive = false;
+        armIdleTimer();
+    }
+
+    // Only the first ack-eliciting packet since something last arrived
+    // restarts the timer, so a dead path cannot be kept alive by sending
+    private void noteAckElicitingSentForIdleTimeout() {
+        if (!sentSinceReceive) {
+            sentSinceReceive = true;
+            lastActivityNanos = nowNanos();
+            armIdleTimer();
+        }
+    }
+
+    // One timer at a time: activity only moves the timestamp, and a timer
+    // that fires early is set again for what remains
+    private void armIdleTimer() {
+        if (closed || idleTimerHandle != null) {
+            return;
+        }
+        long timeout = idleTimeoutMillis();
+        if (timeout <= 0) {
+            return;
+        }
+        long remaining = timeout - (nowNanos() - lastActivityNanos) / 1000000L;
+        idleTimerHandle = engine.scheduleTimer(Math.max(1, remaining), new Runnable() {
+            @Override
+            public void run() {
+                idleTimerHandle = null;
+                checkIdleTimeout();
+            }
+        });
+    }
+
+    private void cancelIdleTimer() {
+        if (idleTimerHandle != null) {
+            idleTimerHandle.cancel();
+            idleTimerHandle = null;
+        }
+    }
+
+    /** Discards the connection if it has been idle for the idle timeout. */
+    void checkIdleTimeout() {
+        long timeout = idleTimeoutMillis();
+        if (closed || timeout <= 0 || lastActivityNanos == 0) {
+            return;
+        }
+        cancelIdleTimer();
+        if ((nowNanos() - lastActivityNanos) / 1000000L < timeout) {
+            armIdleTimer();
+            return;
+        }
+        // silently: the peer has discarded its state too, or cannot be reached
+        closed = true;
+        qlogConnectionClosed(QlogEvents.INITIATOR_LOCAL, QlogEvents.TRIGGER_IDLE_TIMEOUT);
+        if (timerHandle != null) {
+            timerHandle.cancel();
+            timerHandle = null;
+        }
+        cancelPacingTimer();
+        cancelAllPathValidationAttempts();
+        cancelIdleTimer();
+        tearDownStreams(new IOException("QUIC connection idle timeout"));
+        engine.onConnectionClosed(this);
     }
 
     private void onLossDetectionTimeout() {
@@ -5827,6 +5927,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         cancelPacingTimer();
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
         // RFC 9000 section 10.2.1: send at only the highest available
         // level -- EncryptionLevel.values() is declared in ascending
         // order (INITIAL, HANDSHAKE, ONE_RTT), so this must walk it
@@ -5873,6 +5974,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         cancelPacingTimer();
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
         tearDownStreams();
         engine.onConnectionClosed(this);
     }
@@ -5894,6 +5996,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         cancelPacingTimer();
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
         engine.onConnectionClosed(this);
     }
 
@@ -5910,6 +6013,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         cancelPacingTimer();
         cancelAllPathValidationAttempts();
+        cancelIdleTimer();
         tearDownStreams(new QuicStatelessResetException());
         engine.onConnectionClosed(this);
     }
@@ -6182,6 +6286,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
         }
         this.peerTransportParameters = transportParameters;
+        // the peer may ask for less than the timer was set for
+        cancelIdleTimer();
+        armIdleTimer();
         if (!isServer && transportParameters.hasPreferredAddress()) {
             preferredAddressPending = true;
         }

@@ -186,6 +186,7 @@ final class QlogEvents {
     static final String TRIGGER_CLEAN = "clean";
     static final String TRIGGER_ERROR = "error";
     static final String TRIGGER_APPLICATION = "application";
+    static final String TRIGGER_IDLE_TIMEOUT = "idle_timeout";
     static final String TRIGGER_STATELESS_RESET = "stateless_reset";
     static final String TRIGGER_VERSION_MISMATCH = "version_mismatch";
     static final String DIRECTION = "direction";

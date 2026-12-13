@@ -253,6 +253,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- QUIC never enforced its idle timeout, so a connection the peer had silently
+  dropped stayed open for ever, and DNS over QUIC failed after a quiet spell. A
+  connection with nothing received for the smaller of the two advertised
+  timeouts (30 seconds by default) is now discarded, HTTP/3 included.
 - A DNS resolver kept using an encrypted connection after the server closed it, so
   every later query to that server failed, and an idle DNS over TLS connection
   closing marked DoT as unsupported. The connection is now reopened.
