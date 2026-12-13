@@ -237,6 +237,21 @@ public class HandshakeEngineLoopbackTest {
         assertEquals(ecChain.get(0), client.getPeerCertificateChain().get(0));
     }
 
+    /** A server reached by its address proves it with an iPAddress name, and is sent no SNI. */
+    @Test
+    public void anAddressIsVerifiedAndNotSentAsServerName() throws Exception {
+        HandshakeEngine client = new HandshakeEngine(clientConfig(ecChain, "127.0.0.1"));
+        HandshakeEngine server = new HandshakeEngine(serverConfig(ecChain, ecKey));
+        RecordingSink clientSink = new RecordingSink();
+        RecordingSink serverSink = new RecordingSink();
+
+        runHandshake(client, clientSink, server, serverSink);
+
+        assertNull("client error", clientSink.error);
+        assertTrue("client complete", client.isComplete());
+        assertNull("RFC 6066 section 3: no address literal in server_name", server.getPeerServerName());
+    }
+
     @Test
     public void clientWithoutAlpnExtensionCompletesWhenServerHasProtocolsConfigured() throws Exception {
         HandshakeConfig sc = serverConfig(ecChain, ecKey);

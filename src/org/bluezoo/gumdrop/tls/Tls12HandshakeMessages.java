@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.bluezoo.gumdrop.crypto.CertificateVerifier;
 import org.bluezoo.gumdrop.crypto.NamedGroup;
 import org.bluezoo.gumdrop.crypto.SignatureScheme;
 
@@ -158,7 +159,8 @@ final class Tls12HandshakeMessages {
         writeSupportedGroupsExtension(ext, params.namedGroups);
         writeExtension(ext, EXT_EC_POINT_FORMATS, new byte[] { 1, EC_POINT_FORMAT_UNCOMPRESSED });
         writeSignatureAlgorithmsExtension(ext, params.signatureAlgorithms);
-        if (params.serverName != null) {
+        // RFC 6066 section 3: an address literal is not a host name
+        if (params.serverName != null && !CertificateVerifier.isAddressLiteral(params.serverName)) {
             writeServerNameExtension(ext, params.serverName);
         }
         if (params.applicationProtocols != null && !params.applicationProtocols.isEmpty()) {

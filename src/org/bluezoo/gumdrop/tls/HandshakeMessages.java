@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.bluezoo.gumdrop.crypto.CertificateVerifier;
 import org.bluezoo.gumdrop.crypto.NamedGroup;
 import org.bluezoo.gumdrop.crypto.SignatureScheme;
 
@@ -243,7 +244,8 @@ final class HandshakeMessages {
         w.opaque8(new byte[] { 0 });
 
         WireWriter ext = new WireWriter();
-        if (params.serverName != null) {
+        // RFC 6066 section 3: an address literal is not a host name
+        if (params.serverName != null && !CertificateVerifier.isAddressLiteral(params.serverName)) {
             writeServerNameExtension(ext, params.serverName);
         }
         writeSupportedGroupsExtension(ext, params.groups);

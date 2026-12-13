@@ -474,7 +474,9 @@ read the results.
 <li><b>Extended Master Secret</b> mandatory on TLS&nbsp;1.2</li>
 <li><b>Version policy</b> per listener or client: negotiate (prefer 1.3) or pin one version (see above)</li>
 <li><b>Hostname verification</b> enabled by default on clients
-    (<code>HandshakeConfig.setVerifyHostname</code>); <code>TlsConfig.verifyPeer(false)</code>
+    (<code>HandshakeConfig.setVerifyHostname</code>); a peer reached by IP address
+    is matched against the certificate's IP address entries only and is sent no
+    SNI; <code>TlsConfig.verifyPeer(false)</code>
     turns off peer verification altogether and is for tests only</li>
 <li><b>Certificate validation</b> via PKIX (<code>CertificateVerifier</code>)
     or custom <code>X509TrustManager</code>; optional certificate or SPKI

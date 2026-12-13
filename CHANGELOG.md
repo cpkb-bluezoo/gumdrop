@@ -253,6 +253,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A TLS or QUIC connection made to an IP address could not be verified, because
+  the certificate's IP address entries were ignored. An address is now matched
+  against those entries only, never against a DNS name or the Common Name, and
+  is no longer sent as the server name (SNI).
 - A DNS query sent while a DoQ connection was still being established was
   lost. An encrypted transport that never answers is now abandoned after two
   seconds for the next one (DoQ, DoT, DoH, then plain) instead of failing
