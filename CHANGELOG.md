@@ -321,6 +321,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **A lost HTTP/3 connection no longer completes a response.** A response
+  cut short by a timeout or a connection close was reported as whole; the
+  handler's `failed` is now called.
+- **An HTTP/3 request body sent with `onWritable` no longer stalls.** A
+  first piece that did not take the whole body was held and never sent.
+- **HTTP/3 requests support `scheduleTimer`**, as the other versions do.
 - **An HTTP/3 response waiting its turn behind another could be buffered
   without limit.** It is now held to the same window as one being sent.
 - **A compressed HTTP/3 response that had to wait its turn could arrive

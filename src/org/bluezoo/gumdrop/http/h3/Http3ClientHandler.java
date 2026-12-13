@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.h3;
 
+import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.http.HeaderFields;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -388,6 +389,12 @@ public final class Http3ClientHandler implements H3ControlStream.Listener {
     boolean onLoopThread() {
         SelectorLoop loop = quicConnection.getSelectorLoop();
         return loop != null && Thread.currentThread() == loop.getThread();
+    }
+
+    TimerHandle scheduleTimer(long delayMs, Runnable callback) {
+        // a stream of the connection's own, open for as long as it is
+        return qpackEncoderStream == null
+                ? null : qpackEncoderStream.scheduleTimer(delayMs, callback);
     }
 
     void execute(Runnable task) {

@@ -466,6 +466,12 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
 
     @Override
     public void disconnected() {
+        // the connection has gone: unless the server had finished, the
+        // response is cut short (a tunnel ends this way)
+        if (state != State.CLOSED && !capsuleMode) {
+            error(new IOException(L10N.getString("err.connection_lost")));
+            return;
+        }
         handlePeerSendFinished();
     }
 

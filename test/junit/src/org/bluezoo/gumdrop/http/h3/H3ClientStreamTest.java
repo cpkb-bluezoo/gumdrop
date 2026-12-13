@@ -247,6 +247,33 @@ public class H3ClientStreamTest {
         assertTrue(handler.headerNames.contains("content-type"));
     }
 
+    /**
+     * A connection that goes before the server has finished the response
+     * leaves it cut short, not complete.
+     */
+    @Test
+    public void aConnectionLostMidResponseFailsIt() throws Exception {
+        StubResponseHandler handler = new StubResponseHandler();
+        H3ClientStream stream = createStream(handler);
+        stream.headersFrameReceived(encode(":status", "200"));
+
+        stream.disconnected();
+
+        assertNotNull("failed() should have been called", handler.failedException);
+    }
+
+    @Test
+    public void aConnectionLostAfterTheResponseIsNoFailure() throws Exception {
+        StubResponseHandler handler = new StubResponseHandler();
+        H3ClientStream stream = createStream(handler);
+        stream.headersFrameReceived(encode(":status", "200"));
+        stream.readFinished();
+
+        stream.disconnected();
+
+        assertNull(handler.failedException);
+    }
+
     // -- Helpers --
 
     private static Object getField(H3ClientStream stream, String name) throws Exception {

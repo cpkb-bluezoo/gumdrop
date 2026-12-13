@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.ResourceBundle;
 import java.util.concurrent.CancellationException;
 
+import org.bluezoo.gumdrop.TimerHandle;
 import org.bluezoo.gumdrop.http.Header;
 import org.bluezoo.gumdrop.http.HttpDateFormat;
 import org.bluezoo.gumdrop.http.HttpVersion;
@@ -324,6 +325,12 @@ public class H3Request implements HttpRequest {
         return (int) Math.max(0, REQUEST_BODY_WINDOW - held);
     }
 
+    // the callback runs on the connection's thread, as response events do
+    @Override
+    public TimerHandle scheduleTimer(final long delayMs, final Runnable callback) {
+        return h3Handler.scheduleTimer(delayMs, callback);
+    }
+
     @Override
     public void pauseResponseBody() {
         setResponsePaused(true);
@@ -361,6 +368,19 @@ public class H3Request implements HttpRequest {
         h3Handler.execute(new Runnable() {
             @Override
             public void run() {
+                if (!requestStarted) {
+                    if (firstChunk == null) {
+                        // nothing has been given: there is room now
+                        callback.run();
+                        return;
+                    }
+                    // the caller has more to come, so the piece held back in
+                    // case it was the only one must go
+                    startRequest(false);
+                    byte[] held = firstChunk;
+                    firstChunk = null;
+                    sendBody(held, false);
+                }
                 if (sendDeferred) {
                     // after the request and the data queued ahead of this
                     h3Handler.deferUntilEstablished(new Runnable() {
