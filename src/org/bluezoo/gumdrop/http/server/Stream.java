@@ -2621,6 +2621,9 @@ class Stream implements HttpResponse {
         byte[] copy = new byte[data.remaining()];
         data.get(copy);
         if (capsuleMode) {
+            if (connection.responseBodyRoom(streamId) <= 0) {
+                return false;   // backed up: drop it
+            }
             return sendCapsule(Capsule.TYPE_DATAGRAM, ByteBuffer.wrap(copy));
         }
         return false;

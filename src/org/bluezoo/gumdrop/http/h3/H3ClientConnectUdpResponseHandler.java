@@ -153,7 +153,9 @@ class H3ClientConnectUdpResponseHandler extends DefaultHttpResponseHandler {
             byte[] contextBytes = new byte[contextEncoded.remaining()];
             contextEncoded.get(contextBytes);
             byte[] capsuleBytes = Capsule.datagram(contextBytes).encode();
-            stream.sendRawData(ByteBuffer.wrap(capsuleBytes));
+            if (stream.hasDatagramRoom()) {
+                stream.sendRawData(ByteBuffer.wrap(capsuleBytes));
+            }
         }
 
         @Override

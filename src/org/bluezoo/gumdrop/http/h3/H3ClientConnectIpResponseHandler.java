@@ -174,6 +174,9 @@ class H3ClientConnectIpResponseHandler extends DefaultHttpResponseHandler {
             byte[] payloadBytes = new byte[datagramPayload.remaining()];
             datagramPayload.get(payloadBytes);
             byte[] capsuleBytes = Capsule.datagram(payloadBytes).encode();
+            if (!stream.isClosed() && !stream.hasDatagramRoom()) {
+                return;   // backed up: drop it
+            }
             writeRawData(ByteBuffer.wrap(capsuleBytes));
         }
 

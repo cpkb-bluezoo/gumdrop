@@ -148,12 +148,10 @@ class H2ConnectUdpResponseHandler extends DefaultHttpResponseHandler {
      */
     private static class H2ClientConnectUdpSession implements ConnectUdpSession {
 
-        private final HttpRequest request;
-        private final RequestBodyWriter body;
+        private final CapsuleSender capsules;
 
         H2ClientConnectUdpSession(HttpRequest request) {
-            this.request = request;
-            this.body = new RequestBodyWriter(request);
+            this.capsules = new CapsuleSender(request);
         }
 
         @Override
@@ -163,17 +161,12 @@ class H2ConnectUdpResponseHandler extends DefaultHttpResponseHandler {
             byte[] contextBytes = new byte[contextEncoded.remaining()];
             contextEncoded.get(contextBytes);
             byte[] capsuleBytes = Capsule.datagram(contextBytes).encode();
-            body.write(ByteBuffer.wrap(capsuleBytes));
+            capsules.datagram(ByteBuffer.wrap(capsuleBytes));
         }
 
         @Override
         public void close() {
-            body.whenDrained(new Runnable() {
-                @Override
-                public void run() {
-                    request.endMessage();
-                }
-            });
+            capsules.close();
         }
     }
 }

@@ -371,6 +371,14 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
      *
      * @param frameData the frame payload
      */
+    // datagrams are dropped while this much is waiting to be sent
+    private static final int DATAGRAM_WINDOW = 256 * 1024;
+
+    /** Whether a datagram's capsule may be sent rather than dropped. */
+    boolean hasDatagramRoom() {
+        return unsentRequestBytes() < DATAGRAM_WINDOW;
+    }
+
     void sendRawData(ByteBuffer frameData) {
         int length = frameData.remaining();
         final ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(length));
@@ -383,9 +391,12 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         }
         // Callers (WebSocket sessions) may be on any application thread;
         // the QUIC endpoint is owned by the connection's selector loop.
+        final int queued = out.remaining();
+        queuedBytes.addAndGet(queued);
         endpoint.execute(new Runnable() {
             @Override
             public void run() {
+                queuedBytes.addAndGet(-queued);
                 endpoint.send(out);
             }
         });

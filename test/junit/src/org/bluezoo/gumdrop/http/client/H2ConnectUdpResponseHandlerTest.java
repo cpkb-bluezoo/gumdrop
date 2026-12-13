@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.client;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -102,6 +103,48 @@ public class H2ConnectUdpResponseHandlerTest {
         assertArrayEquals(udpPayload, decodedPayload);
     }
 
+    private static ConnectUdpSession open(MockHTTPRequest request) {
+        RecordingConnectUdpHandler eventHandler = new RecordingConnectUdpHandler();
+        H2ConnectUdpResponseHandler handler =
+                new H2ConnectUdpResponseHandler(request, eventHandler);
+        handler.status(HttpStatus.OK.code);
+        handler.endHeaders();
+        return eventHandler.session;
+    }
+
+    @Test
+    public void aDatagramThereIsNoRoomForIsDropped() throws Exception {
+        MockHTTPRequest request = new MockHTTPRequest();
+        ConnectUdpSession session = open(request);
+        request.room = 0;
+        session.sendDatagram(ByteBuffer.wrap(new byte[] { 1 }));
+        request.room = Integer.MAX_VALUE;
+        session.sendDatagram(ByteBuffer.wrap(new byte[] { 2 }));
+        assertEquals("only the second is sent", 1, request.sentChunks.size());
+    }
+
+    @Test
+    public void aPartlySentCapsuleIsFinishedAndLaterDatagramsDropped() throws Exception {
+        MockHTTPRequest request = new MockHTTPRequest();
+        ConnectUdpSession session = open(request);
+        request.room = 3;
+        session.sendDatagram(ByteBuffer.wrap("first".getBytes(StandardCharsets.US_ASCII)));
+        session.sendDatagram(ByteBuffer.wrap("second".getBytes(StandardCharsets.US_ASCII)));
+        session.close();
+        assertTrue("not ended with a capsule part sent", !request.bodyEnded);
+
+        request.room = Integer.MAX_VALUE;
+        request.waiting.run();
+
+        ByteArrayOutputStream sent = new ByteArrayOutputStream();
+        for (byte[] chunk : request.sentChunks) {
+            sent.write(chunk);
+        }
+        List<Capsule> capsules = new CapsuleParser().push(ByteBuffer.wrap(sent.toByteArray()));
+        assertEquals(1, capsules.size());
+        assertTrue(request.bodyEnded);
+    }
+
     @Test
     public void testCloseEndsTheRequestBody() throws Exception {
         RecordingConnectUdpHandler eventHandler = new RecordingConnectUdpHandler();
@@ -147,6 +190,8 @@ public class H2ConnectUdpResponseHandlerTest {
     private static class MockHTTPRequest implements HttpRequest {
         final List<byte[]> sentChunks = new ArrayList<byte[]>();
         boolean bodyEnded;
+        int room = Integer.MAX_VALUE;
+        Runnable waiting;
 
         @Override public void header(String name, ByteBuffer rawValue) { }
         @Override public void priority(int weight) { }
@@ -160,13 +205,17 @@ public class H2ConnectUdpResponseHandlerTest {
 
         @Override
         public void bodyContent(ByteBuffer data) {
-            int remaining = data.remaining();
+            int remaining = Math.min(data.remaining(), room);
+            if (remaining == 0) {
+                return;
+            }
+            room -= remaining;
             byte[] bytes = new byte[remaining];
             data.get(bytes);
             sentChunks.add(bytes);
         }
 
-        @Override public void onWritable(Runnable callback) { }
+        @Override public void onWritable(Runnable callback) { waiting = callback; }
 
         @Override
         public void endMessage() {

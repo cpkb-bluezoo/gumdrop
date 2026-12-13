@@ -309,6 +309,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **CONNECT-UDP and CONNECT-IP datagrams were queued without limit** when
+  sent faster than the connection could take them. They are now dropped
+  while it is backed up.
 - **HTTP client request bodies written from an application thread could
   fail** with a `ConcurrentModificationException`, racing the connection's
   thread over the request headers.

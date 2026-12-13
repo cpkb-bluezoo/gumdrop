@@ -202,6 +202,17 @@ class ConnectUdpClientProtocolHandler extends HttpClientProtocolHandler {
      * Writes {@code capsuleBytes} directly to the underlying (now
      * tunnelled) connection.
      */
+    /** Sends a datagram's capsule, or drops it if the connection is backed up. */
+    void sendDatagramCapsule(byte[] capsuleBytes) throws IOException {
+        if (endpoint != null && endpoint.pendingWriteBytes() >= DATAGRAM_WINDOW) {
+            return;
+        }
+        sendCapsule(capsuleBytes);
+    }
+
+    // datagrams are dropped while this much is waiting to be sent
+    private static final int DATAGRAM_WINDOW = 256 * 1024;
+
     void sendCapsule(byte[] capsuleBytes) throws IOException {
         if (endpoint == null) {
             throw new IOException("Endpoint not available");
@@ -240,7 +251,7 @@ class ConnectUdpClientProtocolHandler extends HttpClientProtocolHandler {
             byte[] contextBytes = new byte[contextEncoded.remaining()];
             contextEncoded.get(contextBytes);
             byte[] capsuleBytes = Capsule.datagram(contextBytes).encode();
-            owner.sendCapsule(capsuleBytes);
+            owner.sendDatagramCapsule(capsuleBytes);
         }
 
         @Override

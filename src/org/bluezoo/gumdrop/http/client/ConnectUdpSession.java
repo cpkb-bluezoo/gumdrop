@@ -39,6 +39,8 @@ public interface ConnectUdpSession {
      * Sends a UDP payload to the tunnel's target.
      *
      * @param payload the UDP payload; valid only during this call
+     * <p>A datagram is dropped, not queued, while the tunnel is backed up.
+     *
      * @throws IOException if the tunnel is no longer open
      */
     void sendDatagram(ByteBuffer payload) throws IOException;

@@ -1261,6 +1261,9 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             return connection.sendHttpDatagram(streamId, copy);
         }
         if (capsuleMode) {
+            if (endpoint != null && endpoint.pendingWriteBytes() >= RESPONSE_BODY_WINDOW) {
+                return false;   // backed up: drop it
+            }
             return sendCapsule(Capsule.TYPE_DATAGRAM, ByteBuffer.wrap(copy));
         }
         return false;

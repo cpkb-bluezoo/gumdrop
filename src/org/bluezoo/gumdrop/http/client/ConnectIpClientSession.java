@@ -49,6 +49,8 @@ public interface ConnectIpClientSession {
      *
      * @param packet the full IP packet (from the IP Version field to
      *               the last payload byte); valid only during this call
+     * <p>A datagram is dropped, not queued, while the tunnel is backed up.
+     *
      * @throws IOException if the tunnel is no longer open
      */
     void sendPacket(ByteBuffer packet) throws IOException;
