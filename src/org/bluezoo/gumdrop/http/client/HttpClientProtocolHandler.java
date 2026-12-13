@@ -1073,10 +1073,40 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
+    private PendingRequest waitingForStream(HttpStream request) {
+        for (PendingRequest pending : pendingRequests) {
+            if (pending.request == request) {
+                return pending;
+            }
+        }
+        return null;
+    }
+
+    // whether the request has no stream and there is none to give it now
+    private boolean mustWaitForStream(HttpStream request) {
+        return negotiatedVersion == HttpVersion.HTTP_2_0
+                && !streamIdByRequest.containsKey(request)
+                && (activeStreams.size() >= maxConcurrentStreams
+                        || waitingForStream(request) != null);
+    }
+
     @Override
-    public int sendRequestBody(HttpStream request, ByteBuffer data) {
+    public int sendRequestBody(final HttpStream request, ByteBuffer data) {
         if (data == null) {
             return 0;
+        }
+        PendingRequest waiting = waitingForStream(request);
+        if (waiting != null) {
+            // the piece the request object was holding back: it takes no
+            // more while it waits, and does not use this one again
+            final ByteBuffer held = data;
+            waiting.deferred.add(new Runnable() {
+                @Override
+                public void run() {
+                    sendRequestBody(request, held);
+                }
+            });
+            return held.remaining();
         }
         if (negotiatedVersion == HttpVersion.HTTP_2_0) {
             return sendHTTP2Data(request, data);
@@ -1111,6 +1141,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         if (endpoint == null) {
             return Integer.MAX_VALUE;
         }
+        if (mustWaitForStream(request)) {
+            return 0;
+        }
         return Math.max(0, REQUEST_BODY_WINDOW - endpoint.pendingWriteBytes()
                 - handedOver.get() - request.unsentBody.get());
     }
@@ -1126,7 +1159,8 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             for (Iterator<Map.Entry<HttpStream, Runnable>> it =
                     writableCallbacks.entrySet().iterator(); it.hasNext(); ) {
                 Map.Entry<HttpStream, Runnable> entry = it.next();
-                if (entry.getKey().unsentBody.get() == 0) {
+                if (entry.getKey().unsentBody.get() == 0
+                        && waitingForStream(entry.getKey()) == null) {
                     ready.add(entry.getValue());
                     it.remove();
                 }
@@ -1152,7 +1186,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             return;
         }
         writableCallbacks.put(request, callback);
-        if (request.unsentBody.get() == 0) {
+        if (request.unsentBody.get() == 0 && waitingForStream(request) == null) {
             whenOutputDrained();
         }
         // otherwise, once the data held for this request has been framed
@@ -1186,6 +1220,16 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         })) {
             return;
         }
+        PendingRequest waiting = waitingForStream(request);
+        if (waiting != null) {
+            waiting.deferred.add(new Runnable() {
+                @Override
+                public void run() {
+                    endRequestWithTrailers(request, trailers);
+                }
+            });
+            return;
+        }
         if (request.getRequestContentCoding() != null) {
             // finish the content coding; the trailers end the stream
             sendRequestBodyEncoded(request, ByteBuffer.allocate(0), true);
@@ -1205,6 +1249,17 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 sendLastRequestBody(request, data);
             }
         })) {
+            return;
+        }
+        PendingRequest waiting = waitingForStream(request);
+        if (waiting != null) {
+            final ByteBuffer held = data;
+            waiting.deferred.add(new Runnable() {
+                @Override
+                public void run() {
+                    sendLastRequestBody(request, held);
+                }
+            });
             return;
         }
         if (request.getRequestContentCoding() != null) {
@@ -1239,6 +1294,18 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     public int sendRequestBodyEncoded(HttpStream request, ByteBuffer data, boolean end) {
         if (data == null) {
             data = ByteBuffer.allocate(0);
+        }
+        PendingRequest waiting = waitingForStream(request);
+        if (waiting != null) {
+            final ByteBuffer held = data;
+            final boolean last = end;
+            waiting.deferred.add(new Runnable() {
+                @Override
+                public void run() {
+                    sendRequestBodyEncoded(request, held, last);
+                }
+            });
+            return held.remaining();
         }
         int plainBytes = data.remaining();
         try {
@@ -1281,6 +1348,16 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 endRequestBody(request);
             }
         })) {
+            return;
+        }
+        PendingRequest waiting = waitingForStream(request);
+        if (waiting != null) {
+            waiting.deferred.add(new Runnable() {
+                @Override
+                public void run() {
+                    endRequestBody(request);
+                }
+            });
             return;
         }
         if (request.getRequestContentCoding() != null) {
@@ -3057,6 +3134,13 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             PendingRequest pending = pendingRequests.poll();
             if (pending != null) {
                 dispatchRequest(pending.request, pending.hasBody);
+                for (Runnable task : pending.deferred) {
+                    task.run();
+                }
+                if (writableCallbacks.containsKey(pending.request)
+                        && pending.request.unsentBody.get() == 0) {
+                    whenOutputDrained();
+                }
             }
         }
     }
@@ -3544,6 +3628,8 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     private static class PendingRequest {
         final HttpStream request;
         final boolean hasBody;
+        // body and end written while waiting, to follow the header section
+        final List<Runnable> deferred = new ArrayList<Runnable>();
 
         PendingRequest(HttpStream request, boolean hasBody) {
             this.request = request;

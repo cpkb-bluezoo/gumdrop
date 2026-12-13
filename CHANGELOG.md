@@ -309,6 +309,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **An HTTP/2 client request waiting for a free stream lost its body and its
+  end.** Past the server's concurrent stream limit, data written was
+  discarded with a warning and the request was never completed.
 - **A connection that overflows its outbound buffer sends nothing more and is
   reset.** What was queued before the overflow used to be followed by
   whatever was written after it, so an HTTP response that had lost its body
