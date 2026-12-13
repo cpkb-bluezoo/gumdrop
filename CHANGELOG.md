@@ -309,6 +309,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **HTTP client request bodies written from an application thread could
+  fail** with a `ConcurrentModificationException`, racing the connection's
+  thread over the request headers.
 - **A large non-blocking servlet write could fail partway** with "Write not
   ready", though `isReady()` was true when it began.
 - **WebDAV replies are generated as they are sent.** A file, directory

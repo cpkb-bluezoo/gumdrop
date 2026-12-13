@@ -181,7 +181,24 @@ class HttpStream implements HttpRequest {
         return exclusive;
     }
 
+    // The request's content coding, read from the headers before the request
+    // is handed to the connection: from then on its thread adds to the header
+    // list, so this stream does not read it again.
+    private boolean handedOver;
+    private ContentEncoding.Coding handedOverCoding;
+
+    private void handOver(boolean hasBody) {
+        if (!handedOver) {
+            handedOverCoding = getRequestContentCoding();
+            handedOver = true;
+        }
+        connection.sendRequest(this, hasBody);
+    }
+
     ContentEncoding.Coding getRequestContentCoding() {
+        if (handedOver) {
+            return handedOverCoding;
+        }
         if (!connection.isEncodeRequestBodyContentCoding()) {
             return null;
         }
@@ -444,7 +461,7 @@ class HttpStream implements HttpRequest {
     void sendWithoutBody() {
         headersSent = true;
         bodySent = true;
-        connection.sendRequest(this, false);
+        handOver(false);
     }
 
     @Override
@@ -456,7 +473,7 @@ class HttpStream implements HttpRequest {
             return;
         }
         headersSent = true;
-        connection.sendRequest(this, true);
+        handOver(true);
         if (firstChunk != null) {
             ByteBuffer held = firstChunk;
             firstChunk = null;
@@ -493,7 +510,7 @@ class HttpStream implements HttpRequest {
         }
         if (!headersSent) {
             headersSent = true;
-            connection.sendRequest(this, true);
+            handOver(true);
         }
         if (firstChunk != null) {
             ByteBuffer held = firstChunk;
@@ -543,14 +560,14 @@ class HttpStream implements HttpRequest {
         }
         headersSent = true;
         if (firstChunk == null) {
-            connection.sendRequest(this, false);
+            handOver(false);
             return;
         }
         ByteBuffer only = firstChunk;
         firstChunk = null;
         if (trailers != null) {
             // trailers need a chunked body: the length is not declared
-            connection.sendRequest(this, true);
+            handOver(true);
             sendBody(only);
             connection.endRequestWithTrailers(this, trailers);
             return;
@@ -562,7 +579,7 @@ class HttpStream implements HttpRequest {
             // rather than chunking it.
             HeaderFields.add(headers, "Content-Length", Integer.toString(only.remaining()));
         }
-        connection.sendRequest(this, true);
+        handOver(true);
         connection.sendLastRequestBody(this, only);
     }
 

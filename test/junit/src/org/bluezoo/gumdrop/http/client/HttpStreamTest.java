@@ -141,6 +141,18 @@ public class HttpStreamTest {
         assertEquals("trailers:x-sum=9", ops.events.get(2));
     }
 
+    // once sendRequest returns, the header list belongs to the connection's
+    // thread, which adds to it: the stream must not read it again
+    @Test
+    public void headersAreNotReadAfterTheRequestIsHandedOver() {
+        RecordingOps ops = new RecordingOps();
+        ops.altersHeaders = true;
+        HttpStream stream = new HttpStream(ops, "POST", "/");
+        stream.endHeaders();
+        take(stream, ByteBuffer.wrap(new byte[] { 1 }));
+        assertEquals("body:1", ops.events.get(1));
+    }
+
     @Test
     public void emptyBodyBufferSendsNothing() {
         RecordingOps ops = new RecordingOps();
@@ -377,9 +389,15 @@ public class HttpStreamTest {
         Runnable timerTask;
         final List<String> events = new ArrayList<String>();
 
+        // headers the connection's thread adds once it has the request
+        boolean altersHeaders;
+
         @Override
         public void sendRequest(HttpStream request, boolean hasBody) {
             events.add("send:" + hasBody);
+            if (altersHeaders) {
+                HeaderFields.add(request.getHeaders(), "Content-Encoding", "gzip");
+            }
         }
 
         @Override
