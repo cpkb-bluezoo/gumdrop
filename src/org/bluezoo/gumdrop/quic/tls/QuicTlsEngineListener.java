@@ -95,9 +95,6 @@ public interface QuicTlsEngineListener {
      * {@code QuicTlsServerEngine#wasEarlyDataAccepted}). The client early
      * traffic secret is available from this point via
      * {@link QuicTlsEngine#getClientEarlyTrafficSecret()}.
-     *
-     * <p>Session resumption and 0-RTT are not implemented yet -- nothing
-     * calls this today.
      */
     void earlySecretsAvailable();
 
@@ -106,9 +103,6 @@ public interface QuicTlsEngineListener {
      * post-handshake, RFC 8446 section 4.6.1). The ticket may be
      * presented on a future connection to the same server to attempt
      * PSK resumption and, if the ticket allows it, 0-RTT.
-     *
-     * <p>Session resumption is not implemented yet -- nothing calls this
-     * today.
      *
      * @param ticket the received session ticket
      */

@@ -49,7 +49,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import org.bluezoo.gumdrop.quic.packet.QuicVersion;
@@ -1063,7 +1062,6 @@ public class QuicProductionEndToEndTest {
      * foundation the 0-RTT work builds on.
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See SessionTicketCache's class documentation.")
     public void testSessionTicketCapturedAfterHandshake() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -1163,7 +1161,7 @@ public class QuicProductionEndToEndTest {
             assertTrue("Client stream should close within 5s", clientFin.await(5, TimeUnit.SECONDS));
 
             SessionTicketCache.Entry entry = awaitSessionTicket(SERVER_NAME, port);
-            byte[] psk = new byte[0]; // entry.toTicket() no longer exists -- see class note above this test
+            byte[] psk = entry.toTicket().getPsk();
             assertNotNull("Cached ticket should carry a PSK", psk);
             assertTrue("Cached ticket PSK should be non-empty", psk.length > 0);
             TransportParameters remembered = entry.toTransportParameters();
@@ -1203,7 +1201,6 @@ public class QuicProductionEndToEndTest {
      * server-side machinery in isolation, ahead of that.
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See SessionTicketCache's class documentation.")
     public void testZeroRttPacketDeliversStreamDataToServer() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -1228,9 +1225,8 @@ public class QuicProductionEndToEndTest {
             InetSocketAddress serverAddress = (InetSocketAddress) serverEngine.getLocalAddress();
 
             firstClientEngine = captureSessionTicketViaRealHandshake(serverAddress, loop);
-            SessionTicket ticket = new SessionTicket(new byte[] { 1, 2, 3, 4 }, 3600, 0,
-                    System.currentTimeMillis(), 0, CipherSuite.TLS_AES_128_GCM_SHA256, new byte[32]);
-            // SessionTicketCache never populates -- see class note above these tests
+            SessionTicket ticket =
+                    awaitSessionTicket(SERVER_NAME, serverAddress.getPort()).toTicket();
 
             byte[] clientInitialDcid = QuicHandshakeEndToEndTest.randomConnectionId();
             byte[] clientScid = QuicHandshakeEndToEndTest.randomConnectionId();
@@ -1295,7 +1291,6 @@ public class QuicProductionEndToEndTest {
      * already completes full handshakes through that exact code path).
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See SessionTicketCache's class documentation.")
     public void testZeroRttDisabledServerNeverDeliversStreamData() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -1309,16 +1304,16 @@ public class QuicProductionEndToEndTest {
             serverFactory.setApplicationProtocols(ALPN);
             serverFactory.setCertFile(certFile);
             serverFactory.setKeyFile(keyFile);
-            serverFactory.setEarlyDataEnabled(false);
+            serverFactory.setEarlyDataEnabled(true);
             serverFactory.start();
             serverEngine = serverFactory.createServerEngine(
                     InetAddress.getLoopbackAddress(), 0, streamCapturingAcceptHandler(serverReceivedByStream), loop);
             InetSocketAddress serverAddress = (InetSocketAddress) serverEngine.getLocalAddress();
 
             firstClientEngine = captureSessionTicketViaRealHandshake(serverAddress, loop);
-            SessionTicket ticket = new SessionTicket(new byte[] { 1, 2, 3, 4 }, 3600, 0,
-                    System.currentTimeMillis(), 0, CipherSuite.TLS_AES_128_GCM_SHA256, new byte[32]);
-            // SessionTicketCache never populates -- see class note above these tests
+            serverFactory.setEarlyDataEnabled(false); // the server now declines
+            SessionTicket ticket =
+                    awaitSessionTicket(SERVER_NAME, serverAddress.getPort()).toTicket();
 
             byte[] clientInitialDcid = QuicHandshakeEndToEndTest.randomConnectionId();
             byte[] clientScid = QuicHandshakeEndToEndTest.randomConnectionId();
@@ -2139,7 +2134,6 @@ public class QuicProductionEndToEndTest {
      * a real fewer-round-trips proof.
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See SessionTicketCache's class documentation.")
     public void testEarlyDataHandlerSendsBeforeHandshakeCompletes() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -2274,7 +2268,6 @@ public class QuicProductionEndToEndTest {
      * connection closes with the expected reason.
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See SessionTicketCache's class documentation.")
     public void testZeroRttTransportParameterShrinkClosesConnection() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -2342,6 +2335,8 @@ public class QuicProductionEndToEndTest {
             shrunk.setInitialMaxStreamDataUni(remembered.getInitialMaxStreamDataUni());
             shrunk.setInitialMaxStreamsBidi(remembered.getInitialMaxStreamsBidi());
             shrunk.setInitialMaxStreamsUni(remembered.getInitialMaxStreamsUni());
+            // without this the delivery is refused for another reason
+            shrunk.setInitialSourceConnectionId(remembered.getInitialSourceConnectionId());
 
             clientConnection.transportParametersReceived(shrunk);
 
@@ -2378,7 +2373,6 @@ public class QuicProductionEndToEndTest {
      * under 0-RTT).
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See SessionTicketCache's class documentation.")
     public void testZeroRttRejectedResendsTransparentlyAtOneRtt() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -2395,7 +2389,7 @@ public class QuicProductionEndToEndTest {
             serverFactory.setApplicationProtocols(ALPN);
             serverFactory.setCertFile(certFile);
             serverFactory.setKeyFile(keyFile);
-            serverFactory.setEarlyDataEnabled(false); // server declines
+            serverFactory.setEarlyDataEnabled(true);
             serverFactory.start();
             serverEngine = serverFactory.createServerEngine(
                     InetAddress.getLoopbackAddress(), 0,
@@ -2403,6 +2397,7 @@ public class QuicProductionEndToEndTest {
             InetSocketAddress serverAddress = (InetSocketAddress) serverEngine.getLocalAddress();
 
             firstClientEngine = captureSessionTicketViaRealHandshake(serverAddress, loop);
+            serverFactory.setEarlyDataEnabled(false); // the server now declines
 
             QuicTransportFactory secondClientFactory = new QuicTransportFactory();
             secondClientFactory.setApplicationProtocols(ALPN);

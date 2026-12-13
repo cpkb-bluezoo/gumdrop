@@ -110,7 +110,6 @@ public class QuicTestPeer implements QuicTlsEngineListener {
     public volatile SessionTicket receivedSessionTicket;
     public volatile boolean earlySecretsAvailableFired;
     public volatile boolean earlyDataAccepted;
-    private CipherSuite earlyDataCipher;
     private PacketProtectionKeys zeroRttSendKeys;
     private PacketProtectionKeys zeroRttRecvKeys;
     private Exception deliveryError;
@@ -259,11 +258,7 @@ public class QuicTestPeer implements QuicTlsEngineListener {
     }
 
     /**
-     * Client-only: presents a previously received session ticket. No-op
-     * -- session resumption is not implemented yet (see
-     * {@link org.bluezoo.gumdrop.quic.SessionTicketCache}'s class
-     * documentation) -- kept so tests exercising the API shape still
-     * compile.
+     * Client-only: presents a previously received session ticket.
      *
      * @param ticket the session ticket to present
      */
@@ -322,7 +317,8 @@ public class QuicTestPeer implements QuicTlsEngineListener {
     @Override
     public void earlySecretsAvailable() {
         earlySecretsAvailableFired = true;
-        CipherSuite cipher = isClient ? earlyDataCipher : getSelectedCipher();
+        CipherSuite cipher = isClient
+                ? ((QuicTlsClientEngine) tlsEngine).getEarlyDataCipher() : getSelectedCipher();
         if (cipher == null) {
             return;
         }

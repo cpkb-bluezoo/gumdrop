@@ -6464,14 +6464,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     @Override
     public void earlySecretsAvailable() {
         // RFC 9001 section 4.6.1: fires before either side has decided
-        // whether 0-RTT will actually be accepted. 0-RTT/session
-        // resumption is not implemented yet (see SessionTicketCache's
-        // class documentation), so wasEarlyDataAccepted() is always
-        // false and getEarlyDataCipher() is always null -- this method
-        // never actually derives anything today; kept in the same shape
-        // it was in so restoring 0-RTT support is a matter of the
-        // underlying engine methods starting to return real values, not
-        // rewriting this callback.
+        // whether 0-RTT will actually be accepted. The server derives keys
+        // only if it has accepted; the client only if it offered a ticket.
         if (isServer && !((org.bluezoo.gumdrop.quic.tls.QuicTlsServerEngine) tlsEngine).wasEarlyDataAccepted()) {
             return;
         }

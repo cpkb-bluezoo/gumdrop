@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.http.h3;
 
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
 import org.bluezoo.gumdrop.http.HeaderFields;
@@ -46,7 +48,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.bluezoo.gumdrop.testsupport.CollectingResponseHandler;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import org.bluezoo.gumdrop.Endpoint;
@@ -2080,6 +2081,22 @@ public class HTTP3ProductionEndToEndTest {
         }
     }
 
+    private static void flushAndCollectZeroRttStreams(QuicConnection connection, Set<Long> into) {
+        try {
+            Method flush = QuicConnection.class.getDeclaredMethod("flush");
+            flush.setAccessible(true);
+            flush.invoke(connection);
+            @SuppressWarnings("unchecked")
+            Map<Long, Map<Long, ?>> sent =
+                    getPrivateField(connection, "sentZeroRttStream", Map.class);
+            for (Map<Long, ?> perPacketStreams : sent.values()) {
+                into.addAll(perPacketStreams.keySet());
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
      * Stage 10 Part 5 (docs/QUIC-AGENT15-MIGRATION-PLAN.md): proves the
      * actual {@link org.bluezoo.gumdrop.http.client.HttpMethodSafety}
@@ -2102,7 +2119,6 @@ public class HTTP3ProductionEndToEndTest {
      * may use it).
      */
     @Test
-    @Ignore("Session resumption/0-RTT is not implemented by the new in-tree HandshakeEngine yet (agent15 removal) -- SessionTicketCache never actually stores a ticket any more, so this test can never pass until resumption is added back. See org.bluezoo.gumdrop.quic.SessionTicketCache's class documentation.")
     public void testGetRidesZeroRttPostDefersUntilEstablished() throws Exception {
         SessionTicketCache.clear();
         SelectorLoop loop = new SelectorLoop(0);
@@ -2211,6 +2227,10 @@ public class HTTP3ProductionEndToEndTest {
             final AtomicReference<Exception> getFailure = new AtomicReference<Exception>();
             final AtomicReference<Exception> postFailure = new AtomicReference<Exception>();
 
+            // the streams sent as 0-RTT; the connection forgets each once
+            // the server has acknowledged it, so look as soon as they are sent
+            final Set<Long> sentEarly = new HashSet<Long>();
+
             secondClientEngine = secondClientFactory.connect(
                     InetAddress.getLoopbackAddress(), port,
                     new QuicEngine.ConnectionAcceptedHandler() {
@@ -2239,6 +2259,10 @@ public class HTTP3ProductionEndToEndTest {
                                     new LatchResponseHandler(postLatch, postFailure));
                             postRequestRef.set(postRequest);
                             postRequest.endMessage();
+
+                            // send now what would go when this returns, and look
+                            // before any acknowledgement can be read
+                            flushAndCollectZeroRttStreams(connection, sentEarly);
                         }
                     },
                     loop, SERVER_NAME);
@@ -2260,19 +2284,8 @@ public class HTTP3ProductionEndToEndTest {
             long getStreamId = getPrivateField(getRequestRef.get(), "streamId", Long.class).longValue();
             long postStreamId = getPrivateField(postRequestRef.get(), "streamId", Long.class).longValue();
 
-            @SuppressWarnings("unchecked")
-            Map<Long, Map<Long, ?>> sentZeroRttStream =
-                    getPrivateField(secondConnection, "sentZeroRttStream", Map.class);
-            boolean getWasZeroRtt = false;
-            boolean postWasZeroRtt = false;
-            for (Map<Long, ?> perPacketStreams : sentZeroRttStream.values()) {
-                if (perPacketStreams.containsKey(Long.valueOf(getStreamId))) {
-                    getWasZeroRtt = true;
-                }
-                if (perPacketStreams.containsKey(Long.valueOf(postStreamId))) {
-                    postWasZeroRtt = true;
-                }
-            }
+            boolean getWasZeroRtt = sentEarly.contains(Long.valueOf(getStreamId));
+            boolean postWasZeroRtt = sentEarly.contains(Long.valueOf(postStreamId));
             assertTrue("GET (0-RTT-eligible) should have been sent as 0-RTT data", getWasZeroRtt);
             assertFalse("POST (not 0-RTT-eligible) must not have been sent as 0-RTT data", postWasZeroRtt);
         } finally {
