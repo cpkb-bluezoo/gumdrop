@@ -125,6 +125,8 @@ public class Gumdrop {
     // Holds on an automatic shutdown, and whether one was put off because
     // of them. Guarded by lifecycleLock.
     private final Set<Hold> holds = new HashSet<Hold>();
+    // Set once a shutdown has told the holders, until it has finished
+    private boolean holdsEnded;
     private boolean shutdownDeferred;
 
     // Active client connections (gates auto-shutdown)
@@ -713,7 +715,10 @@ public class Gumdrop {
      */
     public final class Hold {
 
-        private Hold() {
+        private final Runnable onShutdown;
+
+        private Hold(Runnable onShutdown) {
+            this.onShutdown = onShutdown;
         }
 
         /**
@@ -735,19 +740,52 @@ public class Gumdrop {
      *
      * <p>A hold does not start the runtime and on its own never causes it to
      * stop. It does not stand in the way of {@link #shutdown()}, which ends
-     * every hold. A hold asked for while the runtime is shutting down
-     * postpones nothing.
+     * every hold: once any drain is over, and while the loops are still
+     * running, it runs each holder's {@code onShutdown} so that the work can
+     * be failed. That runs on the thread coordinating the shutdown; hand it to
+     * a loop if it must run there. A hold asked for after that point
+     * postpones nothing, and its {@code onShutdown} runs at once on the
+     * calling thread.
      *
+     * @param onShutdown run if the runtime shuts down before the hold is
+     *        released, or null if there is nothing to tell
      * @return the hold, to be released by the caller
      */
-    public Hold hold() {
-        Hold hold = new Hold();
+    public Hold hold(Runnable onShutdown) {
+        Hold hold = new Hold(onShutdown);
         synchronized (lifecycleLock) {
-            if (!shutdownInProgress && pendingAsyncShutdown == null) {
+            if (!holdsEnded) {
                 holds.add(hold);
+                return hold;
             }
         }
+        tellShutdown(hold);
         return hold;
+    }
+
+    private void endHolds() {
+        List<Hold> ended;
+        synchronized (lifecycleLock) {
+            holdsEnded = true;
+            ended = new ArrayList<Hold>(holds);
+            holds.clear();
+            shutdownDeferred = false;
+        }
+        for (int i = 0; i < ended.size(); i++) {
+            tellShutdown(ended.get(i));
+        }
+    }
+
+    private void tellShutdown(Hold hold) {
+        if (hold.onShutdown == null) {
+            return;
+        }
+        try {
+            hold.onShutdown.run();
+        } catch (RuntimeException e) {
+            // one holder's fault must not stop the shutdown
+            events().warn("warn.hold_shutdown_task_failed").thrown(e).emit();
+        }
     }
 
     private void releaseHold(Hold hold) {
@@ -1219,6 +1257,7 @@ public class Gumdrop {
         } finally {
             synchronized (lifecycleLock) {
                 holds.clear();
+                holdsEnded = false;
                 shutdownDeferred = false;
                 started = false;
                 draining = false;
@@ -1336,7 +1375,9 @@ public class Gumdrop {
 
         // -- Step 3: each loop closes everything it owns, on its own thread --
         // Connections first, so disconnected() callbacks run against a live
-        // application; only then is the application torn down.
+        // application; only then is the application torn down. Work that is
+        // only held for is failed before them, while its loop can still say so.
+        endHolds();
         closeLoops();
 
         // -- Step 4: application teardown (no network I/O) --

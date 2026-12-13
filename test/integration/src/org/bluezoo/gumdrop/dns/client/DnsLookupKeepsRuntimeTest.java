@@ -21,11 +21,15 @@
 
 package org.bluezoo.gumdrop.dns.client;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -102,12 +106,43 @@ public class DnsLookupKeepsRuntimeTest {
     }
 
     @Test
+    public void shutdownFailsALookupStillInFlight() throws Exception {
+        Gumdrop gumdrop = Gumdrop.boot(GumdropConfig.create().drainTimeoutMs(0));
+        DnsResolver resolver = new DnsResolver();
+        final List<String> errors = Collections.synchronizedList(new ArrayList<String>());
+        try {
+            resolver.selectorLoop(gumdrop.nextWorkerLoop());
+            resolver.transport(new SilentTransport());
+            resolver.addServer("192.0.2.1");
+            resolver.open();
+            resolver.query("unanswered.invalid.", DnsType.A, new DnsQueryCallback() {
+                @Override
+                public void onResponse(DnsMessage response) {
+                }
+
+                @Override
+                public void onError(String error) {
+                    errors.add(error);
+                }
+            });
+            gumdrop.shutdown();
+            assertEquals("told once, before shutdown returns", 1, errors.size());
+            resolver.close();
+            assertEquals("and not again", 1, errors.size());
+        } finally {
+            if (gumdrop.isStarted()) {
+                gumdrop.shutdown();
+            }
+        }
+    }
+
+    @Test
     public void releasingOneHoldTwiceDoesNotReleaseAnother() throws Exception {
         Gumdrop gumdrop = Gumdrop.boot(GumdropConfig.create().drainTimeoutMs(0));
         TcpTransportFactory factory = new TcpTransportFactory();
         try {
-            Gumdrop.Hold mine = gumdrop.hold();
-            Gumdrop.Hold theirs = gumdrop.hold();
+            Gumdrop.Hold mine = gumdrop.hold(null);
+            Gumdrop.Hold theirs = gumdrop.hold(null);
             ClientEndpoint only = new ClientEndpoint(factory, "localhost", 1);
             gumdrop.addClient(only);
             gumdrop.removeClient(only);
@@ -129,12 +164,12 @@ public class DnsLookupKeepsRuntimeTest {
         Gumdrop gumdrop = Gumdrop.boot(GumdropConfig.create().drainTimeoutMs(0));
         TcpTransportFactory factory = new TcpTransportFactory();
         try {
-            Gumdrop.Hold old = gumdrop.hold();
+            Gumdrop.Hold old = gumdrop.hold(null);
             gumdrop.shutdown();
             assertFalse("a hold does not stand in its way", gumdrop.isStarted());
 
             gumdrop.start();
-            Gumdrop.Hold current = gumdrop.hold();
+            Gumdrop.Hold current = gumdrop.hold(null);
             ClientEndpoint only = new ClientEndpoint(factory, "localhost", 1);
             gumdrop.addClient(only);
             gumdrop.removeClient(only);

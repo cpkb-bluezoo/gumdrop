@@ -1308,32 +1308,78 @@ public class DnsResolver {
      * Keeps the runtime from shutting itself down until the query is answered
      * or times out: until {@code callback} has been called, with either, and
      * has returned, by which time anything it started has registered itself.
+     * If the runtime is shut down first, the callback gets an error instead.
      */
     private DnsQueryCallback holdRuntime(final DnsQueryCallback callback) {
-        final Gumdrop gumdrop = selectorLoop == null ? null : selectorLoop.getGumdrop();
+        final SelectorLoop loop = selectorLoop;
+        Gumdrop gumdrop = loop == null ? null : loop.getGumdrop();
         if (gumdrop == null) {
             return callback;
         }
-        final Gumdrop.Hold hold = gumdrop.hold();
-        return new DnsQueryCallback() {
+        final HeldCallback held = new HeldCallback(callback);
+        final Runnable fail = new Runnable() {
             @Override
-            public void onResponse(DnsMessage response) {
-                try {
-                    callback.onResponse(response);
-                } finally {
-                    hold.release();
-                }
-            }
-
-            @Override
-            public void onError(String error) {
-                try {
-                    callback.onError(error);
-                } finally {
-                    hold.release();
-                }
+            public void run() {
+                held.onError(L10N.getString("err.resolver.closed"));
             }
         };
+        held.hold = gumdrop.hold(new Runnable() {
+            @Override
+            public void run() {
+                if (!loop.tryInvokeLater(fail)) {
+                    fail.run();
+                }
+            }
+        });
+        return held;
+    }
+
+    /**
+     * Passes on the first outcome of a query and no other: a query failed at
+     * shutdown may still be answered, or be failed again by {@link #close}.
+     */
+    private static final class HeldCallback implements DnsQueryCallback {
+
+        private final DnsQueryCallback callback;
+        private Gumdrop.Hold hold;
+        private boolean done;
+
+        HeldCallback(DnsQueryCallback callback) {
+            this.callback = callback;
+        }
+
+        @Override
+        public void onResponse(DnsMessage response) {
+            if (done) {
+                return;
+            }
+            done = true;
+            try {
+                callback.onResponse(response);
+            } finally {
+                release();
+            }
+        }
+
+        @Override
+        public void onError(String error) {
+            if (done) {
+                return;
+            }
+            done = true;
+            try {
+                callback.onError(error);
+            } finally {
+                release();
+            }
+        }
+
+        private void release() {
+            if (hold != null) {
+                hold.release();
+            }
+        }
+
     }
 
     private void deliverCachedResponse(final String name, final DnsType type,
