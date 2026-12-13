@@ -253,6 +253,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The DoQ client accepted any trusted certificate, whoever it was issued to. The
+  certificate must now carry the server's IP address, unless the transport is
+  given a pinned certificate or peer verification is turned off.
 - A TLS or QUIC connection made to an IP address could not be verified, because
   the certificate's IP address entries were ignored. An address is now matched
   against those entries only, never against a DNS name or the Common Name, and

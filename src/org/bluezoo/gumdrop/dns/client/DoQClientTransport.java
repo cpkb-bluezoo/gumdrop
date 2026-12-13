@@ -162,18 +162,17 @@ public class DoQClientTransport implements DnsClientTransport {
         factory.setApplicationProtocols("doq");
         // RFC 9250 section 4.5: enable early data for 0-RTT
         factory.setEarlyDataEnabled(true);
-        // DoQ connects directly to a resolved IP with no real hostname to
-        // offer (see the serverName comment on the connect() call below);
-        // trust is established via setPinnedCertFingerprint/setCaFile
-        // instead of hostname matching, matching RFC 8310 section 8.1's
-        // SPKI-pinning-as-alternative precedent for DNS-over-TLS clients
-        // in the same situation.
-        factory.setVerifyHostname(false);
         if (tls != null) {
-            ClientConnect.applyToQuicFactory(ClientDefaults.effectiveTls(tls), factory);
+            TlsConfig effective = ClientDefaults.effectiveTls(tls);
+            ClientConnect.applyToQuicFactory(effective, factory);
+            if (!effective.isVerifyPeer()) {
+                factory.setVerifyHostname(false);
+            }
         }
         if (pinnedCertFingerprint != null) {
             factory.setPinnedCertFingerprint(pinnedCertFingerprint);
+            // the pin identifies the server (RFC 8310 section 8.1)
+            factory.setVerifyHostname(false);
         }
         if (caFile != null) {
             factory.setCaFile(caFile);
@@ -202,12 +201,8 @@ public class DoQClientTransport implements DnsClientTransport {
                         markConnected(conn, false);
                     }
                 },
-                // DoQ connects directly to a resolved IP with no real hostname to
-                // offer (see the serverName comment on the connect() call below);
-                // trust is established via setPinnedCertFingerprint/setCaFile
-                // instead of hostname matching, matching RFC 8310 section 8.1's
-                // SPKI-pinning-as-alternative precedent for DNS-over-TLS clients
-                // in the same situation.
+                // There is no name, only the address: the certificate has to
+                // carry it (RFC 9250 section 5.1)
                 loop, server.getHostAddress());
     }
 
