@@ -12,6 +12,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **`LdapRealm` no longer sends passwords unencrypted to another machine.** If
+  `host` is not `localhost` or a loopback address, set `secure` or `startTLS`,
+  or `allowPlaintext(true)` to keep the old behaviour; otherwise every
+  operation fails.
 - **The LDAP client refuses a simple bind with a name and no password.** The
   callback is told of the failure and nothing is sent. This includes an
   `LdapRealm` given a `bindDN` without a `bindPassword`; leave both unset to

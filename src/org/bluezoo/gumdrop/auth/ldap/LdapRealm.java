@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.auth.ldap;
 
+import java.util.Locale;
+import java.net.InetAddress;
+import org.bluezoo.gumdrop.dns.client.HostsFile;
 import org.bluezoo.gumdrop.tls.KeystoreFormat;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 
@@ -79,6 +82,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * LdapRealm realm = new LdapRealm()
  *     .host("ldap.example.com")
  *     .port(389)
+ *     .startTLS(true)
  *     .baseDN("dc=example,dc=com")
  *     .bindDN("cn=service,dc=example,dc=com")
  *     .bindPassword("secret")
@@ -133,6 +137,7 @@ public class LdapRealm implements Realm {
     private int port = LdapConstants.DEFAULT_PORT;
     private boolean secure = false;
     private boolean startTLS = false;
+    private boolean allowPlaintext = false;
     private TlsConfig tls = new TlsConfig();
     private String baseDN = "";
     private String bindDN;
@@ -176,6 +181,7 @@ public class LdapRealm implements Realm {
         this.port = source.port;
         this.secure = source.secure;
         this.startTLS = source.startTLS;
+        this.allowPlaintext = source.allowPlaintext;
         this.tls = new TlsConfig().copyFrom(source.tls);
         this.baseDN = source.baseDN;
         this.bindDN = source.bindDN;
@@ -225,6 +231,33 @@ public class LdapRealm implements Realm {
     public LdapRealm startTLS(boolean startTLS) {
         this.startTLS = startTLS;
         return this;
+    }
+
+    /**
+     * Permits passwords to be sent unencrypted to a directory on another
+     * machine. Without this, a realm whose {@link #host} is not the local
+     * machine refuses every operation unless {@link #secure} or
+     * {@link #startTLS} is set.
+     *
+     * @param allowPlaintext true to do without TLS
+     * @return this realm
+     */
+    public LdapRealm allowPlaintext(boolean allowPlaintext) {
+        this.allowPlaintext = allowPlaintext;
+        return this;
+    }
+
+    // by its name or address as written: nothing is looked up
+    private static boolean isLocalHost(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.equals("localhost") || lower.endsWith(".localhost")) {
+            return true;
+        }
+        InetAddress address = HostsFile.parseLiteralIPv4(name);
+        if (address == null) {
+            address = HostsFile.parseLiteralIPv6(name);
+        }
+        return address != null && address.isLoopbackAddress();
     }
 
     public LdapRealm baseDN(String baseDN) {
@@ -464,6 +497,11 @@ public class LdapRealm implements Realm {
         abstract void bound(LdapSession session);
 
         final void start() {
+            if (!secure && !startTLS && !allowPlaintext && !isLocalHost(host)) {
+                fail(new IllegalStateException(MessageFormat.format(
+                        L10N.getString("err.ldap_plaintext"), host)));
+                return;
+            }
             timeoutHandle = scheduleTimeout(timeout * 1000L, new Runnable() {
                 @Override
                 public void run() {

@@ -670,6 +670,44 @@ public class LdapRealmTest {
         assertNull(result.username);
     }
 
+    /** Passwords are not sent across a network in clear unless asked for. */
+    @Test
+    public void aRemoteDirectoryNeedsTls() {
+        String[] remote = { "ldap.example.com", "192.0.2.1", "2001:db8::1",
+            "127.example.com", "localhost.example.com" };
+        for (int i = 0; i < remote.length; i++) {
+            setUp();
+            script.passwords.put("uid=alice,dc=example,dc=com", "pw");
+            script.results.add(entry("uid=alice,dc=example,dc=com", "uid", "alice"));
+            realm.host(remote[i]);
+            CapturedCallback<Boolean> cb = new CapturedCallback<Boolean>();
+            realm.passwordMatch("alice", "pw", cb);
+            assertTrue(remote[i], cb.isDone());
+            assertNotNull(remote[i], cb.failure());
+            assertEquals("nothing is even connected", 0, script.connects);
+        }
+    }
+
+    @Test
+    public void tlsLocalHostsAndExplicitPermissionAreAccepted() {
+        String[] local = { "localhost", "LOCALHOST", "dir.localhost", "127.0.0.2", "::1" };
+        for (int i = 0; i < local.length; i++) {
+            assertConnects(new ScriptedRealm(script).host(local[i]));
+        }
+        assertConnects(new ScriptedRealm(script).host("ldap.example.com").secure(true));
+        assertConnects(new ScriptedRealm(script).host("ldap.example.com").startTLS(true));
+        LdapRealm allowed = new ScriptedRealm(script).host("ldap.example.com")
+                .allowPlaintext(true);
+        assertConnects(allowed);
+    }
+
+    private void assertConnects(LdapRealm r) {
+        int before = script.connects;
+        script.neverReady = true;
+        r.userExists("alice", new CapturedCallback<Boolean>());
+        assertEquals(before + 1, script.connects);
+    }
+
     @Test
     public void customRoleAttributeQueried() {
         realm.roleAttribute("groups");

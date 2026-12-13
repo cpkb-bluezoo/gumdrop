@@ -583,6 +583,7 @@ bound.passwordMatch("alice", "secret", new RealmCallback&lt;Boolean&gt;() {
 LdapRealm realm = new LdapRealm()
     .host("ldap.example.com")
     .port(389)
+    .startTLS(true)
     .baseDN("dc=example,dc=com")
     .bindDN("cn=service,dc=example,dc=com")
     .bindPassword("secret")
@@ -632,6 +633,7 @@ bind fails with <code>authMethodNotSupported</code>:
 LdapRealm realm = new LdapRealm()
     .host("ldap.example.com")
     .port(389)
+    .startTLS(true)
     .saslMechanism("PLAIN")
     .baseDN("dc=example,dc=com")
     .bindDN("cn=service,dc=example,dc=com")
@@ -640,6 +642,13 @@ LdapRealm realm = new LdapRealm()
 </pre>
 
 <h3 id="realm-config">LdapRealm Configuration Reference</h3>
+
+<p>
+A realm sends passwords to the directory, so one whose <code>host</code> is not
+the local machine (<code>localhost</code> or a loopback address) refuses every
+operation unless <code>secure</code> or <code>startTLS</code> is set, or
+<code>allowPlaintext(true)</code> says that TLS is to be done without.
+</p>
 
 <table border="1" cellpadding="5">
 <tr><th>Method</th><th>Type</th><th>Default</th><th>Description</th></tr>
@@ -696,6 +705,12 @@ LdapRealm realm = new LdapRealm()
   <td>String</td>
   <td>-</td>
   <td>Service account password</td>
+</tr>
+<tr>
+  <td><code>allowPlaintext</code></td>
+  <td>boolean</td>
+  <td><code>false</code></td>
+  <td>Permit unencrypted connections to another machine</td>
 </tr>
 <tr>
   <td><code>userFilter</code></td>
