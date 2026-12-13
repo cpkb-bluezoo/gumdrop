@@ -376,6 +376,16 @@ public class GrpcClient {
         }
 
         @Override
+        public void pauseResponses() {
+            request.pauseResponseBody();
+        }
+
+        @Override
+        public void resumeResponses() {
+            request.resumeResponseBody();
+        }
+
+        @Override
         public synchronized void halfClose() {
             if (requestEnded || cancelled || finished) {
                 return;

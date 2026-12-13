@@ -108,6 +108,14 @@ public class MqttWebSocketHandlerTest {
         }
 
         @Override
+        public void pauseMessages() {
+        }
+
+        @Override
+        public void resumeMessages() {
+        }
+
+        @Override
         public boolean isOpen() {
             return open;
         }

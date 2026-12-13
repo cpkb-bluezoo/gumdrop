@@ -385,6 +385,32 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         }
 
         @Override
+        public void pauseRead() {
+            final Endpoint ep = endpoint;
+            if (ep != null) {
+                ep.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        ep.pauseRead();
+                    }
+                });
+            }
+        }
+
+        @Override
+        public void resumeRead() {
+            final Endpoint ep = endpoint;
+            if (ep != null) {
+                ep.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        ep.resumeRead();
+                    }
+                });
+            }
+        }
+
+        @Override
         public void close(boolean normalClose) throws IOException {
             final Endpoint ep = endpoint;
             if (ep != null) {
@@ -501,6 +527,16 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         @Override
         public boolean isReady() {
             return connection.isReady();
+        }
+
+        @Override
+        public void pauseMessages() {
+            connection.pauseMessages();
+        }
+
+        @Override
+        public void resumeMessages() {
+            connection.resumeMessages();
         }
 
         @Override

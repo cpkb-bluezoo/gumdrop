@@ -199,6 +199,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Added
 
+- **Incoming WebSocket and gRPC messages can be paused**, with
+  `WebSocketSession.pauseMessages()`/`resumeMessages()`, at either end, and
+  `GrpcClientCall.pauseResponses()`/`resumeResponses()`. Implementations and
+  test doubles of these interfaces and of `WebSocketTransport` must provide
+  the new methods.
 - **The HTTP client can pause a response body**, with
   `HttpRequest.pauseResponseBody()` and `resumeResponseBody()`, as a server
   can pause a request body. An implementation or test double of

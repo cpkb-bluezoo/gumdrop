@@ -74,6 +74,14 @@ public class WebSocketConnectionFlowTest {
                     }
 
                     @Override
+                    public void pauseRead() {
+                    }
+
+                    @Override
+                    public void resumeRead() {
+                    }
+
+                    @Override
                     public void sendFrame(ByteBuffer frameData) throws IOException {
                         if (failTransportSend) {
                             throw new IOException("send refused");

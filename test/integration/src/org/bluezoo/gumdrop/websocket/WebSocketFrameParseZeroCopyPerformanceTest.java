@@ -109,6 +109,14 @@ public class WebSocketFrameParseZeroCopyPerformanceTest {
                 }
 
                 @Override
+                public void pauseRead() {
+                }
+
+                @Override
+                public void resumeRead() {
+                }
+
+                @Override
                 public void sendFrame(ByteBuffer frameData) { }
                 @Override
                 public void close(boolean normalClose) { }

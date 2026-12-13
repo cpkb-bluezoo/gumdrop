@@ -225,6 +225,16 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
 
     private boolean responsePaused;
 
+    /** As {@link #setResponsePaused}, from any thread. */
+    void pauseResponse(final boolean paused) {
+        endpoint.execute(new Runnable() {
+            @Override
+            public void run() {
+                setResponsePaused(paused);
+            }
+        });
+    }
+
     /** Stops or restarts reading the response, on the connection's thread. */
     void setResponsePaused(boolean paused) {
         responsePaused = paused;

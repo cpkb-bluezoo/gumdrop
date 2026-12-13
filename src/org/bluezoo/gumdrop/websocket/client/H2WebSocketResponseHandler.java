@@ -286,6 +286,16 @@ class H2WebSocketResponseHandler extends DefaultHttpResponseHandler {
         }
 
         @Override
+        public void pauseRead() {
+            request.pauseResponseBody();
+        }
+
+        @Override
+        public void resumeRead() {
+            request.resumeResponseBody();
+        }
+
+        @Override
         public synchronized void close(boolean normalClose) throws IOException {
             closing = true;
             if (sending == null) {

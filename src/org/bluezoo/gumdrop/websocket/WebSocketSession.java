@@ -180,6 +180,18 @@ public interface WebSocketSession {
 
 
     /**
+     * Stops messages being delivered until {@link #resumeMessages}, so that
+     * flow control holds the peer back while the handler cannot take more.
+     * What has already been read from the connection is still delivered.
+     * Over HTTP/1.1, where the connection is the session, reading of the
+     * connection stops.
+     */
+    void pauseMessages();
+
+    /** Resumes delivery of messages after {@link #pauseMessages}. */
+    void resumeMessages();
+
+    /**
      * Returns how much has been accepted for sending and not yet written to the
      * connection, or 0 if this session cannot say.
      *

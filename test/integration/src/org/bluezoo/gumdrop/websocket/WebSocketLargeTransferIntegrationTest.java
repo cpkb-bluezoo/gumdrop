@@ -31,6 +31,8 @@ import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Random;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -64,6 +66,8 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
     private static final int MANY = 256;
     private static final int SMALL = 64 * 1024;
     private static final int LARGE = 16 * 1024 * 1024;
+
+    private static final Timer timer = new Timer(true);
 
     private static byte[] content(int index, int size) {
         byte[] data = new byte[size];
@@ -100,6 +104,22 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
         volatile int received;
         int expected;
         int size;
+        // pause after every this many messages, 0 for never
+        int pauseEvery;
+        private volatile boolean paused;
+        volatile int whilePaused;
+
+        private void pauseBriefly(final WebSocketSession session) {
+            paused = true;
+            session.pauseMessages();
+            timer.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    paused = false;
+                    session.resumeMessages();
+                }
+            }, 20L);
+        }
 
         @Override
         public void opened(WebSocketSession session) {
@@ -115,8 +135,13 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
                 failure.compareAndSet(null, "message " + received + " differs");
             }
             received++;
+            if (paused) {
+                whilePaused++;
+            }
             if (received == expected) {
                 all(session);
+            } else if (pauseEvery > 0 && !paused && received % pauseEvery == 0) {
+                pauseBriefly(session);
             }
         }
 
@@ -142,7 +167,9 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
             words[0] = message.substring(0, first);
             words[1] = message.substring(first + 1, second);
             words[2] = message.substring(second + 1);
-            if ("up".equals(words[0])) {
+            if (words[0].startsWith("up")) {
+                // "up-paused" asks this end to pause as it reads
+                pauseEvery = words[0].endsWith("paused") ? 16 : 0;
                 expected = Integer.parseInt(words[1]);
                 size = Integer.parseInt(words[2]);
                 received = 0;
@@ -154,7 +181,11 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
         @Override
         void all(WebSocketSession session) {
             try {
-                session.sendText(failure.get() == null ? "ok" : failure.get());
+                String result = failure.get();
+                if (result == null && whilePaused > MANY / 4) {
+                    result = whilePaused + " messages delivered while paused";
+                }
+                session.sendText(result == null ? "ok" : result);
             } catch (IOException e) {
                 failure.compareAndSet(null, e.toString());
             }
@@ -211,6 +242,20 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
     }
 
     @Test
+    public void aPausedServerGetsAllOverEachVersion() throws Exception {
+        for (int version = 1; version <= 3; version++) {
+            upload("up-paused", version, MANY, SMALL);
+        }
+    }
+
+    @Test
+    public void aPausedClientGetsAllOverEachVersion() throws Exception {
+        for (int version = 1; version <= 3; version++) {
+            download(version, MANY, SMALL, 16);
+        }
+    }
+
+    @Test
     public void manyMessagesUpOverHttp1() throws Exception {
         up(1, MANY, SMALL);
     }
@@ -250,14 +295,19 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
         down(2, 1, LARGE);
     }
 
-    private void up(int version, final int count, final int bytes) throws Exception {
+    private void up(int version, int count, int bytes) throws Exception {
+        upload("up", version, count, bytes);
+    }
+
+    private void upload(final String verb, int version, final int count, final int bytes)
+            throws Exception {
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> answer = new AtomicReference<String>();
         final Checker client = new Checker() {
             @Override
             public void opened(WebSocketSession session) {
                 try {
-                    session.sendText("up " + count + " " + bytes);
+                    session.sendText(verb + " " + count + " " + bytes);
                 } catch (IOException e) {
                     failure.compareAndSet(null, e.toString());
                 }
@@ -279,7 +329,12 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
         assertEquals("ok", answer.get());
     }
 
-    private void down(int version, final int count, final int bytes) throws Exception {
+    private void down(int version, int count, int bytes) throws Exception {
+        download(version, count, bytes, 0);
+    }
+
+    private void download(int version, final int count, final int bytes, int pauseEvery)
+            throws Exception {
         final CountDownLatch done = new CountDownLatch(1);
         final Checker client = new Checker() {
             @Override
@@ -298,8 +353,11 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
         };
         client.expected = count;
         client.size = bytes;
+        client.pauseEvery = pauseEvery;
         run(version, client, done);
         assertEquals(count, client.received);
+        assertTrue(client.whilePaused + " messages delivered while paused",
+                client.whilePaused <= count / 4);
     }
 
     private void run(int version, Checker handler, CountDownLatch done) throws Exception {

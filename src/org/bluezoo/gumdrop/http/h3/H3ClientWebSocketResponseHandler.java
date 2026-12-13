@@ -273,6 +273,16 @@ class H3ClientWebSocketResponseHandler extends DefaultHttpResponseHandler {
         }
 
         @Override
+        public void pauseRead() {
+            stream.pauseResponse(true);
+        }
+
+        @Override
+        public void resumeRead() {
+            stream.pauseResponse(false);
+        }
+
+        @Override
         public void close(boolean normalClose) throws IOException {
             stream.closeStream();
         }

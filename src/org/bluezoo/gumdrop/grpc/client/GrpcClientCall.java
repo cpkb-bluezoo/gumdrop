@@ -77,4 +77,15 @@ public interface GrpcClientCall {
      * ended already.
      */
     void halfClose();
+
+    /**
+     * Stops response messages being delivered until
+     * {@link #resumeResponses()}, so that a server sending faster than the
+     * handler can work is slowed. What has already been read is still
+     * delivered.
+     */
+    void pauseResponses();
+
+    /** Resumes delivery of response messages after {@link #pauseResponses()}. */
+    void resumeResponses();
 }

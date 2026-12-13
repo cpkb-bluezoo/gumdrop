@@ -420,6 +420,28 @@ public abstract class WebSocketConnection {
     }
 
     /**
+     * Stops reading messages from the transport.
+     *
+     * @see WebSocketSession#pauseMessages()
+     */
+    public void pauseMessages() {
+        if (transport != null) {
+            transport.pauseRead();
+        }
+    }
+
+    /**
+     * Resumes reading messages from the transport.
+     *
+     * @see WebSocketSession#resumeMessages()
+     */
+    public void resumeMessages() {
+        if (transport != null) {
+            transport.resumeRead();
+        }
+    }
+
+    /**
      * Registers a one-shot callback for when another message may be sent.
      *
      * @param callback the callback
@@ -1051,6 +1073,12 @@ public abstract class WebSocketConnection {
          * @param callback the task
          */
         void onReady(Runnable callback);
+
+        /** Stops reading from the peer until {@link #resumeRead}. */
+        void pauseRead();
+
+        /** Resumes reading from the peer. */
+        void resumeRead();
 
         /**
          * Closes the underlying transport.

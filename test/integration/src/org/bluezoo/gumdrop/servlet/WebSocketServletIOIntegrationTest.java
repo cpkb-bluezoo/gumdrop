@@ -149,6 +149,14 @@ public class WebSocketServletIOIntegrationTest {
     }
 
     private static final class StubWebSocketSession implements WebSocketSession {
+        @Override
+        public void pauseMessages() {
+        }
+
+        @Override
+        public void resumeMessages() {
+        }
+
         @Override public boolean isOpen() { return true; }
         @Override public void sendText(String message) throws IOException { }
         @Override public void sendBinary(ByteBuffer data) throws IOException { }

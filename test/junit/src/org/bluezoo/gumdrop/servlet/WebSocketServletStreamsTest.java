@@ -65,6 +65,14 @@ public class WebSocketServletStreamsTest {
         final List<Integer> binarySizes = new ArrayList<Integer>();
 
         @Override
+        public void pauseMessages() {
+        }
+
+        @Override
+        public void resumeMessages() {
+        }
+
+        @Override
         public boolean isOpen() {
             return true;
         }

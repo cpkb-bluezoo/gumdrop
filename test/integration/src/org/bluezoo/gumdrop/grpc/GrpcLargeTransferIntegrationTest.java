@@ -26,6 +26,9 @@ import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Random;
+import java.util.Timer;
+import java.util.TimerTask;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -87,10 +90,9 @@ public class GrpcLargeTransferIntegrationTest extends AbstractServerIntegrationT
     }
 
     private static byte[] chunk(int index, int size) {
+        // incompressible, so that the connection carries all of it
         byte[] data = new byte[size];
-        for (int i = 0; i < data.length; i++) {
-            data[i] = (byte) ((i + index) % 251);
-        }
+        new Random(index).nextBytes(data);
         return data;
     }
 
@@ -172,6 +174,17 @@ public class GrpcLargeTransferIntegrationTest extends AbstractServerIntegrationT
         echo(256, 64 * 1024);
     }
 
+    @Test
+    public void aClientPausingItsResponsesGetsAll() throws Exception {
+        pauseEvery = 16;
+        echo(256, 64 * 1024);
+        assertTrue(whilePaused + " messages delivered while paused", whilePaused <= 64);
+    }
+
+    private int pauseEvery;
+    private volatile boolean paused;
+    private volatile int whilePaused;
+
     private void echo(final int count, final int size) throws Exception {
         HttpClient http = new HttpClient("::1", PORT);
         http.h2WithPriorKnowledge(true);
@@ -201,6 +214,8 @@ public class GrpcLargeTransferIntegrationTest extends AbstractServerIntegrationT
             final CountDownLatch done = new CountDownLatch(1);
             final AtomicReference<String> failure = new AtomicReference<String>();
             final int[] received = new int[1];
+            final AtomicReference<GrpcClientCall> made = new AtomicReference<GrpcClientCall>();
+            final Timer timer = new Timer(true);
             final Chunks replies = new Chunks() {
                 @Override
                 void whole(ByteBuffer data) {
@@ -208,6 +223,12 @@ public class GrpcLargeTransferIntegrationTest extends AbstractServerIntegrationT
                         failure.compareAndSet(null, "message " + received[0] + " differs");
                     }
                     received[0]++;
+                    if (paused) {
+                        whilePaused++;
+                    } else if (pauseEvery > 0 && received[0] % pauseEvery == 0
+                            && received[0] < count) {
+                        pauseBriefly(made.get(), timer);
+                    }
                 }
             };
             final GrpcClientCall call = new GrpcClient(proto).call(http, PATH,
@@ -231,6 +252,7 @@ public class GrpcLargeTransferIntegrationTest extends AbstractServerIntegrationT
                             done.countDown();
                         }
                     });
+            made.set(call);
             new Runnable() {
                 private int sent;
 
@@ -255,6 +277,18 @@ public class GrpcLargeTransferIntegrationTest extends AbstractServerIntegrationT
         } finally {
             http.close();
         }
+    }
+
+    private void pauseBriefly(final GrpcClientCall call, Timer timer) {
+        paused = true;
+        call.pauseResponses();
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                paused = false;
+                call.resumeResponses();
+            }
+        }, 20L);
     }
 
     private static ByteBuffer serialise(ProtoFile proto, byte[] data) {

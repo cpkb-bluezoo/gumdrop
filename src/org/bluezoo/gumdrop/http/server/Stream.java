@@ -2391,6 +2391,26 @@ class Stream implements HttpResponse {
         }
 
         @Override
+        public void pauseRead() {
+            Stream.this.execute(new Runnable() {
+                @Override
+                public void run() {
+                    pauseRequestBody();
+                }
+            });
+        }
+
+        @Override
+        public void resumeRead() {
+            Stream.this.execute(new Runnable() {
+                @Override
+                public void run() {
+                    resumeRequestBody();
+                }
+            });
+        }
+
+        @Override
         public void close(boolean normalClose) throws IOException {
             final boolean normal = normalClose;
             Stream.this.execute(new Runnable() {

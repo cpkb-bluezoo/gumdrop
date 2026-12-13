@@ -60,6 +60,14 @@ public class WebSocketReassemblyGrowthTest {
                 }
 
                 @Override
+                public void pauseRead() {
+                }
+
+                @Override
+                public void resumeRead() {
+                }
+
+                @Override
                 public void sendFrame(ByteBuffer frameData) {
                     byte[] copy = new byte[frameData.remaining()];
                     frameData.get(copy);

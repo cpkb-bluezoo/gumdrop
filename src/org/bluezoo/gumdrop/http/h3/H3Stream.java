@@ -1699,6 +1699,26 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
 
         @Override
+        public void pauseRead() {
+            endpoint.execute(new Runnable() {
+                @Override
+                public void run() {
+                    pauseRequestBody();
+                }
+            });
+        }
+
+        @Override
+        public void resumeRead() {
+            endpoint.execute(new Runnable() {
+                @Override
+                public void run() {
+                    resumeRequestBody();
+                }
+            });
+        }
+
+        @Override
         public void close(boolean normalClose) throws IOException {
             endpoint.execute(new Runnable() {
                 @Override
