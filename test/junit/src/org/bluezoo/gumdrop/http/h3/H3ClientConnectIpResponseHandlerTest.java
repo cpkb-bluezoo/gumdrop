@@ -319,6 +319,12 @@ public class H3ClientConnectIpResponseHandlerTest {
         @Override public void send(ByteBuffer data) {
             byte[] bytes = new byte[data.remaining()];
             data.get(bytes);
+            // everything sent: a frame's header and payload come apart
+            if (lastSent != null) {
+                byte[] all = java.util.Arrays.copyOf(lastSent, lastSent.length + bytes.length);
+                System.arraycopy(bytes, 0, all, lastSent.length, bytes.length);
+                bytes = all;
+            }
             lastSent = bytes;
         }
         @Override public boolean isOpen() { return true; }

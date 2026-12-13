@@ -326,6 +326,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **Closing an HTTP/3 connection no longer logs control stream errors.**
+  Losing the control streams with the connection was taken for the peer
+  closing one of them.
 - **A large `PUT` to the file and WebDAV handlers no longer corrupts the
   file.** Pieces of the body overwrote one another, and the request was
   answered as a success or failed with 500.

@@ -290,12 +290,19 @@ class H3ControlStream implements ProtocolHandler, H3FrameHandler {
 
     @Override
     public void disconnected() {
-        // RESET_STREAM or connection teardown on a critical stream.
-        closeIfCriticalStreamClosed();
+        // RESET_STREAM on a critical stream; or the connection going, which
+        // takes every stream with it and is not the peer closing this one
+        if (!quicConnection.isClosed()) {
+            closeIfCriticalStreamClosed();
+        }
     }
 
     @Override
     public void error(Exception cause) {
+        if (quicConnection.isClosed()) {
+            // why the connection closed is for its request streams to report
+            return;
+        }
         events().warn("warn.control_stream_error").attr("cause", String.valueOf(cause)).emit();
         closeIfCriticalStreamClosed();
     }

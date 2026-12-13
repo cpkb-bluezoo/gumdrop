@@ -46,6 +46,7 @@ import org.bluezoo.gumdrop.http.HttpVersion;
 import org.bluezoo.gumdrop.http.qpack.Decoder;
 import org.bluezoo.gumdrop.http.qpack.FieldSectionTooLargeException;
 import org.bluezoo.gumdrop.http.client.HttpResponseHandler;
+import org.bluezoo.gumdrop.quic.packet.VarInt;
 import org.bluezoo.gumdrop.quic.QuicStreamEndpoint;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
@@ -417,23 +418,26 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         });
     }
 
-    void sendRawData(ByteBuffer frameData) {
-        int length = frameData.remaining();
-        final ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(length));
-        H3Writer.writeData(out, frameData);
-        out.flip();
-        if (H3Qlog.on(H3Qlog.sinkOf(endpoint))) {
-            H3Qlog.frameCreated(H3Qlog.sinkOf(endpoint), streamId, H3Qlog.dataFrame(length));
-        }
+    // the frame is the stream's from here on: it is not copied
+    void sendRawData(final ByteBuffer frameData) {
+        final int length = frameData.remaining();
+        queuedBytes.addAndGet(length);
         // Callers (WebSocket sessions) may be on any application thread;
         // the QUIC endpoint is owned by the connection's selector loop.
-        final int queued = out.remaining();
-        queuedBytes.addAndGet(queued);
         endpoint.execute(new Runnable() {
             @Override
             public void run() {
-                queuedBytes.addAndGet(-queued);
-                endpoint.send(out);
+                queuedBytes.addAndGet(-length);
+                if (H3Qlog.on(H3Qlog.sinkOf(endpoint))) {
+                    H3Qlog.frameCreated(H3Qlog.sinkOf(endpoint), streamId, H3Qlog.dataFrame(length));
+                }
+                // the DATA frame's header, then the payload as it is
+                ByteBuffer header = ByteBuffer.allocate(H3Writer.dataLength(length) - length);
+                VarInt.encode(H3FrameHandler.TYPE_DATA, header);
+                VarInt.encode(length, header);
+                header.flip();
+                endpoint.send(header);
+                endpoint.send(frameData);
             }
         });
     }

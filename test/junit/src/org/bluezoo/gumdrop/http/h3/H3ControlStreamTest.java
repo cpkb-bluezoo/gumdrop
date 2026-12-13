@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.h3;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -215,5 +216,40 @@ public class H3ControlStreamTest {
         control.readFinished();
         control.disconnected();
         control.error(new RuntimeException("x"));
+    }
+
+    // whether the stream has raised a connection error
+    private static boolean raisedError(H3ControlStream control) throws Exception {
+        java.lang.reflect.Field field = H3ControlStream.class.getDeclaredField("closing");
+        field.setAccessible(true);
+        return field.getBoolean(control);
+    }
+
+    /**
+     * Streams are told they are disconnected when their connection goes:
+     * that is not the peer closing a critical stream.
+     */
+    @Test
+    public void aClosingConnectionIsNoControlStreamError() throws Exception {
+        QuicConnection conn = QuicConnectionTestFactory.create(true);
+        H3ControlStream control = new H3ControlStream(conn, new Listener(),
+                new Encoder(0), new Decoder(4096), false);
+        feed(control, TYPE_CONTROL);
+        conn.closeWithApplicationError(0x100, "done");
+
+        control.disconnected();
+        control.error(new java.io.IOException("QUIC connection idle timeout"));
+
+        assertFalse(raisedError(control));
+    }
+
+    @Test
+    public void aCriticalStreamLostOnItsOwnIsAnError() throws Exception {
+        H3ControlStream control = create(new Listener(), false);
+        feed(control, TYPE_CONTROL);
+
+        control.disconnected();
+
+        assertTrue(raisedError(control));
     }
 }
