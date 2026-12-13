@@ -135,8 +135,8 @@ public final class FtpClientProtocolHandler
     }
     private Endpoint dataEndpoint;
     private boolean dataConnClosed;
-    // the upload in progress did not get all of its data away
-    private boolean uploadTruncated;
+    // the transfer in progress did not get, or send, all of its data
+    private boolean dataTruncated;
     private static final int UPLOAD_PIECE_SIZE = 32 * 1024;
     private boolean controlAckReceived;
     private final java.io.ByteArrayOutputStream listingBuffer = new java.io.ByteArrayOutputStream();
@@ -771,7 +771,7 @@ public final class FtpClientProtocolHandler
         this.currentCallback = callback;
         this.dataEndpoint = null;
         this.dataConnClosed = false;
-        this.uploadTruncated = false;
+        this.dataTruncated = false;
         this.controlAckReceived = false;
         this.listingBuffer.reset();
         this.pendingListEntries = null;
@@ -1131,10 +1131,11 @@ public final class FtpClientProtocolHandler
         if (callback == null) {
             return;
         }
-        if (uploadTruncated && callback instanceof StorReplyHandler) {
-            // whatever the server says, it does not have the whole file
-            uploadTruncated = false;
-            failActiveTransfer(0, L10N.getString("err.upload_truncated"));
+        if (dataTruncated) {
+            // whatever the server says, the whole has not arrived
+            dataTruncated = false;
+            failActiveTransfer(0, L10N.getString(callback instanceof StorReplyHandler
+                    ? "err.upload_truncated" : "err.download_truncated"));
             return;
         }
         currentCallback = null;
@@ -1312,6 +1313,7 @@ public final class FtpClientProtocolHandler
         private final String pathname;
         private final RetrReplyHandler callback;
         private final boolean activeMode;
+        private Endpoint ep;
 
         DownloadDataHandler(String pathname, RetrReplyHandler callback,
                 boolean activeMode) {
@@ -1322,6 +1324,7 @@ public final class FtpClientProtocolHandler
 
         @Override
         public void connected(Endpoint ep) {
+            this.ep = ep;
             dataEndpoint = ep;
             if (!activeMode) {
                 sendCommand("RETR " + pathname, FtpState.RETR_SENT);
@@ -1339,6 +1342,9 @@ public final class FtpClientProtocolHandler
 
         @Override
         public void disconnected() {
+            if (ep != null && ep.isInputTruncated()) {
+                dataTruncated = true;
+            }
             dataConnClosed = true;
             maybeCompleteTransfer();
         }
@@ -1415,7 +1421,7 @@ public final class FtpClientProtocolHandler
         public void disconnected() {
             if (!dataConnClosed) {
                 if (!uploadCloseScheduled) {
-                    uploadTruncated = true; // closed before finish()
+                    dataTruncated = true; // closed before finish()
                 }
                 dataConnClosed = true;
                 maybeCompleteTransfer();
@@ -1506,7 +1512,7 @@ public final class FtpClientProtocolHandler
                 ep.send(piece);
                 // an endpoint closes itself rather than hold more than its limit
                 if (!ep.isOpen()) {
-                    uploadTruncated = true;
+                    dataTruncated = true;
                     unsent.clear();
                     return;
                 }
@@ -1550,6 +1556,7 @@ public final class FtpClientProtocolHandler
         private final String pathname;
         private final ListReplyHandler callback;
         private final boolean activeMode;
+        private Endpoint ep;
         private boolean listingTooLarge;
 
         ListingDataHandler(String command, String pathname, ListReplyHandler callback,
@@ -1562,6 +1569,7 @@ public final class FtpClientProtocolHandler
 
         @Override
         public void connected(Endpoint ep) {
+            this.ep = ep;
             dataEndpoint = ep;
             if (!activeMode) {
                 sendListingCommand(this);
@@ -1591,6 +1599,9 @@ public final class FtpClientProtocolHandler
 
         @Override
         public void disconnected() {
+            if (ep != null && ep.isInputTruncated()) {
+                dataTruncated = true;
+            }
             dataConnClosed = true;
             pendingListEntries = parseListingBuffer(command);
             maybeCompleteTransfer();

@@ -21,6 +21,11 @@
 
 package org.bluezoo.gumdrop.ftp;
 
+import javax.net.ssl.KeyManagerFactory;
+import java.security.KeyStore;
+import java.net.ServerSocket;
+import java.io.FileInputStream;
+import java.util.logging.Logger;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManager;
@@ -43,6 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 
+import org.bluezoo.gumdrop.ftp.client.ListReplyHandler;
 import org.bluezoo.gumdrop.AbstractServerIntegrationTest;
 import org.bluezoo.gumdrop.ClientEndpoint;
 import org.bluezoo.gumdrop.Endpoint;
@@ -1285,6 +1291,245 @@ public class FTPServerIntegrationTest extends AbstractServerIntegrationTest {
         int high = reply.lastIndexOf(',', low - 1);
         return Integer.parseInt(reply.substring(high + 1, low)) * 256
                 + Integer.parseInt(reply.substring(low + 1, close));
+    }
+
+    /** A server's 226 does not make a data connection that was cut whole. */
+    @Test
+    public void aDownloadEndedWithoutCloseNotifyFails() throws Exception {
+        String outcome = secureFetch(false, false);
+        assertTrue(outcome, outcome.startsWith("failed"));
+    }
+
+    @Test
+    public void aListingEndedWithoutCloseNotifyFails() throws Exception {
+        String outcome = secureFetch(true, false);
+        assertTrue(outcome, outcome.startsWith("failed"));
+    }
+
+    @Test
+    public void aDownloadEndedWithCloseNotifyCompletes() throws Exception {
+        assertEquals("complete", secureFetch(false, true));
+    }
+
+    @Test
+    public void aListingEndedWithCloseNotifyCompletes() throws Exception {
+        assertEquals("complete", secureFetch(true, true));
+    }
+
+    /** RETR or LIST over PROT P from a {@link ScriptedFtps}. */
+    private String secureFetch(final boolean listing, boolean closeNotify) throws Exception {
+        ScriptedFtps server = new ScriptedFtps(closeNotify);
+        server.start();
+        try {
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<Exception> error = new AtomicReference<>();
+            final AtomicReference<String> outcome = new AtomicReference<>();
+            FTPTestClient client = new FTPTestClient(gumdrop, server.port());
+            client.setTrustManager(certManager.createClientTrustManager());
+            client.connect(new TestGreeting(latch, error) {
+                @Override
+                public void handleGreeting(ClientLoginState login, String message) {
+                    login.authTls(new TestAuthTlsHandler(latch, error) {
+                        @Override
+                        public void handleTlsEstablished(ClientLoginState login2) {
+                            login2.user("testuser", new TestUserHandler(latch, error) {
+                                @Override
+                                public void handlePasswordRequired(ClientPasswordState pass) {
+                                    pass.pass("testpass", new TestPassHandler(latch, error) {
+                                        @Override
+                                        public void handleAuthenticated(ClientAuthenticatedState a) {
+                                            protect(a);
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    });
+                }
+
+                private void protect(ClientAuthenticatedState auth) {
+                    auth.pbsz(0, new TestSimpleHandler(latch, error) {
+                        @Override
+                        public void handleOk(ClientAuthenticatedState a) {
+                            a.prot("P", new TestSimpleHandler(latch, error) {
+                                @Override
+                                public void handleOk(ClientAuthenticatedState a2) {
+                                    passive(a2);
+                                }
+                            });
+                        }
+                    });
+                }
+
+                private void passive(ClientAuthenticatedState auth) {
+                    auth.pasv(new TestPasvHandler(latch, error) {
+                        @Override
+                        public void handlePassive(InetSocketAddress addr,
+                                ClientAuthenticatedState a) {
+                            if (listing) {
+                                a.list("/", addr, listed());
+                            } else {
+                                a.retr("f.txt", addr, fetched());
+                            }
+                        }
+                    });
+                }
+
+                private ListReplyHandler listed() {
+                    return new ListReplyHandler() {
+                        @Override
+                        public void handleEntries(List<FtpFileEntry> entries,
+                                ClientAuthenticatedState a) {
+                            outcome.set("complete");
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void handleTransferFailed(ClientAuthenticatedState a,
+                                int code, String message) {
+                            outcome.set("failed " + code + " " + message);
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void handleServiceClosing(String message) {
+                            latch.countDown();
+                        }
+                    };
+                }
+
+                private TestRetrHandler fetched() {
+                    return new TestRetrHandler(latch, error) {
+                        @Override
+                        public void handleContent(ByteBuffer data) {
+                        }
+
+                        @Override
+                        public void handleTransferComplete(ClientAuthenticatedState a) {
+                            outcome.set("complete");
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void handleTransferFailed(ClientAuthenticatedState a,
+                                int code, String message) {
+                            outcome.set("failed " + code + " " + message);
+                            latch.countDown();
+                        }
+                    };
+                }
+            });
+            assertTrue("Should complete within timeout",
+                    latch.await(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            assertEquals(null, error.get());
+            return String.valueOf(outcome.get());
+        } finally {
+            server.close();
+        }
+    }
+
+    /**
+     * One FTPS session, by the JDK's TLS, that sends part of a file or of a
+     * listing and says 226 however the data connection ended.
+     */
+    private static final class ScriptedFtps extends Thread {
+        private final boolean closeNotify;
+        private final ServerSocket control;
+        private final ServerSocket data;
+
+        ScriptedFtps(boolean closeNotify) throws IOException {
+            this.closeNotify = closeNotify;
+            control = new ServerSocket(0, 1, InetAddress.getByName(TEST_HOST));
+            data = new ServerSocket(0, 1, InetAddress.getByName(TEST_HOST));
+            control.setSoTimeout(10000);
+            data.setSoTimeout(10000);
+            setDaemon(true);
+        }
+
+        int port() {
+            return control.getLocalPort();
+        }
+
+        void close() throws Exception {
+            control.close();
+            data.close();
+            join(10000);
+        }
+
+        @Override
+        public void run() {
+            try {
+                serve();
+            } catch (Exception e) {
+                // the client sees the connection end, and the test its result
+                Logger.getLogger(ScriptedFtps.class.getName())
+                        .log(Level.FINE, "scripted server ended", e);
+            }
+        }
+
+        private void serve() throws Exception {
+            KeyStore keys = KeyStore.getInstance("PKCS12");
+            try (InputStream in = new FileInputStream("test/integration/certs/ftp-test-keystore.p12")) {
+                keys.load(in, "testpass".toCharArray());
+            }
+            KeyManagerFactory managers = KeyManagerFactory.getInstance(
+                    KeyManagerFactory.getDefaultAlgorithm());
+            managers.init(keys, "testpass".toCharArray());
+            SSLContext context = SSLContext.getInstance("TLS");
+            context.init(managers.getKeyManagers(), null, null);
+            try (Socket plain = control.accept()) {
+                plain.setSoTimeout(10000);
+                send(plain, "220 ready");
+                readReply(plain.getInputStream()); // AUTH TLS
+                send(plain, "234 go ahead");
+                Socket session = secure(context, plain);
+                while (true) {
+                    String command = readReply(session.getInputStream());
+                    if (command.startsWith("USER")) {
+                        send(session, "331 password");
+                    } else if (command.startsWith("PASS")) {
+                        send(session, "230 in");
+                    } else if (command.startsWith("PASV")) {
+                        int port = data.getLocalPort();
+                        send(session, "227 passive (0,0,0,0," + (port / 256) + "," + (port % 256) + ")");
+                    } else if (command.startsWith("RETR") || command.startsWith("LIST")) {
+                        transfer(context, session, command.startsWith("LIST"));
+                    } else {
+                        send(session, "200 ok");
+                    }
+                }
+            }
+        }
+
+        private void transfer(SSLContext context, Socket session, boolean listing) throws Exception {
+            try (Socket transport = data.accept()) {
+                transport.setSoTimeout(10000);
+                send(session, "150 sending");
+                SSLSocket secured = secure(context, transport);
+                String part = listing
+                        ? "-rw-r--r-- 1 ftp ftp 5 Jan 15 10:30 a.txt\r\n" : "part of a file";
+                secured.getOutputStream().write(part.getBytes(StandardCharsets.US_ASCII));
+                secured.getOutputStream().flush();
+                if (closeNotify) {
+                    secured.shutdownOutput();
+                } else {
+                    transport.shutdownOutput();
+                }
+                send(session, "226 done");
+                // hold the socket until the client has finished with it
+                while (transport.getInputStream().read() >= 0) {
+                    continue;
+                }
+            }
+        }
+
+        private static SSLSocket secure(SSLContext context, Socket socket) throws IOException {
+            SSLSocket secured = (SSLSocket) context.getSocketFactory()
+                    .createSocket(socket, null, socket.getPort(), false);
+            secured.setUseClientMode(false);
+            secured.startHandshake();
+            return secured;
+        }
     }
 
     private static void send(Socket socket, String line) throws IOException {

@@ -12,6 +12,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The FTP client fails a `PROT P` download or listing that ends without TLS
+  `close_notify`**, even if the server then replies 226, since it may have been
+  cut off. `handleTransferFailed` is called.
 - **The FTP server refuses a `PROT P` upload that ends without TLS
   `close_notify`** (reply 450), since it cannot be told from one that was cut
   off. Clients that close the data connection without sending it must be
