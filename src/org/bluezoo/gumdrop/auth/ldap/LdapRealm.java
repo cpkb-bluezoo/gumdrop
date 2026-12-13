@@ -524,8 +524,29 @@ public class LdapRealm implements Realm {
             search.setScope(SearchScope.SUBTREE);
             search.setFilter(filter);
             search.setAttributes(attribute);
-            search.setSizeLimit(1);
+            // two, so that a match which is not the only one can be seen
+            search.setSizeLimit(2);
             on.search(search, handler);
+        }
+
+        /**
+         * Says whether a search for one entry found at most one, having
+         * dealt with the operation if not: {@code refusal} is its result
+         * where there were several.
+         */
+        final boolean unambiguous(LdapResult result, int entries, String filter, T refusal) {
+            if (entries > 1 || result.getResultCode() == LdapResultCode.SIZE_LIMIT_EXCEEDED) {
+                events().warn("warn.ldap_ambiguous_match").attr("filter", filter).emit();
+                succeed(refusal);
+                return false;
+            }
+            if (!result.isSuccess()) {
+                // there is no knowing what was not returned
+                fail(new IOException(MessageFormat.format(
+                        L10N.getString("err.ldap_search"), result)));
+                return false;
+            }
+            return true;
         }
 
         final LdapSession session() {
@@ -578,6 +599,7 @@ public class LdapRealm implements Realm {
         private final String username;
         private final String password;
         private String userDN;
+        private int entries;
 
         PasswordMatch(String username, String password, RealmCallback<Boolean> callback) {
             super(callback, "warn.ldap_auth_error");
@@ -587,10 +609,11 @@ public class LdapRealm implements Realm {
 
         @Override
         void bound(LdapSession on) {
-            String filter = userFilter.replace("{0}", escapeLDAPFilter(username));
+            final String filter = userFilter.replace("{0}", escapeLDAPFilter(username));
             search(on, filter, "dn", new SearchHandler() {
                 @Override
                 public void handleEntry(SearchResultEntry entry) {
+                    entries++;
                     if (userDN == null) {
                         userDN = entry.getDN();
                     }
@@ -598,6 +621,9 @@ public class LdapRealm implements Realm {
 
                 @Override
                 public void handleDone(LdapResult result, LdapSession sess) {
+                    if (!unambiguous(result, entries, filter, Boolean.FALSE)) {
+                        return;
+                    }
                     if (userDN == null) {
                         succeed(Boolean.FALSE);
                         return;
@@ -646,6 +672,7 @@ public class LdapRealm implements Realm {
         private final String username;
         private final String targetRole;
         private boolean hasRole;
+        private int entries;
 
         RoleCheck(String username, String role, RealmCallback<Boolean> callback) {
             super(callback, "warn.ldap_role_error");
@@ -655,10 +682,11 @@ public class LdapRealm implements Realm {
 
         @Override
         void bound(LdapSession on) {
-            String filter = userFilter.replace("{0}", escapeLDAPFilter(username));
+            final String filter = userFilter.replace("{0}", escapeLDAPFilter(username));
             search(on, filter, roleAttribute, new SearchHandler() {
                 @Override
                 public void handleEntry(SearchResultEntry entry) {
+                    entries++;
                     // memberOf typically holds full DNs such as
                     // "cn=admins,ou=groups,dc=example,dc=com": the role
                     // matches if its name appears in a value
@@ -672,7 +700,9 @@ public class LdapRealm implements Realm {
 
                 @Override
                 public void handleDone(LdapResult result, LdapSession sess) {
-                    succeed(Boolean.valueOf(hasRole));
+                    if (unambiguous(result, entries, filter, Boolean.FALSE)) {
+                        succeed(Boolean.valueOf(hasRole));
+                    }
                 }
             });
         }
@@ -710,6 +740,7 @@ public class LdapRealm implements Realm {
 
         private final String filter;
         private String foundUsername;
+        private int entries;
 
         CertificateLookup(String filter,
                           RealmCallback<CertificateAuthenticationResult> callback) {
@@ -722,6 +753,7 @@ public class LdapRealm implements Realm {
             search(on, filter, certUsernameAttribute, new SearchHandler() {
                 @Override
                 public void handleEntry(SearchResultEntry entry) {
+                    entries++;
                     List<String> values =
                             entry.getAttributeStringValues(certUsernameAttribute);
                     if (values != null && !values.isEmpty()) {
@@ -731,6 +763,10 @@ public class LdapRealm implements Realm {
 
                 @Override
                 public void handleDone(LdapResult result, LdapSession sess) {
+                    if (!unambiguous(result, entries, filter,
+                            CertificateAuthenticationResult.failure())) {
+                        return;
+                    }
                     if (foundUsername != null) {
                         succeed(CertificateAuthenticationResult.success(foundUsername));
                     } else {

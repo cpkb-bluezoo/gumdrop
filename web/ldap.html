@@ -702,7 +702,9 @@ LdapRealm realm = new LdapRealm()
   <td>String</td>
   <td><code>(uid={0})</code></td>
   <td>LDAP search filter template. <code>{0}</code> is replaced with the
-  escaped username. Use <code>(sAMAccountName={0})</code> for Active Directory.</td>
+  escaped username. Use <code>(sAMAccountName={0})</code> for Active Directory.
+  It has to match a single entry: where it matches several, the login or role
+  check is refused.</td>
 </tr>
 <tr>
   <td><code>roleAttribute</code></td>

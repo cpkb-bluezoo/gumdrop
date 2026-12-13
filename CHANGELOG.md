@@ -257,6 +257,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   dispatched request now returns the target too.
 - **LDAP realm: a role was granted by any value containing its name**, so
   `admin` was held by a member of `cn=notadmins`. See "Breaking changes".
+- **LDAP realm: a login or role check took the first of several matching
+  entries.** A user or certificate filter that matches more than one entry is
+  now refused, and roles are not added up across them.
 - **LDAP client: a reply could be forged across STARTTLS.** Data following the
   response in clear was read as part of the TLS session. STARTTLS now fails
   when anything follows it.

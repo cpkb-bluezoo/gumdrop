@@ -96,6 +96,7 @@ public class LdapRealmTest {
 
     /** What the mock server does and what it saw. */
     private static final class Script {
+        LdapResult searchResult = OK;
         boolean connectError;
         boolean neverReady;
         Runnable timeoutTask;
@@ -125,7 +126,7 @@ public class LdapRealmTest {
             for (SearchResultEntry e : script.results) {
                 cb.handleEntry(e);
             }
-            cb.handleDone(OK, this);
+            cb.handleDone(script.searchResult, this);
         }
 
         @Override public void modify(String dn, List<Modification> m,
@@ -471,7 +472,8 @@ public class LdapRealmTest {
         SearchRequest search = script.searches.get(0);
         assertEquals("(uid=alice)", search.getFilter());
         assertEquals("dc=example,dc=com", search.getBaseDN());
-        assertEquals(1, search.getSizeLimit());
+        assertEquals("two, to tell a match that is not the only one", 2,
+                search.getSizeLimit());
         assertEquals("one connection per operation, closed afterwards", 1, script.unbinds);
     }
 
@@ -633,6 +635,39 @@ public class LdapRealmTest {
         assertTrue(isUserInRole(realm, "alice", "auditors"));
         assertTrue(isUserInRole(realm, "alice", "cn=admins,ou=groups"));
         assertFalse(isUserInRole(realm, "alice", "groups"));
+    }
+
+    /** A name that fits two entries identifies neither. */
+    @Test
+    public void anAmbiguousMatchIsRefused() {
+        LdapResult limited = new LdapResult(
+                LdapResultCode.SIZE_LIMIT_EXCEEDED, "", "", null);
+        for (int i = 0; i < 2; i++) {
+            setUp();
+            script.passwords.put("uid=alice,dc=example,dc=com", "pw");
+            script.results.add(entry("uid=alice,dc=example,dc=com", "memberOf", "cn=staff"));
+            if (i == 0) {
+                script.results.add(entry("uid=alice,ou=other,dc=example,dc=com",
+                        "memberOf", "cn=admins"));
+            } else {
+                // the server says there was more than it sent
+                script.searchResult = limited;
+            }
+            assertFalse(passwordMatch(realm, "alice", "pw"));
+            assertFalse(isUserInRole(realm, "alice", "staff"));
+            assertFalse(script.binds.toString(),
+                    script.binds.contains("simple:uid=alice,dc=example,dc=com:pw"));
+        }
+    }
+
+    @Test
+    public void anAmbiguousCertificateMatchIsRefused() {
+        realm.certLookupMode(LdapRealm.CertLookupMode.SUBJECT).certSubjectFilter("(cn={CN})");
+        script.results.add(entry("uid=alice,dc=example,dc=com", "uid", "alice"));
+        script.results.add(entry("uid=bob,dc=example,dc=com", "uid", "bob"));
+        Realm.CertificateAuthenticationResult result = authenticateCertificate(
+                realm, new MockCert(new byte[] { 1 }, "CN=Smith"));
+        assertNull(result.username);
     }
 
     @Test
