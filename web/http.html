@@ -308,7 +308,7 @@ connection limits, timeouts, see <a href="security.html">Security</a>),
 <ul>
 <li><code>.port(int)</code> - UDP listening port (default: 443)</li>
 <li><code>.tls(TlsConfig)</code> - server identity</li>
-<li><code>.quicMaxIdleTimeout(long)</code> - QUIC max idle timeout in ms (RFC 9000 section 10.1; default 30000, 0 asks for none). A connection with nothing received for the smaller of the two peers' values is discarded</li>
+<li><code>.quicMaxIdleTimeout(long)</code> - QUIC max idle timeout in ms (RFC 9000 section 10.1; default 30000, 0 asks for none). A connection with nothing received for the smaller of the two peers' values is discarded; a Gumdrop client keeps it alive while a request or session is open</li>
 <li><code>.quicMaxData(long)</code> - connection-level flow control limit in bytes</li>
 <li><code>.quicMaxStreamDataBidiLocal(long)</code>, <code>.quicMaxStreamDataBidiRemote(long)</code>,
 <code>.quicMaxStreamDataUni(long)</code> - per-stream flow control limits in bytes</li>

@@ -256,7 +256,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - QUIC never enforced its idle timeout, so a connection the peer had silently
   dropped stayed open for ever, and DNS over QUIC failed after a quiet spell. A
   connection with nothing received for the smaller of the two advertised
-  timeouts (30 seconds by default) is now discarded, HTTP/3 included.
+  timeouts (30 seconds by default) is now discarded, HTTP/3 included. A
+  client sends a PING while a request or session stream is open, so that a slow
+  response or a quiet WebSocket is not cut off.
 - A DNS resolver kept using an encrypted connection after the server closed it, so
   every later query to that server failed, and an idle DNS over TLS connection
   closing marked DoT as unsupported. The connection is now reopened.

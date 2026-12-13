@@ -5760,7 +5760,14 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (timeout <= 0) {
             return;
         }
-        long remaining = timeout - (nowNanos() - lastActivityNanos) / 1000000L;
+        long elapsed = (nowNanos() - lastActivityNanos) / 1000000L;
+        long remaining = timeout - elapsed;
+        if (!isServer) {
+            // wake for a keep-alive halfway, and never sleep longer than
+            // that, since a stream may open while the timer is running
+            long half = timeout / 2;
+            remaining = elapsed < half ? half - elapsed : Math.min(remaining, half);
+        }
         idleTimerHandle = engine.scheduleTimer(Math.max(1, remaining), new Runnable() {
             @Override
             public void run() {
@@ -5777,15 +5784,40 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
-    /** Discards the connection if it has been idle for the idle timeout. */
+    // RFC 9000 section 10.1.2: while a request or session is open the
+    // connection is worth keeping. A request or session has a bidirectional
+    // stream of its own; the unidirectional ones last as long as the
+    // connection. Only the client does this, so that a peer cannot hold a
+    // server's connection open merely by acknowledging.
+    private void sendKeepAlive() {
+        if (!established) {
+            return;
+        }
+        for (Long streamId : streams.keySet()) {
+            if (!isUnidirectional(streamId.longValue())) {
+                pendingPing[EncryptionLevel.ONE_RTT.ordinal()] = true;
+                flush();
+                return;
+            }
+        }
+    }
+
+    /**
+     * Sends a keep-alive if one is due, and discards the connection if it
+     * has been idle for the idle timeout.
+     */
     void checkIdleTimeout() {
         long timeout = idleTimeoutMillis();
         if (closed || timeout <= 0 || lastActivityNanos == 0) {
             return;
         }
         cancelIdleTimer();
-        if ((nowNanos() - lastActivityNanos) / 1000000L < timeout) {
+        long elapsed = (nowNanos() - lastActivityNanos) / 1000000L;
+        if (elapsed < timeout) {
             armIdleTimer();
+            if (!isServer && elapsed >= timeout / 2) {
+                sendKeepAlive();
+            }
             return;
         }
         // silently: the peer has discarded its state too, or cannot be reached

@@ -99,12 +99,12 @@ public class QuicLoopbackIdleTimeoutTest {
         lb.pump();
         client.conn.clockOffsetMillis += 8000;
         server.conn.clockOffsetMillis += 8000;
-        server.bidi.recs.get(0).endpoint.send(ByteBuffer.wrap(new byte[] {2}));
+        stream.send(ByteBuffer.wrap(new byte[] {2}));
         lb.pump();
-        idle(client.conn, 8000);
-        assertFalse(client.conn.isClosed());
-        idle(client.conn, 3000);
-        assertTrue(client.conn.isClosed());
+        idle(server.conn, 8000);
+        assertFalse(server.conn.isClosed());
+        idle(server.conn, 3000);
+        assertTrue(server.conn.isClosed());
     }
 
     @Test
@@ -112,6 +112,51 @@ public class QuicLoopbackIdleTimeoutTest {
         connect(0, 0);
         idle(client.conn, 3600000);
         assertFalse(client.conn.isClosed());
+    }
+
+    private static void elapse(QuicLoopbackIdleTimeoutTest t, long millis) throws Exception {
+        t.client.conn.clockOffsetMillis += millis;
+        t.server.conn.clockOffsetMillis += millis;
+        t.client.conn.checkIdleTimeout();
+        t.server.conn.checkIdleTimeout();
+        t.lb.pump();
+        // no timers run here, so send the acknowledgement that would follow
+        QuicForger.invoke(t.server.conn, "onAckTimeout");
+        t.lb.pump();
+    }
+
+    @Test
+    public void aClientKeepsAConnectionWithAnOpenRequestAlive() throws Exception {
+        connect(10000, 10000);
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(new byte[] {1}));
+        lb.pump();
+        for (int i = 0; i < 6; i++) {
+            elapse(this, 6000);
+        }
+        assertFalse("client", client.conn.isClosed());
+        assertFalse("server", server.conn.isClosed());
+    }
+
+    @Test
+    public void aConnectionWithNothingOpenIsNotKeptAlive() throws Exception {
+        connect(10000, 10000);
+        int sent = lb.toServerLog.size();
+        client.conn.clockOffsetMillis += 6000;
+        client.conn.checkIdleTimeout();
+        lb.pump();
+        assertEquals(sent, lb.toServerLog.size());
+    }
+
+    @Test
+    public void aServerDoesNotSendKeepAlives() throws Exception {
+        connect(10000, 10000);
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(new byte[] {1}));
+        lb.pump();
+        int sent = lb.toClientLog.size();
+        server.conn.clockOffsetMillis += 6000;
+        server.conn.checkIdleTimeout();
+        lb.pump();
+        assertEquals(sent, lb.toClientLog.size());
     }
 
 }
