@@ -160,7 +160,7 @@ final class Tls12RecordState implements TlsRecordSink {
         }
         synchronized (tcpEndpoint.tlsEngineLock) {
             synchronized (tcpEndpoint.netOutLock) {
-                if (netOut() == null) {
+                if (netOut() == null || tcpEndpoint.isOutputDiscarded()) {
                     return;
                 }
             }
@@ -212,7 +212,7 @@ final class Tls12RecordState implements TlsRecordSink {
         }
         synchronized (tcpEndpoint.tlsEngineLock) {
             synchronized (tcpEndpoint.netOutLock) {
-                if (netOut() == null) {
+                if (netOut() == null || tcpEndpoint.isOutputDiscarded()) {
                     return;
                 }
             }
@@ -311,7 +311,7 @@ final class Tls12RecordState implements TlsRecordSink {
     public void ciphertextReady(byte[] data) {
         boolean overflow = false;
         synchronized (tcpEndpoint.netOutLock) {
-            if (netOut() == null) {
+            if (netOut() == null || tcpEndpoint.isOutputDiscarded()) {
                 return;
             }
             if (!ensureNetOutCapacityOrOverflow(data.length)) {
@@ -408,6 +408,7 @@ final class Tls12RecordState implements TlsRecordSink {
                 .warn("warn.tls_outbound_buffer_overflow")
                 .attr("max_bytes", tcpEndpoint.getMaxNetOutSize())
                 .attr("peer", String.valueOf(callback.getRemoteAddress())).emit();
+        tcpEndpoint.discardOutput();
         handleClosed("outbound-overflow");
     }
 

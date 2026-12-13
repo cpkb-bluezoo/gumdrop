@@ -433,6 +433,9 @@ public class TcpEndpointTlsPairTest {
         assertFalse(ep.isClosing());
         ep.send(ByteBuffer.wrap(payload(100000)));
         assertTrue(ep.isClosing());
+        // nothing queued or written afterwards may follow what was dropped
+        ep.send(ByteBuffer.wrap(payload(5)));
+        assertTrue(ep.getNetOut() == null || ep.getNetOut().position() == 0);
     }
 
     @Test
@@ -489,6 +492,9 @@ public class TcpEndpointTlsPairTest {
         handshake(client, server);
         client.send(ByteBuffer.wrap(payload(200000)));
         assertTrue(cp.events.contains("disconnected"));
+        // nothing queued or written afterwards may follow what was dropped
+        client.send(ByteBuffer.wrap(payload(5)));
+        assertTrue(client.getNetOut() == null || client.getNetOut().position() == 0);
     }
 
     @Test
@@ -500,6 +506,9 @@ public class TcpEndpointTlsPairTest {
         handshake(client, server);
         client.send(ByteBuffer.wrap(payload(200000)));
         assertTrue(cp.events.contains("disconnected"));
+        // nothing queued or written afterwards may follow what was dropped
+        client.send(ByteBuffer.wrap(payload(5)));
+        assertTrue(client.getNetOut() == null || client.getNetOut().position() == 0);
     }
 
     @Test

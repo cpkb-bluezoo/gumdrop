@@ -300,6 +300,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **A connection that overflows its outbound buffer sends nothing more and is
+  reset.** What was queued before the overflow used to be followed by
+  whatever was written after it, so an HTTP response that had lost its body
+  could arrive as a complete one.
 - Most FTP server replies carried the reply code twice (`220 220 ...`), some
   with a second code that contradicted the first, and `PWD` answered with a
   literal `{0}`. Messages in the FTP bundles no longer include a code.

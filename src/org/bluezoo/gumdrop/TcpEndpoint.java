@@ -32,6 +32,7 @@ import org.bluezoo.gumdrop.util.DirectByteBufferPool;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 import java.io.IOException;
+import java.net.StandardSocketOptions;
 import java.net.Socket;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -206,6 +207,7 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
 
     private volatile boolean initialized;
     private volatile boolean closing;
+    private volatile boolean outputDiscarded;
     private boolean clientMode;
 
     // -- Telemetry --
@@ -1038,9 +1040,10 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
     final void appendToNetOut(ByteBuffer data) {
         boolean overflow = false;
         synchronized (netOutLock) {
-            if (netOut == null) {
+            if (netOut == null || outputDiscarded) {
                 // Connection is closing/closed; drop outbound data. The
-                // buffer has already been released to the pool by doClose().
+                // buffer has already been released to the pool by doClose(),
+                // or output has overflowed and nothing more may follow it.
                 return;
             }
             int needed = data.remaining();
@@ -1097,7 +1100,35 @@ public class TcpEndpoint implements Endpoint, ChannelHandler, TlsRecordState.Cal
         events().warn("warn.outbound_buffer_overflow")
                 .attr("max_bytes", getMaxNetOutSize())
                 .attr("peer", String.valueOf(getRemoteAddress())).emit();
+        discardOutput();
         close();
+    }
+
+    /**
+     * Abandons the output of a connection that has had to drop some of it.
+     * Nothing queued or written afterwards is sent, so that no end marker
+     * can follow the gap, and the connection is reset rather than ended, so
+     * that the peer does not take what it has for all there was.
+     */
+    void discardOutput() {
+        synchronized (netOutLock) {
+            outputDiscarded = true;
+            if (netOut != null) {
+                netOut.clear();
+            }
+        }
+        if (channel != null && channel.isOpen()) {
+            try {
+                channel.setOption(StandardSocketOptions.SO_LINGER, Integer.valueOf(0));
+            } catch (IOException e) {
+                // the close that follows is then an ordinary one
+                LOGGER.log(Level.FINE, e.getMessage(), e);
+            }
+        }
+    }
+
+    boolean isOutputDiscarded() {
+        return outputDiscarded;
     }
 
     // The handshake offloads of this endpoint's TLS states (at most one for
