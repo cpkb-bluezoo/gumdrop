@@ -163,6 +163,67 @@ public class FilterEncodingTest {
         assertFalse("type [2] should NOT be present when attr is omitted", foundType);
     }
 
+    /** RFC 4515 section 3: an escape stands for one octet of the value. */
+    @Test
+    public void testEscapesAreDecoded() throws Exception {
+        Asn1Element filter = encode("(cn=a\\2ab\\28\\29\\5c\u00e9\\c3\\a9)");
+        assertEquals("a*b()\\\u00e9\u00e9", filter.getChildren().get(1).asString());
+
+        filter = encode("(userCertificate;binary=\\30\\82\\00\\ff)");
+        assertArrayEquals(new byte[] { 0x30, (byte) 0x82, 0, (byte) 0xff },
+                filter.getChildren().get(1).asOctetString());
+    }
+
+    @Test
+    public void testAnEscapedAsteriskIsNotAWildcard() throws Exception {
+        Asn1Element filter = encode("(cn=a\\2a*b)");
+        assertEquals(Asn1Type.contextTag(4, true), filter.getTag());
+        List<Asn1Element> parts = filter.getChildren().get(1).getChildren();
+        assertEquals(2, parts.size());
+        assertEquals("a*", parts.get(0).asString());
+        assertEquals("b", parts.get(1).asString());
+    }
+
+    /** Only what comes before the first "=" says what kind of match it is. */
+    @Test
+    public void testOperatorsWithinAValueAreJustText() throws Exception {
+        String[] values = { "a:=b", "a~=b", "a>=b", "a<=b", "=b" };
+        for (int i = 0; i < values.length; i++) {
+            Asn1Element filter = encode("(uid=" + values[i] + ")");
+            assertEquals(values[i], Asn1Type.contextTag(3, true), filter.getTag());
+            assertEquals("uid", filter.getChildren().get(0).asString());
+            assertEquals(values[i], filter.getChildren().get(1).asString());
+        }
+    }
+
+    @Test
+    public void testMalformedFiltersAreRejected() {
+        String[] filters = { "", "()", "cn", "(cn)", "(=a)", "(cn=a", "cn=a)",
+            "(cn=a)(sn=b)", "(&(cn=a)", "(&(cn=a)x)", "(!)", "(!(cn=a)(sn=b))",
+            "(cn=a(b)", "(cn=\\)", "(cn=\\2)", "(cn=\\zz)", "(cn>=a*)",
+            "(cn=**)", "(:=a)", "(:dn:=a)", "(c*n=a)" };
+        for (int i = 0; i < filters.length; i++) {
+            endpoint.sentBuffers.clear();
+            SearchRequest req = new SearchRequest();
+            req.setBaseDN("dc=x");
+            req.setFilter(filters[i]);
+            try {
+                protocol.search(req, new NullSearchHandler());
+                fail("accepted: " + filters[i]);
+            } catch (IllegalArgumentException expected) {
+                assertTrue(filters[i], endpoint.sentBuffers.isEmpty());
+            }
+        }
+    }
+
+    private Asn1Element encode(String text) throws Exception {
+        SearchRequest req = new SearchRequest();
+        req.setBaseDN("dc=example,dc=com");
+        req.setFilter(text);
+        protocol.search(req, new NullSearchHandler());
+        return decodeSearchRequest().getChildren().get(6);
+    }
+
     private Asn1Element decodeSearchRequest() throws Exception {
         assertFalse("No data sent", endpoint.sentBuffers.isEmpty());
         ByteBuffer buf = endpoint.sentBuffers.get(endpoint.sentBuffers.size() - 1);

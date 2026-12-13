@@ -90,7 +90,7 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 public class LdapClientProtocolHandler
         implements ProtocolHandler, LdapConnected, LdapPostTLS, LdapSession {
 
-    private static final ResourceBundle L10N =
+    static final ResourceBundle L10N =
             ResourceBundle.getBundle("org.bluezoo.gumdrop.ldap.client.L10N");
     private static final Logger logger =
             Logger.getLogger(LdapClientProtocolHandler.class.getName());
@@ -468,7 +468,6 @@ public class LdapClientProtocolHandler
     @Override
     public void search(SearchRequest request, SearchResultHandler callback) {
         int messageId = nextMessageId.getAndIncrement();
-        pendingCallbacks.put(messageId, callback);
 
         BerEncoder encoder = new BerEncoder();
         encoder.beginSequence();
@@ -483,7 +482,7 @@ public class LdapClientProtocolHandler
         encoder.writeBoolean(request.isTypesOnly());
 
         // Encode filter
-        encodeFilter(encoder, request.getFilter());
+        LdapFilterEncoder.encode(encoder, request.getFilter());
 
         // Encode attribute list
         encoder.beginSequence();
@@ -496,6 +495,7 @@ public class LdapClientProtocolHandler
         encodeRequestControls(encoder);
         encoder.endSequence();
 
+        pendingCallbacks.put(messageId, callback);
         send(encoder.toByteBuffer());
         logger.fine(MessageFormat.format(L10N.getString("fine.sent_search_request"), messageId));
     }
@@ -680,189 +680,6 @@ public class LdapClientProtocolHandler
     @Override
     public void rebindSASL(SaslClientMechanism saslClient, BindResultHandler callback) {
         bindSASL(saslClient, callback);
-    }
-
-    // -------------------------------------------------------------------------
-    // Filter encoding (RFC 4515 - String Representation of Search Filters)
-    // -------------------------------------------------------------------------
-
-    // RFC 4515 - search filter string-to-BER encoding.
-    // Supports: AND, OR, NOT, presence, equality, substring,
-    // greater-or-equal, less-or-equal, approximate match (RFC 4515 section 4 / context tag 8),
-    // and extensible match (RFC 4515 section 4 / context tag 9).
-    private void encodeFilter(BerEncoder encoder, String filter) {
-        filter = filter.trim();
-
-        if (filter.startsWith("(") && filter.endsWith(")")) {
-            filter = filter.substring(1, filter.length() - 1);
-        }
-
-        if (filter.startsWith("&")) {
-            // AND filter
-            encoder.beginContext(0, true);
-            encodeFilterList(encoder, filter.substring(1));
-            encoder.endContext();
-        } else if (filter.startsWith("|")) {
-            // OR filter
-            encoder.beginContext(1, true);
-            encodeFilterList(encoder, filter.substring(1));
-            encoder.endContext();
-        } else if (filter.startsWith("!")) {
-            // NOT filter
-            encoder.beginContext(2, true);
-            encodeFilter(encoder, filter.substring(1).trim());
-            encoder.endContext();
-        } else if (filter.contains("=*") && filter.endsWith("=*") && !filter.contains("*=")) {
-            // Presence filter: (attr=*)
-            String attr = filter.substring(0, filter.length() - 2);
-            encoder.writeContext(7, attr.getBytes(StandardCharsets.UTF_8));
-        } else if (filter.contains("~=")) {
-            // RFC 4515 section 4 - approximate match (context tag 8)
-            int idx = filter.indexOf("~=");
-            encoder.beginContext(8, true);
-            encoder.writeOctetString(filter.substring(0, idx));
-            encoder.writeOctetString(filter.substring(idx + 2));
-            encoder.endContext();
-        } else if (filter.contains(":=")) {
-            // RFC 4515 section 4 - extensible match (context tag 9)
-            encodeExtensibleMatchFilter(encoder, filter);
-        } else if (filter.contains(">=")) {
-            // Greater or equal
-            int idx = filter.indexOf(">=");
-            encoder.beginContext(5, true);
-            encoder.writeOctetString(filter.substring(0, idx));
-            encoder.writeOctetString(filter.substring(idx + 2));
-            encoder.endContext();
-        } else if (filter.contains("<=")) {
-            // Less or equal
-            int idx = filter.indexOf("<=");
-            encoder.beginContext(6, true);
-            encoder.writeOctetString(filter.substring(0, idx));
-            encoder.writeOctetString(filter.substring(idx + 2));
-            encoder.endContext();
-        } else if (filter.contains("=") && filter.contains("*")) {
-            // Substring filter
-            int idx = filter.indexOf("=");
-            String attr = filter.substring(0, idx);
-            String value = filter.substring(idx + 1);
-            encodeSubstringFilter(encoder, attr, value);
-        } else if (filter.contains("=")) {
-            // Equality filter
-            int idx = filter.indexOf("=");
-            encoder.beginContext(3, true);
-            encoder.writeOctetString(filter.substring(0, idx));
-            encoder.writeOctetString(filter.substring(idx + 1));
-            encoder.endContext();
-        } else {
-            // Default: treat as presence of objectClass
-            encoder.writeContext(7, "objectClass".getBytes(StandardCharsets.UTF_8));
-        }
-    }
-
-    private void encodeFilterList(BerEncoder encoder, String filterList) {
-        // Parse multiple filters like (filter1)(filter2)
-        int depth = 0;
-        int start = 0;
-
-        for (int i = 0; i < filterList.length(); i++) {
-            char c = filterList.charAt(i);
-            if (c == '(') {
-                if (depth == 0) {
-                    start = i;
-                }
-                depth++;
-            } else if (c == ')') {
-                depth--;
-                if (depth == 0) {
-                    encodeFilter(encoder, filterList.substring(start, i + 1));
-                }
-            }
-        }
-    }
-
-    private void encodeSubstringFilter(BerEncoder encoder, String attr, String value) {
-        encoder.beginContext(4, true);
-        encoder.writeOctetString(attr);
-        encoder.beginSequence();
-
-        // Count the number of parts to determine positions
-        int partCount = 1;
-        for (int i = 0; i < value.length(); i++) {
-            if (value.charAt(i) == '*') {
-                partCount++;
-            }
-        }
-
-        int start = 0;
-        int length = value.length();
-        int partIndex = 0;
-
-        while (start <= length) {
-            int end = value.indexOf('*', start);
-            if (end < 0) {
-                end = length;
-            }
-            String part = value.substring(start, end);
-
-            if (!part.isEmpty()) {
-                if (partIndex == 0) {
-                    // Initial
-                    encoder.writeContext(0, part.getBytes(StandardCharsets.UTF_8));
-                } else if (partIndex == partCount - 1) {
-                    // Final
-                    encoder.writeContext(2, part.getBytes(StandardCharsets.UTF_8));
-                } else {
-                    // Any
-                    encoder.writeContext(1, part.getBytes(StandardCharsets.UTF_8));
-                }
-            }
-
-            partIndex++;
-            start = end + 1;
-        }
-
-        encoder.endSequence();
-        encoder.endContext();
-    }
-
-    // RFC 4515 section 4 / RFC 4511 section 4.5.1.7 - extensible match filter.
-    // Syntax:  [attr][:dn][:matchingRule]:=value
-    // BER:     MatchingRuleAssertion (context tag 9, constructed)
-    //          matchingRule [1], type [2], matchValue [3], dnAttributes [4]
-    private void encodeExtensibleMatchFilter(BerEncoder encoder, String filter) {
-        int extIdx = filter.indexOf(":=");
-        String lhs = filter.substring(0, extIdx);
-        String matchValue = filter.substring(extIdx + 2);
-
-        String attr = null;
-        String matchingRule = null;
-        boolean dnAttributes = false;
-
-        // Parse LHS: attr:dn:matchingRule, attr:matchingRule, :dn:matchingRule, etc.
-        String[] parts = lhs.split(":");
-        for (int i = 0; i < parts.length; i++) {
-            String part = parts[i].trim();
-            if (i == 0 && !part.isEmpty()) {
-                attr = part;
-            } else if ("dn".equalsIgnoreCase(part)) {
-                dnAttributes = true;
-            } else if (!part.isEmpty()) {
-                matchingRule = part;
-            }
-        }
-
-        encoder.beginContext(9, true);
-        if (matchingRule != null) {
-            encoder.writeContext(1, matchingRule.getBytes(StandardCharsets.UTF_8));
-        }
-        if (attr != null) {
-            encoder.writeContext(2, attr.getBytes(StandardCharsets.UTF_8));
-        }
-        encoder.writeContext(3, matchValue.getBytes(StandardCharsets.UTF_8));
-        if (dnAttributes) {
-            encoder.writeContext(4, new byte[]{(byte) 0xFF});
-        }
-        encoder.endContext();
     }
 
     // -------------------------------------------------------------------------

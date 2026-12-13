@@ -191,6 +191,11 @@ public class SearchRequest {
      *   <li>{@code (!(objectClass=computer))} - NOT</li>
      * </ul>
      *
+     * <p>Within a value, the characters {@code ( ) * \} are written as a
+     * backslash and two hexadecimal digits, for example {@code \2a} for an
+     * asterisk. A string that is not a filter is rejected when the search is
+     * made, with an {@code IllegalArgumentException}.</p>
+     *
      * @param filter the filter string
      */
     public void setFilter(String filter) {

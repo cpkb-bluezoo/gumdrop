@@ -276,6 +276,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
+- LDAP search filters did not decode escapes such as `\2a`, so values holding
+  `*`, `(`, `)` or `\` never matched and binary certificate lookup did not
+  work; a value containing `:=`, `~=`, `>=` or `<=` changed the kind of match.
+  A filter that cannot be parsed is now rejected with an
+  `IllegalArgumentException`; some were previously sent as "match anything".
 - The DNS relay set the AD (authenticated data) flag on a validated answer
   the first time only. Answers and name denials served from its cache carry
   it too.

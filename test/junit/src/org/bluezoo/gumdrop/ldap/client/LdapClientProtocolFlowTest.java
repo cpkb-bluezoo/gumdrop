@@ -209,7 +209,7 @@ public class LdapClientProtocolFlowTest {
         String[] filters = new String[] {
             "(&(cn=a)(sn=b))", "(|(cn=a)(sn=b))", "(!(cn=a))", "(cn=*)",
             "(cn~=a)", "(age>=3)", "(age<=3)", "(cn=a*b*c)", "(cn=*b*)",
-            "(cn=a*)", "(cn=*c)", "(cn=a)", "cn", "(cn:dn:2.5.13.5:=x)",
+            "(cn=a*)", "(cn=*c)", "(cn=a)", "cn=a", "(cn:dn:2.5.13.5:=x)",
             "(:dn:2.5.13.5:=x)", "(cn:=x)", "(:2.5.13.5:=x)"
         };
         for (int i = 0; i < filters.length; i++) {
