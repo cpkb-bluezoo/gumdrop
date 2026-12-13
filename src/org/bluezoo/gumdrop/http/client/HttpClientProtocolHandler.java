@@ -492,11 +492,15 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         open = false;
         logIntegrationClientState(Level.WARNING, "disconnected", null);
 
-        // a response that runs until the connection closes ends here
-        if (responseParser != null && !fatalParseError && !isHttp2State()) {
+        // a response that runs until the connection closes ends here, unless
+        // TLS cannot say that the server meant it to end: then it may have
+        // been cut off, and the request fails below
+        boolean truncated = endpoint != null && endpoint.isInputTruncated();
+        if (responseParser != null && !fatalParseError && !isHttp2State() && !truncated) {
             responseParser.close();
         }
-        Exception disconnectException = new IOException(L10N.getString("err.connection_disconnected"));
+        Exception disconnectException = new IOException(L10N.getString(
+                truncated ? "err.connection_truncated" : "err.connection_disconnected"));
         failAllStreams(disconnectException);
 
         if (handler != null) {

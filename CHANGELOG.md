@@ -12,6 +12,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **The HTTP client fails a response that runs until the connection closes if
+  TLS ends without `close_notify`**, since it may have been cut off. Responses
+  with `Content-Length` or chunked encoding are not affected.
 - **The FTP client fails a `PROT P` download or listing that ends without TLS
   `close_notify`**, even if the server then replies 226, since it may have been
   cut off. `handleTransferFailed` is called.
