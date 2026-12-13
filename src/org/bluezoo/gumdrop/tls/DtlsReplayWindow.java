@@ -55,11 +55,6 @@ public final class DtlsReplayWindow {
     }
 
     /**
-     * Marks a verified record as accepted and advances the window.
-     *
-     * @param combinedSeq {@code epoch << 48 | sequence_number}
-     */
-    /**
      * Returns the highest combined sequence number accepted so far, or
      * {@code -1} if none.
      *
@@ -69,6 +64,11 @@ public final class DtlsReplayWindow {
         return highestSeq;
     }
 
+    /**
+     * Marks a verified record as accepted and advances the window.
+     *
+     * @param combinedSeq {@code epoch << 48 | sequence_number}
+     */
     public void recordAccepted(long combinedSeq) {
         if (highestSeq < 0) {
             highestSeq = combinedSeq;

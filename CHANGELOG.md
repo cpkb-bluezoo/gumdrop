@@ -6,12 +6,21 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-13
+
 This release is mostly the result of reviewing Gumdrop against the
 vulnerabilities reported in other HTTP servers over the past year. Upgrading is
 recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **DNS over HTTPS is no longer used unless listed.** The resolver's protocols
+  default to `"doq,dot,udp"`; add `doh` with `DnsResolver.protocols` to keep
+  using it.
+- **New interface methods for pausing.** An implementation or test double of
+  `HttpRequest`, `WebSocketSession`, `GrpcClientCall` or
+  `WebSocketConnection.WebSocketTransport` must provide the new pause and
+  resume methods (listed under Added).
 - **WebSocket sends are refused while the connection is backed up.**
   `sendText` and `sendBinary` throw `IllegalStateException` instead of
   queueing without limit. Check `WebSocketSession.isReady()` and wait with

@@ -207,14 +207,6 @@ public class DkimValidator {
     }
 
     /**
-     * Verifies the DKIM signature asynchronously (RFC 6376 section 6).
-     *
-     * <p>Uses {@link #getSignature()} from the message parser unless
-     * {@link #verifyHeaderSignature} was called first for an ARC header.
-     *
-     * @param callback the callback to receive the result
-     */
-    /**
      * Verifies one of the message's signatures, computing nothing from what
      * was set for another.
      */
@@ -242,6 +234,14 @@ public class DkimValidator {
         verifyHeaderSignature(parsed, rawHeaderLine, callback);
     }
 
+    /**
+     * Verifies the DKIM signature asynchronously (RFC 6376 section 6).
+     *
+     * <p>Uses {@link #getSignature()} from the message parser unless
+     * {@link #verifyHeaderSignature} was called first for an ARC header.
+     *
+     * @param callback the callback to receive the result
+     */
     public void verify(final DkimCallback callback) {
         // Get signature from parser if not already set
         if (signature == null && messageParser != null) {

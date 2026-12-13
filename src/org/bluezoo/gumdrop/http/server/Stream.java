@@ -512,9 +512,6 @@ class Stream implements HttpResponse {
     }
 
     /**
-     * Indicates whether this stream has been closed.
-     */
-    /**
      * Whether it is this end the connection is waiting on: the request has
      * been received and not yet answered, or the stream is a tunnel.
      */
@@ -531,6 +528,9 @@ class Stream implements HttpResponse {
         return webSocketAdapter != null || capsuleMode;
     }
 
+    /**
+     * Indicates whether this stream has been closed.
+     */
     boolean isClosed() {
         return state == State.CLOSED;
     }

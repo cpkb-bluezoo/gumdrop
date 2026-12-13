@@ -82,8 +82,6 @@ import org.bluezoo.gumdrop.tls.TlsConfig;
  *
  * <p>Compose explicitly on {@link DnsServer}; not the default behaviour.
  *
- * @see DnsQueryHandlers
- * @see EmptyDnsQueryHandler
  * <p><strong>Who may use it: set {@code allowedNetworks}.</strong> A relay
  * that answers anyone can be used to amplify attacks on others, so by default
  * only clients on loopback, link-local and private addresses are served and
@@ -93,6 +91,8 @@ import org.bluezoo.gumdrop.tls.TlsConfig;
  * included only if listed. Set it even for local use, to name the networks
  * you mean rather than every private address.
  *
+ * @see DnsQueryHandlers
+ * @see EmptyDnsQueryHandler
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class UpstreamRelayHandler implements DnsQueryHandler {

@@ -92,18 +92,6 @@ public class RetainedMessageStore {
     private volatile int maxMessages = 10000;
 
     /**
-     * Sets or removes a retained message for the given topic.
-     *
-     * <p>If the content is null or has zero size, the retained message
-     * for the topic is removed and any previously stored content is
-     * released. If a previous retained message exists for the topic,
-     * its content is released before the new one is stored.
-     *
-     * @param topic the topic name
-     * @param content the message content (null or empty to remove)
-     * @param qos the message QoS
-     */
-    /**
      * Sets how many topics may hold a retained message. Zero or less means no
      * limit. The default is 10,000.
      *

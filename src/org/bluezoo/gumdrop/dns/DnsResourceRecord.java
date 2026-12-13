@@ -1161,15 +1161,6 @@ public final class DnsResourceRecord {
     }
 
     /**
-     * Returns the URI Template path advertised by SvcParamKey 7
-     * ("dohpath", RFC 9461 section 5) -- e.g. {@code "/dns-query{?dns}"}
-     * -- used by RFC 9462 Discovery of Designated Resolvers to learn a
-     * plaintext resolver's DNS-over-HTTPS path.
-     *
-     * @return the raw UTF-8 SvcParamValue, or null if not present
-     * @throws IllegalStateException if this is not an SVCB/HTTPS record
-     */
-    /**
      * Returns the {@code ech} SvcParam value ({@code ECHConfigList}), or null.
      *
      * @throws IllegalStateException if this is not an SVCB/HTTPS record
@@ -1178,6 +1169,15 @@ public final class DnsResourceRecord {
         return getSVCBParams().get(SVCB_PARAM_ECH);
     }
 
+    /**
+     * Returns the URI Template path advertised by SvcParamKey 7
+     * ("dohpath", RFC 9461 section 5) -- e.g. {@code "/dns-query{?dns}"}
+     * -- used by RFC 9462 Discovery of Designated Resolvers to learn a
+     * plaintext resolver's DNS-over-HTTPS path.
+     *
+     * @return the raw UTF-8 SvcParamValue, or null if not present
+     * @throws IllegalStateException if this is not an SVCB/HTTPS record
+     */
     public String getSVCBDohPath() {
         byte[] value = getSVCBParams().get(SVCB_PARAM_DOHPATH);
         return value != null ? new String(value, StandardCharsets.UTF_8) : null;

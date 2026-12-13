@@ -483,6 +483,7 @@ public class FtpListener extends TcpListener {
         return null;
     }
 
+    @SuppressWarnings("deprecation") // still serving the deprecated handler factory
     @Override
     protected ProtocolHandler createHandler() {
         org.bluezoo.gumdrop.ftp.server.ClientConnected session =

@@ -1095,10 +1095,6 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
-    /**
-     * Delivers a buffered (small) publish to a single subscriber session.
-     * Encodes the full packet in one shot.
-     */
     /** Whether so much is waiting for a subscriber that it gets no more. */
     private boolean backedUp(Endpoint target, String topic) {
         int max = listener.getMaxQueuedBytes();
@@ -1140,6 +1136,10 @@ public final class MqttProtocolHandler implements ProtocolHandler, MqttEventHand
         }
     }
 
+    /**
+     * Delivers a buffered (small) publish to a single subscriber session.
+     * Encodes the full packet in one shot.
+     */
     private void deliverBuffered(MqttSession targetSession, String topic,
                                  byte[] payload, QoS qos) {
         if (backedUp(targetSession.getEndpoint(), topic)

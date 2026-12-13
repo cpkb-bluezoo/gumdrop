@@ -82,18 +82,6 @@ public class FtpConnectionMetadata {
     private String siteCommandResponse;
 
     /**
-     * Transfer modes for FTP data connections.
-     * RFC 959 section 3.4.
-     */
-    /**
-     * Returns the telemetry configuration of the connection this describes:
-     * where handlers and file systems report their events. Never null; a
-     * description outside a connection has a configuration of its own,
-     * which prints events through {@code java.util.logging}.
-     *
-     * @return the configuration
-     */
-    /**
      * The loop this connection runs on, which handlers use to bind a
      * {@link org.bluezoo.gumdrop.auth.Realm} for their lookups.
      *
@@ -138,6 +126,14 @@ public class FtpConnectionMetadata {
         return roles.contains(role);
     }
 
+    /**
+     * Returns the telemetry configuration of the connection this describes:
+     * where handlers and file systems report their events. Never null; a
+     * description outside a connection has a configuration of its own,
+     * which prints events through {@code java.util.logging}.
+     *
+     * @return the configuration
+     */
     public synchronized TelemetryConfig getTelemetryConfig() {
         if (telemetryConfig == null) {
             telemetryConfig = new TelemetryConfig();
@@ -149,6 +145,10 @@ public class FtpConnectionMetadata {
         this.telemetryConfig = telemetryConfig;
     }
 
+    /**
+     * Transfer modes for FTP data connections.
+     * RFC 959 section 3.4.
+     */
     public enum FtpTransferMode {
         /** Stream mode (default). RFC 959 section 3.4.1. */
         STREAM,

@@ -169,6 +169,7 @@ public class DependencyClassLoader extends ClassLoader {
      * @param url the URL of the jar file to search
      * @param name the name of the resource, NOT prefixed by '/'
      */
+    @SuppressWarnings("deprecation") // URI would escape the jar: path
     public URL findResource(URL url, String name) {
         if (!urlValid(url)) {
             return null;

@@ -258,7 +258,6 @@ public final class WebSocketFrame {
      * @param masked true if payload should be masked
      * @throws WebSocketProtocolException if the frame is invalid
      */
-    /** RFC 6455 section 7.1 - close frame: 2-byte status code + optional UTF-8 reason. */
     public static WebSocketFrame createCloseFrame(int closeCode, String reason, boolean masked) throws WebSocketProtocolException {
         ByteBuffer buffer = ByteBuffer.allocate(2 + (reason != null ? reason.getBytes(StandardCharsets.UTF_8).length : 0));
         buffer.putShort((short) closeCode);
@@ -438,7 +437,6 @@ public final class WebSocketFrame {
      *
      * @return ByteBuffer containing the encoded frame
      */
-    /** RFC 6455 section 5.2 - encode frame to wire format. */
     public ByteBuffer encode() {
         byte[] payload = payload();
         int headerSize = 2; // Basic header

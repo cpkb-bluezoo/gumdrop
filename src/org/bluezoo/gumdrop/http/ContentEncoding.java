@@ -199,15 +199,6 @@ public final class ContentEncoding {
     }
 
     /**
-     * Decompresses a complete encoded body.
-     *
-     * @param coding content coding
-     * @param encoded compressed bytes
-     * @param maxDecompressedSize output limit
-     * @return decompressed bytes
-     * @throws ContentEncodingException if decoding fails
-     */
-    /**
      * Compresses a complete body with the given coding.
      */
     public static byte[] compressFully(Coding coding, byte[] input)
@@ -250,6 +241,15 @@ public final class ContentEncoding {
         }
     }
 
+    /**
+     * Decompresses a complete encoded body.
+     *
+     * @param coding content coding
+     * @param encoded compressed bytes
+     * @param maxDecompressedSize output limit
+     * @return decompressed bytes
+     * @throws ContentEncodingException if decoding fails
+     */
     public static byte[] decompress(Coding coding, byte[] encoded, int maxDecompressedSize)
             throws ContentEncodingException {
         if (coding == null) {
@@ -286,9 +286,6 @@ public final class ContentEncoding {
     }
 
     /**
-     * Incremental HTTP response body encoder.
-     */
-    /**
      * Incremental HTTP message body decoder.
      */
     public interface Decoder {
@@ -309,6 +306,9 @@ public final class ContentEncoding {
         void close();
     }
 
+    /**
+     * Incremental HTTP response body encoder.
+     */
     public interface Encoder {
         /**
          * Supplies plaintext body bytes.

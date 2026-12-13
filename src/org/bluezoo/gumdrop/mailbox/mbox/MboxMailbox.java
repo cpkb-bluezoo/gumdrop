@@ -1612,9 +1612,6 @@ public final class MboxMailbox implements Mailbox {
         return content;
     }
 
-    /**
-     * Expunges deleted messages by rewriting the mbox file.
-     */
     /** Returns whether the last byte of the file (of the given size) is a line feed. */
     private boolean endsWithLineFeed(long fileSize) throws IOException {
         ByteBuffer last = ByteBuffer.allocate(1);
@@ -1856,6 +1853,7 @@ public final class MboxMailbox implements Mailbox {
                     public String getEmailId() {
                         return indexed.getEmailId();
                     }
+                    @Deprecated
                     @Override
                     public CharSequence getHeadersText() throws IOException {
                         return parsed().getHeadersText();
@@ -1868,6 +1866,7 @@ public final class MboxMailbox implements Mailbox {
                     public boolean bodyContains(String text) throws IOException {
                         return parsed().bodyContains(text);
                     }
+                    @Deprecated
                     @Override
                     public CharSequence getBodyText() throws IOException {
                         return parsed().getBodyText();

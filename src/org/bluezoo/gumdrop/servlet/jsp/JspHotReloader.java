@@ -95,6 +95,7 @@ public class JspHotReloader extends Thread {
      * @param callback callback for reload events
      * @throws IOException if the watch service cannot be created
      */
+    @SuppressWarnings("this-escape") // only Thread setters, before start
     public JspHotReloader(Context context, Path webappRoot, JspReloadCallback callback) 
             throws IOException {
         this(context, webappRoot, callback, FileSystems.getDefault().newWatchService());
@@ -105,6 +106,7 @@ public class JspHotReloader extends Thread {
      * that supply a mock, since not every file system has a watch
      * service).
      */
+    @SuppressWarnings("this-escape") // only Thread setters, before start
     JspHotReloader(Context context, Path webappRoot, JspReloadCallback callback,
             WatchService watchService) {
         super("jsp-hot-reload-" + context.getContextPath());

@@ -1085,12 +1085,16 @@ public final class DeadPropertyStore {
                     : props.entrySet()) {
                 DeadProperty prop = entry.getValue();
                 xml.writeStartElement(PROPS_ELEM_PROPERTY);
-                xml.writeAttribute(PROPS_ATTR_NS,
-                        prop.getNamespaceURI());
-                xml.writeAttribute(PROPS_ATTR_NAME,
-                        prop.getLocalName());
+                xml.writeStartAttribute(PROPS_ATTR_NS);
+                xml.writeAttributeContent(prop.getNamespaceURI());
+                xml.writeEndAttribute();
+                xml.writeStartAttribute(PROPS_ATTR_NAME);
+                xml.writeAttributeContent(prop.getLocalName());
+                xml.writeEndAttribute();
                 if (prop.isXML()) {
-                    xml.writeAttribute(PROPS_ATTR_XML, "true");
+                    xml.writeStartAttribute(PROPS_ATTR_XML);
+                    xml.writeAttributeContent("true");
+                    xml.writeEndAttribute();
                 }
                 if (prop.getValue() != null) {
                     xml.writeCharacters(prop.getValue());

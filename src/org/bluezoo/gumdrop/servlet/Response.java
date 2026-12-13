@@ -884,6 +884,7 @@ class Response implements HttpServletResponse {
      * @return a new PushBuilder instance, or null if server push is not supported
      * @since Servlet 4.0
      */
+    @Deprecated
     public jakarta.servlet.http.PushBuilder getPushBuilder() {
         return request.newPushBuilder();
     }

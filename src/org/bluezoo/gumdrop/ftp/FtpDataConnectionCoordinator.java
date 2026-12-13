@@ -851,7 +851,7 @@ public class FtpDataConnectionCoordinator {
      * @param controlEndpoint the control connection endpoint (for
      *        its SelectorLoop)
      * @param transfer the pending transfer details
-     * @param callback completion callback
+     * @param outcome completion callback
      * @throws IOException if setup fails
      */
     public synchronized void startAsyncDownload(
@@ -1021,7 +1021,7 @@ public class FtpDataConnectionCoordinator {
      *
      * @param controlEndpoint the control connection endpoint
      * @param transfer the pending transfer details
-     * @param callback completion callback
+     * @param outcome completion callback
      * @throws IOException if setup fails
      */
     public synchronized void startAsyncListing(
@@ -1130,7 +1130,7 @@ public class FtpDataConnectionCoordinator {
      *
      * @param controlEndpoint the control connection endpoint
      * @param transfer the pending transfer details
-     * @param callback completion callback
+     * @param outcome completion callback
      * @throws IOException if setup fails
      */
     public synchronized void startAsyncUpload(

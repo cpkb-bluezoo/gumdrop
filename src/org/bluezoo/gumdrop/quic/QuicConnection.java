@@ -1764,15 +1764,6 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     }
 
     /**
-     * Raises this endpoint's advertised stream-concurrency limit and
-     * queues a MAX_STREAMS frame (RFC 9000 section 19.11). Values that
-     * do not increase the current limit are ignored, matching the
-     * receive-side rule for the same frame.
-     *
-     * @param bidirectional true to raise the bidirectional limit
-     * @param maximumStreams the new limit; must not exceed 2^60
-     */
-    /**
      * Releases one stream's worth of concurrency credit back to the peer
      * (RFC 9000 section 19.11), raising the advertised MAX_STREAMS limit
      * by one. The HTTP mapping running over this connection calls this
@@ -1794,6 +1785,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
+    /**
+     * Raises this endpoint's advertised stream-concurrency limit and
+     * queues a MAX_STREAMS frame (RFC 9000 section 19.11). Values that
+     * do not increase the current limit are ignored, matching the
+     * receive-side rule for the same frame.
+     *
+     * @param bidirectional true to raise the bidirectional limit
+     * @param maximumStreams the new limit; must not exceed 2^60
+     */
     void grantMaxStreams(boolean bidirectional, long maximumStreams) {
         if (maximumStreams > MAX_STREAMS_COUNT) {
             throw new IllegalArgumentException("MAX_STREAMS exceeds 2^60");

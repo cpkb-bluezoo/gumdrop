@@ -135,13 +135,6 @@ public interface HttpRequestHandler extends HttpMessageHandler {
     }
 
     /**
-     * Returns whether this request accepts HTTP Datagrams (RFC 9297).
-     * Default {@code false}: an HTTP/3 Datagram with no known semantics
-     * aborts the request stream with {@code H3_DATAGRAM_ERROR}.
-     *
-     * @return true if {@link #datagramReceived} should be called
-     */
-    /**
      * When {@code true}, the server decodes {@code Content-Encoding} on the
      * request body before {@link #bodyContent} (handlers see plain bytes).
      * Default {@code false} so servlet and similar stacks receive the on-the-wire
@@ -160,6 +153,13 @@ public interface HttpRequestHandler extends HttpMessageHandler {
         return false;
     }
 
+    /**
+     * Returns whether this request accepts HTTP Datagrams (RFC 9297).
+     * Default {@code false}: an HTTP/3 Datagram with no known semantics
+     * aborts the request stream with {@code H3_DATAGRAM_ERROR}.
+     *
+     * @return true if {@link #datagramReceived} should be called
+     */
     default boolean wantsDatagrams() {
         return false;
     }

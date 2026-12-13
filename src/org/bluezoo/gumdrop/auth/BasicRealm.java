@@ -589,6 +589,7 @@ public class BasicRealm extends AbstractXMLHandler implements SynchronousRealm {
         }
     }
 
+    @SuppressWarnings("deprecation") // relative resolution that URI.resolve does not match
     public BasicRealm href(String href) {
         pendingGroupRefs = new LinkedHashMap<String, String>();
         try {

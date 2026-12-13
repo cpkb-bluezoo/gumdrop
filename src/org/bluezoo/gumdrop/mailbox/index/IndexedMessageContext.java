@@ -192,6 +192,7 @@ public class IndexedMessageContext implements MessageContext {
         return OffsetDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneOffset.UTC);
     }
 
+    @Deprecated
     @Override
     public CharSequence getHeadersText() throws IOException {
         // Headers text is not indexed

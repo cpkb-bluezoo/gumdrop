@@ -1077,9 +1077,6 @@ public class LdapRealm implements Realm {
     }
 
     /**
-     * Creates a new LDAP client with current configuration.
-     */
-    /**
      * Test seam: opens a connection to the LDAP server and reports the
      * outcome to {@code ready}. Production behaviour is to create a
      * client and connect it on this realm's runtime; unit tests override
@@ -1096,6 +1093,9 @@ public class LdapRealm implements Realm {
         createClient().connect(selectorLoop.getGumdrop(), ready);
     }
 
+    /**
+     * Creates a new LDAP client with current configuration.
+     */
     private LdapClient createClient() {
         LdapClient client = new LdapClient(selectorLoop, host, port);
         client.secure(secure);

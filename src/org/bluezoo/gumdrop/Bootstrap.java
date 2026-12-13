@@ -194,6 +194,7 @@ public class Bootstrap {
         return false;
     }
 
+    @SuppressWarnings("deprecation") // jar: URLs built as the launcher expects
     private static void startFromFatJar(URL bootstrapUrl, File bootstrapFile,
             ClassLoader bootstrapClassLoader, String[] args) throws Exception {
         try (JarFile bootstrapJar = new JarFile(bootstrapFile)) {

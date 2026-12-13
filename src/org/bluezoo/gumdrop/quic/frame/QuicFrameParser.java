@@ -89,13 +89,6 @@ public class QuicFrameParser {
     }
 
     /**
-     * Parses a single frame at the buffer's current position.
-     *
-     * @return true if parsing should continue with the next frame in
-     *         the buffer, false if {@link #receive} should stop (an
-     *         error was already reported to the handler)
-     */
-    /**
      * Consumes a run of PADDING bytes (RFC 9000 section 19.1: value 0,
      * possibly many in a row -- a client Initial packet alone pads to
      * at least 1200 bytes, so a padded packet's plaintext is often
@@ -129,6 +122,13 @@ public class QuicFrameParser {
         return count;
     }
 
+    /**
+     * Parses a single frame at the buffer's current position.
+     *
+     * @return true if parsing should continue with the next frame in
+     *         the buffer, false if {@link #receive} should stop (an
+     *         error was already reported to the handler)
+     */
     private boolean receiveOneFrame(ByteBuffer buf) {
         int startPosition = buf.position();
         long type = VarInt.decode(buf);

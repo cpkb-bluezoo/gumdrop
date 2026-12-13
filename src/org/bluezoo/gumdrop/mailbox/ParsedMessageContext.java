@@ -138,6 +138,7 @@ public class ParsedMessageContext implements MessageContext {
         return sentDate;
     }
 
+    @Deprecated
     @Override
     public CharSequence getHeadersText() throws IOException {
         ensureParsed();

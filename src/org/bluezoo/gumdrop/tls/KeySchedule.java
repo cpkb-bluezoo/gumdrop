@@ -143,18 +143,6 @@ public final class KeySchedule {
     }
 
     /**
-     * RFC 8446 section 7.1: {@code Derive-Secret(Master Secret, "res
-     * master", ClientHello...client Finished)} -- the input a resumption
-     * ticket's PSK is derived from. Its transcript span includes the
-     * client's own {@code Finished}, unlike {@link #deriveApplicationTrafficSecrets}'s
-     * span -- callers must call this only once that message has joined
-     * the transcript, not right after the server's own {@code Finished}.
-     *
-     * @param clientHelloThroughClientFinished the transcript hash of
-     *        ClientHello through the client's Finished message
-     * @return the resumption master secret
-     */
-    /**
      * RFC 8446 section 7.1: {@code Derive-Secret(Master Secret, "exp master",
      * ClientHello..server Finished)}, the exporter master secret, which
      * the NSS key log format records as {@code EXPORTER_SECRET}.
@@ -166,6 +154,18 @@ public final class KeySchedule {
         return deriveSecret(masterSecret, "exp master", clientHelloThroughServerFinished);
     }
 
+    /**
+     * RFC 8446 section 7.1: {@code Derive-Secret(Master Secret, "res
+     * master", ClientHello...client Finished)} -- the input a resumption
+     * ticket's PSK is derived from. Its transcript span includes the
+     * client's own {@code Finished}, unlike {@link #deriveApplicationTrafficSecrets}'s
+     * span -- callers must call this only once that message has joined
+     * the transcript, not right after the server's own {@code Finished}.
+     *
+     * @param clientHelloThroughClientFinished the transcript hash of
+     *        ClientHello through the client's Finished message
+     * @return the resumption master secret
+     */
     public byte[] deriveResumptionMasterSecret(byte[] clientHelloThroughClientFinished) {
         return deriveSecret(masterSecret, "res master", clientHelloThroughClientFinished);
     }

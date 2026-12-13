@@ -152,11 +152,6 @@ public final class PacketProtectionKeys {
     }
 
     /**
-     * Returns the AEAD algorithm these keys were derived for.
-     *
-     * @return the AEAD algorithm
-     */
-    /**
      * RFC 9001 section 6.1: the next generation of a 1-RTT traffic secret,
      * {@code HKDF-Expand-Label(secret, "quic ku", "", Hash.length)} (with
      * {@code "quicv2 ku"} for QUIC version 2, RFC 9369 section 3.3.3).
@@ -192,6 +187,11 @@ public final class PacketProtectionKeys {
                 ivBytes, current.headerProtectionKey, crypto);
     }
 
+    /**
+     * Returns the AEAD algorithm these keys were derived for.
+     *
+     * @return the AEAD algorithm
+     */
     public QuicAeadAlgorithm getAlgorithm() {
         return algorithm;
     }

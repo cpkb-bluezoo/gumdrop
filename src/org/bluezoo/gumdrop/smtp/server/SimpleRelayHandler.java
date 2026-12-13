@@ -1266,9 +1266,6 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
         return addresses;
     }
 
-    /**
-     * MX record with preference for sorting.
-     */
     /** RFC 3461 section 4: a value as it is sent, with what is not plain written as hex. */
     private static String xtext(String value) {
         StringBuilder sb = new StringBuilder();
@@ -1288,6 +1285,9 @@ public class SimpleRelayHandler implements ClientConnected, HelloHandler,
     /** The most mail exchangers tried for one domain. */
     private static final int MAX_MX_HOSTS = 5;
 
+    /**
+     * MX record with preference for sorting.
+     */
     private static class MXRecord implements Comparable<MXRecord> {
         final int preference;
         final String exchange;

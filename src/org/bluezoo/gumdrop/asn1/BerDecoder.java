@@ -299,6 +299,18 @@ public final class BerDecoder {
         valueOffset = 0;
     }
 
+    /** Deepest nesting of constructed elements accepted from a peer. */
+    private static final int MAX_NESTING = 64;
+
+    /**
+     * Most elements accepted within one message. Two bytes on the wire make
+     * an object, so the size limit alone does not bound the memory used.
+     */
+    private static final int MAX_ELEMENTS = 500000;
+
+    // elements found so far in the message being parsed
+    private int elements;
+
     /**
      * Parses the children of a constructed element directly out of its
      * already-fully-received value bytes (issue #195).
@@ -316,18 +328,6 @@ public final class BerDecoder {
      * all beyond the {@link Asn1Element}s and leaf value byte arrays the
      * result must own regardless.
      */
-    /** Deepest nesting of constructed elements accepted from a peer. */
-    private static final int MAX_NESTING = 64;
-
-    /**
-     * Most elements accepted within one message. Two bytes on the wire make
-     * an object, so the size limit alone does not bound the memory used.
-     */
-    private static final int MAX_ELEMENTS = 500000;
-
-    // elements found so far in the message being parsed
-    private int elements;
-
     private List<Asn1Element> parseChildren(byte[] data) throws Asn1Exception {
         elements = 0;
         List<Asn1Element> children = new ArrayList<Asn1Element>();

@@ -42,11 +42,11 @@ class AcceptLanguage implements Comparable<Object> {
     Locale toLocale() {
         int hi = spec.indexOf('-');
         if (hi == -1) {
-            return new Locale(spec);
+            return Locale.of(spec);
         } else {
             String lang = spec.substring(0, hi);
             String country = spec.substring(hi + 1);
-            return new Locale(lang, country);
+            return Locale.of(lang, country);
         }
     }
 

@@ -889,12 +889,6 @@ public final class MaildirMailbox implements Mailbox {
     }
 
     /**
-     * Performs the actual expunge operation.
-     *
-     * @param only the message numbers to remove, or null to remove every
-     *        message marked or flagged as deleted
-     */
-    /**
      * The message where its file is now. Another view changing flags renames
      * the file, keeping the part of the name that identifies the message.
      */
@@ -943,6 +937,12 @@ public final class MaildirMailbox implements Mailbox {
         return false;
     }
 
+    /**
+     * Performs the actual expunge operation.
+     *
+     * @param only the message numbers to remove, or null to remove every
+     *        message marked or flagged as deleted
+     */
     private List<Integer> doExpunge(Set<Integer> only) throws IOException {
         synchronized (MaildirMailbox.class) {
             if (gate != null && gate.remover != null && gate.remover != this
@@ -1801,6 +1801,7 @@ public final class MaildirMailbox implements Mailbox {
                             throws IOException {
                         return indexed.getSentDate();
                     }
+                    @Deprecated
                     @Override
                     public CharSequence getHeadersText()
                             throws IOException {
@@ -1814,6 +1815,7 @@ public final class MaildirMailbox implements Mailbox {
                     public boolean bodyContains(String text) throws IOException {
                         return parsed().bodyContains(text);
                     }
+                    @Deprecated
                     @Override
                     public CharSequence getBodyText()
                             throws IOException {

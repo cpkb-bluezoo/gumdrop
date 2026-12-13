@@ -475,6 +475,14 @@ public class ConnectIpClient implements AltSvcListener {
 
 
     /**
+     * Creates the transport factory for one connection attempt. Package-private
+     * so tests can substitute a factory whose connect fails deterministically.
+     */
+    TcpTransportFactory newTransportFactory() {
+        return new TcpTransportFactory();
+    }
+
+    /**
      * The TCP+TLS path. Negotiates HTTP/2 via ALPN when {@link
      * #versions(HttpVersion...)} permits it (the default) and the connection
      * is secure, and uses RFC 9484 Extended CONNECT over it; otherwise
@@ -486,14 +494,6 @@ public class ConnectIpClient implements AltSvcListener {
      * @param ipProto the IP protocol scope hint
      * @param handler the handler to receive CONNECT-IP events
      */
-    /**
-     * Creates the transport factory for one connection attempt. Package-private
-     * so tests can substitute a factory whose connect fails deterministically.
-     */
-    TcpTransportFactory newTransportFactory() {
-        return new TcpTransportFactory();
-    }
-
     private void connectTcp(final String target, final String ipProto, final ConnectIpEventHandler handler) {
         final String path = ConnectIpTarget.encode(target, ipProto);
 

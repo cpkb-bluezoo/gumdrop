@@ -1157,7 +1157,6 @@ public final class NntpProtocolHandler
         }
     }
 
-    /** RFC 3977 section 8.3.2: tabs and line breaks in a field become spaces. */
     /** A stored message-id as it may appear in a status line: no spaces or control characters. */
     private static String safeMessageId(String id) {
         if (id == null) {
@@ -1173,6 +1172,7 @@ public final class NntpProtocolHandler
         return sb.length() == 0 ? "<>" : sb.toString();
     }
 
+    /** RFC 3977 section 8.3.2: tabs and line breaks in a field become spaces. */
     private static String clean(String value) {
         if (value == null) {
             return "";

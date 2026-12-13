@@ -324,12 +324,6 @@ public class NntpListener extends TcpListener {
     }
 
     /**
-     * Sets the owning server. Called by {@link NntpServer} during wiring.
-     *
-     * @param server the owning server
-     * @return this
-     */
-    /**
      * Returns the metrics of this listener, or null if metrics are not
      * enabled in the telemetry configuration.
      *
@@ -339,6 +333,12 @@ public class NntpListener extends TcpListener {
         return metrics;
     }
 
+    /**
+     * Sets the owning server. Called by {@link NntpServer} during wiring.
+     *
+     * @param server the owning server
+     * @return this
+     */
     public NntpListener server(NntpServer server) {
         this.server = server;
         return this;

@@ -338,12 +338,6 @@ public class Http2Listener extends TcpListener {
     }
 
     /**
-     * Sets the HTTP/2 frame padding amount for server-originated frames.
-     *
-     * @param framePadding padding amount in bytes (0-255)
-     * @throws IllegalArgumentException if padding is outside valid range
-     */
-    /**
      * Returns the maximum number of concurrent HTTP/2 streams per connection.
      *
      * @return the maximum concurrent streams
@@ -418,6 +412,12 @@ public class Http2Listener extends TcpListener {
         return this;
     }
 
+    /**
+     * Sets the HTTP/2 frame padding amount for server-originated frames.
+     *
+     * @param framePadding padding amount in bytes (0-255)
+     * @throws IllegalArgumentException if padding is outside valid range
+     */
     public Http2Listener framePadding(int framePadding) {
         if (framePadding < 0 || framePadding > 255) {
             throw new IllegalArgumentException(

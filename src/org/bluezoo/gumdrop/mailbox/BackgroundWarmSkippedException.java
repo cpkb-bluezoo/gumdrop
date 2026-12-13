@@ -32,6 +32,8 @@ import java.io.IOException;
  */
 public final class BackgroundWarmSkippedException extends IOException {
 
+    private static final long serialVersionUID = 1L;
+
     public BackgroundWarmSkippedException(String message) {
         super(message);
     }

@@ -21,7 +21,7 @@
 <project name='gumdrop' default='dist' xmlns:jacoco='antlib:org.jacoco.ant'>
 
   <!-- Project version -->
-  <property name='version' value='3.3.0'/>
+  <property name='version' value='3.4.0'/>
 
   <!-- External dependency versions, from pom.xml, where Dependabot updates them -->
   <xmlproperty file='pom.xml' prefix='pom' keeproot='false'/>

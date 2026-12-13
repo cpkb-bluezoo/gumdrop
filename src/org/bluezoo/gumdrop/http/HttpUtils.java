@@ -367,11 +367,6 @@ public final class HttpUtils {
     }
 
     /**
-     * RFC 9110 section 8.6: Content-Length must be a non-negative integer;
-     * if multiple values appear, they MUST all be equal or the message
-     * is invalid. Returns the parsed value, or {@code -1} if invalid.
-     */
-    /**
      * Returns true if the Host header field-value is syntactically valid
      * per RFC 9110 section 7.2: {@code uri-host [":" port]}, where
      * {@code uri-host} is RFC 3986 section 3.2.2's {@code host = IP-literal

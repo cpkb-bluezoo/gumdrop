@@ -2283,6 +2283,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
      * #getResourceAsStream(String) as this is more efficient.
      * @param path the path to the resource within this context
      */
+    @SuppressWarnings("deprecation") // resource: URLs have no handler for URI.toURL
     @Override public URL getResource(String path) throws MalformedURLException {
         boolean found = false;
         if (path == null || "".equals(path)) {
@@ -2364,6 +2365,7 @@ public final class Context extends DeploymentDescriptor implements ManagerContex
      * @param jarPath the resource path of the jar, with leading '/'
      * @param entryName the name of the entry in the jar
      */
+    @SuppressWarnings("deprecation") // resource: URLs have no handler for URI.toURL
     URL libEntryUrl(String jarPath, String entryName) throws MalformedURLException {
         // URL host cannot have leading slash
         String host = contextPath.startsWith("/") ? contextPath.substring(1) : contextPath;
