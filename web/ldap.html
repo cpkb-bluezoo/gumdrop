@@ -715,9 +715,12 @@ LdapRealm realm = new LdapRealm()
   <td>String</td>
   <td><code>""</code></td>
   <td>Prefix prepended to the role name before matching. A user is in a
-  role if any value of <code>roleAttribute</code> contains the prefix followed
-  by the role name, ignoring case (for example <code>cn=</code> + <code>admins</code>
-  matches <code>cn=admins,ou=groups,dc=example,dc=com</code>).</td>
+  role if, for any value of <code>roleAttribute</code>, the prefix followed by
+  the role name equals the whole value, the first component of a DN, or that
+  component's value, ignoring case. So <code>admins</code>, with or without the
+  prefix <code>cn=</code>, matches
+  <code>cn=admins,ou=groups,dc=example,dc=com</code>, and does not match
+  <code>cn=notadmins</code> or <code>cn=admins-readonly</code>.</td>
 </tr>
 <tr>
   <td><code>timeout</code></td>

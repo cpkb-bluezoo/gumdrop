@@ -253,6 +253,16 @@ public class LdapRealm implements Realm {
         return this;
     }
 
+    /**
+     * Sets the prefix put before a role name when it is looked for in the
+     * values of {@link #roleAttribute}. A value names the role if the prefix
+     * and role together are, ignoring case, the whole value, or the first
+     * component of a DN ({@code cn=admins}), or that component's value
+     * ({@code admins}).
+     *
+     * @param rolePrefix the prefix, empty for none
+     * @return this realm
+     */
     public LdapRealm rolePrefix(String rolePrefix) {
         this.rolePrefix = rolePrefix;
         return this;
@@ -653,7 +663,7 @@ public class LdapRealm implements Realm {
                     // "cn=admins,ou=groups,dc=example,dc=com": the role
                     // matches if its name appears in a value
                     for (String value : entry.getAttributeStringValues(roleAttribute)) {
-                        if (value.toLowerCase().contains(targetRole.toLowerCase())) {
+                        if (namesRole(value, targetRole)) {
                             hasRole = true;
                             break;
                         }
@@ -735,6 +745,22 @@ public class LdapRealm implements Realm {
      * Converts DER-encoded bytes to LDAP binary escape format
      * for use in search filters (RFC 4515 section 3).
      */
+    private static boolean namesRole(String value, String role) {
+        if (value.equalsIgnoreCase(role)) {
+            return true;
+        }
+        int equals = value.indexOf('=');
+        if (equals < 0) {
+            return false;
+        }
+        String first = value.substring(0, findUnescapedComma(value, 0));
+        if (first.equalsIgnoreCase(role)) {
+            return true;
+        }
+        return equals < first.length()
+                && unescapeRDNValue(first.substring(equals + 1)).equalsIgnoreCase(role);
+    }
+
     static String toLDAPBinaryEscape(byte[] data) {
         StringBuilder sb = new StringBuilder(data.length * 3);
         for (byte b : data) {

@@ -12,6 +12,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **`LdapRealm` matches roles by name, not by substring.** The role, with any
+  `rolePrefix`, must equal a whole value of the role attribute, the first
+  component of a DN, or that component's value. A configuration that relied on
+  matching part of a group name, or a component other than the first, has to
+  name the group.
 - **A `MailboxStore` publishes its changes.** `addListener(MailboxListener)` and
   `removeListener(MailboxListener)` are new abstract methods: a listener is told,
   as each change is made, of messages added and expunged, flags changed,
@@ -250,6 +255,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 - **An application forwarded to or included has its own session.** It was given
   the caller's, and could read and change it. `getServletContext()` on the
   dispatched request now returns the target too.
+- **LDAP realm: a role was granted by any value containing its name**, so
+  `admin` was held by a member of `cn=notadmins`. See "Breaking changes".
+- **LDAP client: a reply could be forged across STARTTLS.** Data following the
+  response in clear was read as part of the TLS session. STARTTLS now fails
+  when anything follows it.
+- **SMTP server: input held back during a delivery** was processed after
+  `STARTTLS` although it arrived in clear.
 
 ### Fixed
 
@@ -264,12 +276,6 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
-- Security: the LDAP client read data that followed the STARTTLS response,
-  sent in the clear, as part of the TLS session, so someone able to alter the
-  traffic could forge the reply to the first request made over TLS. STARTTLS
-  now fails when anything follows the response.
-- Security: the SMTP server processed commands that followed STARTTLS in the
-  clear when they had been held back during a message delivery.
 - The DNS relay set the AD (authenticated data) flag on a validated answer
   the first time only. Answers and name denials served from its cache carry
   it too.

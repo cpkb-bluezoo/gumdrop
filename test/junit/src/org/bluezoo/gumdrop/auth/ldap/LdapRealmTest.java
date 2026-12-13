@@ -612,6 +612,29 @@ public class LdapRealmTest {
                 script.searches.get(0).getAttributes());
     }
 
+    /** A role is a group's name, not any text found within one. */
+    @Test
+    public void aRoleIsNotMatchedByPartOfAName() {
+        script.results.add(entry("uid=alice,dc=example,dc=com", "memberOf",
+                "cn=notadmins,ou=groups", "cn=admin-readonly,ou=groups",
+                "cn=staff,ou=admin,dc=example"));
+        assertFalse(isUserInRole(realm, "alice", "admin"));
+        assertFalse(isUserInRole(realm, "alice", "admins"));
+        realm.rolePrefix("cn=");
+        assertFalse(isUserInRole(realm, "alice", "admin"));
+    }
+
+    @Test
+    public void aRoleMatchesTheGroupNameOrTheWholeValue() {
+        script.results.add(entry("uid=alice,dc=example,dc=com", "memberOf",
+                "CN=Admins,OU=groups", "cn=R\\2cD,ou=groups", "auditors"));
+        assertTrue(isUserInRole(realm, "alice", "admins"));
+        assertTrue(isUserInRole(realm, "alice", "R,D"));
+        assertTrue(isUserInRole(realm, "alice", "auditors"));
+        assertTrue(isUserInRole(realm, "alice", "cn=admins,ou=groups"));
+        assertFalse(isUserInRole(realm, "alice", "groups"));
+    }
+
     @Test
     public void customRoleAttributeQueried() {
         realm.roleAttribute("groups");
