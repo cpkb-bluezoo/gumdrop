@@ -253,6 +253,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A nameserver transport whose packets are silently dropped, as behind a
+  blocked port, cost a two-second wait before the next was tried. The next is
+  now tried alongside it after 250 ms, and plain UDP one second after the last
+  encrypted attempt. A preferred transport that connects late is taken back.
 - A nameserver refusing an encrypted transport cost a two-second wait for
   each one tried, six seconds in all, before a lookup was answered. The
   resolver now moves on as soon as the failure is reported, and DoQ reports a

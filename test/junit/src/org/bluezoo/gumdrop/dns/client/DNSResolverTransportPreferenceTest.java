@@ -375,6 +375,99 @@ public class DNSResolverTransportPreferenceTest {
         };
     }
 
+    // -- A transport that is merely silent: tried alongside, not waited for --
+
+    private static final class Ladder {
+        final RecordingTransport doq = new RecordingTransport();
+        final RecordingTransport dot = new RecordingTransport();
+        final RecordingTransport doh = new RecordingTransport();
+        final RecordingTransport plain = new RecordingTransport();
+        final TestableResolver resolver = new TestableResolver();
+
+        Ladder() throws Exception {
+            resolver.transports.put(DnsTransportType.DOQ, doq);
+            resolver.transports.put(DnsTransportType.DOT, dot);
+            resolver.transports.put(DnsTransportType.DOH, doh);
+            resolver.transports.put(DnsTransportType.PLAIN, plain);
+            resolver.addServer("9.9.9.9");
+            resolver.open();
+        }
+    }
+
+    private static void fire(RecordingTransport transport, long delay) {
+        int i = transport.delays.lastIndexOf(Long.valueOf(delay));
+        assertTrue("a timer of " + delay + "ms: " + transport.delays, i >= 0);
+        transport.timers.get(i).run();
+    }
+
+    @Test
+    public void aSilentTransportIsJoinedByTheNextAfterAHeadStart() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.query("slow.example.", DnsType.A, ignore());
+        assertEquals(0, l.dot.sent);
+
+        fire(l.doq, 250);
+        assertEquals(1, l.dot.sent);
+        assertFalse("the first is still in the running", l.doq.closed);
+
+        l.dot.handler.onReceive(someResponse());
+        l.resolver.query("next.example.", DnsType.A, ignore());
+        assertEquals("the one that answered is used", 2, l.dot.sent);
+        l.resolver.close();
+    }
+
+    /** Slowness alone must not put a query on the wire in clear. */
+    @Test
+    public void plaintextIsTriedOnlyAfterALongerWait() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.query("blocked.example.", DnsType.A, ignore());
+        fire(l.doq, 250);
+        fire(l.doq, 250);
+        assertEquals(1, l.doh.sent);
+        assertEquals(0, l.plain.sent);
+        fire(l.doq, 1000);
+        assertEquals(1, l.plain.sent);
+        l.resolver.close();
+    }
+
+    @Test
+    public void aPreferredTransportThatConnectsLateIsTakenBack() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.query("late.example.", DnsType.A, ignore());
+        fire(l.doq, 250);
+        l.dot.handler.onReceive(someResponse());
+        l.doq.handler.onConnected();
+
+        int before = l.doq.sent;
+        l.resolver.query("after.example.", DnsType.A, ignore());
+        assertEquals(before + 1, l.doq.sent);
+        assertTrue(l.dot.closed);
+        l.resolver.close();
+    }
+
+    @Test
+    public void aConnectedTransportIsGivenItsTimeToAnswer() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.query("thinking.example.", DnsType.A, ignore());
+        l.doq.handler.onConnected();
+        fire(l.doq, 250);
+        assertEquals("nothing is blocked: no second attempt", 0, l.dot.sent);
+        l.resolver.close();
+    }
+
+    @Test
+    public void aTransportStillSilentAfterTheProbeWindowIsRemembered() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.query("dropped.example.", DnsType.A, ignore());
+        fire(l.doq, 250);
+        l.dot.handler.onReceive(someResponse());
+        fire(l.dot, 2000);
+        assertTrue(l.doq.closed);
+        assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"),
+                DnsTransportType.DOQ));
+        l.resolver.close();
+    }
+
     // -- A transport that reports failure --
 
     /** There is nothing to wait for once a transport has said it failed. */
@@ -521,6 +614,7 @@ public class DNSResolverTransportPreferenceTest {
 
         @Override
         public void close() {
+            closed = true;
         }
     }
 

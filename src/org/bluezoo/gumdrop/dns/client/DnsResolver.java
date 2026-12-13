@@ -151,6 +151,18 @@ public class DnsResolver {
     private static final long ENCRYPTED_PROBE_MS = 2000;
 
     /**
+     * How long an unproven encrypted transport has to connect or answer
+     * before the next encrypted one is tried alongside it.
+     */
+    private static final long TRANSPORT_HEAD_START_MS = 250;
+
+    /**
+     * The same before plain UDP is tried: longer, so that slowness alone
+     * does not put a query on the wire in clear.
+     */
+    private static final long PLAINTEXT_HEAD_START_MS = 1000;
+
+    /**
      * RFC 8305 section 5: how long the IPv6 attempt runs alone before the
      * same query also goes to that provider's IPv4 address.
      */
@@ -265,6 +277,11 @@ public class DnsResolver {
     private final Map<Integer, Integer> ipv6Provider = new HashMap<>();
 
     /** The handler of each server's current transport, by server index. */
+    // Transports being tried alongside a server's own, and the servers
+    // with a head start running. Both used on the loop only.
+    private final Map<Integer, List<Contender>> contenders =
+            new HashMap<Integer, List<Contender>>();
+    private final Set<Integer> racing = new HashSet<Integer>();
     private final Map<Integer, TransportCallback> callbacks =
             new ConcurrentHashMap<Integer, TransportCallback>();
 
@@ -922,6 +939,13 @@ public class DnsResolver {
             pending.callback.onError(L10N.getString("err.resolver.closed"));
         }
         pendingQueries.clear();
+        for (List<Contender> others : contenders.values()) {
+            for (Contender other : others) {
+                other.transport.close();
+            }
+        }
+        contenders.clear();
+        racing.clear();
         for (DnsClientTransport transport : transports) {
             if (transport != null) {
                 transport.close();
@@ -1546,8 +1570,8 @@ public class DnsResolver {
                         handleTimeout(pending.queryId);
                     }
                 });
-        pending.queryData.rewind();
-        transport.send(pending.queryData);
+        sendOn(pending.serverIndex, pending.queryData);
+        awaitTransport(pending.serverIndex);
         if (LOGGER.isLoggable(Level.FINE)) {
             String msg = MessageFormat.format(
                     L10N.getString("debug.sent_query"),
@@ -1583,8 +1607,8 @@ public class DnsResolver {
             return;
         }
         pending.raced = true;
-        pending.queryData.rewind();
-        transport.send(pending.queryData);
+        sendOn(partnerIndex, pending.queryData);
+        awaitTransport(partnerIndex);
     }
 
     // Descending preference (issue #408): encrypted QUIC-based transport
@@ -1618,9 +1642,18 @@ public class DnsResolver {
                     selectorLoop, callback);
             return transportPrototype;
         }
+        DnsClientTransport transport = openTransport(server, callback, 0);
+        callbacks.put(Integer.valueOf(callback.serverIndex), callback);
+        return transport;
+    }
+
+    /** Opens the first usable transport from preference {@code from} on. */
+    private DnsClientTransport openTransport(InetSocketAddress server, TransportCallback callback,
+                                             int from) throws IOException {
         DnsServerCapabilities caps = DnsServerCapabilityCache.get(server);
         IOException lastFailure = null;
-        for (DnsTransportType type : TRANSPORT_PREFERENCE_ORDER) {
+        for (int rank = from; rank < TRANSPORT_PREFERENCE_ORDER.length; rank++) {
+            DnsTransportType type = TRANSPORT_PREFERENCE_ORDER[rank];
             if (!supports(caps, type) || DnsServerCapabilityCache.isKnownUnsupported(server, type)) {
                 continue;
             }
@@ -1631,7 +1664,6 @@ public class DnsResolver {
             try {
                 transport.open(server.getAddress(), portFor(type, caps, server), selectorLoop, callback);
                 callback.transportType = type;
-                callbacks.put(Integer.valueOf(callback.serverIndex), callback);
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(MessageFormat.format(
                             L10N.getString("debug.transport_selected"), type, server));
@@ -1908,13 +1940,228 @@ public class DnsResolver {
     /** Replaces a server's transport with the next preference for it. */
     private boolean openNextTransport(int index) {
         DnsClientTransport old = transports.get(index);
-        try {
-            transports.set(index, openBestTransport(servers.get(index), new TransportCallback(index)));
-        } catch (IOException e) {
-            return false;
+        List<Contender> others = contenders.get(Integer.valueOf(index));
+        if (others != null && !others.isEmpty()) {
+            Contender next = others.remove(0);
+            transports.set(index, next.transport);
+            callbacks.put(Integer.valueOf(index), next.callback);
+        } else {
+            try {
+                transports.set(index, openBestTransport(servers.get(index), new TransportCallback(index)));
+            } catch (IOException e) {
+                return false;
+            }
         }
         old.close();
         return true;
+    }
+
+    // -- Transports tried alongside one another --
+
+    private void sendOn(int index, ByteBuffer query) {
+        query.rewind();
+        transports.get(index).send(query);
+        List<Contender> others = contenders.get(Integer.valueOf(index));
+        if (others != null) {
+            for (Contender other : new ArrayList<Contender>(others)) {
+                query.rewind();
+                other.transport.send(query);
+            }
+        }
+    }
+
+    private static int rankOf(DnsTransportType type) {
+        for (int i = 0; i < TRANSPORT_PREFERENCE_ORDER.length; i++) {
+            if (TRANSPORT_PREFERENCE_ORDER[i] == type) {
+                return i;
+            }
+        }
+        return TRANSPORT_PREFERENCE_ORDER.length;
+    }
+
+    /** The rank of the next transport that could join the server's, or -1. */
+    private int nextRank(int index) {
+        TransportCallback primary = callbacks.get(Integer.valueOf(index));
+        if (primary == null || primary.transportType == null) {
+            return -1;
+        }
+        int last = rankOf(primary.transportType);
+        List<Contender> others = contenders.get(Integer.valueOf(index));
+        if (others != null) {
+            for (Contender other : others) {
+                last = Math.max(last, rankOf(other.callback.transportType));
+            }
+        }
+        InetSocketAddress server = servers.get(index);
+        DnsServerCapabilities caps = DnsServerCapabilityCache.get(server);
+        for (int rank = last + 1; rank < TRANSPORT_PREFERENCE_ORDER.length; rank++) {
+            DnsTransportType type = TRANSPORT_PREFERENCE_ORDER[rank];
+            if (supports(caps, type) && !DnsServerCapabilityCache.isKnownUnsupported(server, type)) {
+                return rank;
+            }
+        }
+        return -1;
+    }
+
+    /** Whether anything on this server has connected or answered. */
+    private boolean isHeardFrom(int index) {
+        TransportCallback primary = callbacks.get(Integer.valueOf(index));
+        if (primary != null && (primary.answered || primary.connected)) {
+            return true;
+        }
+        List<Contender> others = contenders.get(Integer.valueOf(index));
+        if (others != null) {
+            for (Contender other : others) {
+                if (other.callback.answered || other.callback.connected) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Gives what has been tried its head start before trying the next. */
+    private void awaitTransport(final int index) {
+        final Integer key = Integer.valueOf(index);
+        int rank = nextRank(index);
+        if (rank < 0 || racing.contains(key) || isHeardFrom(index)) {
+            return;
+        }
+        long wait = TRANSPORT_PREFERENCE_ORDER[rank] == DnsTransportType.PLAIN
+                ? PLAINTEXT_HEAD_START_MS : TRANSPORT_HEAD_START_MS;
+        racing.add(key);
+        transports.get(index).scheduleTimer(wait, new Runnable() {
+            @Override
+            public void run() {
+                racing.remove(key);
+                tryNextTransport(index);
+            }
+        });
+    }
+
+    private void tryNextTransport(int index) {
+        int rank = nextRank(index);
+        if (!opened || rank < 0 || isHeardFrom(index)) {
+            return;
+        }
+        List<PendingQuery> waiting = new ArrayList<PendingQuery>();
+        for (PendingQuery pending : pendingQueries.values()) {
+            if (pending.serverIndex == index || (pending.raced && pending.cursor + 1 < pending.plan.length
+                    && pending.plan[pending.cursor + 1] == index)) {
+                waiting.add(pending);
+            }
+        }
+        if (waiting.isEmpty()) {
+            return;
+        }
+        TransportCallback callback = new TransportCallback(index);
+        DnsClientTransport transport;
+        try {
+            transport = openTransport(servers.get(index), callback, rank);
+        } catch (IOException e) {
+            return; // the query's own timeout still applies
+        }
+        Integer key = Integer.valueOf(index);
+        List<Contender> others = contenders.get(key);
+        if (others == null) {
+            others = new ArrayList<Contender>();
+            contenders.put(key, others);
+        }
+        others.add(new Contender(transport, callback));
+        for (PendingQuery pending : waiting) {
+            pending.queryData.rewind();
+            transport.send(pending.queryData);
+        }
+        awaitTransport(index);
+    }
+
+    /**
+     * A transport has connected or answered. If it is preferred to the one in
+     * use, or the one in use has said nothing, it takes over. Those preferred
+     * less are dropped; those preferred more are left the rest of their probe
+     * window, in case they are merely slower.
+     */
+    private void heardFrom(final TransportCallback callback) {
+        final int index = callback.serverIndex;
+        Integer key = Integer.valueOf(index);
+        List<Contender> others = contenders.get(key);
+        if (others == null || index >= transports.size()) {
+            return;
+        }
+        TransportCallback primary = callbacks.get(key);
+        if (callback != primary) {
+            Contender winner = null;
+            for (Contender other : others) {
+                if (other.callback == callback) {
+                    winner = other;
+                }
+            }
+            if (winner == null || ((primary.answered || primary.connected)
+                    && rankOf(primary.transportType) < rankOf(callback.transportType))) {
+                return;
+            }
+            others.remove(winner);
+            others.add(new Contender(transports.get(index), primary));
+            transports.set(index, winner.transport);
+            callbacks.put(key, callback);
+        }
+        for (Contender other : new ArrayList<Contender>(others)) {
+            if (rankOf(other.callback.transportType) > rankOf(callback.transportType)) {
+                others.remove(other);
+                other.transport.close();
+            }
+        }
+        if (!others.isEmpty()) {
+            transports.get(index).scheduleTimer(ENCRYPTED_PROBE_MS, new Runnable() {
+                @Override
+                public void run() {
+                    dropSilentContenders(index);
+                }
+            });
+        }
+    }
+
+    private void dropSilentContenders(int index) {
+        List<Contender> others = contenders.get(Integer.valueOf(index));
+        if (others == null) {
+            return;
+        }
+        for (Contender other : new ArrayList<Contender>(others)) {
+            if (!other.callback.answered && !other.callback.connected) {
+                others.remove(other);
+                DnsServerCapabilityCache.markUnsupported(servers.get(index),
+                        other.callback.transportType);
+                other.transport.close();
+            }
+        }
+    }
+
+    /** A contender failed: drop it. */
+    private boolean dropContender(TransportCallback callback) {
+        List<Contender> others = contenders.get(Integer.valueOf(callback.serverIndex));
+        if (others != null) {
+            for (Contender other : new ArrayList<Contender>(others)) {
+                if (other.callback == callback) {
+                    others.remove(other);
+                    other.transport.close();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A transport opened alongside the one in use for a server. */
+    private static final class Contender {
+
+        private final DnsClientTransport transport;
+        private final TransportCallback callback;
+
+        Contender(DnsClientTransport transport, TransportCallback callback) {
+            this.transport = transport;
+            this.callback = callback;
+        }
+
     }
 
     /** Sends again, over a new transport, everything waiting on that server. */
@@ -1933,8 +2180,7 @@ public class DnsResolver {
             } else if (pending.raced && pending.cursor + 1 < pending.plan.length
                     && pending.plan[pending.cursor + 1] == index) {
                 // the IPv4 partner of a query racing on both families
-                pending.queryData.rewind();
-                transports.get(index).send(pending.queryData);
+                sendOn(index, pending.queryData);
             }
         }
     }
@@ -2585,6 +2831,9 @@ public class DnsResolver {
         /** Whether anything has come back on this transport. */
         volatile boolean answered;
 
+        /** Whether the transport has reported itself ready. */
+        volatile boolean connected;
+
         TransportCallback(int serverIndex) {
             this.serverIndex = serverIndex;
         }
@@ -2592,12 +2841,19 @@ public class DnsResolver {
         @Override
         public void onReceive(ByteBuffer data) {
             answered = true;
+            heardFrom(this);
             try {
                 DnsMessage response = DnsMessage.parse(data);
                 handleResponse(response, serverIndex);
             } catch (DnsFormatException e) {
                 events().warn("err.malformed_response").thrown(e).emit();
             }
+        }
+
+        @Override
+        public void onConnected() {
+            connected = true;
+            heardFrom(this);
         }
 
         @Override
@@ -2620,9 +2876,12 @@ public class DnsResolver {
                     && serverIndex >= 0 && serverIndex < servers.size()) {
                 DnsServerCapabilityCache.markUnsupported(servers.get(serverIndex), type);
                 // unless it has been replaced already
-                if (callbacks.get(Integer.valueOf(serverIndex)) == this
-                        && openNextTransport(serverIndex)) {
-                    resendTo(serverIndex);
+                if (callbacks.get(Integer.valueOf(serverIndex)) == this) {
+                    if (openNextTransport(serverIndex)) {
+                        resendTo(serverIndex);
+                    }
+                } else if (dropContender(this)) {
+                    tryNextTransport(serverIndex); // no need to wait now
                 }
             }
         }
