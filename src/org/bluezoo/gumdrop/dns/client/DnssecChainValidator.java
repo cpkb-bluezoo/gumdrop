@@ -596,7 +596,23 @@ public final class DnssecChainValidator {
             callback.onValidated(DnssecStatus.INDETERMINATE, response);
             return;
         }
+        prefetchWalk(anchor, below);
         walkDown(below, 0, response, callback);
+    }
+
+    /**
+     * Asks together for what the walk down to a name may need: the DS at
+     * each step, and the keys of the zone above it that would sign the
+     * answer. The walk can stop early, or a name may not be a zone, in which
+     * case some of these go unused.
+     */
+    private void prefetchWalk(String anchor, List<String> below) {
+        String above = anchor.isEmpty() ? "." : anchor;
+        for (int i = 0; i < below.size() && lookups.size() < MAX_PREFETCHES; i++) {
+            lookup(above, DnsType.DNSKEY);
+            above = below.get(i);
+            lookup(above, DnsType.DS);
+        }
     }
 
     private boolean hasAnchor(String zone) {

@@ -205,6 +205,26 @@ public class DnssecRecordedChainTest {
         assertEquals("nothing is asked for twice", 5, resolver.asked.size());
     }
 
+    /** Proving a zone unsigned takes the same names, all known at the start. */
+    @Test
+    public void testAnUnsignedDelegationIsAskedForAllAtOnce() throws Exception {
+        DnssecRecordedData data = DnssecRecordedData.load("google.com.zone");
+        CannedResolver resolver = new CannedResolver();
+        data.installIn(resolver);
+        resolver.hold();
+        DnssecChainValidator validator =
+                new DnssecChainValidator(resolver, new DnssecTrustAnchor());
+        validator.clock(Clock.fixed(Instant.ofEpochSecond(data.getCapturedAt() + 60),
+                ZoneOffset.UTC));
+        validator.validate(message(data.getAnswer(),
+                Collections.<DnsResourceRecord>emptyList()), callback);
+
+        assertEquals("[/DNSKEY, com/DS, com/DNSKEY, google.com/DS]", resolver.asked.toString());
+        resolver.answerAll();
+        assertEquals(DnssecStatus.INSECURE, status);
+        assertEquals("nothing is asked for twice", 4, resolver.asked.size());
+    }
+
     @Test
     public void testUnsignedZoneIsInsecure() throws Exception {
         assertEquals(DnssecStatus.INSECURE,
