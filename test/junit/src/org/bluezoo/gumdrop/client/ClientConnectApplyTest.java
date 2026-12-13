@@ -125,6 +125,18 @@ public class ClientConnectApplyTest {
 
     private static final class RecordingQuicFactory extends QuicTransportFactory {
         final List<String> calls = new ArrayList<String>();
+
+        @Override
+        public void setCipherSuites(String cipherSuites) {
+            calls.add("cipherSuites=" + cipherSuites);
+            super.setCipherSuites(cipherSuites);
+        }
+
+        @Override
+        public void setNamedGroups(String namedGroups) {
+            calls.add("namedGroups=" + namedGroups);
+            super.setNamedGroups(namedGroups);
+        }
         boolean verify = true;
         boolean greaseSet;
         boolean requiredSet;
@@ -304,6 +316,17 @@ public class ClientConnectApplyTest {
         assertTrue(factory.calls.contains("keystoreFormat"));
         assertTrue(factory.calls.contains("certFile"));
         assertTrue(factory.calls.contains("keyFile"));
+    }
+
+    @Test
+    public void quicApplyForwardsCipherSuitesAndNamedGroups() {
+        RecordingQuicFactory factory = new RecordingQuicFactory();
+        ClientConnect.applyToQuicFactory(new TlsConfig()
+                .cipherSuites("TLS_AES_256_GCM_SHA384")
+                .namedGroups("x25519"), factory);
+        assertTrue(factory.calls.toString(),
+                factory.calls.contains("cipherSuites=TLS_AES_256_GCM_SHA384"));
+        assertTrue(factory.calls.toString(), factory.calls.contains("namedGroups=x25519"));
     }
 
     @Test

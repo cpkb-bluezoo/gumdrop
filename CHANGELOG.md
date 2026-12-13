@@ -264,6 +264,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   the next is now asked after 750 ms, and the silent one is tried last for 30
   seconds. Configured server lists are still tried strictly in order, unless
   given a head start with `DnsResolver.serverHeadStartMs`.
+- QUIC clients, DNS over QUIC and HTTP/3 among them, ignored the
+  `cipherSuites` and `namedGroups` set in their `TlsConfig`.
 - A QUIC client that closed a connection while only Initial keys existed sent
   a datagram far under the 1200 bytes RFC 9000 requires, which a server may
   drop.
