@@ -890,14 +890,24 @@ public class OAuthRealm implements Realm {
                     LOGGER.fine(L10N.getString("debug.oauth_connected"));
 
                     // Create and send the POST request
-                    HttpRequest request = exchange.post(client, introspectionEndpoint, responseHandler);
+                    final HttpRequest request = exchange.post(client, introspectionEndpoint, responseHandler);
                     request.header("Content-Type", "application/x-www-form-urlencoded");
                     request.header("Accept", "application/json");
                     request.header("Authorization", basicAuthHeader);
 
                     // Send request with body
-                    request.bodyContent(ByteBuffer.wrap(bodyBytes));
-                    request.endMessage();
+                    final ByteBuffer body = ByteBuffer.wrap(bodyBytes);
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            request.bodyContent(body);
+                            if (body.hasRemaining()) {
+                                request.onWritable(this);
+                            } else {
+                                request.endMessage();
+                            }
+                        }
+                    }.run();
                 }
 
                 @Override

@@ -52,6 +52,14 @@ abstract class HttpClientConnectionOps {
      */
     abstract int sendRequestBody(HttpStream request, ByteBuffer data);
 
+    /** How many bytes of request body there is room for now. */
+    int requestBodyRoom() {
+        return Integer.MAX_VALUE;
+    }
+
+    /** Calls back once when there is room for more request body. */
+    abstract void onWritable(HttpStream request, Runnable callback);
+
     /**
      * Compresses and sends request body data when {@code Content-Encoding}
      * is set on the request.

@@ -374,8 +374,14 @@ class OtlpEndpoint {
         }
 
         // Send with body
-        request.bodyContent(data);
-        request.endMessage();
+        try {
+            HttpRequestChannel channel = new HttpRequestChannel(request);
+            channel.write(data);
+            channel.close();
+        } catch (IOException e) {
+            // only if the channel were already closed
+            handler.failed(e);
+        }
 
         if (logger.isLoggable(Level.FINEST)) {
             logger.finest(MessageFormat.format(L10N.getString("finest.otlp_sent_bytes"), data.limit(), name));

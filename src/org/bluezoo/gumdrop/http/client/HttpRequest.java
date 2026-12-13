@@ -213,23 +213,32 @@ public interface HttpRequest {
     void endHeaders();
 
     /**
-     * Sends request body data.
+     * Sends as much request body data as there is room for, which may be
+     * none of it.
      *
-     * <p>May be called any number of times. The buffer's position and limit
-     * define the data to send. The header section is sent before the first
-     * piece of body that is not held back (see the class description).
-     *
-     * <p><strong>Backpressure:</strong> this method returns the number of bytes
-     * consumed from the buffer. If fewer bytes are consumed than available
-     * (the return value is less than {@code data.remaining()}), the caller
-     * should wait and retry with the remaining data. This can occur when the
-     * send buffer is full.
+     * <p>May be called any number of times. What is taken is shown by the
+     * buffer's position, which is advanced over it. If the buffer still
+     * {@link ByteBuffer#hasRemaining has remaining} data, call again with it
+     * from the {@link #onWritable} callback; calling again at once will find
+     * no more room. What has been taken has been copied, so those bytes of
+     * the buffer are the caller's again. The header section is sent before the
+     * first piece of body that is not held back (see the class description).
      *
      * @param data the body data to send
-     * @return the number of bytes consumed from the buffer
      * @throws IllegalStateException if the message has already ended
      */
-    int bodyContent(ByteBuffer data);
+    void bodyContent(ByteBuffer data);
+
+    /**
+     * Asks to be called, once, when {@link #bodyContent} has room for more.
+     * The callback runs on the connection's thread, where it may call
+     * {@code bodyContent}, {@link #endMessage} or this method. A second
+     * request replaces the first, and {@code null} withdraws it. It is not
+     * called if the request fails.
+     *
+     * @param callback what to run, or null
+     */
+    void onWritable(Runnable callback);
 
     /**
      * Ends the request: the header section is sent if it has not been, and

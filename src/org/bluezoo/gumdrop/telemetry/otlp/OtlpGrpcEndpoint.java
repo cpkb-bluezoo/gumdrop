@@ -318,11 +318,18 @@ class OtlpGrpcEndpoint {
             }
         }
 
-        request.bodyContent(framed);
-        request.endMessage();
+        int length = framed.remaining();
+        try {
+            HttpRequestChannel channel = new HttpRequestChannel(request);
+            channel.write(framed);
+            channel.close();
+        } catch (IOException e) {
+            // only if the channel were already closed
+            handler.failed(e);
+        }
 
         if (logger.isLoggable(Level.FINEST)) {
-            logger.finest(MessageFormat.format(L10N.getString("finest.grpc_sent_bytes"), framed.remaining(), name));
+            logger.finest(MessageFormat.format(L10N.getString("finest.grpc_sent_bytes"), length, name));
         }
     }
 

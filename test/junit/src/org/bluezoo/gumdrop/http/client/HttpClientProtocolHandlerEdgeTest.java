@@ -923,7 +923,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         HttpStream req = (HttpStream) handler.post("/up", r);
         req.endHeaders();
         int before = endpoint.getAllBytes().length;
-        assertEquals(0, req.bodyContent(null));
+        assertEquals(0, take(req, null));
         assertEquals(0, handler.sendRequestBody(req, null));
         assertEquals(before, endpoint.getAllBytes().length);
     }
@@ -963,7 +963,7 @@ public class HttpClientProtocolHandlerEdgeTest {
         HttpRequest req = handler.post("/up", r);
         req.header("Content-Encoding", "gzip");
         byte[] plain = "hello hello hello hello".getBytes(StandardCharsets.US_ASCII);
-        int n = req.bodyContent(ByteBuffer.wrap(plain));
+        int n = take(req, ByteBuffer.wrap(plain));
         assertEquals(plain.length, n);
         req.endMessage();
         String wire = new String(endpoint.getAllBytes(), StandardCharsets.ISO_8859_1);
@@ -1067,5 +1067,16 @@ public class HttpClientProtocolHandlerEdgeTest {
         System.setProperty("gumdrop.integration.log.level", "not-a-level");
         handler.close();
         assertEquals(1, endpoint.getCloseCount());
+    }
+
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
     }
 }

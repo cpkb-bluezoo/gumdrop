@@ -1826,24 +1826,13 @@ public class HttpClient implements AltSvcListener {
         }
 
         if (bodyFile != null) {
-            boolean bodyFromStdin = "-".equals(bodyFile);
-            ReadableByteChannel bodyIn = bodyFromStdin
+            ReadableByteChannel bodyIn = "-".equals(bodyFile)
                     ? Channels.newChannel(System.in)
                     : FileChannel.open(Path.of(bodyFile), StandardOpenOption.READ);
-            ByteBuffer buf = ByteBuffer.allocate(8192);
-            int n;
-            while ((n = bodyIn.read(buf)) >= 0) {
-                if (n > 0) {
-                    buf.flip();
-                    req.bodyContent(buf);
-                    buf.clear();
-                }
-            }
-            if (!bodyFromStdin) {
-                bodyIn.close();
-            }
+            sendBody(req, bodyIn, responseLatch, responseError);
+        } else {
+            req.endMessage();
         }
-        req.endMessage();
 
         responseLatch.await();
 
@@ -1857,6 +1846,41 @@ public class HttpClient implements AltSvcListener {
         if (respErr != null) {
             throw respErr;
         }
+    }
+
+    // sends a file or standard input as the request has room for it
+    private static void sendBody(final HttpRequest request,
+            final ReadableByteChannel in, final CountDownLatch doneLatch,
+            final AtomicReference<Exception> errorRef) {
+        final ByteBuffer buf = ByteBuffer.allocate(8192);
+        buf.limit(0);
+        new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    while (true) {
+                        if (!buf.hasRemaining()) {
+                            buf.clear();
+                            int n = in.read(buf);
+                            buf.flip();
+                            if (n < 0) {
+                                in.close();
+                                request.endMessage();
+                                return;
+                            }
+                        }
+                        request.bodyContent(buf);
+                        if (buf.hasRemaining()) {
+                            request.onWritable(this);
+                            return;
+                        }
+                    }
+                } catch (IOException e) {
+                    errorRef.set(e);
+                    doneLatch.countDown();
+                }
+            }
+        }.run();
     }
 
     static HttpResponseHandler createResponseHandler(

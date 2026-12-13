@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.MessageFormat;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -1080,16 +1081,76 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         if (negotiatedVersion == HttpVersion.HTTP_2_0) {
             return sendHTTP2Data(request, data);
         }
-        final int remaining = data.remaining();
+        if (endpoint != null && endpoint.getSelectorLoop() != null
+                && Thread.currentThread() != endpoint.getSelectorLoop().getThread()) {
+            // what has been taken is the caller's again, so copy it
+            final ByteBuffer copy = ByteBuffer.allocate(data.remaining());
+            copy.put(data);
+            copy.flip();
+            handedOver.addAndGet(copy.remaining());
+            endpoint.getSelectorLoop().invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    handedOver.addAndGet(-copy.remaining());
+                    sendHTTP11Data(request, copy);
+                }
+            });
+            return copy.capacity();
+        }
+        return sendHTTP11Data(request, data);
+    }
+
+    // how much request body may be waiting to go on an HTTP/1.1 connection
+    private static final int REQUEST_BODY_WINDOW = 256 * 1024;
+
+    // body taken on other threads and not yet given to the connection
+    private final AtomicInteger handedOver = new AtomicInteger();
+
+    @Override
+    int requestBodyRoom() {
+        if (negotiatedVersion == HttpVersion.HTTP_2_0 || endpoint == null) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.max(0, REQUEST_BODY_WINDOW - endpoint.pendingWriteBytes()
+                - handedOver.get());
+    }
+
+    // requests waiting for room
+    private final Map<HttpStream, Runnable> writableCallbacks =
+            new LinkedHashMap<HttpStream, Runnable>();
+    private final Runnable writable = new Runnable() {
+        @Override
+        public void run() {
+            List<Runnable> waiting = new ArrayList<Runnable>(writableCallbacks.values());
+            writableCallbacks.clear();
+            for (Runnable callback : waiting) {
+                callback.run();
+            }
+        }
+    };
+
+    @Override
+    void onWritable(final HttpStream request, final Runnable callback) {
         if (runOnSelectorLoop(new Runnable() {
             @Override
             public void run() {
-                sendRequestBody(request, data);
+                onWritable(request, callback);
             }
         })) {
-            return remaining;
+            return;
         }
-        return sendHTTP11Data(request, data);
+        if (callback == null) {
+            writableCallbacks.remove(request);
+            return;
+        }
+        writableCallbacks.put(request, callback);
+        if (endpoint.pendingWriteBytes() > 0) {
+            endpoint.onWriteReady(writable);
+        } else {
+            // nothing is waiting to be sent, so the transport will not call;
+            // a timer does, and not from inside this call
+            endpoint.scheduleTimer(0, writable);
+        }
     }
 
     @Override

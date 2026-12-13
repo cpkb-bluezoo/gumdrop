@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.telemetry.otlp;
 
+import java.util.Queue;
+import java.util.ArrayDeque;
 import org.bluezoo.gumdrop.http.client.HttpRequest;
 
 import java.io.IOException;
@@ -52,6 +54,14 @@ class HttpRequestChannel implements WritableByteChannel {
     private final HttpRequest request;
     private boolean open;
 
+    private final Queue<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
+    private final Runnable resume = new Runnable() {
+        @Override
+        public void run() {
+            send();
+        }
+    };
+    private boolean waiting;
     /**
      * Creates a channel that writes to the given HTTP request.
      *
@@ -64,30 +74,27 @@ class HttpRequestChannel implements WritableByteChannel {
         this.open = true;
     }
 
+    /**
+     * Takes all of {@code src}. What the request has no room for yet is held
+     * here and sent as room is found.
+     */
     @Override
-    public int write(ByteBuffer src) throws IOException {
+    public synchronized int write(ByteBuffer src) throws IOException {
         if (!open) {
             throw new ClosedChannelException();
         }
-
         int remaining = src.remaining();
         if (remaining == 0) {
             return 0;
         }
-
-        // Write to the request body, handling backpressure
-        int totalWritten = 0;
-        while (src.hasRemaining()) {
-            int written = request.bodyContent(src);
-            if (written > 0) {
-                totalWritten += written;
-            } else {
-                // Backpressure - yield and retry
-                Thread.yield();
-            }
+        ByteBuffer copy = ByteBuffer.allocate(remaining);
+        copy.put(src);
+        copy.flip();
+        unsent.add(copy);
+        if (!waiting) {
+            send();
         }
-
-        return totalWritten;
+        return remaining;
     }
 
     @Override
@@ -95,12 +102,33 @@ class HttpRequestChannel implements WritableByteChannel {
         return open;
     }
 
+    /** Ends the request, once everything written has been sent. */
     @Override
-    public void close() throws IOException {
+    public synchronized void close() throws IOException {
         if (open) {
             open = false;
+            if (!waiting) {
+                send();
+            }
+        }
+    }
+
+    // sends until there is no more room, then waits to be told there is
+    private synchronized void send() {
+        waiting = false;
+        ByteBuffer next = unsent.peek();
+        while (next != null) {
+            request.bodyContent(next);
+            if (next.hasRemaining()) {
+                waiting = true;
+                request.onWritable(resume);
+                return;
+            }
+            unsent.remove();
+            next = unsent.peek();
+        }
+        if (!open) {
             request.endMessage();
         }
     }
 }
-

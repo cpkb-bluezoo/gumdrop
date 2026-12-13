@@ -114,13 +114,14 @@ public class OtlpExportPassTest {
         }
 
         @Override
-        public int bodyContent(ByteBuffer data) {
+        public void bodyContent(ByteBuffer data) {
             int n = data.remaining();
             while (data.hasRemaining()) {
                 body.write(data.get());
             }
-            return n;
         }
+
+        @Override public void onWritable(Runnable callback) { }
 
         @Override
         public void endMessage() {

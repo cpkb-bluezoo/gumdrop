@@ -173,7 +173,7 @@ public class OTLPEndpointIntegrationTest {
         String testData = "Hello, World!";
         ByteBuffer data = ByteBuffer.wrap(testData.getBytes(StandardCharsets.UTF_8));
         LOGGER.info("Sending body data: " + data.remaining() + " bytes");
-        int written = request.bodyContent(data);
+        int written = take(request, data);
         LOGGER.info("Written: " + written + " bytes");
 
         // End body
@@ -307,5 +307,15 @@ public class OTLPEndpointIntegrationTest {
             return new String(bodyBuffer.toByteArray(), StandardCharsets.UTF_8);
         }
     }
-}
 
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
+    }
+}

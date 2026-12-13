@@ -303,7 +303,7 @@ public class HttpClientHttp1BehaviourTest {
     @Test
     public void chunkedRequestBodyWithoutLength() {
         HttpRequest r = handler.post("/up", new Recorder());
-        int n = r.bodyContent(ByteBuffer.wrap("abc".getBytes(StandardCharsets.US_ASCII)));
+        int n = take(r, ByteBuffer.wrap("abc".getBytes(StandardCharsets.US_ASCII)));
         assertEquals(3, n);
         assertEquals("", sent());
         r.bodyContent(ByteBuffer.wrap("0123456789abcdef".getBytes(StandardCharsets.US_ASCII)));
@@ -379,7 +379,7 @@ public class HttpClientHttp1BehaviourTest {
     @Test
     public void emptyBodyWriteMustNotTerminateTheChunkedBody() {
         HttpRequest r = handler.post("/up", new Recorder());
-        int n = r.bodyContent(ByteBuffer.allocate(0));
+        int n = take(r, ByteBuffer.allocate(0));
         assertEquals(0, n);
         assertEquals("an empty write sends nothing", "", sent());
         r.bodyContent(ByteBuffer.wrap("x".getBytes(StandardCharsets.US_ASCII)));
@@ -430,9 +430,9 @@ public class HttpClientHttp1BehaviourTest {
         Recorder rec = new Recorder();
         HttpRequest r = handler.post("/up", rec);
         r.header("Content-Encoding", "x-weird");
-        int n = r.bodyContent(ByteBuffer.wrap("da".getBytes(StandardCharsets.US_ASCII)));
+        int n = take(r, ByteBuffer.wrap("da".getBytes(StandardCharsets.US_ASCII)));
         assertEquals(2, n);
-        n = r.bodyContent(ByteBuffer.wrap("ta".getBytes(StandardCharsets.US_ASCII)));
+        n = take(r, ByteBuffer.wrap("ta".getBytes(StandardCharsets.US_ASCII)));
         assertEquals(2, n);
         assertTrue(sent(), sent().endsWith("\r\n\r\n2\r\nda\r\n2\r\nta\r\n"));
         assertTrue(rec.failures.isEmpty());
@@ -495,7 +495,7 @@ public class HttpClientHttp1BehaviourTest {
         HttpRequest r = handler.get("/p", new Recorder());
         r.cancel();
         r.cancel();
-        assertEquals(0, r.bodyContent(ByteBuffer.wrap(new byte[] {1})));
+        assertEquals(0, take(r, ByteBuffer.wrap(new byte[] {1})));
         r.endMessage();
         assertFalse(sent(), sent().contains("GET /p"));
     }
@@ -509,7 +509,7 @@ public class HttpClientHttp1BehaviourTest {
         assertEquals(1, rec.failures.size());
         assertTrue(rec.failures.get(0) instanceof CancellationException);
         endpoint.clearWrites();
-        assertEquals(0, r.bodyContent(ByteBuffer.wrap(new byte[] {1})));
+        assertEquals(0, take(r, ByteBuffer.wrap(new byte[] {1})));
         assertEquals(0, endpoint.getAllBytes().length);
     }
 
@@ -975,5 +975,16 @@ public class HttpClientHttp1BehaviourTest {
                 return false;
             }
         };
+    }
+
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
     }
 }

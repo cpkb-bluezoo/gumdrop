@@ -461,29 +461,31 @@ class HttpStream implements HttpRequest {
     }
 
     @Override
-    public int bodyContent(ByteBuffer data) {
+    public void bodyContent(ByteBuffer data) {
         if (data == null) {
-            return 0;
+            return;
         }
         if (bodySent) {
             throw new IllegalStateException(L10N.getString("err.body_already_complete"));
         }
         if (cancelled) {
-            return 0;
+            return;
         }
         int length = data.remaining();
         if (length == 0) {
-            return 0;
+            return;
         }
         bodyStarted = true;
-        if (!headersSent && firstChunk == null) {
+        if (!headersSent && firstChunk == null
+                && length <= connection.requestBodyRoom()) {
             // Held back until it is known whether it is also the last piece
-            // (see the class description of HttpRequest).
+            // (see the class description of HttpRequest). One too large to
+            // go at once cannot be, and is not held.
             ByteBuffer copy = ByteBuffer.allocate(length);
             copy.put(data);
             copy.flip();
             firstChunk = copy;
-            return length;
+            return;
         }
         if (!headersSent) {
             headersSent = true;
@@ -494,7 +496,21 @@ class HttpStream implements HttpRequest {
             firstChunk = null;
             sendBody(held);
         }
-        return sendBody(data);
+        int n = Math.min(length, connection.requestBodyRoom());
+        if (n <= 0) {
+            return;
+        }
+        ByteBuffer piece = data.duplicate();
+        piece.limit(piece.position() + n);
+        data.position(data.position() + n);
+        sendBody(piece);
+    }
+
+    @Override
+    public void onWritable(Runnable callback) {
+        if (!cancelled) {
+            connection.onWritable(this, callback);
+        }
     }
 
     private int sendBody(ByteBuffer data) {

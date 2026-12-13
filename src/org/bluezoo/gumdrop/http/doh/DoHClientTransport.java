@@ -246,13 +246,23 @@ public class DoHClientTransport implements DnsClientTransport {
     private void post(byte[] queryBytes) {
         DoHResponseHandler responseHandler =
                 new DoHResponseHandler(handler);
-        HttpRequest request = httpClient.post(path, responseHandler);
+        final HttpRequest request = httpClient.post(path, responseHandler);
         // RFC 8484 section 4.1
         request.header("Content-Type", DNS_MESSAGE_CONTENT_TYPE);
         request.header("Accept", DNS_MESSAGE_CONTENT_TYPE);
 
-        request.bodyContent(ByteBuffer.wrap(queryBytes));
-        request.endMessage();
+        final ByteBuffer body = ByteBuffer.wrap(queryBytes);
+        new Runnable() {
+            @Override
+            public void run() {
+                request.bodyContent(body);
+                if (body.hasRemaining()) {
+                    request.onWritable(this);
+                } else {
+                    request.endMessage();
+                }
+            }
+        }.run();
     }
 
     @Override

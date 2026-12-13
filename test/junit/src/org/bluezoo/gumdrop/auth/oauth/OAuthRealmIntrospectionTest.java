@@ -103,13 +103,14 @@ public class OAuthRealmIntrospectionTest {
         @Override public void endHeaders() { }
 
         @Override
-        public int bodyContent(ByteBuffer data) {
+        public void bodyContent(ByteBuffer data) {
             int n = data.remaining();
             byte[] b = new byte[n];
             data.get(b);
             body.append(new String(b, StandardCharsets.UTF_8));
-            return n;
         }
+
+        @Override public void onWritable(Runnable callback) { }
 
         @Override
         public void endMessage() {

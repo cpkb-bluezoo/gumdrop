@@ -825,7 +825,7 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         HttpRequest r = handler.post("/up", new Recorder());
         r.header("Content-Encoding", "gzip");
         byte[] plain = "squash squash squash squash".getBytes(StandardCharsets.US_ASCII);
-        assertEquals(plain.length, r.bodyContent(ByteBuffer.wrap(plain)));
+        assertEquals(plain.length, take(r, ByteBuffer.wrap(plain)));
         r.endMessage();
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         List<Frame> data = framesOfType(DATA);
@@ -1093,5 +1093,16 @@ public class HttpClientProtocolHandlerH2EdgeTest {
         Map<String, String> sent = decode(framesOfType(HEADERS).get(0).payload);
         assertEquals("one", sent.get("x-small"));
         assertEquals(7000, sent.get("x-big").length());
+    }
+
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
     }
 }

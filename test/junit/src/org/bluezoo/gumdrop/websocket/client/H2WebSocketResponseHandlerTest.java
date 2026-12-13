@@ -67,12 +67,13 @@ public class H2WebSocketResponseHandlerTest {
         @Override public void contentType(ContentType contentType) { }
         @Override public void contentDisposition(ContentDisposition contentDisposition) { }
         @Override public void endHeaders() { }
-        @Override public int bodyContent(ByteBuffer data) {
+        @Override public void bodyContent(ByteBuffer data) {
             byte[] b = new byte[data.remaining()];
             data.get(b);
             body.add(b);
-            return b.length;
         }
+
+        @Override public void onWritable(Runnable callback) { }
         @Override public void endMessage() { ended = true; }
         @Override public void cancel() { }
     }

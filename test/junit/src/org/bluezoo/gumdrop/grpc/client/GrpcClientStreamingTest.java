@@ -96,13 +96,14 @@ public class GrpcClientStreamingTest {
         @Override public void contentType(org.bluezoo.gumdrop.mime.ContentType contentType) { header("Content-Type", contentType.toHeaderValue()); }
         @Override public void contentDisposition(org.bluezoo.gumdrop.mime.ContentDisposition contentDisposition) { header("Content-Disposition", contentDisposition.toHeaderValue()); }
         @Override public void endHeaders() { headersEnded = true; }
-        @Override public int bodyContent(ByteBuffer data) {
+        @Override public void bodyContent(ByteBuffer data) {
             int n = accept < 0 ? data.remaining() : Math.min(accept, data.remaining());
             byte[] b = new byte[n];
             data.get(b);
             body.add(b);
-            return n;
         }
+
+        @Override public void onWritable(Runnable callback) { }
         @Override public void endMessage() { ended = true; }
         @Override public void cancel() { cancelled = true; }
     }

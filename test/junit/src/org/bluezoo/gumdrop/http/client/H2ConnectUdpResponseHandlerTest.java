@@ -159,13 +159,14 @@ public class H2ConnectUdpResponseHandlerTest {
         @Override public void endHeaders() { }
 
         @Override
-        public int bodyContent(ByteBuffer data) {
+        public void bodyContent(ByteBuffer data) {
             int remaining = data.remaining();
             byte[] bytes = new byte[remaining];
             data.get(bytes);
             sentChunks.add(bytes);
-            return remaining;
         }
+
+        @Override public void onWritable(Runnable callback) { }
 
         @Override
         public void endMessage() {

@@ -908,8 +908,8 @@ public class HttpClientH2BehaviourTest {
         ready();
         HttpRequest r = handler.post("/up", new Recorder());
         assertEquals(0, framesOfType(HEADERS).size());
-        assertEquals(3, r.bodyContent(ByteBuffer.wrap("abc".getBytes(StandardCharsets.US_ASCII))));
-        assertEquals(0, r.bodyContent(ByteBuffer.allocate(0)));
+        assertEquals(3, take(r, ByteBuffer.wrap("abc".getBytes(StandardCharsets.US_ASCII))));
+        assertEquals(0, take(r, ByteBuffer.allocate(0)));
         assertEquals("the first piece is held back", 0, framesOfType(HEADERS).size());
         r.endMessage();
         assertEquals(1, framesOfType(HEADERS).size());
@@ -954,9 +954,9 @@ public class HttpClientH2BehaviourTest {
     public void requestBodyIsSentAsDataFramesAndEnded() throws Exception {
         ready();
         HttpRequest r = handler.post("/up", new Recorder());
-        assertEquals(3, r.bodyContent(ByteBuffer.wrap("abc".getBytes(StandardCharsets.US_ASCII))));
+        assertEquals(3, take(r, ByteBuffer.wrap("abc".getBytes(StandardCharsets.US_ASCII))));
         assertEquals(0, framesOfType(HEADERS).size());
-        assertEquals(3, r.bodyContent(ByteBuffer.wrap("def".getBytes(StandardCharsets.US_ASCII))));
+        assertEquals(3, take(r, ByteBuffer.wrap("def".getBytes(StandardCharsets.US_ASCII))));
         assertEquals("the second piece releases the headers", 1, framesOfType(HEADERS).size());
         assertFalse("the headers do not end the stream", framesOfType(HEADERS).get(0).endStream());
         r.endMessage();
@@ -1199,5 +1199,16 @@ public class HttpClientH2BehaviourTest {
                 return false;
             }
         };
+    }
+
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
     }
 }

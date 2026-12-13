@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.h3;
 
+import org.bluezoo.gumdrop.http.client.HttpRequest;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -79,7 +80,7 @@ public class H3RequestFlowTest {
     public void testPostWithBody() throws Exception {
         Http3ClientHandler h = H3ClientFlowTest.client();
         H3Request r = newRequest(h, "POST", null, new H3ClientFlowTest.Rec());
-        int n = r.bodyContent(ByteBuffer.wrap(new byte[] {1, 2, 3}));
+        int n = take(r, ByteBuffer.wrap(new byte[] {1, 2, 3}));
         assertEquals(3, n);
         r.endMessage();
         h.runDeferredRequests();
@@ -90,8 +91,8 @@ public class H3RequestFlowTest {
     public void testPostWithTwoPieces() throws Exception {
         Http3ClientHandler h = H3ClientFlowTest.client();
         H3Request r = newRequest(h, "POST", null, new H3ClientFlowTest.Rec());
-        assertEquals(2, r.bodyContent(ByteBuffer.wrap(new byte[] {1, 2})));
-        assertEquals(1, r.bodyContent(ByteBuffer.wrap(new byte[] {3})));
+        assertEquals(2, take(r, ByteBuffer.wrap(new byte[] {1, 2})));
+        assertEquals(1, take(r, ByteBuffer.wrap(new byte[] {3})));
         r.endMessage();
         h.runDeferredRequests();
         assertEquals(1, H3ClientFlowTest.streams(h).size());
@@ -156,7 +157,7 @@ public class H3RequestFlowTest {
         H3Request r = newRequest(h, "GET", null, rec);
         r.cancel();
         assertTrue(rec.events.contains("failed"));
-        assertEquals(0, r.bodyContent(ByteBuffer.wrap(new byte[] {1})));
+        assertEquals(0, take(r, ByteBuffer.wrap(new byte[] {1})));
         r.endMessage();
         assertEquals(0, H3ClientFlowTest.streams(h).size());
 
@@ -165,5 +166,16 @@ public class H3RequestFlowTest {
         r2.endMessage();
         r2.cancel();
         assertTrue(rec3.events.contains("failed"));
+    }
+
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
     }
 }

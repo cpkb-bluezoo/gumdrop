@@ -108,17 +108,20 @@ public class OtlpChannelAndLoggingTest {
         }
 
         @Override
-        public int bodyContent(ByteBuffer data) {
+        public void bodyContent(ByteBuffer data) {
             calls++;
             if (calls == 1) {
-                return 0;
+                return;
             }
             int n = Math.min(3, data.remaining());
             for (int i = 0; i < n; i++) {
                 body.write(data.get());
             }
-            return n;
         }
+
+        Runnable writable;
+
+        @Override public void onWritable(Runnable callback) { writable = callback; }
 
         @Override
         public void endMessage() {
@@ -180,19 +183,24 @@ public class OtlpChannelAndLoggingTest {
     }
 
     @Test
-    public void channelRetriesOnBackPressureAndEndsBodyOnClose() throws IOException {
+    public void channelSendsAsThereIsRoomAndEndsTheBodyOnClose() throws IOException {
         StubRequest request = new StubRequest();
         HttpRequestChannel channel = new HttpRequestChannel(request);
         assertTrue(channel.isOpen());
         assertEquals(0, channel.write(ByteBuffer.allocate(0)));
         byte[] data = new byte[] {1, 2, 3, 4, 5, 6, 7};
-        int written = channel.write(ByteBuffer.wrap(data));
-        assertEquals(7, written);
-        assertEquals(7, request.body.size());
-        assertTrue(request.calls > 3);
-        assertFalse(request.ended);
+        assertEquals(7, channel.write(ByteBuffer.wrap(data)));
+        // nothing was taken at once, and nothing more until the request asks
+        assertEquals(0, request.body.size());
+        assertEquals(1, request.calls);
         channel.close();
-        assertTrue(request.ended);
+        assertFalse("ended with data unsent", request.ended);
+        while (!request.ended) {
+            Runnable next = request.writable;
+            request.writable = null;
+            next.run();
+        }
+        assertEquals(7, request.body.size());
         assertFalse(channel.isOpen());
         request.ended = false;
         channel.close();

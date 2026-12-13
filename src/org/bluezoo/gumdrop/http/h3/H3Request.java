@@ -254,15 +254,15 @@ public class H3Request implements HttpRequest {
     }
 
     @Override
-    public int bodyContent(ByteBuffer data) {
+    public void bodyContent(ByteBuffer data) {
         if (data == null) {
-            return 0;
+            return;
         }
         if (ended) {
             throw new IllegalStateException(L10N.getString("err.body_already_complete"));
         }
         if (cancelled) {
-            return 0;
+            return;
         }
         // Snapshot the remaining bytes synchronously, on the caller's own
         // thread, before returning -- the actual send is deferred to the
@@ -270,7 +270,7 @@ public class H3Request implements HttpRequest {
         // caller is free to reuse/refill data the moment this call returns.
         int remaining = data.remaining();
         if (remaining == 0) {
-            return 0;
+            return;
         }
         final byte[] snapshot = new byte[remaining];
         data.get(snapshot);
@@ -278,7 +278,7 @@ public class H3Request implements HttpRequest {
         if (!requestStarted && firstChunk == null) {
             // Held back until it is known whether it is also the last piece
             firstChunk = snapshot;
-            return remaining;
+            return;
         }
         if (!requestStarted) {
             startRequest(false);
@@ -289,7 +289,15 @@ public class H3Request implements HttpRequest {
             sendBody(held, false);
         }
         sendBody(snapshot, false);
-        return remaining;
+        return;
+    }
+
+    // HTTP/3 takes all of each write, so there is always room
+    @Override
+    public void onWritable(final Runnable callback) {
+        if (callback != null && !cancelled) {
+            h3Handler.execute(callback);
+        }
     }
 
     /** Sends a piece of body (and, with {@code fin}, ends the stream) on the connection's thread. */

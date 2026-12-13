@@ -145,7 +145,7 @@ public class HttpStreamTest {
     public void emptyBodyBufferSendsNothing() {
         RecordingOps ops = new RecordingOps();
         HttpStream stream = new HttpStream(ops, "POST", "/");
-        assertEquals(0, stream.bodyContent(ByteBuffer.allocate(0)));
+        assertEquals(0, take(stream, ByteBuffer.allocate(0)));
         assertTrue(ops.events.isEmpty());
     }
 
@@ -153,7 +153,7 @@ public class HttpStreamTest {
     public void cancelStopsFurtherBodyWrites() {
         HttpStream stream = new HttpStream(connection, "POST", "/");
         stream.cancel();
-        assertEquals(0, stream.bodyContent(ByteBuffer.wrap(new byte[] { 1 })));
+        assertEquals(0, take(stream, ByteBuffer.wrap(new byte[] { 1 })));
     }
 
     @Test
@@ -170,9 +170,9 @@ public class HttpStreamTest {
     public void firstBodyPieceIsHeldThenFlushedWhenASecondArrives() {
         RecordingOps ops = new RecordingOps();
         HttpStream stream = new HttpStream(ops, "POST", "/");
-        assertEquals(3, stream.bodyContent(ByteBuffer.wrap(new byte[] { 1, 2, 3 })));
+        assertEquals(3, take(stream, ByteBuffer.wrap(new byte[] { 1, 2, 3 })));
         assertTrue("the first piece is held back", ops.events.isEmpty());
-        assertEquals(2, stream.bodyContent(ByteBuffer.wrap(new byte[] { 4, 5 })));
+        assertEquals(2, take(stream, ByteBuffer.wrap(new byte[] { 4, 5 })));
         assertEquals(3, ops.events.size());
         assertEquals("send:true", ops.events.get(0));
         assertEquals("body:3", ops.events.get(1));
@@ -185,7 +185,7 @@ public class HttpStreamTest {
     public void singleBodyPieceIsSentWithTheEndOfTheMessage() {
         RecordingOps ops = new RecordingOps();
         HttpStream stream = new HttpStream(ops, "POST", "/");
-        assertEquals(3, stream.bodyContent(ByteBuffer.wrap(new byte[] { 1, 2, 3 })));
+        assertEquals(3, take(stream, ByteBuffer.wrap(new byte[] { 1, 2, 3 })));
         stream.endMessage();
         assertEquals(2, ops.events.size());
         assertEquals("send:true", ops.events.get(0));
@@ -256,8 +256,8 @@ public class HttpStreamTest {
     public void postBodyDelegatesToConnectionOps() {
         RecordingOps ops = new RecordingOps();
         HttpStream stream = new HttpStream(ops, "POST", "/upload");
-        assertEquals(3, stream.bodyContent(ByteBuffer.wrap(new byte[] { 1, 2, 3 })));
-        assertEquals(1, stream.bodyContent(ByteBuffer.wrap(new byte[] { 4 })));
+        assertEquals(3, take(stream, ByteBuffer.wrap(new byte[] { 1, 2, 3 })));
+        assertEquals(1, take(stream, ByteBuffer.wrap(new byte[] { 4 })));
         stream.endMessage();
         assertTrue(ops.events.contains("send:true"));
         assertTrue(ops.events.contains("body:3"));
@@ -272,7 +272,7 @@ public class HttpStreamTest {
         stream.header("Content-Encoding", "gzip");
         byte[] plain = "payload".getBytes(StandardCharsets.UTF_8);
         assertNotNull(stream.getOrCreateRequestContentEncoder());
-        int consumed = stream.bodyContent(ByteBuffer.wrap(plain));
+        int consumed = take(stream, ByteBuffer.wrap(plain));
         assertEquals(plain.length, consumed);
         stream.bodyContent(ByteBuffer.wrap(plain));
         stream.endMessage();
@@ -368,6 +368,10 @@ public class HttpStreamTest {
     }
 
     private static final class RecordingOps extends HttpClientConnectionOps {
+        @Override
+        void onWritable(HttpStream request, Runnable callback) {
+        }
+
         boolean encodeRequestBody = true;
         long timerDelay = -1;
         Runnable timerTask;
@@ -428,5 +432,16 @@ public class HttpStreamTest {
         public boolean isEncodeRequestBodyContentCoding() {
             return encodeRequestBody;
         }
+    }
+
+    /** Writes the body, returning how much of it was taken. */
+    private static int take(HttpRequest request, ByteBuffer data) {
+        if (data == null) {
+            request.bodyContent(data);
+            return 0;
+        }
+        int before = data.position();
+        request.bodyContent(data);
+        return data.position() - before;
     }
 }
