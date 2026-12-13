@@ -143,13 +143,19 @@ public class DnsResolver {
     private static final long DEFAULT_TIMEOUT_MS = 5000;
 
     /**
+     * How long an encrypted transport that has never answered is given
+     * before the next one is tried.
+     */
+    private static final long ENCRYPTED_PROBE_MS = 2000;
+
+    /**
      * RFC 8305 section 5: how long the IPv6 attempt runs alone before the
      * same query also goes to that provider's IPv4 address.
      */
     static final long IPV6_HEAD_START_MS = 250;
 
-    /** Number of providers in the well-known fallback list (Cloudflare, Quad9, Google). */
-    private static final int FALLBACK_PROVIDERS = 3;
+    /** Number of providers in the well-known fallback list (Quad9, AdGuard, Cloudflare, Google). */
+    private static final int FALLBACK_PROVIDERS = 4;
     // RFC 1034 section 3.6.2: limit CNAME chain depth to prevent loops
     private static final int MAX_CNAME_DEPTH = 8;
 
@@ -253,8 +259,12 @@ public class DnsResolver {
      */
     private final Map<Integer, Integer> ipv6Partner = new HashMap<>();
 
-    /** Provider number (0 Cloudflare, 1 Quad9, 2 Google) of each IPv6 fallback index. */
+    /** Provider number (0 Quad9, 1 AdGuard, 2 Cloudflare, 3 Google) of each IPv6 fallback index. */
     private final Map<Integer, Integer> ipv6Provider = new HashMap<>();
+
+    /** The handler of each server's current transport, by server index. */
+    private final Map<Integer, TransportCallback> callbacks =
+            new ConcurrentHashMap<Integer, TransportCallback>();
 
     private DnsClientTransport transportPrototype;
     private long timeoutMs;
@@ -563,10 +573,10 @@ public class DnsResolver {
      *
      * <p>Discovers the platform's configured nameservers by parsing
      * {@code /etc/resolv.conf} (see {@link ResolvConf}). Falls back to
-     * well-known public resolvers (Cloudflare, then Quad9, then Google - see
-     * {@link DnsServerCapabilityCache}) if none are found or none are valid.
-     * Cloudflare and Quad9 precede Google because Gumdrop's transport preference
-     * is DoQ -&gt; DoT -&gt; UDP and Google Public DNS does not offer DoQ.
+     * well-known public resolvers (Quad9, AdGuard's unfiltered service,
+     * Cloudflare, then Google - see {@link DnsServerCapabilityCache}) if
+     * none are found or none are valid. Those offering DoQ come first, as
+     * the transport preference is DoQ -&gt; DoT -&gt; DoH -&gt; plain.
      */
     public void useSystemResolvers() {
         for (String ns : ResolvConf.getNameservers()) {
@@ -585,21 +595,23 @@ public class DnsResolver {
     }
 
     /**
-     * Cloudflare -&gt; Quad9 -&gt; Google, each provider's IPv6 address followed
+     * Quad9 -&gt; AdGuard (unfiltered) -&gt; Cloudflare -&gt; Google, each
+     * provider's IPv6 address followed
      * by its IPv4 address so one dead address family cannot stack timeouts
-     * ahead of the other. Order matches {@link DnsServerCapabilityCache}
-     * DoQ-capable fallbacks (Google has no DoQ).
+     * ahead of the other. The two that offer DoQ come first.
      *
      * <p>See {@link #buildPlan} for how IPv6 is preferred while the host
      * can reach it and skipped while it cannot.
      */
     void addWellKnownPublicFallbacks() {
         String[][] pairs = {
-                {"2606:4700:4700::1111", "1.1.1.1"},
                 {"2620:fe::fe", "9.9.9.9"},
+                {"2a10:50c0::1:ff", "94.140.14.140"},
+                {"2606:4700:4700::1111", "1.1.1.1"},
                 {"2001:4860:4860::8888", "8.8.8.8"},
-                {"2606:4700:4700::1001", "1.0.0.1"},
                 {"2620:fe::9", "149.112.112.112"},
+                {"2a10:50c0::2:ff", "94.140.14.141"},
+                {"2606:4700:4700::1001", "1.0.0.1"},
                 {"2001:4860:4860::8844", "8.8.4.4"},
         };
         for (int i = 0; i < pairs.length; i++) {
@@ -1395,7 +1407,9 @@ public class DnsResolver {
 
     private void sendToServer(final PendingQuery pending) {
         DnsClientTransport transport = transports.get(pending.serverIndex);
-        pending.timeoutHandle = transport.scheduleTimer(timeoutMs,
+        long wait = isUnproven(pending.serverIndex)
+                ? Math.min(timeoutMs, ENCRYPTED_PROBE_MS) : timeoutMs;
+        pending.timeoutHandle = transport.scheduleTimer(wait,
                 new Runnable() {
                     @Override
                     public void run() {
@@ -1487,6 +1501,7 @@ public class DnsResolver {
             try {
                 transport.open(server.getAddress(), portFor(type, caps, server), selectorLoop, callback);
                 callback.transportType = type;
+                callbacks.put(Integer.valueOf(callback.serverIndex), callback);
                 if (LOGGER.isLoggable(Level.FINE)) {
                     LOGGER.fine(MessageFormat.format(
                             L10N.getString("debug.transport_selected"), type, server));
@@ -1723,6 +1738,61 @@ public class DnsResolver {
         }
     }
 
+    /** Whether a server's transport is encrypted and has never answered. */
+    private boolean isUnproven(int index) {
+        TransportCallback callback = callbacks.get(Integer.valueOf(index));
+        return callback != null && !callback.answered && callback.transportType != null
+                && callback.transportType != DnsTransportType.PLAIN;
+    }
+
+    /**
+     * Gives up on a silent encrypted transport: opens the next preference for
+     * its server and sends what was waiting there again. A blocked port or a
+     * server that does not offer what we believed it did looks like this.
+     *
+     * @return whether the query was sent again
+     */
+    private boolean fallBackToNextTransport(PendingQuery pending) {
+        int index = pending.serverIndex;
+        if (pending.raced && pending.cursor + 1 < pending.plan.length) {
+            // the IPv4 partner: a dead IPv6 path says nothing about transports
+            index = pending.plan[pending.cursor + 1];
+        }
+        if (isIpv6Fallback(index) || !isUnproven(index)) {
+            return false;
+        }
+        InetSocketAddress server = servers.get(index);
+        DnsServerCapabilityCache.markUnsupported(server,
+                callbacks.get(Integer.valueOf(index)).transportType);
+        DnsClientTransport silent = transports.get(index);
+        TransportCallback next = new TransportCallback(index);
+        try {
+            transports.set(index, openBestTransport(server, next));
+        } catch (IOException e) {
+            return false;
+        }
+        List<PendingQuery> waiting = new ArrayList<PendingQuery>();
+        for (PendingQuery other : pendingQueries.values()) {
+            if (other != pending && other.serverIndex == index) {
+                waiting.add(other);
+            }
+        }
+        silent.close();
+        if (index != pending.serverIndex) {
+            pending.cursor++;
+            pending.serverIndex = index;
+            pending.raced = false;
+        }
+        sendToServer(pending);
+        for (PendingQuery other : waiting) {
+            if (other.timeoutHandle != null) {
+                other.timeoutHandle.cancel();
+            }
+            sendToServer(other);
+        }
+        return true;
+    }
+
     private void handleTimeout(int queryId) {
         PendingQuery pending = pendingQueries.get(queryId);
         if (pending == null) {
@@ -1731,6 +1801,9 @@ public class DnsResolver {
         if (pending.headStartHandle != null) {
             pending.headStartHandle.cancel();
             pending.headStartHandle = null;
+        }
+        if (fallBackToNextTransport(pending)) {
+            return;
         }
         if (isIpv6Fallback(pending.serverIndex)) {
             // this address, not the family, failed: others stay eligible
@@ -2363,12 +2436,16 @@ public class DnsResolver {
          */
         volatile DnsTransportType transportType;
 
+        /** Whether anything has come back on this transport. */
+        volatile boolean answered;
+
         TransportCallback(int serverIndex) {
             this.serverIndex = serverIndex;
         }
 
         @Override
         public void onReceive(ByteBuffer data) {
+            answered = true;
             try {
                 DnsMessage response = DnsMessage.parse(data);
                 handleResponse(response, serverIndex);

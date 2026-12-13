@@ -35,7 +35,7 @@ import org.bluezoo.gumdrop.tls.TlsConfig;
  *
  * <p>DNS: {@link #dnsResolver(SelectorLoop, DnsResolver)} uses the per-client
  * override when set; otherwise {@link DnsResolver#forLoop} ({@code resolv.conf},
- * then Cloudflare -&gt; Quad9 -&gt; Google public fallbacks).
+ * then Quad9 -&gt; AdGuard -&gt; Cloudflare -&gt; Google public fallbacks).
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
 public final class ClientDefaults {

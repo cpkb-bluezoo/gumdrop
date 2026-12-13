@@ -23,8 +23,10 @@ package org.bluezoo.gumdrop.dns.client;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -55,10 +57,10 @@ import static org.junit.Assert.assertTrue;
  */
 public class DNSResolverIpv6FallbackTest {
 
-    private static final String CF6 = "2606:4700:4700:0:0:0:0:1111";
-    private static final String CF4 = "1.1.1.1";
-    private static final String Q96 = "2620:fe:0:0:0:0:0:fe";
-    private static final String Q94 = "9.9.9.9";
+    private static final String FIRST6 = "2620:fe:0:0:0:0:0:fe";
+    private static final String FIRST4 = "9.9.9.9";
+    private static final String SECOND6 = "2a10:50c0:0:0:0:0:1:ff";
+    private static final String SECOND4 = "94.140.14.140";
 
     @Before
     public void setUp() {
@@ -78,16 +80,14 @@ public class DNSResolverIpv6FallbackTest {
         h.resolver.addWellKnownPublicFallbacks();
         h.resolver.open();
         List<String> opened = new ArrayList<String>(h.transports.keySet());
-        assertEquals(12, h.opened.size());
-        assertEquals(CF6, h.opened.get(0));
-        assertEquals(CF4, h.opened.get(1));
-        assertEquals(Q96, h.opened.get(2));
-        assertEquals(Q94, h.opened.get(3));
-        assertEquals("2001:4860:4860:0:0:0:0:8888", h.opened.get(4));
-        assertEquals("8.8.8.8", h.opened.get(5));
-        assertEquals("2606:4700:4700:0:0:0:0:1001", h.opened.get(6));
-        assertEquals("1.0.0.1", h.opened.get(7));
-        assertTrue(opened.size() == 12);
+        assertEquals(16, h.opened.size());
+        // Quad9, AdGuard, Cloudflare, Google: IPv6 then IPv4 of each
+        assertEquals(Arrays.asList(FIRST6, FIRST4, SECOND6, SECOND4,
+                "2606:4700:4700:0:0:0:0:1111", "1.1.1.1",
+                "2001:4860:4860:0:0:0:0:8888", "8.8.8.8"), h.opened.subList(0, 8));
+        assertEquals("149.112.112.112", h.opened.get(9));
+        assertEquals("94.140.14.141", h.opened.get(11));
+        assertTrue(opened.size() == 16);
     }
 
     @Test
@@ -95,13 +95,13 @@ public class DNSResolverIpv6FallbackTest {
         Harness h = new Harness(true);
         h.start();
         h.resolver.queryA("a.example", h.callback);
-        assertEquals(1, h.transports.get(CF6).sent.size());
-        assertEquals(0, h.transports.get(CF4).sent.size());
+        assertEquals(1, h.transports.get(FIRST6).sent.size());
+        assertEquals(0, h.transports.get(FIRST4).sent.size());
 
-        h.transports.get(CF6).fire(DnsResolver.IPV6_HEAD_START_MS);
-        assertEquals("the IPv4 partner is also asked after the head start", 1, h.transports.get(CF4).sent.size());
+        h.transports.get(FIRST6).fire(DnsResolver.IPV6_HEAD_START_MS);
+        assertEquals("the IPv4 partner is also asked after the head start", 1, h.transports.get(FIRST4).sent.size());
 
-        h.transports.get(CF4).answer(0);
+        h.transports.get(FIRST4).answer(0);
         assertEquals(1, h.answers);
     }
 
@@ -110,12 +110,12 @@ public class DNSResolverIpv6FallbackTest {
         Harness h = new Harness(true);
         h.start();
         h.resolver.queryA("a.example", h.callback);
-        h.transports.get(CF6).answer(0);
+        h.transports.get(FIRST6).answer(0);
         assertEquals(1, h.answers);
-        assertEquals(0, h.transports.get(CF4).sent.size());
+        assertEquals(0, h.transports.get(FIRST4).sent.size());
         // the head start timer was cancelled
-        h.transports.get(CF6).fire(DnsResolver.IPV6_HEAD_START_MS);
-        assertEquals(0, h.transports.get(CF4).sent.size());
+        h.transports.get(FIRST6).fire(DnsResolver.IPV6_HEAD_START_MS);
+        assertEquals(0, h.transports.get(FIRST4).sent.size());
     }
 
     @Test
@@ -123,32 +123,32 @@ public class DNSResolverIpv6FallbackTest {
         Harness h = new Harness(true);
         h.start();
         h.resolver.queryA("a.example", h.callback);
-        h.transports.get(CF6).fire(DnsResolver.IPV6_HEAD_START_MS);
-        h.transports.get(CF4).answer(0);
+        h.transports.get(FIRST6).fire(DnsResolver.IPV6_HEAD_START_MS);
+        h.transports.get(FIRST4).answer(0);
 
         h.clearSent();
         h.resolver.queryA("b.example", h.callback);
-        assertEquals("IPv4 goes first while it is preferred", 1, h.transports.get(CF4).sent.size());
-        assertEquals(0, h.transports.get(CF6).sent.size());
-        assertEquals(0, h.transports.get(Q96).sent.size());
-        h.transports.get(CF4).answer(0);
+        assertEquals("IPv4 goes first while it is preferred", 1, h.transports.get(FIRST4).sent.size());
+        assertEquals(0, h.transports.get(FIRST6).sent.size());
+        assertEquals(0, h.transports.get(SECOND6).sent.size());
+        h.transports.get(FIRST4).answer(0);
 
         h.now += DnsFallbackHealth.IPV4_WIN_MS + 1;
         h.clearSent();
         h.resolver.queryA("c.example", h.callback);
-        assertEquals("the next IPv6 probe rotates to another provider", 1, h.transports.get(Q96).sent.size());
-        assertEquals(0, h.transports.get(CF6).sent.size());
+        assertEquals("the next IPv6 probe rotates to another provider", 1, h.transports.get(SECOND6).sent.size());
+        assertEquals(0, h.transports.get(FIRST6).sent.size());
     }
 
     @Test
     public void noGlobalIpv6SkipsIpv6WithoutTimeouts() throws Exception {
         Harness h = new Harness(false);
         h.start();
-        assertEquals("no IPv6 transport is opened", 6, h.opened.size());
+        assertEquals("no IPv6 transport is opened", 8, h.opened.size());
         h.resolver.queryA("a.example", h.callback);
-        assertEquals(1, h.transports.get(CF4).sent.size());
-        assertTrue("no head start timer", h.transports.get(CF4).timers.size() == 1);
-        h.transports.get(CF4).answer(0);
+        assertEquals(1, h.transports.get(FIRST4).sent.size());
+        assertTrue("no head start timer", h.transports.get(FIRST4).timers.size() == 1);
+        h.transports.get(FIRST4).answer(0);
         assertEquals(1, h.answers);
     }
 
@@ -159,8 +159,8 @@ public class DNSResolverIpv6FallbackTest {
         h.hasGlobal = true;
         h.now += DnsFallbackHealth.NO_ROUTE_MS + 1;
         h.resolver.queryA("a.example", h.callback);
-        assertTrue("IPv6 opened lazily and used", h.transports.containsKey(CF6));
-        assertEquals(1, h.transports.get(CF6).sent.size());
+        assertTrue("IPv6 opened lazily and used", h.transports.containsKey(FIRST6));
+        assertEquals(1, h.transports.get(FIRST6).sent.size());
     }
 
     @Test
@@ -170,7 +170,7 @@ public class DNSResolverIpv6FallbackTest {
         h.start();
         assertTrue(DnsFallbackHealth.isNoRoute(h.now));
         h.resolver.queryA("a.example", h.callback);
-        assertEquals(1, h.transports.get(CF4).sent.size());
+        assertEquals(1, h.transports.get(FIRST4).sent.size());
     }
 
     @Test
@@ -178,19 +178,19 @@ public class DNSResolverIpv6FallbackTest {
         Harness h = new Harness(true);
         h.start();
         h.resolver.queryA("a.example", h.callback);
-        h.transports.get(CF6).fire(DnsResolver.IPV6_HEAD_START_MS);
-        // neither Cloudflare address answers: the full query timeout
-        h.transports.get(CF6).fire(5000);
-        assertEquals("moves on to the next provider's IPv6 address", 1, h.transports.get(Q96).sent.size());
+        h.transports.get(FIRST6).fire(DnsResolver.IPV6_HEAD_START_MS);
+        // neither address of the first provider answers: the full query timeout
+        h.transports.get(FIRST6).fire(5000);
+        assertEquals("moves on to the next provider's IPv6 address", 1, h.transports.get(SECOND6).sent.size());
         assertFalse(DnsFallbackHealth.isNoRoute(h.now));
 
-        h.transports.get(Q96).answer(0);
+        h.transports.get(SECOND6).answer(0);
         assertEquals(1, h.answers);
 
         h.clearSent();
         h.resolver.queryA("b.example", h.callback);
-        assertEquals("the failed address is skipped, the next stays first", 0, h.transports.get(CF6).sent.size());
-        assertEquals(1, h.transports.get(Q96).sent.size());
+        assertEquals("the failed address is skipped, the next stays first", 0, h.transports.get(FIRST6).sent.size());
+        assertEquals(1, h.transports.get(SECOND6).sent.size());
     }
 
     @Test
@@ -250,7 +250,21 @@ public class DNSResolverIpv6FallbackTest {
 
         void start() throws Exception {
             resolver.addWellKnownPublicFallbacks();
+            // these tests are about addresses: keep transport fallback out of it
+            for (InetSocketAddress server : servers()) {
+                for (DnsTransportType type : new DnsTransportType[] {
+                        DnsTransportType.DOQ, DnsTransportType.DOT, DnsTransportType.DOH}) {
+                    DnsServerCapabilityCache.markUnsupported(server, type);
+                }
+            }
             resolver.open();
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<InetSocketAddress> servers() throws Exception {
+            java.lang.reflect.Field field = DnsResolver.class.getDeclaredField("servers");
+            field.setAccessible(true);
+            return (List<InetSocketAddress>) field.get(resolver);
         }
 
         void clearSent() {

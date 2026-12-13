@@ -176,6 +176,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Changed
 
+- DNS resolver: the public fallbacks used when the system has no nameserver
+  are now Quad9, AdGuard (unfiltered), Cloudflare, then Google. Cloudflare and
+  Google are no longer assumed to offer DNS over QUIC.
 - **DNS relay: only local clients are served unless `allowedNetworks` is
   set** (breaking). `UpstreamRelayHandler` answered anyone who could reach it,
   making it usable for amplification attacks. Clients that are not on
@@ -250,6 +253,11 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A DNS query sent while a DoQ connection was still being established was
+  lost. An encrypted transport that never answers is now abandoned after two
+  seconds for the next one (DoQ, DoT, DoH, then plain) instead of failing
+  every query. The IPv6 addresses of well-known public resolvers are now
+  recognised, so they get encrypted transports too.
 - DNS over QUIC got no reply from some servers (Quad9 among them), because a
   query and the end of its stream were sent in separate frames. Padding also
   added a second OPT record to messages that had one.

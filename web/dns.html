@@ -356,6 +356,8 @@ Upstream servers can be specified with optional ports:
 <ul>
 <li><code>8.8.8.8</code> - Google DNS (default port 53)</li>
 <li><code>1.1.1.1</code> - Cloudflare DNS</li>
+<li><code>9.9.9.9</code> - Quad9</li>
+<li><code>94.140.14.140</code> - AdGuard DNS, unfiltered</li>
 <li><code>192.168.1.1:53</code> - local router with explicit port</li>
 <li><code>[2001:4860:4860::8888]:53</code> - IPv6 with port</li>
 </ul>
@@ -820,7 +822,7 @@ lazily by <code>DnsResolver.forLoop(loop)</code>) that:
 <li>answers address literals and <code>localhost</code> without any network
 traffic, and consults the hosts file before the network</li>
 <li>uses the nameservers in <code>/etc/resolv.conf</code>, falling back to
-Cloudflare, Quad9 and Google public resolvers if there are none</li>
+Quad9, AdGuard (unfiltered), Cloudflare and Google public resolvers if there are none</li>
 <li>shares one process-wide TTL-aware cache between all loops</li>
 <li>queries AAAA and A together and prefers IPv6 while the host can reach it,
 with the IPv4 attempt following after a short head start (RFC 8305)</li>
@@ -927,13 +929,14 @@ The resolver talks to each server through a pluggable
 <code>DnsClientTransport</code>. Left alone, it chooses a transport per server in
 descending preference: DoQ, then DoT, then DoH, then plain UDP. It only picks an
 encrypted transport for a server it already knows supports it: the well-known
-public resolvers (Cloudflare, Quad9, Google) are built in, and with
+public resolvers (Quad9, AdGuard, Cloudflare, Google) are built in, and with
 <code>ddrEnabled(true)</code> the resolver discovers other servers' encrypted
 endpoints with a single extra query using Discovery of Designated Resolvers (RFC
 9462). It never probes arbitrary servers, because most home and ISP resolvers
 support none of them and a failed connection attempt would cost a timeout on every
 lookup. A transport that fails is remembered as failing for a while and the next
-one is tried.
+one is tried. That includes an encrypted transport which never answers: after
+two seconds the query is sent again over the next.
 </p>
 
 <p>

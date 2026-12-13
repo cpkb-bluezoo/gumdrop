@@ -21,6 +21,9 @@
 
 package org.bluezoo.gumdrop.dns.client;
 
+import org.bluezoo.gumdrop.dns.DnsType;
+import org.bluezoo.gumdrop.dns.DnsQueryCallback;
+import org.bluezoo.gumdrop.dns.DnsMessage;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.TimerHandle;
 
@@ -74,8 +77,8 @@ public class DNSResolverTransportPreferenceTest {
 
     @Test
     public void testWellKnownResolversAreSeeded() throws Exception {
-        for (String address : new String[] {
-                "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112"}) {
+        for (String address : new String[] {"9.9.9.9", "149.112.112.112", "94.140.14.140",
+                "94.140.14.141", "94.140.14.14", "94.140.15.15"}) {
             DnsServerCapabilities caps = DnsServerCapabilityCache.get(server(address));
             assertTrue(address + " should support DoQ", caps.isDoqSupported());
             assertTrue(address + " should support DoT", caps.isDotSupported());
@@ -85,8 +88,28 @@ public class DNSResolverTransportPreferenceTest {
     }
 
     @Test
+    public void testWellKnownIpv6ResolversAreSeeded() throws Exception {
+        for (String address : new String[] {"2620:fe::fe", "2a10:50c0::1:ff"}) {
+            assertTrue(address,
+                    DnsServerCapabilityCache.get(server(address)).isDoqSupported());
+        }
+        assertTrue(DnsServerCapabilityCache.get(server("2606:4700:4700::1111")).isDotSupported());
+    }
+
+    /** Neither answers DNS over QUIC on port 853. */
+    @Test
+    public void testCloudflareAndGoogleAreNotSeededWithDoq() throws Exception {
+        for (String address : new String[] {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1"}) {
+            DnsServerCapabilities caps = DnsServerCapabilityCache.get(server(address));
+            assertFalse(address, caps.isDoqSupported());
+            assertTrue(address, caps.isDotSupported());
+            assertTrue(address, caps.isDohSupported());
+        }
+    }
+
+    @Test
     public void testMarkUnsupportedRoundTrips() throws Exception {
-        InetSocketAddress server = server("8.8.8.8");
+        InetSocketAddress server = server("9.9.9.9");
         assertFalse(DnsServerCapabilityCache.isKnownUnsupported(server, DnsTransportType.DOQ));
         DnsServerCapabilityCache.markUnsupported(server, DnsTransportType.DOQ);
         assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server, DnsTransportType.DOQ));
@@ -96,7 +119,7 @@ public class DNSResolverTransportPreferenceTest {
 
     @Test
     public void testClearResetsNegativeCacheNotWellKnownTable() throws Exception {
-        InetSocketAddress server = server("8.8.8.8");
+        InetSocketAddress server = server("9.9.9.9");
         DnsServerCapabilityCache.markUnsupported(server, DnsTransportType.DOQ);
         DnsServerCapabilityCache.clear();
         assertFalse(DnsServerCapabilityCache.isKnownUnsupported(server, DnsTransportType.DOQ));
@@ -109,7 +132,7 @@ public class DNSResolverTransportPreferenceTest {
     @Test
     public void testPrefersDoqForWellKnownServer() throws Exception {
         TestableResolver resolver = new TestableResolver();
-        resolver.addServer("8.8.8.8");
+        resolver.addServer("9.9.9.9");
         resolver.open();
 
         assertEquals(Collections.singletonList(DnsTransportType.DOQ), resolver.attempted);
@@ -120,12 +143,12 @@ public class DNSResolverTransportPreferenceTest {
     public void testFallsThroughOnSynchronousOpenFailure() throws Exception {
         TestableResolver resolver = new TestableResolver();
         resolver.transports.put(DnsTransportType.DOQ, new FailingTransport());
-        resolver.addServer("8.8.8.8");
+        resolver.addServer("9.9.9.9");
         resolver.open();
 
         assertEquals(Arrays.asList(DnsTransportType.DOQ, DnsTransportType.DOT), resolver.attempted);
         assertTrue("DOQ should be recorded as unsupported after its open() failure",
-                DnsServerCapabilityCache.isKnownUnsupported(server("8.8.8.8"), DnsTransportType.DOQ));
+                DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"), DnsTransportType.DOQ));
         resolver.close();
     }
 
@@ -135,12 +158,12 @@ public class DNSResolverTransportPreferenceTest {
         resolver.transports.put(DnsTransportType.DOQ, new FailingTransport());
         resolver.transports.put(DnsTransportType.DOT, new FailingTransport());
         resolver.transports.put(DnsTransportType.DOH, new FailingTransport());
-        resolver.addServer("8.8.8.8");
+        resolver.addServer("9.9.9.9");
         resolver.open();
 
         assertEquals(Arrays.asList(DnsTransportType.DOQ, DnsTransportType.DOT,
                 DnsTransportType.DOH, DnsTransportType.PLAIN), resolver.attempted);
-        InetSocketAddress server = server("8.8.8.8");
+        InetSocketAddress server = server("9.9.9.9");
         assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server, DnsTransportType.DOQ));
         assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server, DnsTransportType.DOT));
         assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server, DnsTransportType.DOH));
@@ -159,11 +182,11 @@ public class DNSResolverTransportPreferenceTest {
 
     @Test
     public void testKnownUnsupportedTransportIsSkippedOnNextOpen() throws Exception {
-        InetSocketAddress server = server("8.8.8.8");
+        InetSocketAddress server = server("9.9.9.9");
         DnsServerCapabilityCache.markUnsupported(server, DnsTransportType.DOQ);
 
         TestableResolver resolver = new TestableResolver();
-        resolver.addServer("8.8.8.8");
+        resolver.addServer("9.9.9.9");
         resolver.open();
 
         assertEquals(Collections.singletonList(DnsTransportType.DOT), resolver.attempted);
@@ -175,13 +198,13 @@ public class DNSResolverTransportPreferenceTest {
         RecordingTransport doq = new RecordingTransport();
         TestableResolver resolver = new TestableResolver();
         resolver.transports.put(DnsTransportType.DOQ, doq);
-        resolver.addServer("8.8.8.8");
+        resolver.addServer("9.9.9.9");
         resolver.open();
 
         assertNotNull("transport.open() should have captured the resolver's handler", doq.handler);
         doq.handler.onError(new IOException("simulated QUIC handshake failure"));
 
-        assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server("8.8.8.8"), DnsTransportType.DOQ));
+        assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"), DnsTransportType.DOQ));
         resolver.close();
     }
 
@@ -214,7 +237,7 @@ public class DNSResolverTransportPreferenceTest {
         RecordingTransport explicit = new RecordingTransport();
         TestableResolver resolver = new TestableResolver();
         resolver.transport(explicit);
-        resolver.addServer("8.8.8.8");
+        resolver.addServer("9.9.9.9");
         resolver.open();
 
         // newTransportInstance (the preference-selection seam) is never
@@ -236,7 +259,7 @@ public class DNSResolverTransportPreferenceTest {
         RecordingTransport doq = new RecordingTransport();
         TestableResolver resolver = new TestableResolver();
         resolver.transports.put(DnsTransportType.DOQ, doq);
-        resolver.addServer("8.8.8.8", 53);
+        resolver.addServer("9.9.9.9", 53);
         resolver.open();
 
         assertEquals(Collections.singletonList(DnsTransportType.DOQ), resolver.attempted);
@@ -264,11 +287,44 @@ public class DNSResolverTransportPreferenceTest {
         return new InetSocketAddress(InetAddress.getByName(address), 53);
     }
 
+    // -- A transport that stays silent (RFC 8310 section 5.1: fall back) --
+
+    @Test
+    public void aSilentEncryptedTransportIsAbandonedForTheNext() throws Exception {
+        RecordingTransport doq = new RecordingTransport();
+        RecordingTransport dot = new RecordingTransport();
+        TestableResolver resolver = new TestableResolver();
+        resolver.transports.put(DnsTransportType.DOQ, doq);
+        resolver.transports.put(DnsTransportType.DOT, dot);
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        resolver.query("silent.example.", DnsType.A, new DnsQueryCallback() {
+            @Override
+            public void onResponse(DnsMessage response) {
+            }
+
+            @Override
+            public void onError(String error) {
+                // closing the resolver fails what is still waiting
+            }
+        });
+        assertEquals(1, doq.sent);
+        assertEquals("not the whole query timeout", Long.valueOf(2000), doq.delays.get(0));
+        doq.timers.get(0).run();
+        assertEquals(1, dot.sent);
+        assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"),
+                DnsTransportType.DOQ));
+        resolver.close();
+    }
+
     // -- Test doubles --
 
     private static class RecordingTransport implements DnsClientTransport {
         DnsClientTransportHandler handler;
         int openedPort = Integer.MIN_VALUE;
+        int sent;
+        final List<Long> delays = new ArrayList<Long>();
+        final List<Runnable> timers = new ArrayList<Runnable>();
 
         @Override
         public void open(InetAddress server, int port, SelectorLoop loop,
@@ -279,10 +335,13 @@ public class DNSResolverTransportPreferenceTest {
 
         @Override
         public void send(ByteBuffer data) {
+            sent++;
         }
 
         @Override
         public TimerHandle scheduleTimer(long delayMs, Runnable callback) {
+            delays.add(Long.valueOf(delayMs));
+            timers.add(callback);
             return new TimerHandle() {
                 @Override public void cancel() { }
                 @Override public boolean isCancelled() { return false; }

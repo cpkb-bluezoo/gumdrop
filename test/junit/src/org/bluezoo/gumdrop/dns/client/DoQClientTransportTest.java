@@ -85,6 +85,32 @@ public class DoQClientTransportTest {
         transport.close();
     }
 
+    /** A resolver's first query is sent as soon as open() returns. */
+    @Test
+    public void aQuerySentWhileConnectingIsKeptForTheConnection() throws Exception {
+        DoQClientTransport transport = new DoQClientTransport();
+        Delivered delivered = new Delivered();
+        set(transport, "handler", delivered);
+        // opening, the handshake not yet complete
+        java.lang.reflect.Constructor<org.bluezoo.gumdrop.quic.QuicEngine> ctor =
+                org.bluezoo.gumdrop.quic.QuicEngine.class.getDeclaredConstructor(
+                        org.bluezoo.gumdrop.quic.QuicTransportFactory.class, boolean.class);
+        ctor.setAccessible(true);
+        set(transport, "engine", ctor.newInstance(
+                new org.bluezoo.gumdrop.quic.QuicTransportFactory(), Boolean.TRUE));
+        transport.send(ByteBuffer.wrap(new byte[12]));
+        assertTrue(delivered.errors.toString(), delivered.errors.isEmpty());
+        Field deferred = DoQClientTransport.class.getDeclaredField("deferredSends");
+        deferred.setAccessible(true);
+        assertEquals(1, ((List<?>) deferred.get(transport)).size());
+    }
+
+    private static void set(Object target, String name, Object value) throws Exception {
+        Field field = DoQClientTransport.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
     @Test
     public void testSendWithoutOpenReportsError() {
         DoQClientTransport transport = new DoQClientTransport();

@@ -310,7 +310,7 @@ public class DnsResolverResolveTest {
     public void testWellKnownFallbackServers() throws Exception {
         DnsResolver r = new DnsResolver();
         r.addWellKnownPublicFallbacks();
-        assertEquals(12, serverCount(r));
+        assertEquals(16, serverCount(r));
         DnsResolver sys = new DnsResolver();
         sys.useSystemResolvers();
         assertTrue(serverCount(sys) > 0);

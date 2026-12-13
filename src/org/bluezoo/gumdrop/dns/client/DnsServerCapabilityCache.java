@@ -22,6 +22,8 @@
 package org.bluezoo.gumdrop.dns.client;
 
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
+import java.net.InetAddress;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -35,8 +37,9 @@ import java.util.concurrent.ConcurrentMap;
  * <p>Three tiers, modeled on {@link DnsMultiQTypeCache} and {@link
  * org.bluezoo.gumdrop.http.client.AltSvcCache}:
  * <ul>
- * <li>A permanent, seeded table of well-known public resolvers (Google,
- *     Cloudflare, Quad9) known in advance to support DoQ, DoT, and DoH
+ * <li>A permanent, seeded table of well-known public resolvers known in
+ *     advance to support DoT and DoH (Cloudflare, Google), and DoQ as
+ *     well (Quad9, AdGuard)
  *     -- so {@link DnsResolver#useSystemResolvers()}'s plaintext
  *     fallback to these addresses prefers an encrypted transport
  *     instead of landing on plain UDP.</li>
@@ -170,17 +173,8 @@ final class DnsServerCapabilityCache {
         DnsServerCapabilities allSupported =
                 DnsServerCapabilities.of(true, 0, true, 0, DOH_PATH, 0);
 
-        // Google Public DNS: DoQ/DoT on port 853, DoH at dns.google.
-        m.put("8.8.8.8", allSupported);
-        m.put("8.8.4.4", allSupported);
-        m.put("2001:4860:4860::8888", allSupported);
-        m.put("2001:4860:4860::8844", allSupported);
-
-        // Cloudflare DNS: DoQ/DoT on port 853, DoH at cloudflare-dns.com.
-        m.put("1.1.1.1", allSupported);
-        m.put("1.0.0.1", allSupported);
-        m.put("2606:4700:4700::1111", allSupported);
-        m.put("2606:4700:4700::1001", allSupported);
+        DnsServerCapabilities noQuic =
+                DnsServerCapabilities.of(false, 0, true, 0, DOH_PATH, 0);
 
         // Quad9: DoQ/DoT on port 853, DoH at dns.quad9.net.
         m.put("9.9.9.9", allSupported);
@@ -188,6 +182,38 @@ final class DnsServerCapabilityCache {
         m.put("2620:fe::fe", allSupported);
         m.put("2620:fe::9", allSupported);
 
-        return Collections.unmodifiableMap(m);
+        // AdGuard DNS, unfiltered (the fallback) and default (blocks
+        // advertising and tracking): DoQ/DoT on port 853, DoH.
+        m.put("94.140.14.140", allSupported);
+        m.put("94.140.14.141", allSupported);
+        m.put("2a10:50c0::1:ff", allSupported);
+        m.put("2a10:50c0::2:ff", allSupported);
+        m.put("94.140.14.14", allSupported);
+        m.put("94.140.15.15", allSupported);
+        m.put("2a10:50c0::ad1:ff", allSupported);
+        m.put("2a10:50c0::ad2:ff", allSupported);
+
+        // Cloudflare DNS and Google Public DNS: DoT and DoH, but nothing
+        // answers DoQ on port 853.
+        m.put("1.1.1.1", noQuic);
+        m.put("1.0.0.1", noQuic);
+        m.put("2606:4700:4700::1111", noQuic);
+        m.put("2606:4700:4700::1001", noQuic);
+        m.put("8.8.8.8", noQuic);
+        m.put("8.8.4.4", noQuic);
+        m.put("2001:4860:4860::8888", noQuic);
+        m.put("2001:4860:4860::8844", noQuic);
+
+        // keyed as addressKey() writes them: Java spells IPv6 out in full
+        Map<String, DnsServerCapabilities> byAddress = new HashMap<>();
+        for (Map.Entry<String, DnsServerCapabilities> entry : m.entrySet()) {
+            try {
+                byAddress.put(InetAddress.getByName(entry.getKey()).getHostAddress(),
+                        entry.getValue());
+            } catch (UnknownHostException e) {
+                throw new IllegalStateException(e); // IP literals do not fail
+            }
+        }
+        return Collections.unmodifiableMap(byAddress);
     }
 }

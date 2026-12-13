@@ -95,8 +95,11 @@ public class DoQClientTransport implements DnsClientTransport {
 
     private void markConnected(QuicConnection conn, boolean drainDeferred) {
         quicConnection = conn;
-        boolean first = !connected;
-        connected = true;
+        boolean first;
+        synchronized (deferredSends) {
+            first = !connected;
+            connected = true;
+        }
         Runnable observer = connectedObserver;
         if (observer != null) {
             observer.run();
@@ -209,8 +212,11 @@ public class DoQClientTransport implements DnsClientTransport {
     }
 
     private void runDeferredSends() {
-        List<Runnable> pending = new ArrayList<Runnable>(deferredSends);
-        deferredSends.clear();
+        List<Runnable> pending;
+        synchronized (deferredSends) {
+            pending = new ArrayList<Runnable>(deferredSends);
+            deferredSends.clear();
+        }
         for (Runnable task : pending) {
             task.run();
         }
@@ -222,10 +228,17 @@ public class DoQClientTransport implements DnsClientTransport {
     // RFC 9250 section 4.2.1: Message ID MUST be set to 0.
     @Override
     public void send(ByteBuffer data) {
-        if (!connected) {
-            handler.onError(new IOException(
-                    "DoQ connection not yet established"));
-            return;
+        synchronized (deferredSends) {
+            if (!connected) {
+                if (engine == null) {
+                    handler.onError(new IOException("DoQ transport is not open"));
+                    return;
+                }
+                // open() has returned but the handshake has not finished:
+                // a resolver's first query arrives here
+                defer(data);
+                return;
+            }
         }
         if (quicConnection != null && !quicConnection.isEstablished() && !isEarlyDataEligible(data)) {
             // RFC 9250 section 4.5: only QUERY/NOTIFY may ride 0-RTT --
@@ -233,17 +246,24 @@ public class DoQClientTransport implements DnsClientTransport {
             // call returns) and defer until the connection is fully
             // established, mirroring Http3ClientHandler's method-safety
             // gating for HTTP/3 requests.
-            final byte[] snapshot = new byte[data.remaining()];
-            data.get(snapshot);
+            defer(data);
+            return;
+        }
+        sendNow(data);
+    }
+
+    /** Keeps a copy of a query to send once the connection is established. */
+    private void defer(ByteBuffer data) {
+        final byte[] snapshot = new byte[data.remaining()];
+        data.get(snapshot);
+        synchronized (deferredSends) {
             deferredSends.add(new Runnable() {
                 @Override
                 public void run() {
                     sendNow(ByteBuffer.wrap(snapshot));
                 }
             });
-            return;
         }
-        sendNow(data);
     }
 
     // RFC 1035 section 4.1.1: the header's second byte is laid out as
