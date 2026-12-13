@@ -162,6 +162,12 @@ public class DnsResolver {
      */
     private static final long PLAINTEXT_HEAD_START_MS = 1000;
 
+    /** The default {@link #serverHeadStartMs} for the built-in public servers. */
+    private static final long PUBLIC_SERVER_HEAD_START_MS = 750;
+
+    /** How long a server that stayed silent is not started with. */
+    private static final long QUIET_SERVER_MS = 30000;
+
     /**
      * RFC 8305 section 5: how long the IPv6 attempt runs alone before the
      * same query also goes to that provider's IPv4 address.
@@ -277,6 +283,10 @@ public class DnsResolver {
     private final Map<Integer, Integer> ipv6Provider = new HashMap<>();
 
     /** The handler of each server's current transport, by server index. */
+    // -1 until set: the default then depends on whose servers these are
+    private long serverHeadStartMs = -1;
+    // Until when a server that stayed silent is tried after the others
+    private final Map<Integer, Long> quietUntil = new HashMap<Integer, Long>();
     // Transports being tried alongside a server's own, and the servers
     // with a head start running. Both used on the loop only.
     private final Map<Integer, List<Contender>> contenders =
@@ -444,6 +454,37 @@ public class DnsResolver {
     }
 
     /**
+     * Sets how long a server has to answer before the same query also goes
+     * to the next one, the first answer being taken. A server that stayed
+     * silent while a later one answered is then tried after the others for
+     * a while. Zero tries the servers strictly in order, moving on only when
+     * one has timed out.
+     *
+     * <p>The default is zero for servers you configure, and 750 ms for the
+     * built-in public servers. Only give a list a head start if any of its
+     * servers may be asked any question: an early query discloses the name
+     * to the next server, and whichever answers first is believed, including
+     * a "no such name".
+     *
+     * @param ms the head start in milliseconds, or zero
+     * @return this resolver
+     */
+    public DnsResolver serverHeadStartMs(long ms) {
+        if (ms < 0) {
+            throw new IllegalArgumentException("ms");
+        }
+        this.serverHeadStartMs = ms;
+        return this;
+    }
+
+    private long effectiveServerHeadStartMs() {
+        if (serverHeadStartMs >= 0) {
+            return serverHeadStartMs;
+        }
+        return ipv6Provider.isEmpty() ? 0 : PUBLIC_SERVER_HEAD_START_MS;
+    }
+
+    /**
      * Replaces the configured server list with the given addresses
      * (default port 53). Returns {@code this} for fluent configuration.
      *
@@ -454,6 +495,7 @@ public class DnsResolver {
         servers.clear();
         ipv6Partner.clear();
         ipv6Provider.clear();
+        quietUntil.clear();
         if (addresses != null) {
             for (int i = 0; i < addresses.length; i++) {
                 if (addresses[i] == null) {
@@ -775,6 +817,26 @@ public class DnsResolver {
      * the next probe of IPv6 tries a different provider.
      */
     private int[] buildPlan(long now) {
+        int[] plan = preferredOrder(now);
+        if (quietUntil.isEmpty()) {
+            return plan;
+        }
+        // servers that stayed silent go last, otherwise in the same order
+        int[] out = new int[plan.length];
+        int n = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int index : plan) {
+                Long until = quietUntil.get(Integer.valueOf(index));
+                boolean quiet = until != null && until.longValue() > now;
+                if (quiet == (pass == 1)) {
+                    out[n++] = index;
+                }
+            }
+        }
+        return out;
+    }
+
+    private int[] preferredOrder(long now) {
         int count = servers.size();
         List<Integer> order = new ArrayList<>();
         if (ipv6Partner.isEmpty()) {
@@ -936,6 +998,7 @@ public class DnsResolver {
             if (pending.timeoutHandle != null) {
                 pending.timeoutHandle.cancel();
             }
+            cancelServerHeadStart(pending);
             pending.callback.onError(L10N.getString("err.resolver.closed"));
         }
         pendingQueries.clear();
@@ -1579,8 +1642,10 @@ public class DnsResolver {
             LOGGER.fine(msg);
         }
         Integer partner = ipv6Partner.get(Integer.valueOf(pending.serverIndex));
-        if (partner != null && pending.cursor + 1 < pending.plan.length
-                && pending.plan[pending.cursor + 1] == partner.intValue()) {
+        boolean pair = partner != null && pending.cursor + 1 < pending.plan.length
+                && pending.plan[pending.cursor + 1] == partner.intValue();
+        awaitServer(pending, pending.cursor + (pair ? 2 : 1));
+        if (pair) {
             final int queryId = pending.queryId;
             pending.headStartHandle = transport.scheduleTimer(IPV6_HEAD_START_MS, new Runnable() {
                 @Override
@@ -1588,6 +1653,64 @@ public class DnsResolver {
                     raceIpv4Partner(queryId);
                 }
             });
+        }
+    }
+
+    /** Gives the servers asked so far their head start over the next. */
+    private void awaitServer(final PendingQuery pending, final int position) {
+        cancelServerHeadStart(pending);
+        long wait = effectiveServerHeadStartMs();
+        if (wait <= 0 || position >= pending.plan.length) {
+            return;
+        }
+        pending.serverHeadStart = transports.get(pending.serverIndex).scheduleTimer(wait, new Runnable() {
+            @Override
+            public void run() {
+                askNextServer(pending.queryId, position);
+            }
+        });
+    }
+
+    private void askNextServer(int queryId, int position) {
+        PendingQuery pending = pendingQueries.get(queryId);
+        if (pending == null) {
+            return;
+        }
+        int index = pending.plan[position];
+        if (transports.get(index) != null) {
+            reopenIfClosed(index);
+            pending.askedEarly.add(Integer.valueOf(index));
+            sendOn(index, pending.queryData);
+            awaitTransport(index);
+        }
+        awaitServer(pending, position + 1);
+    }
+
+    private static void cancelServerHeadStart(PendingQuery pending) {
+        if (pending.serverHeadStart != null) {
+            pending.serverHeadStart.cancel();
+            pending.serverHeadStart = null;
+        }
+    }
+
+    /** Whether a query is waiting on an answer from that server. */
+    private static boolean isAsking(PendingQuery pending, int index) {
+        return pending.serverIndex == index
+                || pending.askedEarly.contains(Integer.valueOf(index))
+                || (pending.raced && pending.cursor + 1 < pending.plan.length
+                        && pending.plan[pending.cursor + 1] == index);
+    }
+
+    /** A later server answered: those asked before it stayed silent. */
+    private void noteSilentServers(PendingQuery pending, int answeredBy) {
+        quietUntil.remove(Integer.valueOf(answeredBy));
+        if (!pending.askedEarly.contains(Integer.valueOf(answeredBy))) {
+            return;
+        }
+        Long until = Long.valueOf(currentTimeMillis() + QUIET_SERVER_MS);
+        quietUntil.put(Integer.valueOf(pending.serverIndex), until);
+        if (pending.raced && pending.cursor + 1 < pending.plan.length) {
+            quietUntil.put(Integer.valueOf(pending.plan[pending.cursor + 1]), until);
         }
     }
 
@@ -1780,7 +1903,14 @@ public class DnsResolver {
         if (pending.headStartHandle != null) {
             pending.headStartHandle.cancel();
         }
+        cancelServerHeadStart(pending);
         recordFallbackOutcome(pending, answeredBy, currentTimeMillis());
+        if (answeredBy >= 0 && answeredBy < servers.size()) {
+            noteSilentServers(pending, answeredBy);
+            if (pending.askedEarly.contains(Integer.valueOf(answeredBy))) {
+                pending.serverIndex = answeredBy;
+            }
+        }
         if (answeredBy >= 0 && answeredBy < servers.size() && !ipv6Partner.isEmpty()) {
             pending.serverIndex = answeredBy;
         }
@@ -2046,8 +2176,7 @@ public class DnsResolver {
         }
         List<PendingQuery> waiting = new ArrayList<PendingQuery>();
         for (PendingQuery pending : pendingQueries.values()) {
-            if (pending.serverIndex == index || (pending.raced && pending.cursor + 1 < pending.plan.length
-                    && pending.plan[pending.cursor + 1] == index)) {
+            if (isAsking(pending, index)) {
                 waiting.add(pending);
             }
         }
@@ -2177,9 +2306,8 @@ public class DnsResolver {
                     pending.headStartHandle = null;
                 }
                 sendToServer(pending);
-            } else if (pending.raced && pending.cursor + 1 < pending.plan.length
-                    && pending.plan[pending.cursor + 1] == index) {
-                // the IPv4 partner of a query racing on both families
+            } else if (isAsking(pending, index)) {
+                // asked alongside: the IPv4 partner, or an early next server
                 sendOn(index, pending.queryData);
             }
         }
@@ -2194,6 +2322,7 @@ public class DnsResolver {
             pending.headStartHandle.cancel();
             pending.headStartHandle = null;
         }
+        cancelServerHeadStart(pending);
         if (fallBackToNextTransport(pending)) {
             return;
         }
@@ -2589,6 +2718,10 @@ public class DnsResolver {
         /** Whether the current IPv6 attempt's IPv4 partner has also been sent the query. */
         boolean raced;
         TimerHandle headStartHandle;
+
+        /** Servers asked before the current one had timed out. */
+        final Set<Integer> askedEarly = new HashSet<Integer>();
+        TimerHandle serverHeadStart;
 
         private Set<Integer> ipv6Attempts;
 

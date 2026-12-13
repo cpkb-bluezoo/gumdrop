@@ -147,7 +147,10 @@ public class DNSResolverIpv6FallbackTest {
         assertEquals("no IPv6 transport is opened", 8, h.opened.size());
         h.resolver.queryA("a.example", h.callback);
         assertEquals(1, h.transports.get(FIRST4).sent.size());
-        assertTrue("no head start timer", h.transports.get(FIRST4).timers.size() == 1);
+        for (Object[] timer : h.transports.get(FIRST4).timers) {
+            assertTrue("no family head start timer",
+                    ((Long) timer[0]).longValue() != DnsResolver.IPV6_HEAD_START_MS);
+        }
         h.transports.get(FIRST4).answer(0);
         assertEquals(1, h.answers);
     }
