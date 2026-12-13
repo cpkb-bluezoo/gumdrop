@@ -438,13 +438,24 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     @Override
     public void disconnected() {
         // RESET_STREAM or connection teardown -- endpoint is no longer
-        // usable; still treat as a finish for request/response handling.
+        // usable
         if (deferUntilAuthenticated(new Runnable() {
             @Override
             public void run() {
-                handlePeerSendFinished();
+                handleStreamLost();
             }
         })) {
+            return;
+        }
+        handleStreamLost();
+    }
+
+    // unless the client had finished, the request is cut short; a tunnel
+    // ends this way
+    private void handleStreamLost() {
+        if (state != State.CLOSED && state != State.HALF_CLOSED_REMOTE
+                && !capsuleMode && !isWebSocketUpgraded()) {
+            error(new IOException(HTTP_L10N.getString("telemetry.stream_closed_abnormally")));
             return;
         }
         handlePeerSendFinished();

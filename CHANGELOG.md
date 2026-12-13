@@ -321,6 +321,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **A lost HTTP/3 connection or a reset stream no longer completes a
+  request.** A server handler was told that a partly received request had
+  ended; its `failed` is now called, as over HTTP/1.1 and HTTP/2.
 - **A lost HTTP/3 connection no longer completes a response.** A response
   cut short by a timeout or a connection close was reported as whole; the
   handler's `failed` is now called.

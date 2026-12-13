@@ -35,6 +35,7 @@ import org.bluezoo.gumdrop.http.qpack.SimpleEncoder;
 import org.bluezoo.gumdrop.quic.QuicConnectionCloseException;
 
 import org.bluezoo.gumdrop.http.server.DefaultHttpRequestHandler;
+import org.bluezoo.gumdrop.http.server.HttpRequestHandler;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -343,6 +344,57 @@ public class H3StreamTest {
         public void endMessage() {
             requestCompleteCalled = true;
         }
+    }
+
+    private static final class Outcome implements HttpRequestHandler {
+        boolean ended;
+        Exception failed;
+
+        @Override
+        public void endMessage() {
+            ended = true;
+        }
+
+        @Override
+        public void failed(Exception cause) {
+            failed = cause;
+        }
+    }
+
+    private H3Stream uploading(Outcome outcome) throws Exception {
+        H3Stream stream = createStream();
+        setField(stream, "handler", outcome);
+        setField(stream, "messageEvents", Boolean.TRUE);
+        Field state = H3Stream.class.getDeclaredField("state");
+        state.setAccessible(true);
+        for (Object value : state.getType().getEnumConstants()) {
+            if (((Enum<?>) value).name().equals("OPEN")) {
+                state.set(stream, value);
+            }
+        }
+        return stream;
+    }
+
+    /**
+     * A connection that goes before the client has finished the request
+     * leaves it cut short, not complete.
+     */
+    @Test
+    public void aConnectionLostMidRequestFailsIt() throws Exception {
+        Outcome outcome = new Outcome();
+        uploading(outcome).disconnected();
+        assertFalse("a partial request is not a whole one", outcome.ended);
+        assertNotNull(outcome.failed);
+    }
+
+    @Test
+    public void aConnectionLostAfterTheRequestIsNoFailure() throws Exception {
+        Outcome outcome = new Outcome();
+        H3Stream stream = uploading(outcome);
+        stream.readFinished();
+        stream.disconnected();
+        assertTrue(outcome.ended);
+        assertNull(outcome.failed);
     }
 
     private H3Stream createStream() throws Exception {
