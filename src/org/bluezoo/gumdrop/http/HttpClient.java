@@ -995,6 +995,28 @@ public class HttpClient implements AltSvcListener {
                             handler.onSecurityEstablished(
                                     connection.getSecurityInfo());
                         }
+
+                        @Override
+                        public void connectionFailed(Exception cause) {
+                            // known at once: do not wait for the deadline
+                            if (!attempt.compareAndSet(QUIC_PENDING, QUIC_ABANDONED)) {
+                                return;
+                            }
+                            TimerHandle timer = deadline.get();
+                            if (timer != null) {
+                                timer.cancel();
+                            }
+                            abandonQuic();
+                            if (mode == QUIC_UPGRADE) {
+                                return; // the working connection carries on
+                            }
+                            if (fallback) {
+                                connectTcp(handler);
+                            } else {
+                                handler.onError(cause instanceof IOException
+                                        ? cause : new IOException(cause));
+                            }
+                        }
                     },
                     new QuicEngine.EarlyDataHandler() {
                         @Override
@@ -1019,6 +1041,9 @@ public class HttpClient implements AltSvcListener {
         } catch (IOException e) {
             quicFailed(fallback, handler, e);
             return;
+        }
+        if (attempt.get() == QUIC_ABANDONED) {
+            abandonQuic(); // it failed before connect() had returned
         }
 
         if (mode != QUIC_UPGRADE && quicHandshakeTimeoutMs > 0

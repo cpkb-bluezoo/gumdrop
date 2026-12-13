@@ -72,6 +72,7 @@ public class HttpClientVersionsTest {
         IOException quicFailure;
         Runnable quicDeadline;
         long deadlineMs = -1;
+        QuicEngine.ConnectionAcceptedHandler quic;
 
         TestClient(String host, int port) {
             super(host, port);
@@ -90,6 +91,7 @@ public class HttpClientVersionsTest {
                 QuicEngine.EarlyDataHandler early, SelectorLoop loop,
                 String serverName) throws IOException {
             quicAttempts++;
+            quic = accepted;
             if (quicFailure != null) {
                 throw quicFailure;
             }
@@ -316,6 +318,40 @@ public class HttpClientVersionsTest {
         client.quicDeadline.run();
         assertEquals(1, client.tcpConnects);
         assertNull(events.error);
+    }
+
+    /** A refusal is known at once: there is no deadline to sit out. */
+    @Test
+    public void aRefusedQuicHandshakeFallsBackToTcpAtOnce() throws Exception {
+        StubResolver resolver = new StubResolver();
+        TestClient client = advertisingH3(resolver);
+        Events events = new Events();
+        client.connect(null, events);
+        assertEquals(0, client.tcpConnects);
+
+        client.quic.connectionFailed(new IOException("refused"));
+        assertEquals(1, client.tcpConnects);
+        assertNull(events.error);
+
+        client.quicDeadline.run(); // too late to matter
+        assertEquals(1, client.tcpConnects);
+    }
+
+    @Test
+    public void aRefusedForcedHttp3IsReportedAtOnce() throws Exception {
+        StubResolver resolver = new StubResolver();
+        resolver.answer = InetAddress.getByName("8.8.8.8");
+        TestClient client = new TestClient("origin.test", 443);
+        client.selectorLoop(new InlineSelectorLoop());
+        client.dnsResolver(resolver);
+        client.versions(HttpVersion.HTTP_3);
+        Events events = new Events();
+        client.connect(null, events);
+
+        IOException refused = new IOException("refused");
+        client.quic.connectionFailed(refused);
+        assertSame(refused, events.error);
+        assertEquals(0, client.tcpConnects);
     }
 
     @Test
