@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.http.server;
 
 import org.bluezoo.gumdrop.http.HeaderFields;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayList;
 import org.bluezoo.gumdrop.http.Capsule;
 import org.bluezoo.gumdrop.http.CapsuleParser;
@@ -2299,15 +2300,47 @@ class Stream implements HttpResponse {
      * Internal WebSocket transport implementation that uses the Stream for I/O.
      */
     private class StreamWebSocketTransport implements WebSocketConnection.WebSocketTransport {
-        
+
+        // no more messages are accepted while this much is waiting
+        private static final int SEND_WINDOW = 256 * 1024;
+        // handed to the connection's thread and not yet given to the response
+        private final AtomicInteger inFlight = new AtomicInteger();
+
+        @Override
+        public boolean isReady() {
+            return inFlight.get() + Stream.this.pendingResponseBytes() < SEND_WINDOW;
+        }
+
+        @Override
+        public void onReady(final Runnable callback) {
+            Stream.this.execute(new Runnable() {
+                @Override
+                public void run() {
+                    Stream.this.onWritable(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isReady()) {
+                                callback.run();
+                            } else {
+                                onReady(callback);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
         @Override
         public void sendFrame(ByteBuffer frameData) throws IOException {
             final ByteBuffer frame = frameData;
             // WebSocketSession may be used from application threads; the
             // connection's I/O must run on its own selector loop.
+            final int length = frame.remaining();
+            inFlight.addAndGet(length);
             Stream.this.execute(new Runnable() {
                 @Override
                 public void run() {
+                    inFlight.addAndGet(-length);
                     try {
                         sendResponseBody(frame, false);
                     } catch (ProtocolException e) {

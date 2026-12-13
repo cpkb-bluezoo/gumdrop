@@ -50,6 +50,16 @@ public class WebSocketReassemblyGrowthTest {
         TestConnection() {
             setTransport(new WebSocketTransport() {
                 @Override
+                public boolean isReady() {
+                    return true;
+                }
+                
+                @Override
+                public void onReady(Runnable callback) {
+                    callback.run();
+                }
+
+                @Override
                 public void sendFrame(ByteBuffer frameData) {
                     byte[] copy = new byte[frameData.remaining()];
                     frameData.get(copy);

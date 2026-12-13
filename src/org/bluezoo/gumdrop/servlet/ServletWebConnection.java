@@ -34,6 +34,11 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpUpgradeHandler;
 import jakarta.servlet.http.WebConnection;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Queue;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -91,6 +96,30 @@ class ServletWebConnection implements WebConnection {
 
     private static final int PENDING_RESPONSE_HIGH_WATERMARK = 4 * 1024 * 1024;
     private static final long PENDING_RESPONSE_WAIT_TIMEOUT_MS = 30000L;
+
+    /** A message the session was not ready for. */
+    private static final class Message {
+        final ByteBuffer data;
+        final boolean text;
+
+        Message(ByteBuffer data, boolean text) {
+            this.data = data;
+            this.text = text;
+        }
+    }
+
+    // used on the I/O thread, apart from the count
+    private final Queue<Message> unsent = new ArrayDeque<Message>();
+    private final AtomicInteger held = new AtomicInteger();
+    private final List<Runnable> sentWaiters = new ArrayList<Runnable>();
+    private boolean awaitingReady;
+    private boolean closeRequested;
+    private final Runnable drain = new Runnable() {
+        @Override
+        public void run() {
+            drain();
+        }
+    };
 
     /**
      * Creates a new WebConnection for the given upgrade handler.
@@ -203,7 +232,7 @@ class ServletWebConnection implements WebConnection {
             @Override
             public void run() {
                 try {
-                    sendMessageDirect(message, asText);
+                    offerMessage(message, asText);
                 } catch (IOException e) {
                     events().warn("warn.websocket_send_message").thrown(e).emit();
                 }
@@ -224,7 +253,8 @@ class ServletWebConnection implements WebConnection {
 
     boolean isResponseWritable() {
         return response == null
-                || response.pendingResponseBytes() <= PENDING_RESPONSE_HIGH_WATERMARK;
+                || response.pendingResponseBytes() + held.get()
+                        <= PENDING_RESPONSE_HIGH_WATERMARK;
     }
 
     void dispatchContainerCallback(Runnable task) {
@@ -249,6 +279,59 @@ class ServletWebConnection implements WebConnection {
             session.sendText(StandardCharsets.UTF_8.decode(data.duplicate()).toString());
         } else {
             session.sendBinary(data.duplicate());
+        }
+    }
+
+    /** Sends a message, or keeps it until the session is ready for it. */
+    private void offerMessage(ByteBuffer data, boolean asText) throws IOException {
+        if (unsent.isEmpty() && (session == null || session.isReady())) {
+            sendMessageDirect(data, asText);
+            return;
+        }
+        held.addAndGet(data.remaining());
+        unsent.add(new Message(data, asText));
+        awaitReady();
+    }
+
+    private void awaitReady() {
+        if (!awaitingReady) {
+            awaitingReady = true;
+            session.onReady(drain);
+        }
+    }
+
+    private void drain() {
+        awaitingReady = false;
+        while (!unsent.isEmpty() && session.isOpen() && session.isReady()) {
+            Message next = unsent.remove();
+            held.addAndGet(-next.data.remaining());
+            try {
+                sendMessageDirect(next.data, next.text);
+            } catch (IOException e) {
+                events().warn("warn.websocket_send_message").thrown(e).emit();
+            }
+        }
+        if (!unsent.isEmpty() && session.isOpen()) {
+            awaitReady();
+            return;
+        }
+        unsent.clear();
+        held.set(0);
+        List<Runnable> waiters = new ArrayList<Runnable>(sentWaiters);
+        sentWaiters.clear();
+        for (int i = 0; i < waiters.size(); i++) {
+            waiters.get(i).run();
+        }
+        if (closeRequested) {
+            closeSessionNow();
+        }
+    }
+
+    private void closeSessionNow() {
+        try {
+            session.close();
+        } catch (IOException e) {
+            LOGGER.log(Level.FINE, L10N.getString("fine.websocket_close_session"), e);
         }
     }
 
@@ -301,16 +384,18 @@ class ServletWebConnection implements WebConnection {
     }
 
     /**
-     * Runs {@code callback} once the transport has sent what it holds, or
-     * at once if it holds nothing: there is then no write left to complete
-     * and so nothing that would ever notify. Runs on the connection's I/O
-     * thread.
+     * Runs {@code callback} once everything written has been passed on, or
+     * at once if nothing is waiting: there is then no write left to complete
+     * and so nothing that would ever notify. It waits through the session,
+     * whose callback and the response's are one. Runs on the connection's
+     * I/O thread.
      */
     private void registerWritable(Runnable callback) {
-        if (response.pendingResponseBytes() == 0) {
+        if (unsent.isEmpty() && (response.pendingResponseBytes() == 0 || session == null)) {
             callback.run();
         } else {
-            response.onWritable(callback);
+            sentWaiters.add(callback);
+            awaitReady();
         }
     }
 
@@ -353,10 +438,10 @@ class ServletWebConnection implements WebConnection {
             response.execute(new Runnable() {
                 @Override
                 public void run() {
-                    try {
-                        session.close();
-                    } catch (IOException e) {
-                        LOGGER.log(Level.FINE, L10N.getString("fine.websocket_close_session"), e);
+                    if (unsent.isEmpty()) {
+                        closeSessionNow();
+                    } else {
+                        closeRequested = true;
                     }
                 }
             });

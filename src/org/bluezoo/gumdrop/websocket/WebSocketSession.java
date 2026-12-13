@@ -189,4 +189,27 @@ public interface WebSocketSession {
         return 0;
     }
 
+    /**
+     * Whether a message may be sent now. While the connection is backed up,
+     * {@link #sendText} and {@link #sendBinary} throw
+     * {@link IllegalStateException} rather than queue without limit, so a
+     * sender of many messages checks this and waits with {@link #onReady}.
+     * Ping, pong and close are always accepted.
+     *
+     * @return true if the session will accept a message
+     */
+    default boolean isReady() {
+        return true;
+    }
+
+    /**
+     * Registers a one-shot callback for when the session is ready for another
+     * message. Replaces any callback pending.
+     *
+     * @param callback the callback, run on the connection's thread
+     */
+    default void onReady(Runnable callback) {
+        callback.run();
+    }
+
 }

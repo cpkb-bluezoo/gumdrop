@@ -251,6 +251,19 @@ class H3ClientWebSocketResponseHandler extends DefaultHttpResponseHandler {
             this.stream = stream;
         }
 
+        // no more messages are accepted while this much is waiting
+        private static final int SEND_WINDOW = 256 * 1024;
+
+        @Override
+        public boolean isReady() {
+            return stream.unsentRequestBytes() < SEND_WINDOW;
+        }
+
+        @Override
+        public void onReady(Runnable callback) {
+            stream.onRawDataSent(callback);
+        }
+
         @Override
         public void sendFrame(ByteBuffer frameData) throws IOException {
             if (stream.isClosed()) {

@@ -82,6 +82,23 @@ public class WebSocketConnectionTest {
     }
 
 
+    @Test
+    public void aMessageIsRefusedWhileTheTransportIsNotReady() throws Exception {
+        TestConnection connection = new TestConnection();
+        connection.openConnection();
+        connection.ready = false;
+        assertFalse(connection.isReady());
+        try {
+            connection.sendText("no room");
+            fail("expected a refusal");
+        } catch (IllegalStateException expected) {
+        }
+        assertTrue(connection.sentFrames.isEmpty());
+
+        connection.sendPing(null);   // control frames are not held back
+        assertEquals(1, connection.sentFrames.size());
+    }
+
     private static class TestConnection extends WebSocketConnection {
         String lastTextMessage;
         ByteBuffer lastBinaryMessage;
@@ -90,8 +107,20 @@ public class WebSocketConnectionTest {
         Throwable lastError;
         final List<ByteBuffer> sentFrames = new ArrayList<>();
 
+        boolean ready = true;
+
         TestConnection() {
             setTransport(new WebSocketTransport() {
+                @Override
+                public boolean isReady() {
+                    return ready;
+                }
+                
+                @Override
+                public void onReady(Runnable callback) {
+                    callback.run();
+                }
+
                 @Override
                 public void sendFrame(ByteBuffer frameData) {
                     byte[] copy = new byte[frameData.remaining()];

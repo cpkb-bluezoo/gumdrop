@@ -12,6 +12,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Breaking changes
 
+- **WebSocket sends are refused while the connection is backed up.**
+  `sendText` and `sendBinary` throw `IllegalStateException` instead of
+  queueing without limit. Check `WebSocketSession.isReady()` and wait with
+  `onReady`. Ping, pong and close are always accepted. An implementation of
+  `WebSocketConnection.WebSocketTransport` must now provide `isReady()` and
+  `onReady()`.
 - **gRPC sends one message at a time.** Sending a message while the previous
   one has not yet gone now throws `IllegalStateException`, on the server and
   the client, instead of queueing it. Check `isReady()` and wait with

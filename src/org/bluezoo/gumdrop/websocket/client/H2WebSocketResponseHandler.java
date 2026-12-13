@@ -21,7 +21,6 @@
 
 package org.bluezoo.gumdrop.websocket.client;
 
-import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.Principal;
@@ -34,6 +33,7 @@ import org.bluezoo.gumdrop.http.HttpStatus;
 import org.bluezoo.gumdrop.http.client.DefaultHttpResponseHandler;
 import org.bluezoo.gumdrop.http.client.HttpRequest;
 import org.bluezoo.gumdrop.websocket.WebSocketConnection;
+import org.bluezoo.gumdrop.websocket.WebSocketFrame;
 import org.bluezoo.gumdrop.websocket.WebSocketEventHandler;
 import org.bluezoo.gumdrop.websocket.WebSocketExtension;
 import org.bluezoo.gumdrop.websocket.WebSocketHandshake;
@@ -233,26 +233,91 @@ class H2WebSocketResponseHandler extends DefaultHttpResponseHandler {
             implements WebSocketConnection.WebSocketTransport {
 
         private final HttpRequest request;
-        private final RequestBodyWriter body;
+        // the frame the request has not yet taken all of, the control frames
+        // that wait behind it, and what waits for them all to go
+        private ByteBuffer sending;
+        private ByteBuffer ping;
+        private ByteBuffer pong;
+        private ByteBuffer closeFrame;
+        private Runnable readyCallback;
+        private boolean closing;
+        private final Runnable resume = new Runnable() {
+            @Override
+            public void run() {
+                send();
+            }
+        };
 
         H2ClientWebSocketTransport(HttpRequest request) {
             this.request = request;
-            this.body = new RequestBodyWriter(request);
         }
 
         @Override
-        public void sendFrame(ByteBuffer frameData) throws IOException {
-            body.write(frameData);
+        public synchronized boolean isReady() {
+            return sending == null;
         }
 
         @Override
-        public void close(boolean normalClose) throws IOException {
-            body.whenDrained(new Runnable() {
-                @Override
-                public void run() {
-                    request.endMessage();
+        public synchronized void onReady(Runnable callback) {
+            if (sending != null) {
+                readyCallback = callback;
+                return;
+            }
+            request.onWritable(callback);
+        }
+
+        @Override
+        public synchronized void sendFrame(ByteBuffer frameData) throws IOException {
+            if (sending == null) {
+                sending = frameData;
+                send();
+                return;
+            }
+            int opcode = frameData.get(frameData.position()) & 0x0f;
+            if (opcode == WebSocketFrame.OPCODE_PING) {
+                ping = frameData;
+            } else if (opcode == WebSocketFrame.OPCODE_PONG) {
+                pong = frameData;   // only the latest ping need be answered
+            } else if (opcode == WebSocketFrame.OPCODE_CLOSE) {
+                closeFrame = frameData;
+            } else {
+                throw new IOException("The previous message is still being sent");
+            }
+        }
+
+        @Override
+        public synchronized void close(boolean normalClose) throws IOException {
+            closing = true;
+            if (sending == null) {
+                request.endMessage();
+            }
+        }
+
+        private synchronized void send() {
+            while (sending != null) {
+                request.bodyContent(sending);
+                if (sending.hasRemaining()) {
+                    request.onWritable(resume);
+                    return;
                 }
-            });
+                if (ping != null) {
+                    sending = ping;
+                    ping = null;
+                } else if (pong != null) {
+                    sending = pong;
+                    pong = null;
+                } else {
+                    sending = closeFrame;
+                    closeFrame = null;
+                }
+            }
+            if (closing) {
+                request.endMessage();
+            } else if (readyCallback != null) {
+                Runnable callback = readyCallback;
+                readyCallback = null;
+                request.onWritable(callback);
+            }
         }
     }
 }

@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.http.h3;
 
 import org.bluezoo.gumdrop.http.HeaderFields;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.ProtocolException;
@@ -1630,6 +1631,33 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
      */
     private class H3WebSocketTransport implements WebSocketConnection.WebSocketTransport {
 
+        // handed to the connection's thread and not yet given to the stream
+        private final AtomicInteger inFlight = new AtomicInteger();
+
+        @Override
+        public boolean isReady() {
+            return inFlight.get() + endpoint.pendingWriteBytes() < RESPONSE_BODY_WINDOW;
+        }
+
+        @Override
+        public void onReady(final Runnable callback) {
+            endpoint.execute(new Runnable() {
+                @Override
+                public void run() {
+                    H3Stream.this.onWritable(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isReady()) {
+                                callback.run();
+                            } else {
+                                onReady(callback);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
         @Override
         public void sendFrame(ByteBuffer frameData) throws IOException {
             if (state == State.CLOSED) {
@@ -1638,9 +1666,12 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             final ByteBuffer frame = frameData;
             // Application threads may send via the WebSocketSession; stream
             // state and the QUIC endpoint belong to the connection's loop.
+            final int length = frame.remaining();
+            inFlight.addAndGet(length);
             endpoint.execute(new Runnable() {
                 @Override
                 public void run() {
+                    inFlight.addAndGet(-length);
                     if (state == State.CLOSED) {
                         return;
                     }

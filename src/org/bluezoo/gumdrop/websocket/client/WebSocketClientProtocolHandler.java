@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.websocket.client;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -280,6 +281,35 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
     private class ClientWebSocketTransport
             implements WebSocketConnection.WebSocketTransport {
 
+        // no more messages are accepted while this much is waiting
+        private static final int SEND_WINDOW = 256 * 1024;
+        // handed to the connection's thread and not yet given to the endpoint
+        private final AtomicInteger inFlight = new AtomicInteger();
+
+        @Override
+        public boolean isReady() {
+            Endpoint ep = endpoint;
+            return ep != null && inFlight.get() + ep.pendingWriteBytes() < SEND_WINDOW;
+        }
+
+        @Override
+        public void onReady(final Runnable callback) {
+            final Endpoint ep = endpoint;
+            if (ep == null) {
+                return;
+            }
+            ep.execute(new Runnable() {
+                @Override
+                public void run() {
+                    if (ep.pendingWriteBytes() > 0) {
+                        ep.onWriteReady(callback);
+                    } else {
+                        ep.scheduleTimer(0L, callback);
+                    }
+                }
+            });
+        }
+
         @Override
         public void sendFrame(ByteBuffer frameData) throws IOException {
             final Endpoint ep = endpoint;
@@ -289,9 +319,12 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
             // Application threads may call WebSocketSession.sendText() etc;
             // the I/O must run on the connection's own selector loop.
             final ByteBuffer frame = frameData;
+            final int length = frame.remaining();
+            inFlight.addAndGet(length);
             ep.execute(new Runnable() {
                 @Override
                 public void run() {
+                    inFlight.addAndGet(-length);
                     ep.send(frame);
                 }
             });
@@ -405,6 +438,16 @@ class WebSocketClientProtocolHandler extends HttpClientProtocolHandler {
         @Override
         public boolean isOpen() {
             return connection.isOpen();
+        }
+
+        @Override
+        public boolean isReady() {
+            return connection.isReady();
+        }
+
+        @Override
+        public void onReady(Runnable callback) {
+            connection.onReady(callback);
         }
 
         @Override

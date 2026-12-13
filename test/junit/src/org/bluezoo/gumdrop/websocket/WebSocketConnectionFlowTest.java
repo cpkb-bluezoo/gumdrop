@@ -64,6 +64,16 @@ public class WebSocketConnectionFlowTest {
             if (withTransport) {
                 setTransport(new WebSocketTransport() {
                     @Override
+                    public boolean isReady() {
+                        return true;
+                    }
+                    
+                    @Override
+                    public void onReady(Runnable callback) {
+                        callback.run();
+                    }
+
+                    @Override
                     public void sendFrame(ByteBuffer frameData) throws IOException {
                         if (failTransportSend) {
                             throw new IOException("send refused");

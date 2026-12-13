@@ -99,6 +99,16 @@ public class WebSocketFrameParseZeroCopyPerformanceTest {
         TestConnection() {
             setTransport(new WebSocketTransport() {
                 @Override
+                public boolean isReady() {
+                    return true;
+                }
+                
+                @Override
+                public void onReady(Runnable callback) {
+                    callback.run();
+                }
+
+                @Override
                 public void sendFrame(ByteBuffer frameData) { }
                 @Override
                 public void close(boolean normalClose) { }

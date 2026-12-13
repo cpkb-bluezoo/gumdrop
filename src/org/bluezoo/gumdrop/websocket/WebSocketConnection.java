@@ -410,9 +410,35 @@ public abstract class WebSocketConnection {
     }
 
     /**
+     * Whether a message may be sent now.
+     *
+     * @return true if the connection is backed by a transport with room
+     * @see WebSocketSession#isReady()
+     */
+    public boolean isReady() {
+        return transport != null && transport.isReady();
+    }
+
+    /**
+     * Registers a one-shot callback for when another message may be sent.
+     *
+     * @param callback the callback
+     * @see WebSocketSession#onReady(Runnable)
+     */
+    public void onReady(Runnable callback) {
+        if (transport != null) {
+            transport.onReady(callback);
+        }
+    }
+
+    /**
      * RFC 6455 section 9 - sends a data frame, applying extension encoding.
      */
     private void sendDataFrame(int opcode, byte[] payload) throws IOException {
+        // before encoding: a compressing extension keeps state across messages
+        if (transport != null && !transport.isReady()) {
+            throw new IllegalStateException(L10N.getString("err.message_pending"));
+        }
         boolean rsv1 = false;
         byte[] encoded = payload;
         for (WebSocketExtension ext : extensions) {
@@ -1003,6 +1029,22 @@ public abstract class WebSocketConnection {
          * @throws IOException if an I/O error occurs
          */
         void sendFrame(ByteBuffer frameData) throws IOException;
+
+        /**
+         * Whether another message may be sent: false while the connection has
+         * as much waiting as it should.
+         *
+         * @return true if there is room
+         */
+        boolean isReady();
+
+        /**
+         * Runs a task once there is room, on the connection's thread and not
+         * from inside this call. Replaces any task pending.
+         *
+         * @param callback the task
+         */
+        void onReady(Runnable callback);
 
         /**
          * Closes the underlying transport.

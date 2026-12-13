@@ -379,6 +379,16 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         return unsentRequestBytes() < DATAGRAM_WINDOW;
     }
 
+    /** Runs a task once what is waiting to be sent has gone. */
+    void onRawDataSent(final Runnable task) {
+        endpoint.execute(new Runnable() {
+            @Override
+            public void run() {
+                whenRequestDrained(task);
+            }
+        });
+    }
+
     void sendRawData(ByteBuffer frameData) {
         int length = frameData.remaining();
         final ByteBuffer out = ByteBuffer.allocate(H3Writer.dataLength(length));

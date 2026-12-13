@@ -62,6 +62,18 @@ public class MqttWebSocketHandlerTest {
         boolean failSend;
         boolean failClose;
         int closes;
+        boolean ready = true;
+        Runnable waiting;
+
+        @Override
+        public boolean isReady() {
+            return ready;
+        }
+
+        @Override
+        public void onReady(Runnable callback) {
+            waiting = callback;
+        }
 
         @Override
         public void sendText(String message) {
@@ -129,6 +141,20 @@ public class MqttWebSocketHandlerTest {
     public void binaryConnectProducesConnAckOverWebSocket() {
         handler.opened(session);
         handler.binaryMessageReceived(session, connectPacket());
+        assertEquals(1, session.binary.size());
+        assertEquals(0x20, session.binary.get(0)[0] & 0xff);
+        handler.closed(1000, "bye");
+    }
+
+    @Test
+    public void whatTheSessionCannotTakeWaitsUntilItIsReady() {
+        handler.opened(session);
+        session.ready = false;
+        handler.binaryMessageReceived(session, connectPacket());
+        assertTrue("nothing sent while the session is not ready", session.binary.isEmpty());
+
+        session.ready = true;
+        session.waiting.run();
         assertEquals(1, session.binary.size());
         assertEquals(0x20, session.binary.get(0)[0] & 0xff);
         handler.closed(1000, "bye");

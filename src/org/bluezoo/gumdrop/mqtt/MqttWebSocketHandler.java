@@ -21,6 +21,8 @@
 
 package org.bluezoo.gumdrop.mqtt;
 
+import java.util.Queue;
+import java.util.ArrayDeque;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
@@ -138,6 +140,18 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
         private TelemetryConfig telemetryConfig;
         private Trace trace;
         private final AtomicInteger queued = new AtomicInteger();
+        // what the session was not ready for, in order; used on its thread
+        private final Queue<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
+        private final AtomicInteger held = new AtomicInteger();
+        private boolean awaitingReady;
+        private boolean closeRequested;
+        private Runnable writeReady;
+        private final Runnable drain = new Runnable() {
+            @Override
+            public void run() {
+                drain();
+            }
+        };
         private long idleTimeoutMs;
         private Endpoint.IdleHandler idleHandler;
         private TimerHandle idleTimer;
@@ -154,6 +168,13 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
         public void send(ByteBuffer data) {
             SelectorLoop loop = session.getSelectorLoop();
             if (loop == null) {
+                if (!unsent.isEmpty() || !session.isReady()) {
+                    // the caller reuses its buffer
+                    final ByteBuffer kept = ByteBuffer.allocate(data.remaining());
+                    kept.put(data).flip();
+                    write(kept);
+                    return;
+                }
                 write(data);
                 return;
             }
@@ -175,10 +196,58 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
         @Override
         public int pendingWriteBytes() {
             // what waits for the loop, and what the session has yet to write
-            return queued.get() + session.pendingWriteBytes();
+            return queued.get() + held.get() + session.pendingWriteBytes();
         }
 
+        // sends now if the session is ready, or keeps the buffer until it is
         private void write(ByteBuffer data) {
+            if (unsent.isEmpty() && session.isReady()) {
+                transmit(data);
+                return;
+            }
+            held.addAndGet(data.remaining());
+            unsent.add(data);
+            awaitReady();
+        }
+
+        private void awaitReady() {
+            if (!awaitingReady) {
+                awaitingReady = true;
+                session.onReady(drain);
+            }
+        }
+
+        private void drain() {
+            awaitingReady = false;
+            while (!unsent.isEmpty() && open && session.isOpen() && session.isReady()) {
+                ByteBuffer next = unsent.remove();
+                held.addAndGet(-next.remaining());
+                transmit(next);
+            }
+            if (!unsent.isEmpty() && open && session.isOpen()) {
+                awaitReady();
+                return;
+            }
+            unsent.clear();
+            held.set(0);
+            if (closeRequested) {
+                closeSession();
+            } else if (writeReady != null) {
+                Runnable callback = writeReady;
+                writeReady = null;
+                callback.run();
+            }
+        }
+
+        private void closeSession() {
+            try {
+                session.close();
+            } catch (IOException e) {
+                LOGGER.log(Level.FINE, L10N.getString("log.ws_close_error"), e);
+            }
+        }
+
+        private void transmit(ByteBuffer data) {
             try {
                 session.sendBinary(data);
             } catch (IOException e) {
@@ -199,15 +268,15 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
 
         @Override
         public void close() {
-            open = false;
             // behind whatever is still waiting to be sent
             execute(new Runnable() {
                 @Override
                 public void run() {
-                    try {
-                        session.close();
-                    } catch (IOException e) {
-                        LOGGER.log(Level.FINE, L10N.getString("log.ws_close_error"), e);
+                    if (unsent.isEmpty()) {
+                        open = false;
+                        closeSession();
+                    } else {
+                        closeRequested = true;
                     }
                 }
             });
@@ -251,9 +320,12 @@ public class MqttWebSocketHandler implements WebSocketEventHandler {
 
         @Override
         public void onWriteReady(Runnable callback) {
-            // Immediately invoke - WebSocket sendBinary is synchronous
-            if (callback != null) {
+            if (callback == null) {
+                writeReady = null;
+            } else if (unsent.isEmpty()) {
                 callback.run();
+            } else {
+                writeReady = callback;
             }
         }
 
