@@ -88,6 +88,18 @@ public class H3RequestFlowTest {
     }
 
     @Test
+    public void aBodyTheConnectionCannotTakeYetIsNotAllAccepted() throws Exception {
+        Http3ClientHandler h = H3ClientFlowTest.client();
+        H3Request r = newRequest(h, "POST", null, new H3ClientFlowTest.Rec());
+        int size = 4 * 1024 * 1024;
+        ByteBuffer body = ByteBuffer.wrap(new byte[size]);
+        r.bodyContent(body);
+        r.bodyContent(body);
+        // nothing has been sent, so no more than a window is held
+        assertEquals(size - 256 * 1024, body.remaining());
+    }
+
+    @Test
     public void testPostWithTwoPieces() throws Exception {
         Http3ClientHandler h = H3ClientFlowTest.client();
         H3Request r = newRequest(h, "POST", null, new H3ClientFlowTest.Rec());

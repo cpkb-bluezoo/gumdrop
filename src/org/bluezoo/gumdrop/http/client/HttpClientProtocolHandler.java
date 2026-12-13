@@ -1100,19 +1100,19 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         return sendHTTP11Data(request, data);
     }
 
-    // how much request body may be waiting to go on an HTTP/1.1 connection
+    // how much request body may be waiting to go
     private static final int REQUEST_BODY_WINDOW = 256 * 1024;
 
     // body taken on other threads and not yet given to the connection
     private final AtomicInteger handedOver = new AtomicInteger();
 
     @Override
-    int requestBodyRoom() {
-        if (negotiatedVersion == HttpVersion.HTTP_2_0 || endpoint == null) {
+    int requestBodyRoom(HttpStream request) {
+        if (endpoint == null) {
             return Integer.MAX_VALUE;
         }
         return Math.max(0, REQUEST_BODY_WINDOW - endpoint.pendingWriteBytes()
-                - handedOver.get());
+                - handedOver.get() - request.unsentBody.get());
     }
 
     // requests waiting for room
@@ -1121,9 +1121,17 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
     private final Runnable writable = new Runnable() {
         @Override
         public void run() {
-            List<Runnable> waiting = new ArrayList<Runnable>(writableCallbacks.values());
-            writableCallbacks.clear();
-            for (Runnable callback : waiting) {
+            // not those whose data flow control is still holding back
+            List<Runnable> ready = new ArrayList<Runnable>();
+            for (Iterator<Map.Entry<HttpStream, Runnable>> it =
+                    writableCallbacks.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<HttpStream, Runnable> entry = it.next();
+                if (entry.getKey().unsentBody.get() == 0) {
+                    ready.add(entry.getValue());
+                    it.remove();
+                }
+            }
+            for (Runnable callback : ready) {
                 callback.run();
             }
         }
@@ -1144,12 +1152,27 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             return;
         }
         writableCallbacks.put(request, callback);
+        if (request.unsentBody.get() == 0) {
+            whenOutputDrained();
+        }
+        // otherwise, once the data held for this request has been framed
+    }
+
+    private void whenOutputDrained() {
         if (endpoint.pendingWriteBytes() > 0) {
             endpoint.onWriteReady(writable);
         } else {
             // nothing is waiting to be sent, so the transport will not call;
             // a timer does, and not from inside this call
             endpoint.scheduleTimer(0, writable);
+        }
+    }
+
+    // some of the data held for a request has been framed
+    private void framed(AtomicInteger unsent, int bytes) {
+        if (unsent != null && unsent.addAndGet(-bytes) == 0
+                && !writableCallbacks.isEmpty()) {
+            whenOutputDrained();
         }
     }
 
@@ -1203,7 +1226,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             ByteBuffer copy = ByteBufferPool.acquire(data.remaining());
             copy.put(data);
             copy.flip();
-            endpoint.getSelectorLoop().invokeLater(new SendDataTask(streamId, copy, true));
+            request.unsentBody.addAndGet(copy.remaining());
+            endpoint.getSelectorLoop().invokeLater(
+                    new SendDataTask(streamId, copy, true, request.unsentBody));
             return;
         }
         sendHTTP11Data(request, data);
@@ -1509,7 +1534,9 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         copy.flip();
 
         final int fStreamId = streamId;
-        endpoint.getSelectorLoop().invokeLater(new SendDataTask(fStreamId, copy, false));
+        request.unsentBody.addAndGet(written);
+        endpoint.getSelectorLoop().invokeLater(
+                new SendDataTask(fStreamId, copy, false, request.unsentBody));
 
         return written;
     }
@@ -1532,7 +1559,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
 
         final int fStreamId = streamId;
-        endpoint.getSelectorLoop().invokeLater(new SendDataTask(fStreamId, EMPTY_BUFFER.duplicate(), true));
+        endpoint.getSelectorLoop().invokeLater(new SendDataTask(fStreamId, EMPTY_BUFFER.duplicate(), true, null));
     }
 
     private void sendHTTP2Reset(int streamId) {
@@ -3121,6 +3148,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         // trailer fields to send once the queued DATA has gone
         List<Header> trailers;
         HttpStream trailersRequest;
+        AtomicInteger unsent;
 
         void enqueue(ByteBuffer data, boolean fin) {
             if (data.hasRemaining()) {
@@ -3145,6 +3173,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
             endStream = false;
             trailers = null;
             trailersRequest = null;
+            unsent = null;
         }
     }
 
@@ -3166,11 +3195,15 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         }
     }
 
-    private void queuePendingData(int streamId, ByteBuffer remaining, boolean endStream) {
+    private void queuePendingData(int streamId, ByteBuffer remaining, boolean endStream,
+            AtomicInteger unsent) {
         PendingData pending = h2PendingData.get(streamId);
         if (pending == null) {
             pending = acquirePendingData();
             h2PendingData.put(streamId, pending);
+        }
+        if (unsent != null) {
+            pending.unsent = unsent;
         }
         pending.enqueue(remaining, endStream);
     }
@@ -3194,6 +3227,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 try {
                     h2Writer.writeData(streamId, head, fin, 0);
                     h2Writer.flush();
+                    framed(pending.unsent, headRemaining);
                 } catch (IOException e) {
                     events().warn("warn.error_draining_pending_data").thrown(e).emit();
                     return;
@@ -3211,6 +3245,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                 try {
                     h2Writer.writeData(streamId, slice, false, 0);
                     h2Writer.flush();
+                    framed(pending.unsent, toSend);
                 } catch (IOException e) {
                     events().warn("warn.error_draining_pending_data").thrown(e).emit();
                     return;
@@ -3372,7 +3407,12 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
         private final ByteBuffer data;
         private final boolean endStream;
 
-        SendDataTask(int streamId, ByteBuffer data, boolean endStream) {
+        // the request's count of body not yet framed, if this is body
+        private final AtomicInteger unsent;
+
+        SendDataTask(int streamId, ByteBuffer data, boolean endStream,
+                AtomicInteger unsent) {
+            this.unsent = unsent;
             this.streamId = streamId;
             this.data = data;
             this.endStream = endStream;
@@ -3388,7 +3428,7 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                         && (data.hasRemaining()
                                 || (endStream && h2PendingData.containsKey(streamId)))) {
                     if (h2PendingData.containsKey(streamId)) {
-                        queuePendingData(streamId, data, endStream);
+                        queuePendingData(streamId, data, endStream, unsent);
                         return;
                     }
                     ByteBuffer remaining = data;
@@ -3407,12 +3447,15 @@ public class HttpClientProtocolHandler extends HttpClientConnectionOps
                         boolean fin = endStream && !remaining.hasRemaining();
                         h2Writer.writeData(streamId, slice, fin, 0);
                         h2Writer.flush();
+                        framed(unsent, toSend);
                     }
                     if (remaining.hasRemaining()) {
-                        queuePendingData(streamId, remaining, endStream);
+                        queuePendingData(streamId, remaining, endStream, unsent);
                     }
                 } else {
+                    int length = data.remaining();
                     writeDataFrames(streamId, data, endStream);
+                    framed(unsent, length);
                 }
             } catch (IOException e) {
                 events().warn(endStream ? "warn.error_ending_h2_stream" : "warn.error_sending_h2_data")

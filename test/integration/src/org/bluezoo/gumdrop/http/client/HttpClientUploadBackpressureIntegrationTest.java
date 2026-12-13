@@ -51,7 +51,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
- * An HTTP/1.1 upload far larger than a connection will hold unsent, written
+ * An HTTP/1.1 or HTTP/2 upload far larger than a connection will hold unsent, written
  * as {@link HttpRequest#bodyContent} finds room for it.
  *
  * <p>Integration test: opens loopback sockets.
@@ -110,7 +110,16 @@ public class HttpClientUploadBackpressureIntegrationTest extends AbstractServerI
     }
 
     @Test
-    public void aLargeBodyIsTakenAsThereIsRoomForIt() throws Exception {
+    public void aLargeHttp1BodyIsTakenAsThereIsRoomForIt() throws Exception {
+        upload(false);
+    }
+
+    @Test
+    public void aLargeHttp2BodyIsTakenAsThereIsRoomForIt() throws Exception {
+        upload(true);
+    }
+
+    private void upload(boolean h2) throws Exception {
         TcpTransportFactory factory = new TcpTransportFactory();
         factory.start();
         final CountDownLatch connected = new CountDownLatch(1);
@@ -134,6 +143,7 @@ public class HttpClientUploadBackpressureIntegrationTest extends AbstractServerI
             }
         }, "::1", PORT, false);
         protocol.setH2cUpgradeEnabled(false);
+        protocol.setH2WithPriorKnowledge(h2);
         new ClientEndpoint(factory, gumdrop.nextWorkerLoop(), "::1", PORT)
                 .connect(gumdrop, protocol);
         assertTrue(connected.await(5, TimeUnit.SECONDS));

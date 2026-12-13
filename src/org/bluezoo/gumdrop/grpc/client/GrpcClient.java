@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.grpc.client;
 
+import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -156,9 +157,8 @@ public class GrpcClient {
                                 GrpcCallOptions options) {
         ByteBuffer framed = frame(compression, requestMessage);
         CallHandle call = open(httpClient, path, handler, responseTypeName, options);
-        call.request.bodyContent(framed);
-        call.request.endMessage();
-        call.requestEnded = true;
+        call.body.write(framed);
+        call.halfClose();
         return call;
     }
 
@@ -271,6 +271,7 @@ public class GrpcClient {
             request.header("grpc-encoding", compression.token());
         }
         call.request = request;
+        call.body = new RequestBodyWriter(request);
         call.compression = compression;
         if (options == null) {
             return call;
@@ -301,6 +302,8 @@ public class GrpcClient {
     private static final class CallHandle implements GrpcClientCall {
 
         HttpRequest request;
+        // holds the messages the transport has not yet taken
+        RequestBodyWriter body;
         Coding compression;
         boolean requestEnded;
         /** The response has ended or failed: nothing more is sent. */
@@ -308,7 +311,6 @@ public class GrpcClient {
         TimerHandle deadlineTimer;
         private boolean cancelled;
         /** Framed request data the transport has not taken yet. */
-        private ByteBuffer pending;
 
         /** The call is over: nothing more is sent and its deadline no longer matters. */
         void finish() {
@@ -337,14 +339,7 @@ public class GrpcClient {
             if (cancelled || finished) {
                 return;
             }
-            ByteBuffer framed = frame(compression, message);
-            if (pending != null && pending.hasRemaining()) {
-                ByteBuffer all = ByteBuffer.allocate(pending.remaining() + framed.remaining());
-                all.put(pending).put(framed).flip();
-                framed = all;
-            }
-            request.bodyContent(framed);
-            pending = framed.hasRemaining() ? framed : null;
+            body.write(frame(compression, message));
         }
 
         @Override
@@ -352,16 +347,14 @@ public class GrpcClient {
             if (requestEnded || cancelled || finished) {
                 return;
             }
-            if (pending != null) {
-                request.bodyContent(pending);
-                if (pending.hasRemaining()) {
-                    throw new IllegalStateException(
-                            "The transport has not taken all the request data");
-                }
-                pending = null;
-            }
             requestEnded = true;
-            request.endMessage();
+            // after whatever the transport has not yet taken
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    request.endMessage();
+                }
+            });
         }
     }
 

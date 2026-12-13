@@ -158,9 +158,11 @@ class H2ConnectIpResponseHandler extends DefaultHttpResponseHandler {
     private static class H2ClientConnectIpSession implements ConnectIpClientSession {
 
         private final HttpRequest request;
+        private final RequestBodyWriter body;
 
         H2ClientConnectIpSession(HttpRequest request) {
             this.request = request;
+            this.body = new RequestBodyWriter(request);
         }
 
         @Override
@@ -170,7 +172,7 @@ class H2ConnectIpResponseHandler extends DefaultHttpResponseHandler {
             byte[] contextBytes = new byte[contextEncoded.remaining()];
             contextEncoded.get(contextBytes);
             byte[] capsuleBytes = Capsule.datagram(contextBytes).encode();
-            request.bodyContent(ByteBuffer.wrap(capsuleBytes));
+            body.write(ByteBuffer.wrap(capsuleBytes));
         }
 
         @Override
@@ -179,12 +181,17 @@ class H2ConnectIpResponseHandler extends DefaultHttpResponseHandler {
             byte[] valueBytes = new byte[capsuleValue.remaining()];
             capsuleValue.get(valueBytes);
             byte[] capsuleBytes = new Capsule(ConnectIpAddress.TYPE_ADDRESS_REQUEST, valueBytes).encode();
-            request.bodyContent(ByteBuffer.wrap(capsuleBytes));
+            body.write(ByteBuffer.wrap(capsuleBytes));
         }
 
         @Override
         public void close() {
-            request.endMessage();
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    request.endMessage();
+                }
+            });
         }
     }
 }

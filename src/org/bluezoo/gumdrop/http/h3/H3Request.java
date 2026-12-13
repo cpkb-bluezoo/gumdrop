@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.h3;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -92,7 +93,7 @@ public class H3Request implements HttpRequest {
     private boolean sendDeferred;
     // The H3ClientStream for this request, so body data can be buffered
     // if the QUIC open is still queued behind MAX_STREAMS credit.
-    private H3ClientStream h3Stream;
+    private volatile H3ClientStream h3Stream;
     // volatile: set from the application's calling thread in send()/
     // startRequestBody(), read from cancel() which may be called from a
     // different thread (e.g. a timeout watchdog).
@@ -268,12 +269,14 @@ public class H3Request implements HttpRequest {
         // thread, before returning -- the actual send is deferred to the
         // connection's own thread (see the class documentation), and the
         // caller is free to reuse/refill data the moment this call returns.
-        int remaining = data.remaining();
+        int remaining = Math.min(data.remaining(), room());
         if (remaining == 0) {
             return;
         }
         final byte[] snapshot = new byte[remaining];
         data.get(snapshot);
+        // counted until it has been given to the stream
+        inFlight.addAndGet(remaining);
         bodyStarted = true;
         if (!requestStarted && firstChunk == null) {
             // Held back until it is known whether it is also the last piece
@@ -292,12 +295,42 @@ public class H3Request implements HttpRequest {
         return;
     }
 
-    // HTTP/3 takes all of each write, so there is always room
+    // how much request body may be waiting to go
+    private static final int REQUEST_BODY_WINDOW = 256 * 1024;
+
+    // body taken and not yet given to the QUIC stream
+    private final AtomicInteger inFlight = new AtomicInteger();
+
+    private int room() {
+        long held = inFlight.get();
+        H3ClientStream stream = h3Stream;
+        if (stream != null) {
+            held += stream.unsentRequestBytes();
+        }
+        return (int) Math.max(0, REQUEST_BODY_WINDOW - held);
+    }
+
     @Override
     public void onWritable(final Runnable callback) {
-        if (callback != null && !cancelled) {
-            h3Handler.execute(callback);
+        if (callback == null || cancelled) {
+            return;
         }
+        h3Handler.execute(new Runnable() {
+            @Override
+            public void run() {
+                if (sendDeferred) {
+                    // after the request and the data queued ahead of this
+                    h3Handler.deferUntilEstablished(new Runnable() {
+                        @Override
+                        public void run() {
+                            onWritable(callback);
+                        }
+                    });
+                } else if (h3Stream != null) {
+                    h3Stream.whenRequestDrained(callback);
+                }
+            }
+        });
     }
 
     /** Sends a piece of body (and, with {@code fin}, ends the stream) on the connection's thread. */
@@ -312,6 +345,7 @@ public class H3Request implements HttpRequest {
                             return;
                         }
                         h3Handler.sendRequestBody(h3Stream, ByteBuffer.wrap(bytes), fin);
+                        inFlight.addAndGet(-bytes.length);
                     }
                 };
                 if (sendDeferred) {

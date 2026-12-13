@@ -21,8 +21,7 @@
 
 package org.bluezoo.gumdrop.telemetry.otlp;
 
-import java.util.Queue;
-import java.util.ArrayDeque;
+import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import org.bluezoo.gumdrop.http.client.HttpRequest;
 
 import java.io.IOException;
@@ -54,14 +53,7 @@ class HttpRequestChannel implements WritableByteChannel {
     private final HttpRequest request;
     private boolean open;
 
-    private final Queue<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
-    private final Runnable resume = new Runnable() {
-        @Override
-        public void run() {
-            send();
-        }
-    };
-    private boolean waiting;
+    private final RequestBodyWriter body;
     /**
      * Creates a channel that writes to the given HTTP request.
      *
@@ -71,6 +63,7 @@ class HttpRequestChannel implements WritableByteChannel {
      */
     HttpRequestChannel(HttpRequest request) {
         this.request = request;
+        this.body = new RequestBodyWriter(request);
         this.open = true;
     }
 
@@ -90,10 +83,7 @@ class HttpRequestChannel implements WritableByteChannel {
         ByteBuffer copy = ByteBuffer.allocate(remaining);
         copy.put(src);
         copy.flip();
-        unsent.add(copy);
-        if (!waiting) {
-            send();
-        }
+        body.write(copy);
         return remaining;
     }
 
@@ -107,28 +97,12 @@ class HttpRequestChannel implements WritableByteChannel {
     public synchronized void close() throws IOException {
         if (open) {
             open = false;
-            if (!waiting) {
-                send();
-            }
-        }
-    }
-
-    // sends until there is no more room, then waits to be told there is
-    private synchronized void send() {
-        waiting = false;
-        ByteBuffer next = unsent.peek();
-        while (next != null) {
-            request.bodyContent(next);
-            if (next.hasRemaining()) {
-                waiting = true;
-                request.onWritable(resume);
-                return;
-            }
-            unsent.remove();
-            next = unsent.peek();
-        }
-        if (!open) {
-            request.endMessage();
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    request.endMessage();
+                }
+            });
         }
     }
 }

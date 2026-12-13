@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.auth.oauth;
 
+import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import org.bluezoo.gumdrop.http.client.HttpResponseHandler;
 import org.bluezoo.gumdrop.auth.Realm;
 import org.bluezoo.gumdrop.auth.RealmCallback;
@@ -896,18 +897,14 @@ public class OAuthRealm implements Realm {
                     request.header("Authorization", basicAuthHeader);
 
                     // Send request with body
-                    final ByteBuffer body = ByteBuffer.wrap(bodyBytes);
-                    new Runnable() {
+                    RequestBodyWriter body = new RequestBodyWriter(request);
+                    body.write(ByteBuffer.wrap(bodyBytes));
+                    body.whenDrained(new Runnable() {
                         @Override
                         public void run() {
-                            request.bodyContent(body);
-                            if (body.hasRemaining()) {
-                                request.onWritable(this);
-                            } else {
-                                request.endMessage();
-                            }
+                            request.endMessage();
                         }
-                    }.run();
+                    });
                 }
 
                 @Override

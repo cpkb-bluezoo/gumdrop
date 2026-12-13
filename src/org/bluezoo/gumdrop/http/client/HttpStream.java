@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.client;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bluezoo.gumdrop.http.HeaderFields;
 import org.bluezoo.gumdrop.http.HttpUtils;
 import java.util.List;
@@ -54,6 +55,9 @@ import org.bluezoo.gumdrop.http.PriorityParams;
  */
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
 class HttpStream implements HttpRequest {
+
+    // body taken and not yet framed: HTTP/2 holds it for flow control
+    final AtomicInteger unsentBody = new AtomicInteger();
 
     private static final ResourceBundle L10N = 
         ResourceBundle.getBundle("org.bluezoo.gumdrop.http.client.L10N");
@@ -477,7 +481,7 @@ class HttpStream implements HttpRequest {
         }
         bodyStarted = true;
         if (!headersSent && firstChunk == null
-                && length <= connection.requestBodyRoom()) {
+                && length <= connection.requestBodyRoom(this)) {
             // Held back until it is known whether it is also the last piece
             // (see the class description of HttpRequest). One too large to
             // go at once cannot be, and is not held.
@@ -496,7 +500,7 @@ class HttpStream implements HttpRequest {
             firstChunk = null;
             sendBody(held);
         }
-        int n = Math.min(length, connection.requestBodyRoom());
+        int n = Math.min(length, connection.requestBodyRoom(this));
         if (n <= 0) {
             return;
         }

@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.http.doh;
 
+import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -251,18 +252,14 @@ public class DoHClientTransport implements DnsClientTransport {
         request.header("Content-Type", DNS_MESSAGE_CONTENT_TYPE);
         request.header("Accept", DNS_MESSAGE_CONTENT_TYPE);
 
-        final ByteBuffer body = ByteBuffer.wrap(queryBytes);
-        new Runnable() {
+        RequestBodyWriter body = new RequestBodyWriter(request);
+        body.write(ByteBuffer.wrap(queryBytes));
+        body.whenDrained(new Runnable() {
             @Override
             public void run() {
-                request.bodyContent(body);
-                if (body.hasRemaining()) {
-                    request.onWritable(this);
-                } else {
-                    request.endMessage();
-                }
+                request.endMessage();
             }
-        }.run();
+        });
     }
 
     @Override

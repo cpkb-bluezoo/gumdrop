@@ -25,8 +25,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
   position. If data remains, call it again with the same buffer from the new
   `HttpRequest.onWritable` callback. It used to take everything, and an
   HTTP/1.1 upload over 4 MiB written in one call dropped the connection,
-  leaving the server with what looked like a complete request. HTTP/2 and
-  HTTP/3 requests still take all of each write.
+  leaving the server with what looked like a complete request. This applies to HTTP/1.1,
+  HTTP/2 and HTTP/3. `RequestBodyWriter` holds what was not taken for code
+  that already has its data.
 - **The HTTP client fails a response that runs until the connection closes if
   TLS ends without `close_notify`**, since it may have been cut off. Responses
   with `Content-Length` or chunked encoding are not affected.

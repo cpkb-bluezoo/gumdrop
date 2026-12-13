@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.websocket.client;
 
+import org.bluezoo.gumdrop.http.client.RequestBodyWriter;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.Principal;
@@ -232,19 +233,26 @@ class H2WebSocketResponseHandler extends DefaultHttpResponseHandler {
             implements WebSocketConnection.WebSocketTransport {
 
         private final HttpRequest request;
+        private final RequestBodyWriter body;
 
         H2ClientWebSocketTransport(HttpRequest request) {
             this.request = request;
+            this.body = new RequestBodyWriter(request);
         }
 
         @Override
         public void sendFrame(ByteBuffer frameData) throws IOException {
-            request.bodyContent(frameData);
+            body.write(frameData);
         }
 
         @Override
         public void close(boolean normalClose) throws IOException {
-            request.endMessage();
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    request.endMessage();
+                }
+            });
         }
     }
 }

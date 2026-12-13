@@ -103,7 +103,9 @@ public class GrpcClientStreamingTest {
             body.add(b);
         }
 
-        @Override public void onWritable(Runnable callback) { }
+        Runnable writable;
+
+        @Override public void onWritable(Runnable callback) { writable = callback; }
         @Override public void endMessage() { ended = true; }
         @Override public void cancel() { cancelled = true; }
     }
@@ -387,7 +389,7 @@ public class GrpcClientStreamingTest {
     }
 
     @Test
-    public void whatTheTransportDoesNotTakeIsSentWithTheNextWrite() throws Exception {
+    public void whatTheTransportDoesNotTakeIsSentWhenItHasRoom() throws Exception {
         GrpcClientCall call = client.call(http, COLLECT, handler);
         http.request.accept = 3;
         call.send(message("abcdef"));
@@ -397,9 +399,10 @@ public class GrpcClientStreamingTest {
             taken += http.request.body.get(i).length;
         }
         assertEquals(3, taken);
-        http.request.accept = -1;
         call.halfClose();
-        taken = 0;
+        assertFalse("ended with data unsent", http.request.ended);
+        http.request.accept = -1;
+        http.request.writable.run();
         ByteBuffer all = ByteBuffer.allocate(64);
         for (int i = 0; i < http.request.body.size(); i++) {
             all.put(http.request.body.get(i));

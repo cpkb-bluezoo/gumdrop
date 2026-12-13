@@ -53,7 +53,7 @@ abstract class HttpClientConnectionOps {
     abstract int sendRequestBody(HttpStream request, ByteBuffer data);
 
     /** How many bytes of request body there is room for now. */
-    int requestBodyRoom() {
+    int requestBodyRoom(HttpStream request) {
         return Integer.MAX_VALUE;
     }
 

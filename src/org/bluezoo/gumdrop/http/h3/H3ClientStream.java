@@ -22,6 +22,7 @@
 package org.bluezoo.gumdrop.http.h3;
 
 import org.bluezoo.gumdrop.http.HeaderFields;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.io.IOException;
 import java.net.ProtocolException;
 import java.nio.ByteBuffer;
@@ -132,7 +133,7 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         messageEvents = false;
     }
     private final HttpResponseHandler responseHandler;
-    private Endpoint endpoint;
+    private volatile Endpoint endpoint;
     // Mirrors ((QuicStreamEndpoint) endpoint).getStreamId(), captured
     // once in connected() so QPACK bookkeeping doesn't depend on
     // endpoint being non-null (unit tests construct this class directly
@@ -205,6 +206,38 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
         }
         if (connection != null && pendingRequestHeaders != null) {
             connection.completePreparedRequest(this);
+        }
+        // what was queued for the stream has been given to it
+        queuedBytes.set(0);
+        Runnable waiting = writableCallback;
+        writableCallback = null;
+        if (waiting != null) {
+            whenRequestDrained(waiting);
+        }
+    }
+
+    // request body queued here until the stream exists
+    private final AtomicInteger queuedBytes = new AtomicInteger();
+    private Runnable writableCallback;
+
+    /** Request body accepted for this stream and not yet sent. */
+    int unsentRequestBytes() {
+        Endpoint stream = endpoint;
+        return queuedBytes.get() + (stream == null ? 0 : stream.pendingWriteBytes());
+    }
+
+    /**
+     * Runs a task once, on the connection's thread, when the request body
+     * given to this stream has been sent. Not from inside this call.
+     */
+    void whenRequestDrained(Runnable task) {
+        if (endpoint == null) {
+            writableCallback = task;
+        } else if (endpoint.pendingWriteBytes() > 0) {
+            endpoint.onWriteReady(task);
+        } else {
+            // nothing is waiting to be sent, so the stream will not call
+            endpoint.scheduleTimer(0L, task);
         }
     }
 
@@ -288,6 +321,7 @@ class H3ClientStream implements ProtocolHandler, H3FrameHandler {
 
     void queueRequestBody(byte[] data, boolean fin) {
         pendingBody.add(data);
+        queuedBytes.addAndGet(data.length);
         if (fin) {
             pendingBodyFin = true;
         }
