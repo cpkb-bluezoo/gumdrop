@@ -21,6 +21,10 @@
 
 package org.bluezoo.gumdrop.websocket;
 
+import java.nio.file.Path;
+import org.bluezoo.gumdrop.tls.TlsConfig;
+import org.bluezoo.gumdrop.TestTlsFiles;
+import org.bluezoo.gumdrop.http.h3.Http3Listener;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
@@ -56,6 +60,7 @@ import static org.junit.Assert.assertTrue;
 public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegrationTest {
 
     private static final int PORT = 18098;
+    private static final int H3_PORT = 18100;
     private static final int MANY = 256;
     private static final int SMALL = 64 * 1024;
     private static final int LARGE = 16 * 1024 * 1024;
@@ -162,6 +167,7 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
                 .listener(new Http2Listener()
                         .port(PORT)
                         .addresses(InetAddress.getByName("::1")))
+                .listener(http3())
                 .streamHandler(WebSocketRequestHandler.builder()
                         .onConnect(new WebSocketRequestHandler.ConnectionHandlerFactory() {
                             @Override
@@ -174,47 +180,77 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
                 .server());
     }
 
+    private static Http3Listener http3() throws Exception {
+        TestTlsFiles.assumeAvailable();
+        Http3Listener listener = new Http3Listener();
+        listener.port(H3_PORT);
+        listener.addresses(InetAddress.getByName("::1"));
+        listener.tls(TlsConfig.pem(Path.of(TestTlsFiles.certFile().toString()),
+                Path.of(TestTlsFiles.keyFile().toString())));
+        return listener;
+    }
+
+    @Test
+    public void manyMessagesUpOverHttp3() throws Exception {
+        up(3, MANY, SMALL);
+    }
+
+    @Test
+    public void manyMessagesDownOverHttp3() throws Exception {
+        down(3, MANY, SMALL);
+    }
+
+    @Test
+    public void aLargeMessageUpOverHttp3() throws Exception {
+        up(3, 1, LARGE);
+    }
+
+    @Test
+    public void aLargeMessageDownOverHttp3() throws Exception {
+        down(3, 1, LARGE);
+    }
+
     @Test
     public void manyMessagesUpOverHttp1() throws Exception {
-        up(false, MANY, SMALL);
+        up(1, MANY, SMALL);
     }
 
     @Test
     public void manyMessagesDownOverHttp1() throws Exception {
-        down(false, MANY, SMALL);
+        down(1, MANY, SMALL);
     }
 
     @Test
     public void aLargeMessageUpOverHttp1() throws Exception {
-        up(false, 1, LARGE);
+        up(1, 1, LARGE);
     }
 
     @Test
     public void aLargeMessageDownOverHttp1() throws Exception {
-        down(false, 1, LARGE);
+        down(1, 1, LARGE);
     }
 
     @Test
     public void manyMessagesUpOverHttp2() throws Exception {
-        up(true, MANY, SMALL);
+        up(2, MANY, SMALL);
     }
 
     @Test
     public void manyMessagesDownOverHttp2() throws Exception {
-        down(true, MANY, SMALL);
+        down(2, MANY, SMALL);
     }
 
     @Test
     public void aLargeMessageUpOverHttp2() throws Exception {
-        up(true, 1, LARGE);
+        up(2, 1, LARGE);
     }
 
     @Test
     public void aLargeMessageDownOverHttp2() throws Exception {
-        down(true, 1, LARGE);
+        down(2, 1, LARGE);
     }
 
-    private void up(boolean h2, final int count, final int bytes) throws Exception {
+    private void up(int version, final int count, final int bytes) throws Exception {
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<String> answer = new AtomicReference<String>();
         final Checker client = new Checker() {
@@ -239,11 +275,11 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
             void all(WebSocketSession session) {
             }
         };
-        run(h2, client, done);
+        run(version, client, done);
         assertEquals("ok", answer.get());
     }
 
-    private void down(boolean h2, final int count, final int bytes) throws Exception {
+    private void down(int version, final int count, final int bytes) throws Exception {
         final CountDownLatch done = new CountDownLatch(1);
         final Checker client = new Checker() {
             @Override
@@ -262,13 +298,17 @@ public class WebSocketLargeTransferIntegrationTest extends AbstractServerIntegra
         };
         client.expected = count;
         client.size = bytes;
-        run(h2, client, done);
+        run(version, client, done);
         assertEquals(count, client.received);
     }
 
-    private void run(boolean h2, Checker handler, CountDownLatch done) throws Exception {
-        WebSocketClient client = new WebSocketClient("::1", PORT);
-        if (h2) {
+    private void run(int version, Checker handler, CountDownLatch done) throws Exception {
+        WebSocketClient client = new WebSocketClient("::1", version == 3 ? H3_PORT : PORT);
+        if (version == 3) {
+            client.versions(HttpVersion.HTTP_3);
+            // the test certificate is its own
+            client.tls(new TlsConfig().verifyPeer(false));
+        } else if (version == 2) {
             client.versions(HttpVersion.HTTP_2_0);
             client.h2WithPriorKnowledge(true);
         } else {
