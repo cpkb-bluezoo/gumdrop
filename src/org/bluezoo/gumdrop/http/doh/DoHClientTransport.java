@@ -25,6 +25,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.bluezoo.gumdrop.ScheduledTimer;
@@ -88,6 +90,11 @@ public class DoHClientTransport implements DnsClientTransport {
     /** Released once the connection is up or has failed; see {@link #awaitConnected}. */
     private final CountDownLatch connectedLatch = new CountDownLatch(1);
 
+    /** Queries sent before the connection was up. Guarded by itself. */
+    private final List<byte[]> waiting = new ArrayList<byte[]>();
+    /** True from {@link #open} until the connection is up or has failed. */
+    private boolean connecting;
+
     private String path = DEFAULT_PATH;
     private TlsConfig tls;
 
@@ -141,10 +148,25 @@ public class DoHClientTransport implements DnsClientTransport {
         if (tls != null) {
             httpClient.tls(tls);
         }
+        synchronized (waiting) {
+            connecting = true;
+        }
         httpClient.connect(loop.getGumdrop(), new HttpClientHandler() {
             @Override
             public void onConnected(Endpoint endpoint) {
-                connected = true;
+                List<byte[]> queries;
+                synchronized (waiting) {
+                    if (!connecting) {
+                        return;
+                    }
+                    connecting = false;
+                    connected = true;
+                    queries = new ArrayList<byte[]>(waiting);
+                    waiting.clear();
+                }
+                for (int i = 0; i < queries.size(); i++) {
+                    post(queries.get(i));
+                }
                 connectedLatch.countDown();
             }
 
@@ -155,12 +177,14 @@ public class DoHClientTransport implements DnsClientTransport {
 
             @Override
             public void onError(Exception cause) {
+                abandonConnecting();
                 DoHClientTransport.this.handler.onError(cause);
                 connectedLatch.countDown();
             }
 
             @Override
             public void onDisconnected() {
+                abandonConnecting();
                 connected = false;
             }
         });
@@ -191,14 +215,33 @@ public class DoHClientTransport implements DnsClientTransport {
     // Content-Type: application/dns-message
     @Override
     public void send(ByteBuffer data) {
+        synchronized (waiting) {
+            if (connecting) {
+                // open() has returned but the connection is not up yet: a
+                // resolver's first query arrives here
+                byte[] copy = new byte[data.remaining()];
+                data.get(copy);
+                waiting.add(copy);
+                return;
+            }
+        }
         if (!connected) {
-            handler.onError(new IOException(
-                    "DoH connection not yet established"));
+            handler.onError(new IOException("DoH connection is not open"));
             return;
         }
         byte[] queryBytes = new byte[data.remaining()];
         data.get(queryBytes);
+        post(queryBytes);
+    }
 
+    private void abandonConnecting() {
+        synchronized (waiting) {
+            connecting = false;
+            waiting.clear();
+        }
+    }
+
+    private void post(byte[] queryBytes) {
         DoHResponseHandler responseHandler =
                 new DoHResponseHandler(handler);
         HttpRequest request = httpClient.post(path, responseHandler);
@@ -217,6 +260,7 @@ public class DoHClientTransport implements DnsClientTransport {
 
     @Override
     public void close() {
+        abandonConnecting();
         if (httpClient != null) {
             httpClient.close();
         }

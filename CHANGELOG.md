@@ -253,6 +253,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The DoH client dropped a query sent before its connection was up, which
+  included a resolver's first lookup. It is now held and sent once connected.
 - The DoQ client accepted any trusted certificate, whoever it was issued to. The
   certificate must now carry the server's IP address, unless the transport is
   given a pinned certificate or peer verification is turned off.
