@@ -253,6 +253,14 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A nameserver refusing an encrypted transport cost a two-second wait for
+  each one tried, six seconds in all, before a lookup was answered. The
+  resolver now moves on as soon as the failure is reported, and DoQ reports a
+  failed handshake, which it did not before (new
+  `ConnectionAcceptedHandler.connectionFailed`).
+- A QUIC connection whose TLS handshake failed on this side was only logged
+  and left open until it timed out. It is now closed with the TLS alert, as
+  RFC 9001 requires.
 - AdGuard's IPv6 addresses refused every encrypted lookup, because no server
   name was sent. The built-in public resolvers are now asked for by name and
   their certificates checked against it. The same applies to any

@@ -367,6 +367,51 @@ public class DoQProductionEndToEndTest {
         }
     }
 
+    /** A handshake that fails must be reported, not left to a timeout. */
+    @Test
+    public void testFailedHandshakeIsReported() throws Exception {
+        SelectorLoop loop = new SelectorLoop(0);
+        loop.start();
+        QuicEngine serverEngine = null;
+        DoQClientTransport transport = new DoQClientTransport(); // does not trust the certificate
+        try {
+            QuicTransportFactory serverFactory = new QuicTransportFactory();
+            serverFactory.setApplicationProtocols("doq");
+            serverFactory.setCertFile(certFile);
+            serverFactory.setKeyFile(keyFile);
+            serverFactory.start();
+            serverEngine = serverFactory.createServerEngine(
+                    InetAddress.getLoopbackAddress(), 0,
+                    new StreamAcceptHandler() {
+                        @Override
+                        public ProtocolHandler acceptStream(Endpoint stream) {
+                            return new DoQStreamHandler(new DnsServer());
+                        }
+                    }, loop);
+            int port = ((InetSocketAddress) serverEngine.getLocalAddress()).getPort();
+
+            final CountDownLatch failed = new CountDownLatch(1);
+            transport.open(InetAddress.getLoopbackAddress(), port, loop,
+                    new DnsClientTransportHandler() {
+                        @Override
+                        public void onReceive(ByteBuffer data) {
+                        }
+
+                        @Override
+                        public void onError(Exception cause) {
+                            failed.countDown();
+                        }
+                    });
+            assertTrue("told of the failure", failed.await(5, TimeUnit.SECONDS));
+        } finally {
+            transport.close();
+            if (serverEngine != null) {
+                serverEngine.close();
+            }
+            loop.shutdown();
+        }
+    }
+
     /**
      * RFC 9250 section 4.2.1: Message ID MUST be 0 on the wire in both
      * directions for DoQ, so {@code DnsResolver}'s ID-keyed {@code

@@ -191,6 +191,14 @@ public class DoQClientTransport implements DnsClientTransport {
                         // that can go out now.
                         markConnected(conn, true);
                     }
+
+                    @Override
+                    public void connectionFailed(Exception cause) {
+                        synchronized (deferredSends) {
+                            deferredSends.clear();
+                        }
+                        DoQClientTransport.this.handler.onError(cause);
+                    }
                 },
                 new QuicEngine.EarlyDataHandler() {
                     @Override

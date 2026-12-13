@@ -321,6 +321,17 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
          * @param connection the newly accepted or completed connection
          */
         void connectionAccepted(QuicConnection connection);
+
+        /**
+         * Client-only: the connection failed or was closed by the peer
+         * before it could be established, so {@link #connectionAccepted}
+         * will not be called. Not called for a connection this side closes
+         * without an error.
+         *
+         * @param cause why
+         */
+        default void connectionFailed(Exception cause) {
+        }
     }
 
     /**
@@ -1052,6 +1063,9 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         } catch (IOException e) {
             if (handler != null) {
                 handler.error(e);
+            }
+            if (connHandler != null) {
+                connHandler.connectionFailed(e);
             }
             return;
         }

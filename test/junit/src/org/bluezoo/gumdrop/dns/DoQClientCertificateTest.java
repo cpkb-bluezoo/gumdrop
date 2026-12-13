@@ -53,6 +53,7 @@ import static org.junit.Assert.*;
 public class DoQClientCertificateTest {
 
     private static final class Seen implements DnsQueryHandler {
+        boolean refused;
         final List<List<Certificate>> chains = new ArrayList<List<Certificate>>();
         final List<String> serverNames = new ArrayList<String>();
 
@@ -142,7 +143,8 @@ public class DoQClientCertificateTest {
         lb.startClient(null, connection);
         lb.pump();
         lb.pump();
-        if (connection.conn != null && connection.conn.isEstablished()) {
+        seen.refused = connection.conn != null && connection.conn.isClosed();
+        if (connection.conn != null && connection.conn.isEstablished() && !seen.refused) {
             for (int i = 0; i < 3; i++) {
                 Endpoint stream = connection.conn.openStream(new Quiet());
                 stream.send(framedQuery("q" + i + ".example.com"));
@@ -172,12 +174,14 @@ public class DoQClientCertificateTest {
     @Test
     public void aClientWithoutACertificateGetsNoAnswers() throws Exception {
         Seen seen = run(TestCertificates.ExtendedKeyUsage.CLIENT_ONLY, false);
+        assertTrue("the server closes the connection", seen.refused);
         assertTrue(seen.chains.isEmpty());
     }
 
     @Test
     public void aCertificateOnlyForServerAuthenticationGetsNoAnswers() throws Exception {
         Seen seen = run(TestCertificates.ExtendedKeyUsage.SERVER_ONLY, true);
+        assertTrue("the server closes the connection", seen.refused);
         assertTrue(seen.chains.isEmpty());
     }
 }

@@ -76,6 +76,7 @@ import org.bluezoo.gumdrop.quic.recovery.CongestionController;
 import org.bluezoo.gumdrop.quic.recovery.LossDetector;
 import org.bluezoo.gumdrop.quic.recovery.RttEstimator;
 import org.bluezoo.gumdrop.quic.recovery.SentPacket;
+import org.bluezoo.gumdrop.quic.tls.QuicTlsAlertException;
 import org.bluezoo.gumdrop.quic.tls.EncryptionLevel;
 import org.bluezoo.gumdrop.crypto.CryptoServices;
 import org.bluezoo.gumdrop.quic.tls.InitialSecrets;
@@ -5895,6 +5896,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
     /** RFC 9000 section 20.1: the endpoint encountered an internal error and cannot continue. */
     private static final long TRANSPORT_ERROR_INTERNAL_ERROR = 0x1;
+    /** RFC 9000 section 20.1: the base of the CRYPTO_ERROR range, plus the TLS alert. */
+    private static final long TRANSPORT_ERROR_CRYPTO = 0x100;
+    private static final int ALERT_INTERNAL_ERROR = 80;
     /** RFC 9000 section 20.1: an endpoint received more data than the flow control limits it advertised permit. */
     private static final long TRANSPORT_ERROR_FLOW_CONTROL_ERROR = 0x3;
     /** RFC 9000 section 20.1: an endpoint received a STREAM/RESET_STREAM/STREAM_DATA_BLOCKED frame that would open more streams than it advertised. */
@@ -6070,6 +6074,12 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         streams.clear();
         failPendingOpens(streamError);
+        if (streamError != null && clientConnectionAcceptedHandler != null) {
+            // still waiting for the handshake that will now never finish
+            QuicEngine.ConnectionAcceptedHandler waiting = clientConnectionAcceptedHandler;
+            clientConnectionAcceptedHandler = null;
+            waiting.connectionFailed(streamError);
+        }
     }
 
     private void failPendingOpens(Exception streamError) {
@@ -6142,6 +6152,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     @Override
     public void cryptoProcessingFailed(EncryptionLevel level, Throwable cause) {
         events().warn("warn.crypto_processing_failed").attr("level", String.valueOf(level)).thrown(cause).emit();
+        // RFC 9001 section 4.8: a handshake that cannot continue closes the
+        // connection with the TLS alert, as a CRYPTO_ERROR
+        int alert = cause instanceof QuicTlsAlertException
+                ? ((QuicTlsAlertException) cause).getAlert() : ALERT_INTERNAL_ERROR;
+        closeWithError(TRANSPORT_ERROR_CRYPTO + alert, "");
     }
 
     @Override

@@ -190,7 +190,7 @@ final class QuicTlsDeferredDispatch {
 
     void protocolError(EncryptionLevel level, TlsProtocolError error) {
         if (!offload.isDeferring()) {
-            target.deliverCryptoProcessingFailed(level, new java.io.IOException(error.toString()));
+            target.deliverCryptoProcessingFailed(level, new QuicTlsAlertException(error));
             return;
         }
         ProtocolErrorSlot slot = nextProtocolErrorSlot();
@@ -317,7 +317,7 @@ final class QuicTlsDeferredDispatch {
 
         @Override
         public void run() {
-            target.deliverCryptoProcessingFailed(level, new java.io.IOException(error.toString()));
+            target.deliverCryptoProcessingFailed(level, new QuicTlsAlertException(error));
         }
     }
 

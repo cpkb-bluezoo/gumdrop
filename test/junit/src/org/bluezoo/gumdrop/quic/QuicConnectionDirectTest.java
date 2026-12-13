@@ -246,7 +246,9 @@ public class QuicConnectionDirectTest {
         f.client.conn.earlySecretsAvailable();
         f.client.conn.earlyDataOutcomeKnown(true);
         f.client.conn.earlyDataOutcomeKnown(false);
-        assertFalse(f.client.conn.isClosed());
+        // the TLS failure above ends that side's connection, and only that one
+        assertTrue(f.client.conn.isClosed());
+        assertFalse(f.server.conn.isClosed());
     }
 
     @Test

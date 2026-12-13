@@ -1891,36 +1891,52 @@ public class DnsResolver {
         if (isIpv6Fallback(index) || !isUnproven(index)) {
             return false;
         }
-        InetSocketAddress server = servers.get(index);
-        DnsServerCapabilityCache.markUnsupported(server,
+        DnsServerCapabilityCache.markUnsupported(servers.get(index),
                 callbacks.get(Integer.valueOf(index)).transportType);
-        DnsClientTransport silent = transports.get(index);
-        TransportCallback next = new TransportCallback(index);
-        try {
-            transports.set(index, openBestTransport(server, next));
-        } catch (IOException e) {
+        if (!openNextTransport(index)) {
             return false;
         }
-        List<PendingQuery> waiting = new ArrayList<PendingQuery>();
-        for (PendingQuery other : pendingQueries.values()) {
-            if (other != pending && other.serverIndex == index) {
-                waiting.add(other);
-            }
-        }
-        silent.close();
         if (index != pending.serverIndex) {
             pending.cursor++;
             pending.serverIndex = index;
             pending.raced = false;
         }
-        sendToServer(pending);
-        for (PendingQuery other : waiting) {
-            if (other.timeoutHandle != null) {
-                other.timeoutHandle.cancel();
-            }
-            sendToServer(other);
-        }
+        resendTo(index);
         return true;
+    }
+
+    /** Replaces a server's transport with the next preference for it. */
+    private boolean openNextTransport(int index) {
+        DnsClientTransport old = transports.get(index);
+        try {
+            transports.set(index, openBestTransport(servers.get(index), new TransportCallback(index)));
+        } catch (IOException e) {
+            return false;
+        }
+        old.close();
+        return true;
+    }
+
+    /** Sends again, over a new transport, everything waiting on that server. */
+    private void resendTo(int index) {
+        List<PendingQuery> waiting = new ArrayList<PendingQuery>(pendingQueries.values());
+        for (PendingQuery pending : waiting) {
+            if (pending.serverIndex == index) {
+                if (pending.timeoutHandle != null) {
+                    pending.timeoutHandle.cancel();
+                }
+                if (pending.headStartHandle != null) {
+                    pending.headStartHandle.cancel();
+                    pending.headStartHandle = null;
+                }
+                sendToServer(pending);
+            } else if (pending.raced && pending.cursor + 1 < pending.plan.length
+                    && pending.plan[pending.cursor + 1] == index) {
+                // the IPv4 partner of a query racing on both families
+                pending.queryData.rewind();
+                transports.get(index).send(pending.queryData);
+            }
+        }
     }
 
     private void handleTimeout(int queryId) {
@@ -2596,17 +2612,18 @@ public class DnsResolver {
             // An asynchronous failure (e.g. a QUIC/TLS handshake that
             // fails after open() already returned successfully) means
             // this transport doesn't actually work for this server.
-            // Record that in the process-wide capability cache so
-            // future opens -- this resolver's next one, or another
-            // resolver's for the same server -- prefer a transport more
-            // likely to succeed, rather than replacing this session's
-            // already-open transport mid-flight. In-flight queries on
-            // this session still recover via the existing per-server
-            // retry-on-timeout in handleTimeout().
+            // Record that in the process-wide capability cache so future
+            // opens prefer a transport more likely to succeed, and move to
+            // that one now: nothing more will come from this one.
             DnsTransportType type = transportType;
             if (!answered && type != null && type != DnsTransportType.PLAIN
                     && serverIndex >= 0 && serverIndex < servers.size()) {
                 DnsServerCapabilityCache.markUnsupported(servers.get(serverIndex), type);
+                // unless it has been replaced already
+                if (callbacks.get(Integer.valueOf(serverIndex)) == this
+                        && openNextTransport(serverIndex)) {
+                    resendTo(serverIndex);
+                }
             }
         }
 

@@ -375,6 +375,59 @@ public class DNSResolverTransportPreferenceTest {
         };
     }
 
+    // -- A transport that reports failure --
+
+    /** There is nothing to wait for once a transport has said it failed. */
+    @Test
+    public void aRefusedTransportIsAbandonedAtOnce() throws Exception {
+        RecordingTransport doq = new RecordingTransport();
+        RecordingTransport dot = new RecordingTransport();
+        TestableResolver resolver = new TestableResolver();
+        resolver.transports.put(DnsTransportType.DOQ, doq);
+        resolver.transports.put(DnsTransportType.DOT, dot);
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        resolver.query("refused.example.", DnsType.A, ignore());
+
+        doq.handler.onError(new IOException("handshake refused"));
+        assertEquals("sent again over the next transport, no timer fired", 1, dot.sent);
+        resolver.close();
+    }
+
+    /** IPv6 is preferred: a refusal there says nothing is wrong with the path. */
+    @Test
+    public void aRefusedTransportOnAnIpv6FallbackStaysOnIpv6() throws Exception {
+        PerServerResolver resolver = new PerServerResolver();
+        resolver.addWellKnownPublicFallbacks();
+        resolver.open();
+        resolver.query("refused6.example.", DnsType.A, ignore());
+        RecordingTransport first = resolver.opened.get(0);
+        int opened = resolver.opened.size();
+
+        first.handler.onError(new IOException("handshake refused"));
+        assertEquals("one transport opened in its place", opened + 1, resolver.opened.size());
+        RecordingTransport next = resolver.opened.get(opened);
+        assertEquals(first.address, next.address);
+        assertEquals(1, next.sent);
+        resolver.close();
+    }
+
+    private static final class PerServerResolver extends DnsResolver {
+        final List<RecordingTransport> opened = new ArrayList<RecordingTransport>();
+
+        @Override
+        DnsClientTransport newTransportInstance(DnsTransportType type, DnsServerCapabilities caps) {
+            RecordingTransport transport = new RecordingTransport();
+            opened.add(transport);
+            return transport;
+        }
+
+        @Override
+        boolean hostHasGlobalIpv6() {
+            return true;
+        }
+    }
+
     // -- Queries from other threads --
 
     /** Transports and their connections belong to the resolver's loop. */
@@ -432,6 +485,7 @@ public class DNSResolverTransportPreferenceTest {
     private static class RecordingTransport implements DnsClientTransport {
         DnsClientTransportHandler handler;
         int openedPort = Integer.MIN_VALUE;
+        InetAddress address;
         int sent;
         boolean closed;
         final List<Long> delays = new ArrayList<Long>();
@@ -440,6 +494,7 @@ public class DNSResolverTransportPreferenceTest {
         @Override
         public void open(InetAddress server, int port, SelectorLoop loop,
                          DnsClientTransportHandler handler) {
+            this.address = server;
             this.handler = handler;
             this.openedPort = port;
         }
