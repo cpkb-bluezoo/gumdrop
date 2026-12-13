@@ -804,25 +804,30 @@ pause. Any data that arrived while paused is delivered promptly.</li>
 </ul>
 
 <pre>
-// Streaming a large file with write-side backpressure
+// Streaming a large file with write-side backpressure. bodyContent takes
+// only as much as there is room for: the rest is offered again.
 response.status(200);
 response.endHeaders();
-sendNextChunk(response, channel);
+final ByteBuffer buf = ByteBuffer.allocate(8192);
+buf.limit(0);   // nothing read yet
+sendNextChunk(response, channel, buf);
 
-void sendNextChunk(final HttpResponse response, final ReadableByteChannel src) {
-    ByteBuffer buf = ByteBuffer.allocate(8192);
-    int n = src.read(buf);
-    if (n > 0) {
+void sendNextChunk(final HttpResponse response, final ReadableByteChannel src,
+                   final ByteBuffer buf) {
+    if (!buf.hasRemaining()) {
+        buf.clear();
+        if (src.read(buf) &lt; 0) {
+            response.endMessage();
+            return;
+        }
         buf.flip();
-        response.bodyContent(buf);
-        response.onWritable(new Runnable() {
-            public void run() {
-                sendNextChunk(response, src);
-            }
-        });
-    } else {
-        response.endMessage();
     }
+    response.bodyContent(buf);
+    response.onWritable(new Runnable() {
+        public void run() {
+            sendNextChunk(response, src, buf);
+        }
+    });
 }
 </pre>
 

@@ -172,8 +172,9 @@ public final class LookupService {
                             new DownstreamResponse(client));
                     request.header("Content-Type", "application/json");
                     request.header("Accept", "application/json");
+                    BodyChannel body = new BodyChannel(request);
                     try {
-                        JSONWriter json = new JSONWriter(new BodyChannel(request), 1024);
+                        JSONWriter json = new JSONWriter(body, 1024);
                         json.writeStartObject();
                         json.writeKey("query");
                         json.writeString(text);
@@ -184,7 +185,12 @@ public final class LookupService {
                         sendError(502, "Could not call downstream: " + e.getMessage());
                         return;
                     }
-                    request.endMessage();
+                    body.whenDrained(new Runnable() {
+                        @Override
+                        public void run() {
+                            request.endMessage();
+                        }
+                    });
                 }
 
                 @Override
@@ -264,8 +270,9 @@ public final class LookupService {
             answered = true;
             response.status(200);
             response.contentType(new ContentType("application", "json", null));
+            BodyChannel body = new BodyChannel(response);
             try {
-                JSONWriter json = new JSONWriter(new BodyChannel(response), 1024);
+                JSONWriter json = new JSONWriter(body, 1024);
                 json.writeStartObject();
                 json.writeKey("result");
                 json.writeString(value != null ? value : "");
@@ -275,7 +282,12 @@ public final class LookupService {
                 response.cancel();
                 return;
             }
-            response.endMessage();
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    response.endMessage();
+                }
+            });
         }
 
         private void sendError(int code, String message) {

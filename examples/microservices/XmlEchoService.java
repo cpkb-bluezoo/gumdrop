@@ -1,6 +1,7 @@
 /*
  * XmlEchoService.java
- * A microservice that parses an XML request as it arrives and answers in XML.
+ * A microservice that echoes the text of an XML request, writing its answer
+ * while the request is still arriving.
  */
 
 import java.io.IOException;
@@ -16,52 +17,34 @@ import org.bluezoo.gumdrop.http.server.HttpRequestHandler;
 import org.bluezoo.gumdrop.http.server.HttpResponse;
 import org.bluezoo.gumdrop.http.server.HttpStreamHandler;
 import org.bluezoo.gumdrop.mime.ContentType;
+import org.bluezoo.gumdrop.util.AbstractXMLHandler;
+import org.bluezoo.gumdrop.util.XMLParseUtils;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.DefaultHandler;
+import org.xml.sax.SAXNotSupportedException;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 @SuppressWarnings("removal") // uses value classes that are deprecated for removal
 public final class XmlEchoService {
 
-    /** Remembers the root element and the text of the request. */
-    static final class EchoContentHandler extends DefaultHandler {
-        private final StringBuilder text = new StringBuilder();
-        private String rootElement;
-
-        @Override
-        public void startElement(String uri, String localName, String qName,
-                                 Attributes atts) throws SAXException {
-            if (rootElement == null) {
-                rootElement = localName;
-            }
-            text.setLength(0);
-        }
-
-        @Override
-        public void characters(char[] ch, int start, int length) {
-            text.append(ch, start, length);
-        }
-
-        String getRootElement() {
-            return rootElement;
-        }
-
-        String getText() {
-            return text.toString().trim();
-        }
-    }
-
-    /** Handles POST /echo: the body is parsed chunk by chunk as it arrives. */
+    /**
+     * Handles POST /echo. Both sides stream: each chunk of the request is
+     * parsed as it arrives and what it holds is written to the response, so
+     * a request of any size is served in the same memory.
+     */
     static final class XmlEchoHandler extends DefaultHttpRequestHandler {
+
         private final Parser parser = new Parser();
-        private final EchoContentHandler contentHandler = new EchoContentHandler();
+        private final XmlFeed feed = new XmlFeed(parser);
         private final HttpResponse response;
         private HttpMethod method;
         private String path;
         private ContentType contentType;
+        private BodyChannel body;
+        private XMLWriter xml;
         private boolean accepted;
+        private boolean paused;
 
         XmlEchoHandler(HttpResponse response) {
             this.response = response;
@@ -97,13 +80,15 @@ public final class XmlEchoService {
                 sendError(415, "Unsupported Media Type");
                 return;
             }
-            parser.setContentHandler(contentHandler);
             try {
-                parser.reset();
-                accepted = true;
-            } catch (SAXException e) {
+                // Gonzalez's own event interface, not SAX
+                parser.setXMLHandler(new EchoXmlHandler());
+            } catch (SAXNotSupportedException e) {
                 sendError(500, e.getMessage());
+                return;
             }
+            parser.setEntityResolver(XMLParseUtils.DENY_EXTERNAL_ENTITIES);
+            accepted = true;
         }
 
         @Override
@@ -112,10 +97,28 @@ public final class XmlEchoService {
                 return;
             }
             try {
-                parser.receive(data);
+                feed.receive(data);
             } catch (SAXException e) {
-                accepted = false;
-                sendError(400, "Invalid XML: " + e.getMessage());
+                fail(e);
+                return;
+            }
+            // Take no more of the request while the answer is backed up
+            if (!paused && body != null && body.isBackedUp()) {
+                paused = true;
+                response.pauseRequestBody();
+                body.whenDrained(new Runnable() {
+                    @Override
+                    public void run() {
+                        resume();
+                    }
+                });
+            }
+        }
+
+        private void resume() {
+            if (paused) {
+                paused = false;
+                response.resumeRequestBody();
             }
         }
 
@@ -126,30 +129,29 @@ public final class XmlEchoService {
             }
             try {
                 parser.close();
-                sendXmlResponse();
+                xml.close();
+                body.whenDrained(new Runnable() {
+                    @Override
+                    public void run() {
+                        resume();
+                        response.endMessage();
+                    }
+                });
             } catch (SAXException e) {
-                sendError(400, "Invalid XML: " + e.getMessage());
+                fail(e);
             } catch (IOException e) {
                 response.cancel();
             }
         }
 
-        /** Writes the answer straight to the response as the XML is produced. */
-        private void sendXmlResponse() throws IOException {
-            String root = contentHandler.getRootElement();
-            String text = contentHandler.getText();
-
-            response.status(200);
-            response.contentType(new ContentType("application", "xml", null));
-            XMLWriter xml = new XMLWriter(new BodyChannel(response), 8192);
-            xml.writeStartElement(root != null ? root : "response");
-            xml.writeDefaultNamespace("urn:example:echo");
-            if (!text.isEmpty()) {
-                xml.writeCharacters(text);
+        private void fail(SAXException e) {
+            accepted = false;
+            if (body == null || !body.hasWritten()) {
+                sendError(400, "Invalid XML: " + e.getMessage());
+            } else {
+                // the answer has begun: all that is left is to abandon it
+                response.cancel();
             }
-            xml.writeEndElement();
-            xml.close();
-            response.endMessage();
         }
 
         private void sendError(int code, String message) {
@@ -157,6 +159,53 @@ public final class XmlEchoService {
             response.contentType(new ContentType("text", "plain", null));
             response.bodyContent(ByteBuffer.wrap(message.getBytes(UTF_8)));
             response.endMessage();
+        }
+
+        /**
+         * Writes the answer as the request is parsed: an element named as
+         * the request's root element, holding the request's text.
+         */
+        private final class EchoXmlHandler extends AbstractXMLHandler {
+            private int depth;
+
+            @Override
+            protected void startElement(String uri, String localName, String qName,
+                                        Attributes atts) throws SAXException {
+                if (depth++ > 0) {
+                    return;
+                }
+                body = new BodyChannel(response,
+                        new ContentType("application", "xml", null));
+                xml = new XMLWriter(body, 8192);
+                try {
+                    xml.writeStartElement(localName);
+                    xml.writeDefaultNamespace("urn:example:echo");
+                } catch (IOException e) {
+                    throw new SAXException(e);
+                }
+            }
+
+            @Override
+            protected void characters(char[] ch, int start, int length) throws SAXException {
+                try {
+                    xml.writeCharacters(ch, start, length);
+                } catch (IOException e) {
+                    throw new SAXException(e);
+                }
+            }
+
+            @Override
+            protected void endElement(String uri, String localName, String qName)
+                    throws SAXException {
+                if (--depth > 0) {
+                    return;
+                }
+                try {
+                    xml.writeEndElement();
+                } catch (IOException e) {
+                    throw new SAXException(e);
+                }
+            }
         }
     }
 

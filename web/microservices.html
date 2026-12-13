@@ -98,18 +98,24 @@ body in memory first. Both Gonzalez (XML) and jsonparser (JSON) support
 <h3 id="example1">Example 1: an XML microservice</h3>
 
 <p>
-<code>POST /echo</code> with a small <code>application/xml</code> body is parsed
-by the Gonzalez push parser through a SAX <code>ContentHandler</code>, and the
-service answers with XML. The pieces are:
+<code>POST /echo</code> with an <code>application/xml</code> body is parsed by the
+Gonzalez push parser, and the service answers with an element named as the request's
+root element, holding the request's text. The answer is written while the request is
+still arriving, so a request of any size is served in the same memory. The events come
+through Gonzalez's own <code>XMLHandler</code> interface, not SAX;
+<code>org.bluezoo.gumdrop.util.AbstractXMLHandler</code> implements it and resolves
+namespaces. The pieces are:
 </p>
 
 <ul>
-<li><code>EchoContentHandler</code>, a SAX handler that remembers the root element and
-its text</li>
+<li><code>EchoXmlHandler</code>, which writes the answer as elements and text are
+reported</li>
 <li><code>XmlEchoHandler</code>, the <code>HttpRequestHandler</code> for one request: it
 checks the path, method and content type in <code>endHeaders()</code>, feeds each
-<code>bodyContent</code> chunk to the parser, finishes the parse in
-<code>endMessage()</code> and answers</li>
+<code>bodyContent</code> chunk to the parser, pauses the request while the answer is
+backed up, and finishes the parse in <code>endMessage()</code></li>
+<li><code>XmlFeed</code>, which keeps the bytes of a character split between two
+chunks (below)</li>
 <li><code>BodyChannel</code>, which lets a streaming writer send its output as the
 body of the response (below)</li>
 <li><code>main</code>, which composes the server</li>
@@ -129,51 +135,33 @@ import org.bluezoo.gumdrop.http.server.HttpRequestHandler;
 import org.bluezoo.gumdrop.http.server.HttpResponse;
 import org.bluezoo.gumdrop.http.server.HttpStreamHandler;
 import org.bluezoo.gumdrop.mime.ContentType;
+import org.bluezoo.gumdrop.util.AbstractXMLHandler;
+import org.bluezoo.gumdrop.util.XMLParseUtils;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.DefaultHandler;
+import org.xml.sax.SAXNotSupportedException;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class XmlEchoService {
 
-    /** Remembers the root element and the text of the request. */
-    static final class EchoContentHandler extends DefaultHandler {
-        private final StringBuilder text = new StringBuilder();
-        private String rootElement;
-
-        @Override
-        public void startElement(String uri, String localName, String qName,
-                                 Attributes atts) throws SAXException {
-            if (rootElement == null) {
-                rootElement = localName;
-            }
-            text.setLength(0);
-        }
-
-        @Override
-        public void characters(char[] ch, int start, int length) {
-            text.append(ch, start, length);
-        }
-
-        String getRootElement() {
-            return rootElement;
-        }
-
-        String getText() {
-            return text.toString().trim();
-        }
-    }
-
-    /** Handles POST /echo: the body is parsed chunk by chunk as it arrives. */
+    /**
+     * Handles POST /echo. Both sides stream: each chunk of the request is
+     * parsed as it arrives and what it holds is written to the response, so
+     * a request of any size is served in the same memory.
+     */
     static final class XmlEchoHandler extends DefaultHttpRequestHandler {
+
         private final Parser parser = new Parser();
-        private final EchoContentHandler contentHandler = new EchoContentHandler();
+        private final XmlFeed feed = new XmlFeed(parser);
         private final HttpResponse response;
         private HttpMethod method;
         private String path;
         private ContentType contentType;
+        private BodyChannel body;
+        private XMLWriter xml;
         private boolean accepted;
+        private boolean paused;
 
         XmlEchoHandler(HttpResponse response) {
             this.response = response;
@@ -209,13 +197,15 @@ public final class XmlEchoService {
                 sendError(415, "Unsupported Media Type");
                 return;
             }
-            parser.setContentHandler(contentHandler);
             try {
-                parser.reset();
-                accepted = true;
-            } catch (SAXException e) {
+                // Gonzalez's own event interface, not SAX
+                parser.setXMLHandler(new EchoXmlHandler());
+            } catch (SAXNotSupportedException e) {
                 sendError(500, e.getMessage());
+                return;
             }
+            parser.setEntityResolver(XMLParseUtils.DENY_EXTERNAL_ENTITIES);
+            accepted = true;
         }
 
         @Override
@@ -224,10 +214,28 @@ public final class XmlEchoService {
                 return;
             }
             try {
-                parser.receive(data);
+                feed.receive(data);
             } catch (SAXException e) {
-                accepted = false;
-                sendError(400, "Invalid XML: " + e.getMessage());
+                fail(e);
+                return;
+            }
+            // Take no more of the request while the answer is backed up
+            if (!paused &amp;&amp; body != null &amp;&amp; body.isBackedUp()) {
+                paused = true;
+                response.pauseRequestBody();
+                body.whenDrained(new Runnable() {
+                    @Override
+                    public void run() {
+                        resume();
+                    }
+                });
+            }
+        }
+
+        private void resume() {
+            if (paused) {
+                paused = false;
+                response.resumeRequestBody();
             }
         }
 
@@ -238,30 +246,29 @@ public final class XmlEchoService {
             }
             try {
                 parser.close();
-                sendXmlResponse();
+                xml.close();
+                body.whenDrained(new Runnable() {
+                    @Override
+                    public void run() {
+                        resume();
+                        response.endMessage();
+                    }
+                });
             } catch (SAXException e) {
-                sendError(400, "Invalid XML: " + e.getMessage());
+                fail(e);
             } catch (IOException e) {
                 response.cancel();
             }
         }
 
-        /** Writes the answer straight to the response as the XML is produced. */
-        private void sendXmlResponse() throws IOException {
-            String root = contentHandler.getRootElement();
-            String text = contentHandler.getText();
-
-            response.status(200);
-            response.contentType(new ContentType("application", "xml", null));
-            XMLWriter xml = new XMLWriter(new BodyChannel(response), 8192);
-            xml.writeStartElement(root != null ? root : "response");
-            xml.writeDefaultNamespace("urn:example:echo");
-            if (!text.isEmpty()) {
-                xml.writeCharacters(text);
+        private void fail(SAXException e) {
+            accepted = false;
+            if (body == null || !body.hasWritten()) {
+                sendError(400, "Invalid XML: " + e.getMessage());
+            } else {
+                // the answer has begun: all that is left is to abandon it
+                response.cancel();
             }
-            xml.writeEndElement();
-            xml.close();
-            response.endMessage();
         }
 
         private void sendError(int code, String message) {
@@ -269,6 +276,53 @@ public final class XmlEchoService {
             response.contentType(new ContentType("text", "plain", null));
             response.bodyContent(ByteBuffer.wrap(message.getBytes(UTF_8)));
             response.endMessage();
+        }
+
+        /**
+         * Writes the answer as the request is parsed: an element named as
+         * the request's root element, holding the request's text.
+         */
+        private final class EchoXmlHandler extends AbstractXMLHandler {
+            private int depth;
+
+            @Override
+            protected void startElement(String uri, String localName, String qName,
+                                        Attributes atts) throws SAXException {
+                if (depth++ &gt; 0) {
+                    return;
+                }
+                body = new BodyChannel(response,
+                        new ContentType("application", "xml", null));
+                xml = new XMLWriter(body, 8192);
+                try {
+                    xml.writeStartElement(localName);
+                    xml.writeDefaultNamespace("urn:example:echo");
+                } catch (IOException e) {
+                    throw new SAXException(e);
+                }
+            }
+
+            @Override
+            protected void characters(char[] ch, int start, int length) throws SAXException {
+                try {
+                    xml.writeCharacters(ch, start, length);
+                } catch (IOException e) {
+                    throw new SAXException(e);
+                }
+            }
+
+            @Override
+            protected void endElement(String uri, String localName, String qName)
+                    throws SAXException {
+                if (--depth &gt; 0) {
+                    return;
+                }
+                try {
+                    xml.writeEndElement();
+                } catch (IOException e) {
+                    throw new SAXException(e);
+                }
+            }
         }
     }
 
@@ -298,6 +352,60 @@ public final class XmlEchoService {
 </pre>
 
 <p>
+Because the answer starts before the request has all been read, a document that turns
+out to be malformed after output has left cannot be answered with 400: the response is
+cancelled instead. A client of such a service has to read the response while it sends
+the request, as <code>curl</code> does. The server also limits the size of a request
+body, to 64&nbsp;MiB unless you raise it with
+<code>Http2Listener.maxRequestBodySize</code>.
+</p>
+
+<h4>Feeding the parser</h4>
+
+<p>
+<code>Parser.receive</code> may leave the first bytes of a character that straddles the
+end of a chunk unconsumed, and needs them at the head of the next buffer:
+</p>
+
+<pre>
+import java.nio.ByteBuffer;
+
+import org.bluezoo.gonzalez.Parser;
+import org.xml.sax.SAXException;
+
+/**
+ * Passes body chunks to a {@link Parser}. The parser may leave the first
+ * bytes of a character that straddles the end of a chunk unconsumed, and
+ * expects them back at the head of the next buffer. Only those few bytes
+ * are kept: a chunk is otherwise parsed where it is, without copying.
+ */
+final class XmlFeed {
+
+    private final Parser parser;
+    private ByteBuffer held;
+
+    XmlFeed(Parser parser) {
+        this.parser = parser;
+    }
+
+    void receive(ByteBuffer data) throws SAXException {
+        ByteBuffer input = data;
+        if (held != null) {
+            input = ByteBuffer.allocate(held.remaining() + data.remaining());
+            input.put(held).put(data).flip();
+            held = null;
+        }
+        parser.receive(input);
+        if (input.hasRemaining()) {
+            held = ByteBuffer.allocate(input.remaining());
+            held.put(input).flip();
+        }
+    }
+
+}
+</pre>
+
+<p>
 There is no router: the handler is bound to every request and answers 404 or 405 for
 anything but <code>POST /echo</code>. A server with several endpoints chooses a handler in
 its own <code>endHeaders()</code> once it has seen the method and target, and replays
@@ -310,36 +418,66 @@ the events it has remembered to the one it chose; see
 <p>
 Gonzalez's <code>XMLWriter</code> and jsonparser's <code>JSONWriter</code> can write to a
 <code>WritableByteChannel</code>, buffering up to the size you give them and writing
-that out when it fills. <code>BodyChannel</code> turns those writes into response body
-chunks (or, for a client, request body chunks), so the response goes out in chunks as it is
-written and a large response is never held whole. A response with no
+that out when it fills, so a large response is never held whole. A response with no
 <code>Content-Length</code> is sent chunked on HTTP/1.1 and as DATA frames on HTTP/2 and
-HTTP/3. Always finish with <code>response.endMessage()</code>.
+HTTP/3.
+</p>
+
+<p>
+<code>bodyContent</code> on a response (or a client request) takes <b>only as much as
+there is room for</b>, and shows what it took by advancing the buffer's position.
+Ignoring that loses data. The writers need the channel to accept everything, so
+<code>BodyChannel</code> keeps what was not taken and sends it from
+<code>onWritable</code>. Whatever produces the output must wait while it is backed up,
+and end the message with <code>endMessage()</code> only once it has drained.
 </p>
 
 <pre>
 import java.nio.ByteBuffer;
 import java.nio.channels.WritableByteChannel;
+import java.util.ArrayDeque;
 
 import org.bluezoo.gumdrop.http.client.HttpRequest;
 import org.bluezoo.gumdrop.http.server.HttpResponse;
+import org.bluezoo.gumdrop.mime.ContentType;
 
 /**
- * A {@link WritableByteChannel} whose writes are the body chunks of an HTTP
- * response or request, so that a streaming writer such as Gonzalez's
- * {@code XMLWriter} or jsonparser's {@code JSONWriter} sends its output as it
- * writes, not after building a whole document in memory.
+ * A {@link WritableByteChannel} whose writes are the body of an HTTP response
+ * or request, so that a streaming writer such as Gonzalez's {@code XMLWriter}
+ * or jsonparser's {@code JSONWriter} sends its output as it writes, not after
+ * building a whole document in memory.
+ *
+ * &lt;p&gt;{@code bodyContent} takes only as much as there is room for. Those
+ * writers expect all of it to be taken, so the channel keeps the rest and
+ * sends it from {@code onWritable}. While it {@link #isBackedUp is backed up},
+ * produce no more; and end the message {@link #whenDrained when it has
+ * drained}, or what is held is lost.
  */
 final class BodyChannel implements WritableByteChannel {
 
     private final HttpResponse response;
     private final HttpRequest request;
+    private final ArrayDeque&lt;ByteBuffer&gt; held = new ArrayDeque&lt;ByteBuffer&gt;();
+    private ContentType contentType;
+    private Runnable whenDrained;
+    private boolean started;
+    private boolean waiting;
     private boolean open = true;
 
     /** A channel to the body of a response. */
     BodyChannel(HttpResponse response) {
         this.response = response;
         this.request = null;
+    }
+
+    /**
+     * A channel to the body of a successful response, which sends the status
+     * and content type just before the first bytes. Until then the response
+     * can still be an error.
+     */
+    BodyChannel(HttpResponse response, ContentType contentType) {
+        this(response);
+        this.contentType = contentType;
     }
 
     /** A channel to the body of a request. */
@@ -354,15 +492,88 @@ final class BodyChannel implements WritableByteChannel {
         if (n == 0) {
             return 0;
         }
-        byte[] copy = new byte[n];
-        src.get(copy);
-        ByteBuffer chunk = ByteBuffer.wrap(copy);
-        if (response != null) {
-            response.bodyContent(chunk);
-        } else {
-            request.bodyContent(chunk);
+        if (contentType != null &amp;&amp; !started) {
+            response.status(200);
+            response.contentType(contentType);
+        }
+        started = true;
+        if (held.isEmpty()) {
+            send(src);
+        }
+        if (src.hasRemaining()) {
+            // the writer will reuse its buffer: copy what was not taken
+            ByteBuffer rest = ByteBuffer.allocate(src.remaining());
+            rest.put(src).flip();
+            held.add(rest);
+            await();
         }
         return n;
+    }
+
+    private void send(ByteBuffer data) {
+        if (response != null) {
+            response.bodyContent(data);
+        } else {
+            request.bodyContent(data);
+        }
+    }
+
+    private void await() {
+        if (waiting) {
+            return;
+        }
+        waiting = true;
+        Runnable resume = new Runnable() {
+            @Override
+            public void run() {
+                waiting = false;
+                drain();
+            }
+        };
+        if (response != null) {
+            response.onWritable(resume);
+        } else {
+            request.onWritable(resume);
+        }
+    }
+
+    private void drain() {
+        while (!held.isEmpty()) {
+            ByteBuffer next = held.peek();
+            send(next);
+            if (next.hasRemaining()) {
+                await();
+                return;
+            }
+            held.remove();
+        }
+        if (whenDrained != null) {
+            Runnable task = whenDrained;
+            whenDrained = null;
+            task.run();
+        }
+    }
+
+    /** Whether anything written is still waiting to be sent. */
+    boolean isBackedUp() {
+        return !held.isEmpty();
+    }
+
+    /**
+     * Runs a task once everything written has been sent: now, if nothing is
+     * waiting. A later call replaces the task of an earlier one.
+     */
+    void whenDrained(Runnable task) {
+        if (held.isEmpty()) {
+            task.run();
+        } else {
+            whenDrained = task;
+        }
+    }
+
+    /** Whether any of the body has been written. */
+    boolean hasWritten() {
+        return started;
     }
 
     @Override
@@ -619,8 +830,9 @@ public final class LookupService {
                             new DownstreamResponse(client));
                     request.header("Content-Type", "application/json");
                     request.header("Accept", "application/json");
+                    BodyChannel body = new BodyChannel(request);
                     try {
-                        JSONWriter json = new JSONWriter(new BodyChannel(request), 1024);
+                        JSONWriter json = new JSONWriter(body, 1024);
                         json.writeStartObject();
                         json.writeKey("query");
                         json.writeString(text);
@@ -631,7 +843,12 @@ public final class LookupService {
                         sendError(502, "Could not call downstream: " + e.getMessage());
                         return;
                     }
-                    request.endMessage();
+                    body.whenDrained(new Runnable() {
+                        @Override
+                        public void run() {
+                            request.endMessage();
+                        }
+                    });
                 }
 
                 @Override
@@ -711,8 +928,9 @@ public final class LookupService {
             answered = true;
             response.status(200);
             response.contentType(new ContentType("application", "json", null));
+            BodyChannel body = new BodyChannel(response);
             try {
-                JSONWriter json = new JSONWriter(new BodyChannel(response), 1024);
+                JSONWriter json = new JSONWriter(body, 1024);
                 json.writeStartObject();
                 json.writeKey("result");
                 json.writeString(value != null ? value : "");
@@ -722,7 +940,12 @@ public final class LookupService {
                 response.cancel();
                 return;
             }
-            response.endMessage();
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    response.endMessage();
+                }
+            });
         }
 
         private void sendError(int code, String message) {
@@ -841,10 +1064,13 @@ framework to learn.
 <li>Feed <code>bodyContent(ByteBuffer)</code> chunks directly to
     <code>Parser.receive()</code> (Gonzalez) or <code>JSONParser.receive()</code>
     (jsonparser); never buffer the entire body</li>
+<li>Keep what <code>Parser.receive()</code> leaves unconsumed for the next chunk</li>
+<li><code>bodyContent</code> may take only part of a buffer: send the rest from
+    <code>onWritable</code>, and end the message after that</li>
 <li>Call <code>parser.close()</code> in <code>endMessage()</code> to
     finalise parsing</li>
 <li>Write responses with the streaming writers through a channel to the response body,
-    and always call <code>response.endMessage()</code></li>
+    and always finish with <code>endMessage()</code></li>
 <li>Use <code>response.getSelectorLoop()</code> when creating HTTP clients for
     SelectorLoop affinity</li>
 <li>Call <code>client.trace(response.getTrace())</code> before

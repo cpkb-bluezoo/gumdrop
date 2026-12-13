@@ -55,8 +55,9 @@ public final class DownstreamService {
             }
             response.status(200);
             response.contentType(new ContentType("application", "json", null));
+            BodyChannel body = new BodyChannel(response);
             try {
-                JSONWriter json = new JSONWriter(new BodyChannel(response), 1024);
+                JSONWriter json = new JSONWriter(body, 1024);
                 json.writeStartObject();
                 json.writeKey("result");
                 json.writeString(text);
@@ -66,7 +67,12 @@ public final class DownstreamService {
                 response.cancel();
                 return;
             }
-            response.endMessage();
+            body.whenDrained(new Runnable() {
+                @Override
+                public void run() {
+                    response.endMessage();
+                }
+            });
         }
     }
 

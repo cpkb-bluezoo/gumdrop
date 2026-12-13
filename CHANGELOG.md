@@ -326,6 +326,13 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **The microservice examples no longer lose data.** They ignored that
+  `bodyContent` takes only as much as there is room for, so a large response
+  or request body was cut down without any error; and the XML example failed
+  when a character was split between two chunks. The XML example now uses
+  Gonzalez's `XMLHandler` interface instead of SAX and writes its answer while
+  the request is still arriving. The streaming snippet in the HTTP page had
+  the same loss.
 - **Closing an HTTP/3 connection no longer logs control stream errors.**
   Losing the control streams with the connection was taken for the peer
   closing one of them.
