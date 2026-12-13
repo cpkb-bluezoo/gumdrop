@@ -271,6 +271,48 @@ public class ServletNonBlockingIOTest {
         assertTrue(notified.get());
     }
 
+    @Test
+    public void oneLargeWriteWhileReadyIsAcceptedWhole() throws Exception {
+        final AtomicReference<Integer> received =
+                new AtomicReference<Integer>(Integer.valueOf(0));
+        BackpressureState state = new BackpressureState(0) {
+            @Override
+            public void bodyContent(ByteBuffer data) {
+                // taken, and waiting to be sent: nothing drains
+                pendingBytes += data.remaining();
+                received.set(Integer.valueOf(received.get().intValue() + data.remaining()));
+                data.position(data.limit());
+            }
+
+            @Override
+            public void onWritable(Runnable callback) {
+                // nothing drains, so nothing is ever called back
+            }
+        };
+        Container service = new Container();
+        StubServletHandler handler = new StubServletHandler(service, state);
+        Request request = new Request(handler, 8192, "GET", "/t", new ServletHeaders(),
+                new RequestBodyStream());
+        Response response = new Response(handler, request, 8192);
+        bindHandlerState(handler, state, request, response);
+        request.startAsync();
+        ServletOutputStreamWrapper out =
+                (ServletOutputStreamWrapper) response.getOutputStream();
+        out.setWriteListener(new WriteListener() {
+            @Override public void onWritePossible() { }
+            @Override public void onError(Throwable t) {
+                fail(t.toString());
+            }
+        });
+        assertTrue(out.isReady());
+
+        out.write(new byte[3 * 1024 * 1024]);
+
+        assertFalse(out.isReady());
+        // all but what the response buffer still holds
+        assertTrue(received.get().intValue() >= 3 * 1024 * 1024 - 8192);
+    }
+
     private static Request newRequest(StubHTTPResponseState state) throws Exception {
         return newRequest(state, new RequestBodyStream());
     }

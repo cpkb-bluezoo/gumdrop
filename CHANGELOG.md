@@ -309,6 +309,8 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **A large non-blocking servlet write could fail partway** with "Write not
+  ready", though `isReady()` was true when it began.
 - **WebDAV replies are generated as they are sent.** A file, directory
   listing or `PROPFIND` reply is read or written only as the response takes
   it, not queued in memory. A directory listing no longer has a

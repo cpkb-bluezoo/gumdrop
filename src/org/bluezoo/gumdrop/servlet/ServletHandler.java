@@ -21,7 +21,6 @@
 
 package org.bluezoo.gumdrop.servlet;
 
-import org.bluezoo.gumdrop.http.server.ResponseBodyWriter;
 import org.bluezoo.gumdrop.SelectorLoop;
 import org.bluezoo.gumdrop.http.server.DefaultHttpRequestHandler;
 import org.bluezoo.gumdrop.http.Header;
@@ -37,6 +36,8 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Queue;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -337,10 +338,6 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         // worker that outruns the I/O thread is never held back.
         long unsent = queuedResponseBytes.get();
         unsent += (long) state.pendingResponseBytes();
-        ResponseBodyWriter held = bodyWriter;
-        if (held != null) {
-            unsent += held.pendingBytes();
-        }
         return unsent <= (long) PENDING_RESPONSE_HIGH_WATERMARK;
     }
 
@@ -381,9 +378,6 @@ public class ServletHandler extends DefaultHttpRequestHandler {
     // that it has not passed to the transport yet.
     private final AtomicLong queuedResponseBytes = new AtomicLong();
 
-    // What the transport has had no room for; made on the I/O thread
-    private volatile ResponseBodyWriter bodyWriter;
-
     void writeBody(ByteBuffer buf) {
         writeBody(buf, false);
     }
@@ -410,12 +404,12 @@ public class ServletHandler extends DefaultHttpRequestHandler {
 
         ensureBodyStarted();
         if (response != null && response.isNonBlockingWrite()) {
+            // the application's write has already been checked for
+            // readiness, and what one write hands over is taken whole
+            queueBody(payload);
             if (!isResponseWritable()) {
                 scheduleWritePossibleNotification();
-                throw new IllegalStateException(
-                        L10N.getString("err.write_not_ready"));
             }
-            queueBody(payload);
             return;
         }
         while (payload.remaining() > MAX_BODY_PIECE) {
@@ -441,16 +435,57 @@ public class ServletHandler extends DefaultHttpRequestHandler {
     @Override
     public void failed(Exception cause) {
         // nothing more will be taken: let what waits for that go on
-        if (bodyWriter != null) {
-            bodyWriter.abort();
+        ByteBuffer dropped = unsent.poll();
+        while (dropped != null) {
+            queuedResponseBytes.addAndGet(-(long) dropped.remaining());
+            dropped = unsent.poll();
+        }
+        sendUnsent();
+    }
+
+    // Chunks the transport has had no room for, in order. The servlet is
+    // held back once too much is outstanding (see isResponseWritable), so
+    // this stays bounded. Used on the I/O thread only.
+    private final Queue<ByteBuffer> unsent = new ArrayDeque<ByteBuffer>();
+    private boolean awaitingRoom;
+    private Runnable whenSent;
+
+    private final Runnable resumeSending = new Runnable() {
+        @Override
+        public void run() {
+            awaitingRoom = false;
+            sendUnsent();
+        }
+    };
+
+    private void sendUnsent() {
+        ByteBuffer next = unsent.peek();
+        while (next != null) {
+            int before = next.remaining();
+            state.bodyContent(next);
+            queuedResponseBytes.addAndGet((long) (next.remaining() - before));
+            if (next.hasRemaining()) {
+                awaitingRoom = true;
+                state.onWritable(resumeSending);
+                return;
+            }
+            unsent.remove();
+            next = unsent.peek();
+        }
+        if (whenSent != null) {
+            Runnable task = whenSent;
+            whenSent = null;
+            task.run();
         }
     }
 
-    private ResponseBodyWriter bodyWriter() {
-        if (bodyWriter == null) {
-            bodyWriter = new ResponseBodyWriter(state);
+    // runs a task once every chunk has been taken: now, if they have been
+    private void whenAllSent(Runnable task) {
+        if (unsent.isEmpty()) {
+            task.run();
+        } else {
+            whenSent = task;
         }
-        return bodyWriter;
     }
 
     private void queueBody(final ByteBuffer chunk) {
@@ -465,10 +500,9 @@ public class ServletHandler extends DefaultHttpRequestHandler {
         state.execute(new Runnable() {
             @Override
             public void run() {
-                try {
-                    bodyWriter().write(chunk);
-                } finally {
-                    queuedResponseBytes.addAndGet(-length);
+                unsent.add(chunk);
+                if (!awaitingRoom) {
+                    sendUnsent();
                 }
             }
         });
@@ -554,8 +588,8 @@ public class ServletHandler extends DefaultHttpRequestHandler {
      * that would ever notify: the callback then runs at once.
      */
     private void registerWritable(final Runnable callback) {
-        if (bodyWriter != null && bodyWriter.pendingBytes() > 0) {
-            bodyWriter.whenDrained(new Runnable() {
+        if (!unsent.isEmpty()) {
+            whenAllSent(new Runnable() {
                 @Override
                 public void run() {
                     registerWritable(callback);
@@ -736,11 +770,7 @@ public class ServletHandler extends DefaultHttpRequestHandler {
                 }
             }
         };
-        if (bodyWriter == null) {
-            finish.run();
-        } else {
-            bodyWriter.whenDrained(finish);
-        }
+        whenAllSent(finish);
     }
 
     /**
