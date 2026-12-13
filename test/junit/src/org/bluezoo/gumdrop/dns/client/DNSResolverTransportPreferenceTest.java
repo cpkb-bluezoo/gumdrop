@@ -159,6 +159,7 @@ public class DNSResolverTransportPreferenceTest {
         resolver.transports.put(DnsTransportType.DOQ, new FailingTransport());
         resolver.transports.put(DnsTransportType.DOT, new FailingTransport());
         resolver.transports.put(DnsTransportType.DOH, new FailingTransport());
+        resolver.protocols("doq,dot,doh,udp");
         resolver.addServer("9.9.9.9");
         resolver.open();
 
@@ -389,6 +390,7 @@ public class DNSResolverTransportPreferenceTest {
             resolver.transports.put(DnsTransportType.DOT, dot);
             resolver.transports.put(DnsTransportType.DOH, doh);
             resolver.transports.put(DnsTransportType.PLAIN, plain);
+            resolver.protocols("doq,dot,doh,udp");
             resolver.addServer("9.9.9.9");
             resolver.open();
         }
@@ -466,6 +468,99 @@ public class DNSResolverTransportPreferenceTest {
         assertTrue(DnsServerCapabilityCache.isKnownUnsupported(server("9.9.9.9"),
                 DnsTransportType.DOQ));
         l.resolver.close();
+    }
+
+    // -- Settings --
+
+    @Test
+    public void theTransportTimingsCanBeChanged() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.transportHeadStartMs(40).plaintextHeadStartMs(90).encryptedProbeMs(700);
+        l.resolver.query("tuned.example.", DnsType.A, ignore());
+        assertTrue(l.doq.delays.toString(), l.doq.delays.contains(Long.valueOf(700)));
+        fire(l.doq, 40);
+        fire(l.doq, 40);
+        fire(l.doq, 90);
+        assertEquals(1, l.plain.sent);
+        l.resolver.close();
+    }
+
+    @Test
+    public void aHeadStartOfZeroWaitsForTheProbeInstead() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.transportHeadStartMs(0);
+        l.resolver.query("patient.example.", DnsType.A, ignore());
+        assertEquals("only the probe timer", Collections.singletonList(Long.valueOf(2000)),
+                l.doq.delays);
+        l.resolver.close();
+    }
+
+    @Test
+    public void dohIsNotUsedUnlessAskedFor() throws Exception {
+        TestableResolver resolver = new TestableResolver();
+        resolver.transports.put(DnsTransportType.DOQ, new FailingTransport());
+        resolver.transports.put(DnsTransportType.DOT, new FailingTransport());
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        assertEquals(Arrays.asList(DnsTransportType.DOQ, DnsTransportType.DOT,
+                DnsTransportType.PLAIN), resolver.attempted);
+        resolver.close();
+    }
+
+    @Test
+    public void theListGivesTheOrderOfPreference() throws Exception {
+        TestableResolver resolver = new TestableResolver();
+        resolver.protocols("DoT, doq");
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        assertEquals(Collections.singletonList(DnsTransportType.DOT), resolver.attempted);
+        resolver.close();
+    }
+
+    /** Never in clear when udp is not listed, whatever goes wrong. */
+    @Test
+    public void withoutUdpNothingIsSentInClear() throws Exception {
+        Ladder l = new Ladder();
+        l.resolver.close();
+        l.resolver.protocols("doq,doh");
+        l.resolver.open();
+        l.resolver.query("private.example.", DnsType.A, ignore());
+        l.doq.handler.onError(new IOException("refused"));
+        l.doh.handler.onError(new IOException("refused"));
+        fire(l.doh, 2000);
+        assertEquals(0, l.plain.sent);
+        assertEquals(0, l.dot.sent);
+        assertTrue(!l.resolver.attempted.contains(DnsTransportType.PLAIN));
+        l.resolver.close();
+    }
+
+    @Test
+    public void withoutUdpARememberedFailureIsTriedAgain() throws Exception {
+        InetSocketAddress server = server("9.9.9.9");
+        DnsServerCapabilityCache.markUnsupported(server, DnsTransportType.DOQ);
+        DnsServerCapabilityCache.markUnsupported(server, DnsTransportType.DOT);
+        TestableResolver resolver = new TestableResolver();
+        resolver.protocols("doq,dot");
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+        assertEquals(Collections.singletonList(DnsTransportType.DOQ), resolver.attempted);
+        resolver.close();
+    }
+
+    /** Listing only encrypted protocols says the server has them. */
+    @Test
+    public void anUnknownServerIsTriedWithWhatIsListed() throws Exception {
+        TestableResolver resolver = new TestableResolver();
+        resolver.protocols("dot");
+        resolver.addServer("203.0.113.9");
+        resolver.open();
+        assertEquals(Collections.singletonList(DnsTransportType.DOT), resolver.attempted);
+        resolver.close();
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void anUnknownProtocolIsRejected() {
+        new DnsResolver().protocols("doq,carrier-pigeon");
     }
 
     // -- A transport that reports failure --

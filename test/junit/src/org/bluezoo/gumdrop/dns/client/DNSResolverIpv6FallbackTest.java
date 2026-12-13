@@ -156,6 +156,17 @@ public class DNSResolverIpv6FallbackTest {
     }
 
     @Test
+    public void theFamilyHeadStartCanBeSwitchedOff() throws Exception {
+        Harness h = new Harness(true);
+        h.resolver.ipv6HeadStartMs(0);
+        h.start();
+        h.resolver.queryA("a.example", h.callback);
+        for (Object[] timer : h.transports.get(FIRST6).timers) {
+            assertTrue(((Long) timer[0]).longValue() != DnsResolver.IPV6_HEAD_START_MS);
+        }
+    }
+
+    @Test
     public void ipv6IsTriedAgainAfterNoRouteExpires() throws Exception {
         Harness h = new Harness(false);
         h.start();

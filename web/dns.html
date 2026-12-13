@@ -927,7 +927,10 @@ resolver.queryTXT("_dmarc.example.com", callback);   // callback runs on that lo
 <p>
 The resolver talks to each server through a pluggable
 <code>DnsClientTransport</code>. Left alone, it chooses a transport per server in
-descending preference: DoQ, then DoT, then DoH, then plain UDP. It only picks an
+descending preference: DoQ, then DoT, then plain UDP. DNS over HTTPS is used only
+when listed with <code>protocols</code>, which also sets the order; a list
+without <code>udp</code>, such as <code>"doq,doh"</code>, never sends a query in
+clear. It only picks an
 encrypted transport for a server it already knows supports it: the well-known
 public resolvers (Quad9, AdGuard, Cloudflare, Google) are built in, and with
 <code>ddrEnabled(true)</code> the resolver discovers other servers' encrypted
@@ -935,8 +938,12 @@ endpoints with a single extra query using Discovery of Designated Resolvers (RFC
 9462). It never probes arbitrary servers, because most home and ISP resolvers
 support none of them and a failed connection attempt would cost a timeout on every
 lookup. A transport that fails is remembered as failing for a while and the next
-one is tried. That includes an encrypted transport which never answers: after
-two seconds the query is sent again over the next.
+one is used at once. One that is merely silent is joined by the next after 250 ms
+(<code>transportHeadStartMs</code>), plain UDP waiting a second longer
+(<code>plaintextHeadStartMs</code>), and is given up on after two seconds
+(<code>encryptedProbeMs</code>). Between servers, a list you configure is tried
+strictly in order unless <code>serverHeadStartMs</code> gives each a head start
+over the next; the built-in public list has 750 ms.
 </p>
 
 <p>

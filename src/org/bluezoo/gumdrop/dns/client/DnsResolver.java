@@ -89,8 +89,9 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * <p>The transport used for DNS communication is pluggable via {@link
  * DnsClientTransport} and {@link #transport}. Without an explicit
  * override, each configured server gets its own transport chosen by
- * descending preference -- RFC 9250 DoQ, then RFC 7858 DoT, then RFC
- * 8484 DoH, then plain UDP ({@link UdpDnsClientTransport}) -- based on
+ * descending preference -- by default RFC 9250 DoQ, then RFC 7858 DoT,
+ * then plain UDP ({@link UdpDnsClientTransport}); see {@link #protocols},
+ * which also enables RFC 8484 DoH -- based on
  * what {@link DnsServerCapabilityCache} already knows that server
  * supports (seeded for well-known public resolvers; otherwise plain
  * UDP, since most servers support none of the encrypted transports and
@@ -283,6 +284,14 @@ public class DnsResolver {
     private final Map<Integer, Integer> ipv6Provider = new HashMap<>();
 
     /** The handler of each server's current transport, by server index. */
+    private long encryptedProbeMs = ENCRYPTED_PROBE_MS;
+    private long transportHeadStartMs = TRANSPORT_HEAD_START_MS;
+    private long plaintextHeadStartMs = PLAINTEXT_HEAD_START_MS;
+    private long ipv6HeadStartMs = IPV6_HEAD_START_MS;
+    // the protocols that may be used, most preferred first
+    private DnsTransportType[] preference = {
+        DnsTransportType.DOQ, DnsTransportType.DOT, DnsTransportType.PLAIN
+    };
     // -1 until set: the default then depends on whose servers these are
     private long serverHeadStartMs = -1;
     // Until when a server that stayed silent is tried after the others
@@ -450,6 +459,122 @@ public class DnsResolver {
      */
     public DnsResolver server(InetAddress address, int port) {
         addServer(address, port);
+        return this;
+    }
+
+    /**
+     * Sets how long an encrypted transport that has never answered is given
+     * before it is given up on. The default is 2000 ms; it is never longer
+     * than {@link #timeoutMs}.
+     *
+     * @param ms the probe window in milliseconds
+     * @return this resolver
+     */
+    public DnsResolver encryptedProbeMs(long ms) {
+        if (ms <= 0) {
+            throw new IllegalArgumentException("ms");
+        }
+        this.encryptedProbeMs = ms;
+        return this;
+    }
+
+    /**
+     * Sets how long an encrypted transport that has neither connected nor
+     * answered runs alone before the next encrypted one is tried alongside
+     * it. The default is 250 ms. Zero tries the next only once the
+     * {@linkplain #encryptedProbeMs probe window} has passed.
+     *
+     * @param ms the head start in milliseconds, or zero
+     * @return this resolver
+     */
+    public DnsResolver transportHeadStartMs(long ms) {
+        if (ms < 0) {
+            throw new IllegalArgumentException("ms");
+        }
+        this.transportHeadStartMs = ms;
+        return this;
+    }
+
+    /**
+     * Sets how long after the last encrypted attempt plain UDP is tried
+     * alongside it. The default is 1000 ms. Zero tries it only once the
+     * {@linkplain #encryptedProbeMs probe window} has passed. To rule it
+     * out altogether leave {@code udp} out of {@link #protocols}.
+     *
+     * @param ms the head start in milliseconds, or zero
+     * @return this resolver
+     */
+    public DnsResolver plaintextHeadStartMs(long ms) {
+        if (ms < 0) {
+            throw new IllegalArgumentException("ms");
+        }
+        this.plaintextHeadStartMs = ms;
+        return this;
+    }
+
+    /**
+     * Sets the protocols this resolver may use, most preferred first, as a
+     * comma-separated list of {@code doq}, {@code dot}, {@code doh} and
+     * {@code udp} (plain DNS, going to TCP for a truncated answer). The
+     * default is {@code "doq,dot,udp"}; DNS over HTTPS is used only when
+     * listed.
+     *
+     * <p>Each server is asked with the listed protocols it is known to offer.
+     * If it is known to offer none of them, as may be so when {@code udp} is
+     * left out, they are all tried. Without {@code udp} nothing is ever sent
+     * in clear: a query no listed protocol can carry fails, or goes to
+     * another server. Call before {@link #open}.
+     *
+     * @param protocols for example {@code "doq,doh"}
+     * @return this resolver
+     * @throws IllegalArgumentException if the list is empty or names an
+     *         unknown protocol
+     */
+    public DnsResolver protocols(String protocols) {
+        List<DnsTransportType> types = new ArrayList<DnsTransportType>();
+        int start = 0;
+        while (start <= protocols.length()) {
+            int comma = protocols.indexOf(',', start);
+            int end = comma < 0 ? protocols.length() : comma;
+            DnsTransportType type = protocolNamed(protocols.substring(start, end).trim());
+            if (!types.contains(type)) {
+                types.add(type);
+            }
+            start = end + 1;
+        }
+        this.preference = types.toArray(new DnsTransportType[types.size()]);
+        return this;
+    }
+
+    private static DnsTransportType protocolNamed(String name) {
+        if ("doq".equalsIgnoreCase(name)) {
+            return DnsTransportType.DOQ;
+        }
+        if ("dot".equalsIgnoreCase(name)) {
+            return DnsTransportType.DOT;
+        }
+        if ("doh".equalsIgnoreCase(name)) {
+            return DnsTransportType.DOH;
+        }
+        if ("udp".equalsIgnoreCase(name)) {
+            return DnsTransportType.PLAIN;
+        }
+        throw new IllegalArgumentException(name);
+    }
+
+    /**
+     * Sets how long the IPv6 address of a built-in public server is asked
+     * alone before the same provider's IPv4 address is asked too. The default
+     * is 250 ms (RFC 8305). Zero moves to IPv4 only on a timeout.
+     *
+     * @param ms the head start in milliseconds, or zero
+     * @return this resolver
+     */
+    public DnsResolver ipv6HeadStartMs(long ms) {
+        if (ms < 0) {
+            throw new IllegalArgumentException("ms");
+        }
+        this.ipv6HeadStartMs = ms;
         return this;
     }
 
@@ -637,7 +762,7 @@ public class DnsResolver {
      * well-known public resolvers (Quad9, AdGuard's unfiltered service,
      * Cloudflare, then Google - see {@link DnsServerCapabilityCache}) if
      * none are found or none are valid. Those offering DoQ come first, as
-     * the transport preference is DoQ -&gt; DoT -&gt; DoH -&gt; plain.
+     * the default preference is DoQ, then DoT, then plain.
      */
     public void useSystemResolvers() {
         for (String ns : ResolvConf.getNameservers()) {
@@ -1625,7 +1750,7 @@ public class DnsResolver {
         reopenIfClosed(pending.serverIndex);
         DnsClientTransport transport = transports.get(pending.serverIndex);
         long wait = isUnproven(pending.serverIndex)
-                ? Math.min(timeoutMs, ENCRYPTED_PROBE_MS) : timeoutMs;
+                ? Math.min(timeoutMs, encryptedProbeMs) : timeoutMs;
         pending.timeoutHandle = transport.scheduleTimer(wait,
                 new Runnable() {
                     @Override
@@ -1645,9 +1770,9 @@ public class DnsResolver {
         boolean pair = partner != null && pending.cursor + 1 < pending.plan.length
                 && pending.plan[pending.cursor + 1] == partner.intValue();
         awaitServer(pending, pending.cursor + (pair ? 2 : 1));
-        if (pair) {
+        if (pair && ipv6HeadStartMs > 0) {
             final int queryId = pending.queryId;
-            pending.headStartHandle = transport.scheduleTimer(IPV6_HEAD_START_MS, new Runnable() {
+            pending.headStartHandle = transport.scheduleTimer(ipv6HeadStartMs, new Runnable() {
                 @Override
                 public void run() {
                     raceIpv4Partner(queryId);
@@ -1734,17 +1859,11 @@ public class DnsResolver {
         awaitTransport(partnerIndex);
     }
 
-    // Descending preference (issue #408): encrypted QUIC-based transport
-    // first, then TLS-based, then HTTPS-based, then plain TCP/UDP.
-    private static final DnsTransportType[] TRANSPORT_PREFERENCE_ORDER = {
-        DnsTransportType.DOQ, DnsTransportType.DOT, DnsTransportType.DOH, DnsTransportType.PLAIN
-    };
-
     /**
      * Opens a transport to {@code server}. If an explicit transport was
      * configured via {@link #transport}, that override is used as
      * before, with no capability-based selection. Otherwise, transports
-     * are tried in {@link #TRANSPORT_PREFERENCE_ORDER}, skipping any
+     * are tried in the order {@link #protocols} gives, skipping any
      * {@link DnsServerCapabilityCache} already knows this server doesn't
      * support, and falling through to the next preference if one fails
      * to open synchronously. Plain UDP is always the last preference and
@@ -1765,19 +1884,29 @@ public class DnsResolver {
                     selectorLoop, callback);
             return transportPrototype;
         }
-        DnsClientTransport transport = openTransport(server, callback, 0);
+        DnsClientTransport transport;
+        try {
+            transport = openTransport(server, callback, 0, true);
+        } catch (IOException e) {
+            if (usesPlaintext()) {
+                throw e;
+            }
+            // nothing else may be used, so what failed before is tried again
+            transport = openTransport(server, callback, 0, false);
+        }
         callbacks.put(Integer.valueOf(callback.serverIndex), callback);
         return transport;
     }
 
     /** Opens the first usable transport from preference {@code from} on. */
     private DnsClientTransport openTransport(InetSocketAddress server, TransportCallback callback,
-                                             int from) throws IOException {
+                                             int from, boolean remembered) throws IOException {
         DnsServerCapabilities caps = DnsServerCapabilityCache.get(server);
         IOException lastFailure = null;
-        for (int rank = from; rank < TRANSPORT_PREFERENCE_ORDER.length; rank++) {
-            DnsTransportType type = TRANSPORT_PREFERENCE_ORDER[rank];
-            if (!supports(caps, type) || DnsServerCapabilityCache.isKnownUnsupported(server, type)) {
+        for (int rank = from; rank < preference.length; rank++) {
+            DnsTransportType type = preference[rank];
+            if (!offers(caps, type)
+                    || (remembered && DnsServerCapabilityCache.isKnownUnsupported(server, type))) {
                 continue;
             }
             DnsClientTransport transport = newTransportInstance(type, caps);
@@ -1803,11 +1932,29 @@ public class DnsResolver {
                 }
             }
         }
-        // PLAIN is always in TRANSPORT_PREFERENCE_ORDER and always
-        // "supported" (see supports() below), so the loop only reaches
-        // here if even plain UDP's open() failed.
+        // nothing listed could be opened
         throw lastFailure != null ? lastFailure
                 : new IOException(L10N.getString("err.no_dns_servers"));
+    }
+
+    private boolean usesPlaintext() {
+        return rankOf(DnsTransportType.PLAIN) < preference.length;
+    }
+
+    /**
+     * Whether to ask a server with that protocol: one it is known to offer,
+     * or any if it is known to offer nothing that is listed.
+     */
+    private boolean offers(DnsServerCapabilities caps, DnsTransportType type) {
+        if (supports(caps, type)) {
+            return true;
+        }
+        for (DnsTransportType listed : preference) {
+            if (supports(caps, listed)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean supports(DnsServerCapabilities caps, DnsTransportType type) {
@@ -2076,11 +2223,13 @@ public class DnsResolver {
             transports.set(index, next.transport);
             callbacks.put(Integer.valueOf(index), next.callback);
         } else {
+            TransportCallback callback = new TransportCallback(index);
             try {
-                transports.set(index, openBestTransport(servers.get(index), new TransportCallback(index)));
+                transports.set(index, openTransport(servers.get(index), callback, 0, true));
             } catch (IOException e) {
                 return false;
             }
+            callbacks.put(Integer.valueOf(index), callback);
         }
         old.close();
         return true;
@@ -2100,13 +2249,13 @@ public class DnsResolver {
         }
     }
 
-    private static int rankOf(DnsTransportType type) {
-        for (int i = 0; i < TRANSPORT_PREFERENCE_ORDER.length; i++) {
-            if (TRANSPORT_PREFERENCE_ORDER[i] == type) {
+    private int rankOf(DnsTransportType type) {
+        for (int i = 0; i < preference.length; i++) {
+            if (preference[i] == type) {
                 return i;
             }
         }
-        return TRANSPORT_PREFERENCE_ORDER.length;
+        return preference.length;
     }
 
     /** The rank of the next transport that could join the server's, or -1. */
@@ -2124,9 +2273,10 @@ public class DnsResolver {
         }
         InetSocketAddress server = servers.get(index);
         DnsServerCapabilities caps = DnsServerCapabilityCache.get(server);
-        for (int rank = last + 1; rank < TRANSPORT_PREFERENCE_ORDER.length; rank++) {
-            DnsTransportType type = TRANSPORT_PREFERENCE_ORDER[rank];
-            if (supports(caps, type) && !DnsServerCapabilityCache.isKnownUnsupported(server, type)) {
+        for (int rank = last + 1; rank < preference.length; rank++) {
+            DnsTransportType type = preference[rank];
+            if (offers(caps, type)
+                    && !DnsServerCapabilityCache.isKnownUnsupported(server, type)) {
                 return rank;
             }
         }
@@ -2157,8 +2307,11 @@ public class DnsResolver {
         if (rank < 0 || racing.contains(key) || isHeardFrom(index)) {
             return;
         }
-        long wait = TRANSPORT_PREFERENCE_ORDER[rank] == DnsTransportType.PLAIN
-                ? PLAINTEXT_HEAD_START_MS : TRANSPORT_HEAD_START_MS;
+        long wait = preference[rank] == DnsTransportType.PLAIN
+                ? plaintextHeadStartMs : transportHeadStartMs;
+        if (wait <= 0) {
+            return;
+        }
         racing.add(key);
         transports.get(index).scheduleTimer(wait, new Runnable() {
             @Override
@@ -2186,7 +2339,7 @@ public class DnsResolver {
         TransportCallback callback = new TransportCallback(index);
         DnsClientTransport transport;
         try {
-            transport = openTransport(servers.get(index), callback, rank);
+            transport = openTransport(servers.get(index), callback, rank, true);
         } catch (IOException e) {
             return; // the query's own timeout still applies
         }
@@ -2241,7 +2394,7 @@ public class DnsResolver {
             }
         }
         if (!others.isEmpty()) {
-            transports.get(index).scheduleTimer(ENCRYPTED_PROBE_MS, new Runnable() {
+            transports.get(index).scheduleTimer(encryptedProbeMs, new Runnable() {
                 @Override
                 public void run() {
                     dropSilentContenders(index);

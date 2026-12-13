@@ -253,6 +253,12 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- The resolver's protocols are now chosen with `DnsResolver.protocols`, for
+  example `"doq,dot,udp"` or `"doq,doh"`, in order of preference; without
+  `udp` nothing is sent in clear. **DNS over HTTPS is no longer used unless
+  listed**: the default is `"doq,dot,udp"`. The timings can be set with
+  `encryptedProbeMs`, `transportHeadStartMs`, `plaintextHeadStartMs` and
+  `ipv6HeadStartMs`.
 - With a nameserver that never answered, every lookup waited out its whole
   timeout before the next server was asked. For the built-in public servers
   the next is now asked after 750 ms, and the silent one is tried last for 30
