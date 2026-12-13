@@ -317,6 +317,10 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- **An HTTP/3 response waiting its turn behind another could be buffered
+  without limit.** It is now held to the same window as one being sent.
+- **A compressed HTTP/3 response that had to wait its turn could arrive
+  corrupted**: what had waited was compressed a second time.
 - **CONNECT-UDP and CONNECT-IP datagrams were queued without limit** when
   sent faster than the connection could take them. They are now dropped
   while it is backed up.

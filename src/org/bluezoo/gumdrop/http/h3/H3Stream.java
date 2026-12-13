@@ -175,6 +175,11 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
     // for the rest of the connection.
     private boolean headersDecoded;
     private ByteArrayOutputStream heldBody;
+    // the size of heldBody, readable from any thread
+    private volatile int heldBytes;
+    // waits for heldBody to be sent: the stream itself has nothing to send
+    // meanwhile, so would call back at once
+    private Runnable heldWritable;
     // endMessage came while heldBody was still waiting for the body slot
     private boolean endMessagePending;
 
@@ -888,6 +893,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                 .attr("body_bytes", actual).emit();
         responseDeclaredLength = -1L;
         heldBody = null;
+        heldBytes = 0;
         abortStream(reason, H3ErrorCode.H3_INTERNAL_ERROR);
         if (connection != null) {
             connection.streamFinished(this);
@@ -1153,7 +1159,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                 && responseBodyBytes + len > responseDeclaredLength;
         if (!overLength && !"HEAD".equals(method)) {
             len = Math.min(len,
-                    Math.max(0, RESPONSE_BODY_WINDOW - endpoint.pendingWriteBytes()));
+                    Math.max(0, RESPONSE_BODY_WINDOW - unsentBytes()));
             if (len == 0) {
                 return;
             }
@@ -1262,7 +1268,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             return connection.sendHttpDatagram(streamId, copy);
         }
         if (capsuleMode) {
-            if (endpoint != null && endpoint.pendingWriteBytes() >= RESPONSE_BODY_WINDOW) {
+            if (endpoint != null && unsentBytes() >= RESPONSE_BODY_WINDOW) {
                 return false;   // backed up: drop it
             }
             return sendCapsule(Capsule.TYPE_DATAGRAM, ByteBuffer.wrap(copy));
@@ -1636,7 +1642,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
 
         @Override
         public boolean isReady() {
-            return inFlight.get() + endpoint.pendingWriteBytes() < RESPONSE_BODY_WINDOW;
+            return inFlight.get() + unsentBytes() < RESPONSE_BODY_WINDOW;
         }
 
         @Override
@@ -1715,6 +1721,10 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
 
     @Override
     public void onWritable(Runnable callback) {
+        if (callback != null && heldBytes > 0 && unsentBytes() >= RESPONSE_BODY_WINDOW) {
+            heldWritable = callback;
+            return;
+        }
         if (callback != null && endpoint.pendingWriteBytes() == 0) {
             // nothing is waiting to be sent, so the stream will not call
             endpoint.scheduleTimer(0L, callback);
@@ -2049,6 +2059,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
             }
             try {
                 heldBody.write(bytes);
+                heldBytes = heldBody.size();
             } catch (IOException e) {
                 // ByteArrayOutputStream does not throw
             }
@@ -2195,12 +2206,24 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         }
         byte[] bytes = heldBody.toByteArray();
         heldBody.reset();
-        sendBody(ByteBuffer.wrap(bytes));
+        heldBytes = 0;
+        // already content-encoded
+        sendBodyWire(ByteBuffer.wrap(bytes));
         if (endMessagePending) {
             endMessagePending = false;
             sendTrailersAndClose();
             completeMessage();
         }
+        if (heldWritable != null) {
+            Runnable callback = heldWritable;
+            heldWritable = null;
+            onWritable(callback);
+        }
+    }
+
+    /** Body accepted and not yet sent, whether or not this is its turn. */
+    private int unsentBytes() {
+        return heldBytes + endpoint.pendingWriteBytes();
     }
 
     private void emitBody(byte[] bytes) {

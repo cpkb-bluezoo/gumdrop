@@ -404,6 +404,71 @@ public class H3ServerFlowTest {
         assertTrue("and the stream was then closed", wire.fin);
     }
 
+    @Test
+    public void aBodyWaitingItsTurnIsBounded() throws Exception {
+        Fixture f = new Fixture();
+        H3Stream large = f.open();
+        feed(large, get("/large"));
+        large.readFinished();
+        HttpResponse first = f.rec.state;
+        H3Stream other = f.open();
+        feed(other, get("/other"));
+        other.readFinished();
+        HttpResponse second = f.rec.state;
+
+        first.status(HttpStatus.OK.code);
+        first.bodyContent(ByteBuffer.wrap(new byte[100]));
+        second.status(HttpStatus.OK.code);
+        ByteBuffer body = ByteBuffer.wrap(new byte[1024 * 1024]);
+        for (int i = 0; i < 16; i++) {
+            second.bodyContent(body);
+        }
+        assertTrue("held " + body.position(), body.position() <= 256 * 1024);
+    }
+
+    @Test
+    public void aCompressedBodyThatWaitedIsCompressedOnce() throws Exception {
+        Fixture f = new Fixture(null, null, null, false, true, null);
+        f.rec.encode = true;
+        H3Stream large = f.open();
+        feed(large, get("/large"));
+        large.readFinished();
+        HttpResponse first = f.rec.state;
+        H3Stream other = f.open();
+        feed(other, headersFrame(":method", "GET", ":scheme", "https", ":path", "/other",
+                ":authority", "x", "accept-encoding", "gzip"));
+        other.readFinished();
+        HttpResponse second = f.rec.state;
+
+        first.status(HttpStatus.OK.code);
+        first.bodyContent(ByteBuffer.wrap(new byte[100]));
+        byte[] content = new byte[100000];
+        new java.util.Random(1).nextBytes(content);
+        second.status(HttpStatus.OK.code);
+        second.header("content-type", "text/plain");
+        second.bodyContent(ByteBuffer.wrap(content));
+        first.endMessage();
+        second.endMessage();
+
+        H3ResponseWire wire = new H3ResponseWire(f.conn, other.getStreamId());
+        java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
+        for (H3ResponseWire.Frame frame : wire.frames) {
+            if (frame.type == H3ResponseWire.TYPE_DATA) {
+                sent.write(frame.payload);
+            }
+        }
+        java.io.InputStream in = new java.util.zip.GZIPInputStream(
+                new java.io.ByteArrayInputStream(sent.toByteArray()));
+        java.io.ByteArrayOutputStream decoded = new java.io.ByteArrayOutputStream();
+        byte[] chunk = new byte[1024];
+        int n = in.read(chunk);
+        while (n >= 0) {
+            decoded.write(chunk, 0, n);
+            n = in.read(chunk);
+        }
+        assertEquals(content.length, decoded.size());
+    }
+
     static final class HttpResponseStateCheck {
         static String version(HttpResponse s) {
             return s.getVersion().name();
