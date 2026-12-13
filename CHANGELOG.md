@@ -253,6 +253,9 @@ recommended. Several fixes change behaviour; check the breaking changes first.
 
 ### Fixed
 
+- A DNS query made from a thread other than the resolver's loop was sent by
+  that thread, racing the loop for the connection. It is now handed to the
+  loop, so an error such as the resolver not being open arrives from there too.
 - The runtime could shut itself down while a DNS lookup was in flight, if the
   last client connection ended meanwhile, and the lookup's callback never ran.
   Such work now postpones it with the handle `Gumdrop.hold()` returns, and an

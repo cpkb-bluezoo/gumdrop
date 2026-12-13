@@ -100,7 +100,8 @@ import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
  * <p>SelectorLoop affinity: when used inside a Gumdrop service (e.g. from an
  * HTTP or SMTP handler), call {@link #selectorLoop(SelectorLoop)} with
  * the endpoint's SelectorLoop so that DNS callbacks run on the same thread
- * and avoid cross-thread coordination.
+ * and avoid cross-thread coordination. Queries may be made from any thread;
+ * {@link #open} and {@link #close} are not synchronised with the loop.
  *
  * <p>Example usage:
  * <pre><code>
@@ -1210,8 +1211,26 @@ public class DnsResolver {
         query(name, type, additionalTypes, callback, cnameDepth, false);
     }
 
-    private void query(String name, DnsType type, List<DnsType> additionalTypes,
-                       final DnsQueryCallback callback, int cnameDepth, boolean internal) {
+    private void query(final String name, final DnsType type, final List<DnsType> additionalTypes,
+                       final DnsQueryCallback callback, final int cnameDepth, final boolean internal) {
+        // The transports and their connections belong to the loop: a query
+        // made on any other thread is handed to it
+        final SelectorLoop loop = selectorLoop;
+        Thread owner = loop == null ? null : loop.getThread();
+        if (owner != null && owner != Thread.currentThread()) {
+            // held from here, so that the runtime cannot stop in between
+            final DnsQueryCallback held = holdRuntime(callback);
+            Runnable task = new Runnable() {
+                @Override
+                public void run() {
+                    query(name, type, additionalTypes, held, cnameDepth, internal);
+                }
+            };
+            if (!loop.tryInvokeLater(task)) {
+                held.onError(L10N.getString("err.resolver.closed"));
+            }
+            return;
+        }
         if (!opened) {
             if (!openOnFirstQuery) {
                 callback.onError(L10N.getString("err.resolver_not_opened"));

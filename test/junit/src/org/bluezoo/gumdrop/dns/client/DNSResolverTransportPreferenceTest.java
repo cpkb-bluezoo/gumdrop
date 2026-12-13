@@ -375,6 +375,58 @@ public class DNSResolverTransportPreferenceTest {
         };
     }
 
+    // -- Queries from other threads --
+
+    /** Transports and their connections belong to the resolver's loop. */
+    @Test
+    public void aQueryFromAnotherThreadIsSentOnTheLoop() throws Exception {
+        RecordingTransport doq = new RecordingTransport();
+        TestableResolver resolver = new TestableResolver();
+        resolver.transports.put(DnsTransportType.DOQ, doq);
+        ElsewhereLoop loop = new ElsewhereLoop();
+        resolver.selectorLoop(loop);
+        resolver.addServer("9.9.9.9");
+        resolver.open();
+
+        resolver.query("elsewhere.example.", DnsType.A, ignore());
+        assertEquals("nothing is sent by the calling thread", 0, doq.sent);
+        loop.runTasks();
+        assertEquals(1, doq.sent);
+        resolver.close();
+    }
+
+    /** A running loop on some other thread, which runs tasks when told to. */
+    private static final class ElsewhereLoop extends SelectorLoop {
+        private Thread owner = new Thread("elsewhere");
+        private final List<Runnable> tasks = new ArrayList<Runnable>();
+
+        ElsewhereLoop() {
+            super(0);
+        }
+
+        @Override
+        public Thread getThread() {
+            return owner;
+        }
+
+        @Override
+        public boolean tryInvokeLater(Runnable task) {
+            tasks.add(task);
+            return true;
+        }
+
+        void runTasks() {
+            List<Runnable> copy = new ArrayList<Runnable>(tasks);
+            tasks.clear();
+            Thread other = owner;
+            owner = Thread.currentThread();
+            for (int i = 0; i < copy.size(); i++) {
+                copy.get(i).run();
+            }
+            owner = other;
+        }
+    }
+
     // -- Test doubles --
 
     private static class RecordingTransport implements DnsClientTransport {
