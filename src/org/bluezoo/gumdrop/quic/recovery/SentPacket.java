@@ -36,6 +36,9 @@ public final class SentPacket {
     private final boolean inFlight;
     private final int sentBytes;
 
+    // a path MTU probe: its loss says nothing about congestion
+    boolean mtuProbe;
+
     /**
      * Creates a sent-packet record.
      *

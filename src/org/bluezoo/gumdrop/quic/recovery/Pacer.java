@@ -72,7 +72,7 @@ public final class Pacer {
     static final long TIMER_GRANULARITY_MICROS = 1000;
 
     private final double burstBytes;
-    private final int datagramBytes;
+    private int datagramBytes;
     private double credit;
     // Set on the first check; times have an arbitrary origin (they may
     // be negative), so no value can mean "not yet".
@@ -90,6 +90,15 @@ public final class Pacer {
         this.burstBytes = burstBytes;
         this.datagramBytes = datagramBytes;
         this.credit = burstBytes;
+    }
+
+    /**
+     * Changes the maximum datagram size.
+     *
+     * @param datagramBytes the maximum datagram size
+     */
+    void setDatagramBytes(int datagramBytes) {
+        this.datagramBytes = datagramBytes;
     }
 
     /**

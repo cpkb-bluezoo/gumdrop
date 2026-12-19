@@ -415,4 +415,33 @@ public class LossDetectorTest {
         assertTrue(detector.getCongestionController().getCongestionWindow() >= window);
         assertEquals(1000, detector.getCongestionController().getBytesInFlight());
     }
+
+    // RFC 9000 section 14.4: a lost probe says nothing about congestion.
+    @Test
+    public void testLostMtuProbeLeavesTheWindowAlone() {
+        LossDetector detector = new LossDetector(1200);
+        long window = detector.getCongestionController().getCongestionWindow();
+        detector.onMtuProbeSent(0, 100 * MS, 1452);
+        for (int i = 1; i <= 4; i++) {
+            detector.onPacketSent(EncryptionLevel.ONE_RTT, i, 100 * MS, true, true, 100);
+        }
+        LossDetector.AckResult result = detector.onAckReceived(EncryptionLevel.ONE_RTT, 4, 0,
+                new long[][] { { 1, 4 } }, 25 * MS, 150 * MS, true);
+        assertContainsPacketNumber(result.getNewlyLost(), 0);
+        assertEquals(0, detector.getCongestionController().getBytesInFlight());
+        assertTrue(detector.getCongestionController().getCongestionWindow() >= window);
+        assertEquals(Long.MAX_VALUE, detector.getCongestionController().getSsthresh());
+    }
+
+    @Test
+    public void testDatagramSizeSetsTheMinimumWindow() {
+        LossDetector detector = new LossDetector(1200);
+        detector.setMaxDatagramSize(9000);
+        assertEquals(18000, detector.getCongestionController().getCongestionWindow());
+        detector.getCongestionController().onPersistentCongestion();
+        assertEquals(18000, detector.getCongestionController().getCongestionWindow());
+        detector.setMaxDatagramSize(1200);
+        detector.getCongestionController().onPersistentCongestion();
+        assertEquals(2400, detector.getCongestionController().getCongestionWindow());
+    }
 }

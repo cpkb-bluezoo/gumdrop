@@ -96,8 +96,8 @@ public final class CongestionController {
     private static final int HYSTART_CSS_ROUNDS = 5;
 
     private final CongestionAlgorithm algorithm;
-    private final int maxDatagramSize;
-    private final long minimumWindow;
+    private int maxDatagramSize;
+    private long minimumWindow;
 
     private long congestionWindow;
     private long bytesInFlight;
@@ -157,6 +157,18 @@ public final class CongestionController {
         this.maxDatagramSize = maxDatagramSize;
         this.minimumWindow = 2L * maxDatagramSize;
         this.congestionWindow = initialWindow();
+    }
+
+    /**
+     * Changes the datagram size the window is reckoned in. The window is
+     * kept, raised if need be to the new minimum of two datagrams.
+     *
+     * @param maxDatagramSize the largest UDP payload now sent
+     */
+    void setMaxDatagramSize(int maxDatagramSize) {
+        this.maxDatagramSize = maxDatagramSize;
+        this.minimumWindow = 2L * maxDatagramSize;
+        congestionWindow = Math.max(congestionWindow, minimumWindow);
     }
 
     private long initialWindow() {

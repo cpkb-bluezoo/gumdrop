@@ -316,6 +316,31 @@ public final class LossDetector {
     }
 
     /**
+     * Records that a path MTU probe was sent. It is tracked as any other
+     * 1-RTT packet, except that losing it is not taken as a sign of
+     * congestion (RFC 9000 section 14.4).
+     *
+     * @param packetNumber the packet number
+     * @param nowMicros the current time
+     * @param sentBytes the number of bytes sent
+     */
+    public void onMtuProbeSent(long packetNumber, long nowMicros, int sentBytes) {
+        onPacketSent(EncryptionLevel.ONE_RTT, packetNumber, nowMicros, true, true, sentBytes);
+        sentPackets.get(EncryptionLevel.ONE_RTT).get(Long.valueOf(packetNumber)).mtuProbe = true;
+    }
+
+    /**
+     * Changes the datagram size the congestion controller and pacer work
+     * in, as path MTU discovery finds it.
+     *
+     * @param maxDatagramSize the largest UDP payload now sent
+     */
+    public void setMaxDatagramSize(int maxDatagramSize) {
+        congestionController.setMaxDatagramSize(maxDatagramSize);
+        pacer.setDatagramBytes(maxDatagramSize);
+    }
+
+    /**
      * Returns when the oldest ack-eliciting packet still in flight in a
      * packet number space was sent: how long the peer has had something
      * to acknowledge.
@@ -542,7 +567,9 @@ public final class LossDetector {
                 // a lost packet is no longer in flight: left counted, each
                 // loss would take its bytes out of the window for good
                 congestionController.removeFromBytesInFlight(packet.getSentBytes());
-                sentTimeOfLastLoss = Math.max(sentTimeOfLastLoss, packet.getTimeSentMicros());
+                if (!packet.mtuProbe) {
+                    sentTimeOfLastLoss = Math.max(sentTimeOfLastLoss, packet.getTimeSentMicros());
+                }
             }
         }
         if (sentTimeOfLastLoss != 0) {
@@ -597,7 +624,7 @@ public final class LossDetector {
             if (!continuesRun) {
                 runFirstAckEliciting = null;
             }
-            if (packet.isAckEliciting()) {
+            if (packet.isAckEliciting() && !packet.mtuProbe) {
                 if (runFirstAckEliciting == null) {
                     runFirstAckEliciting = packet;
                 } else if (packet.getTimeSentMicros() - runFirstAckEliciting.getTimeSentMicros() >= durationThreshold) {
