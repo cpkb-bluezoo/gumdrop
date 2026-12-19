@@ -27,6 +27,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.net.SocketOption;
+import java.net.StandardSocketOptions;
 import java.net.StandardProtocolFamily;
 import java.nio.ByteBuffer;
 import java.nio.channels.ClosedChannelException;
@@ -978,6 +979,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             return;
         }
         try {
+            markEcn(by, false);
             by.send(address, ByteBuffer.wrap(packet));
         } catch (IOException e) {
             logDatagramSendFailure(L10N.getString("warn.send_retry_failed"), e);
@@ -1156,6 +1158,10 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
 
     // Returns false only if the system refused the datagram.
     boolean sendPacket(QuicConnection connection, byte[] packet) {
+        return sendPacket(connection, packet, false);
+    }
+
+    boolean sendPacket(QuicConnection connection, byte[] packet, boolean ecnMark) {
         QuicDatagramPath by = connection.getSendPath();
         if (by == null) {
             by = path;
@@ -1164,6 +1170,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             return true;
         }
         try {
+            markEcn(by, ecnMark);
             int sent = by.send(connection.getRemoteAddress(), ByteBuffer.wrap(packet));
             if (sent == 0) {
                 LOGGER.fine(L10N.getString("fine.datagram_send_would_block"));
@@ -1173,6 +1180,28 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             return false;
         }
         return true;
+    }
+
+    boolean isEcnAvailable(QuicConnection connection) {
+        QuicDatagramPath by = connection.getSendPath();
+        if (by == null) {
+            by = path;
+        }
+        return factory.isEcnEnabled() && by != null && by.isOpen() && by.supportsEcn();
+    }
+
+    // The marking belongs to the socket, which connections share: it is set
+    // before every datagram.
+    private void markEcn(QuicDatagramPath by, boolean mark) {
+        if (!by.supportsEcn()) {
+            return;
+        }
+        try {
+            by.setEcnMarking(mark);
+        } catch (IOException e) {
+            // goes unmarked, and validation then stops the marking
+            LOGGER.log(Level.FINE, e.getMessage(), e);
+        }
     }
 
     private boolean datagramPathOpen() {
@@ -1490,6 +1519,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     private static final class DatagramChannelPath implements QuicDatagramPath {
 
         private final DatagramChannel channel;
+        private boolean marking;
 
         DatagramChannelPath(DatagramChannel channel) {
             this.channel = channel;
@@ -1498,6 +1528,22 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         @Override
         public int send(SocketAddress address, ByteBuffer packet) throws IOException {
             return channel.send(packet, address);
+        }
+
+        @Override
+        public boolean supportsEcn() {
+            return channel.supportedOptions().contains(StandardSocketOptions.IP_TOS);
+        }
+
+        @Override
+        public void setEcnMarking(boolean mark) throws IOException {
+            if (mark == marking) {
+                return;
+            }
+            // the low two bits are the ECN field: ECT(0) is binary 10
+            int tos = channel.getOption(StandardSocketOptions.IP_TOS).intValue();
+            channel.setOption(StandardSocketOptions.IP_TOS, Integer.valueOf((tos & ~3) | (mark ? 2 : 0)));
+            marking = mark;
         }
 
         @Override

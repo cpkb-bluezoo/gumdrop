@@ -273,9 +273,52 @@ public class RecordingStubEndpoint implements Endpoint {
     @Override public SelectorLoop getSelectorLoop() { return selectorLoop; }
     @Override public void execute(Runnable task) {
         if (held == null) {
-            task.run();
+            runInTurn(task);
         } else {
             held.add(task);
+        }
+    }
+
+    private final Object turn = new Object();
+    private final java.util.Queue<Runnable> waiting = new java.util.ArrayDeque<Runnable>();
+    private Thread running;
+
+    /**
+     * Runs a task with no other task of this endpoint running, as its event
+     * loop would: at once on an idle endpoint, or from within a task, and
+     * otherwise after the running one, on its thread. Like posting to a
+     * loop, it never waits. A test that feeds input to a handler which also
+     * completes work on another thread does so through this, or the input
+     * can arrive while a completion is half done.
+     */
+    public void runInTurn(Runnable task) {
+        Thread current = Thread.currentThread();
+        boolean nested;
+        synchronized (turn) {
+            if (running != null && running != current) {
+                waiting.add(task);
+                return;
+            }
+            nested = running == current;
+            running = current;
+        }
+        if (nested) {
+            task.run();
+            return;
+        }
+        for (Runnable next = task; next != null;) {
+            boolean done = false;
+            try {
+                next.run();
+                done = true;
+            } finally {
+                synchronized (turn) {
+                    next = done ? waiting.poll() : null;
+                    if (next == null) {
+                        running = null;
+                    }
+                }
+            }
         }
     }
 

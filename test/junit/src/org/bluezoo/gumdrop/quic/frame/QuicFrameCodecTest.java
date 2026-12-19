@@ -695,4 +695,25 @@ public class QuicFrameCodecTest {
         assertEquals(1, handler.events.size());
         assertTrue(handler.events.get(0).startsWith("error:"));
     }
+
+    @Test
+    public void ecnCountsOfAnAckFrameAreDelivered() {
+        ByteBuffer buf = ByteBuffer.allocate(64);
+        QuicFrameWriter.writeAck(buf, new long[][] {{0, 4}}, 3);
+        buf.put(0, (byte) QuicFrameHandler.TYPE_ACK_ECN);
+        buf.put((byte) 5).put((byte) 1).put((byte) 2);
+        buf.flip();
+        final long[] counts = new long[3];
+        RecordingHandler handler = new RecordingHandler() {
+            @Override
+            public void ackEcnFrameReceived(long largest, long delay, long[][] ranges, long ect0, long ect1,
+                    long ce) {
+                counts[0] = ect0;
+                counts[1] = ect1;
+                counts[2] = ce;
+            }
+        };
+        new QuicFrameParser(handler).receive(buf);
+        org.junit.Assert.assertArrayEquals(new long[] {5, 1, 2}, counts);
+    }
 }

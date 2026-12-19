@@ -74,6 +74,25 @@ public interface QuicDatagramPath {
     }
 
     /**
+     * Returns whether datagrams can be marked ECT(0) for explicit
+     * congestion notification (RFC 9000 section 13.4).
+     *
+     * @return true if {@link #setEcnMarking} takes effect
+     */
+    default boolean supportsEcn() {
+        return false;
+    }
+
+    /**
+     * Sets whether datagrams sent from now on are marked ECT(0).
+     *
+     * @param mark true to mark them
+     * @throws IOException if the marking cannot be set
+     */
+    default void setEcnMarking(boolean mark) throws IOException {
+    }
+
+    /**
      * Returns the local address packets sent over this path are
      * considered to originate from -- used for QUIC connection state and
      * diagnostics, not to actually address anything (the path

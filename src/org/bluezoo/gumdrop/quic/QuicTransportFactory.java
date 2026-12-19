@@ -179,6 +179,7 @@ public class QuicTransportFactory extends TransportFactory {
     private boolean migrateToPreferredAddress = true;
     private boolean disableActiveMigration;
     private boolean pathMtuDiscoveryEnabled = true;
+    private boolean ecnEnabled = true;
 
     public QuicTransportFactory() {
         this.secure = true;
@@ -410,6 +411,24 @@ public class QuicTransportFactory extends TransportFactory {
 
     QuicTokenStore getTokenStore() {
         return tokenStore;
+    }
+
+    /**
+     * Sets whether datagrams are marked for explicit congestion
+     * notification (RFC 9000 section 13.4), so that a congested router can
+     * say so without dropping them. Marking stops by itself on a path whose
+     * peer does not report the marks. On by default. The marks of datagrams
+     * received are not read or reported.
+     *
+     * @param enabled true to mark
+     */
+    public void setEcnEnabled(boolean enabled) {
+        this.ecnEnabled = enabled;
+    }
+
+    /** @return whether datagrams are marked for ECN */
+    public boolean isEcnEnabled() {
+        return ecnEnabled;
     }
 
     /**

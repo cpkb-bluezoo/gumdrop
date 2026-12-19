@@ -71,6 +71,10 @@ public final class QuicLoopback {
     /** Source address the server sees for client datagrams. */
     public InetSocketAddress clientSource = CLIENT_ADDRESS;
     public int sentToServer;
+    /** Whether the client's paths can mark datagrams for ECN. */
+    public boolean ecn;
+    /** For each datagram the client sent, whether it was marked. */
+    public final java.util.List<Boolean> toServerMarks = new java.util.ArrayList<Boolean>();
     public int sentToClient;
     public final List<byte[]> toServerLog = new ArrayList<byte[]>();
     public final List<byte[]> toClientLog = new ArrayList<byte[]>();
@@ -139,6 +143,18 @@ public final class QuicLoopback {
 
     private QuicDatagramPath path(final boolean fromClient, final InetSocketAddress local) {
         QuicDatagramPath path = new QuicDatagramPath() {
+            private boolean marking;
+
+            @Override
+            public boolean supportsEcn() {
+                return ecn && fromClient;
+            }
+
+            @Override
+            public void setEcnMarking(boolean mark) {
+                marking = mark;
+            }
+
             @Override
             public int send(SocketAddress address, ByteBuffer packet) throws IOException {
                 byte[] bytes = new byte[packet.remaining()];
@@ -152,6 +168,7 @@ public final class QuicLoopback {
                     // tests move about with clientSource.
                     InetSocketAddress source = local.equals(CLIENT_ADDRESS) ? clientSource : local;
                     toServerLog.add(bytes);
+                    toServerMarks.add(Boolean.valueOf(marking));
                     toServerSources.add(source);
                     int n = sentToServer++;
                     if (bytes.length <= mtu && !local.equals(deadAddress)

@@ -111,6 +111,7 @@ public class Http3Listener extends TcpListener
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
     private boolean pathMtuDiscovery = true;
+    private boolean ecn = true;
     private String congestionControl = "cubic";
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
@@ -304,6 +305,18 @@ public class Http3Listener extends TcpListener
      */
     public Http3Listener congestionControl(String algorithm) {
         this.congestionControl = algorithm;
+        return this;
+    }
+
+    /**
+     * Sets whether datagrams are marked for explicit congestion
+     * notification. On by default. XML: {@code ecn}
+     *
+     * @param ecn false to send them unmarked
+     * @return this
+     */
+    public Http3Listener ecn(boolean ecn) {
+        this.ecn = ecn;
         return this;
     }
 
@@ -715,6 +728,7 @@ public class Http3Listener extends TcpListener
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
         factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
+        factory.setEcnEnabled(ecn);
         factory.setCongestionControlName(congestionControl);
         if (addressTokenKeyFile != null) {
             factory.setAddressTokenKeyFile(addressTokenKeyFile);

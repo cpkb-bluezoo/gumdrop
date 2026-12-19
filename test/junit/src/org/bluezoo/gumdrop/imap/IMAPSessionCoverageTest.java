@@ -107,8 +107,13 @@ public class IMAPSessionCoverageTest {
         return endpoint.awaitLineStartingWith(tag + " ");
     }
 
-    void send(String data) {
-        handler.receive(ByteBuffer.wrap(data.getBytes(StandardCharsets.UTF_8)));
+    void send(final String data) {
+        endpoint.runInTurn(new Runnable() {
+            @Override
+            public void run() {
+                handler.receive(ByteBuffer.wrap(data.getBytes(StandardCharsets.UTF_8)));
+            }
+        });
     }
 
     void ok(String command) throws Exception {

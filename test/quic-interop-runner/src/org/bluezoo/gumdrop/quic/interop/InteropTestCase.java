@@ -49,7 +49,7 @@ public enum InteropTestCase {
     KEYUPDATE("keyupdate", true, false),
     /** Server-only case; the client side of it runs as {@link #TRANSFER}. The server advertises a {@code preferred_address}. */
     CONNECTIONMIGRATION("connectionmigration", false, true),
-    /** Needs IP-layer ECN codepoints on received datagrams, which NIO does not expose. */
+    /** Needs both endpoints to report marks; NIO does not expose received codepoints. */
     ECN("ecn", false, false),
     VERSIONNEGOTIATION("versionnegotiation", false, false);
 

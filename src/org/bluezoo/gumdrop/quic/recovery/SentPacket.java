@@ -38,6 +38,7 @@ public final class SentPacket {
 
     // a path MTU probe: its loss says nothing about congestion
     boolean mtuProbe;
+    boolean ecnMarked;
 
     // what had been delivered and lost when it was sent, for rate samples
     long delivered;

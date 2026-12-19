@@ -3304,6 +3304,16 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
         @Override
         public void ackFrameReceived(long largestAcknowledged, long ackDelay, long[][] ranges) {
+            processAck(largestAcknowledged, ackDelay, ranges, null);
+        }
+
+        @Override
+        public void ackEcnFrameReceived(long largestAcknowledged, long ackDelay, long[][] ranges, long ect0,
+                long ect1, long ce) {
+            processAck(largestAcknowledged, ackDelay, ranges, new long[] { ect0, ect1, ce });
+        }
+
+        private void processAck(long largestAcknowledged, long ackDelay, long[][] ranges, long[] ecnCounts) {
             if (qlogFrames != null) {
                 qlogFrames.ack(ranges, ackDelayMicros(ackDelay));
             }
@@ -3312,7 +3322,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 receivedHandshakeAck = true;
             }
             LossDetector.AckResult result = lossDetector.onAckReceived(level, largestAcknowledged,
-                    ackDelayMicros(ackDelay), ranges, peerMaxAckDelayMicros(), nowMicros(), peerAddressValidated());
+                    ackDelayMicros(ackDelay), ranges, peerMaxAckDelayMicros(), nowMicros(), peerAddressValidated(),
+                    ecnCounts);
             retireAcknowledgedRanges(level, result.getNewlyAcked());
             releaseSentRecords(level, result.getNewlyAcked());
             if (level == EncryptionLevel.ONE_RTT) {
@@ -4291,6 +4302,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         int initialMinDatagramSize = (!isServer || initialAckEliciting)
                 ? Math.max(0, MIN_DATAGRAM_SIZE - zeroRttHandshakeAndOneRttBytes) : 0;
         coalescedBytes = zeroRttHandshakeAndOneRttBytes;
+        lossDetector.setEcnAvailable(engine.isEcnAvailable(this));
         byte[] initialBytes = buildLevelPacketOrNull(EncryptionLevel.INITIAL, initialMinDatagramSize);
         coalescedBytes = 0;
 
@@ -4366,7 +4378,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // receive-side credit arrives.
         boolean sent = false;
         if (!isServer || addressValidated || amplificationBytesSent + datagram.length <= (long) amplificationFactor * amplificationBytesReceived) {
-            engine.sendPacket(this, datagram);
+            engine.sendPacket(this, datagram, lossDetector.takeEcnMark());
             sent = true;
             if (isServer && !addressValidated) {
                 amplificationBytesSent += datagram.length;

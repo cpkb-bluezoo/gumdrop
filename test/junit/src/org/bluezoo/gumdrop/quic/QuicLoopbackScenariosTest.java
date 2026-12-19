@@ -337,6 +337,34 @@ public class QuicLoopbackScenariosTest {
         assertTrue("the queue has no bound", accepted < 400);
     }
 
+    // A peer that cannot see the marks, as gumdrop cannot, acknowledges
+    // with no ECN counts: marking stops (RFC 9000 section 13.4.2).
+    @Test
+    public void markingStopsWhenThePeerReportsNoCounts() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.ecn = true;
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        lb.startServer(server);
+        lb.startClient(new Rec(), client);
+        lb.pump();
+        QuicForger.invoke(server.conn, "onAckTimeout");
+        lb.pump();
+        int established = lb.toServerMarks.size();
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(bytes(100)));
+        lb.pump();
+        assertTrue("sent after the handshake and marked",
+                lb.toServerMarks.subList(established, lb.toServerMarks.size()).contains(Boolean.TRUE));
+        QuicForger.invoke(server.conn, "onAckTimeout");
+        lb.pump();
+        int acknowledged = lb.toServerMarks.size();
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(bytes(100)));
+        lb.pump();
+        assertFalse(lb.toServerMarks.subList(acknowledged, lb.toServerMarks.size()).contains(Boolean.TRUE));
+        assertEquals(200, received(server));
+    }
+
     @Test
     public void bbrCarriesALargeTransfer() throws Exception {
         QuicLoopback lb = new QuicLoopback();

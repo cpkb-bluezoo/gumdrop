@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **QUIC explicit congestion notification**, sending side. Datagrams are marked
+  ECT(0) once the handshake is confirmed, each path is validated, and a rise in
+  the peer's congestion count slows the sender as a loss would. On by default;
+  `ecn(false)` on `Http3Listener` or `DoQListener` turns it off. Marks on
+  received datagrams are not read, so none are reported to the peer.
 - **QUIC BBR congestion control** (BBRv3, draft-ietf-ccwg-bbr-07), chosen with
   `congestionControl("bbr")` on `Http3Listener` or `DoQListener`, or
   `setCongestionControl(CC_BBR)` on the transport factory. CUBIC remains the

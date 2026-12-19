@@ -311,17 +311,21 @@ public class QuicFrameParser {
             previousSmallest = rangeLow;
         }
 
+        long[][] acknowledged = ranges.toArray(new long[ranges.size()][]);
         if (withEcnCounts) {
-            if (!buf.hasRemaining()) {
-                handler.frameError("ACK frame underflow in ECN counts");
-                return false;
+            long[] counts = new long[3]; // ECT(0), ECT(1), ECN-CE
+            for (int i = 0; i < counts.length; i++) {
+                if (!buf.hasRemaining()) {
+                    handler.frameError("ACK frame underflow in ECN counts");
+                    return false;
+                }
+                counts[i] = VarInt.decode(buf);
             }
-            VarInt.decode(buf); // ECT0 Count
-            VarInt.decode(buf); // ECT1 Count
-            VarInt.decode(buf); // ECN-CE Count
+            handler.ackEcnFrameReceived(largestAcknowledged, ackDelay, acknowledged, counts[0], counts[1],
+                    counts[2]);
+        } else {
+            handler.ackFrameReceived(largestAcknowledged, ackDelay, acknowledged);
         }
-
-        handler.ackFrameReceived(largestAcknowledged, ackDelay, ranges.toArray(new long[ranges.size()][]));
         return true;
     }
 

@@ -173,6 +173,9 @@ public final class LossDetector {
     private final CongestionControl congestionController;
     private final DeliveryRateSampler sampler = new DeliveryRateSampler();
     private final Pacer pacer;
+    private final EcnValidator ecn = new EcnValidator();
+    private boolean ecnMarkPending;
+    private boolean recordingProbe;
     private boolean appLimited;
     // 1-RTT packets below this number went by a path since left: their
     // fate says nothing about this one (RFC 9000 section 9.4).
@@ -290,6 +293,7 @@ public final class LossDetector {
         pacer.reset();
         firstRttSampleTime = 0;
         ptoCount = 0;
+        ecn.reset();
     }
 
     private boolean onCurrentPath(EncryptionLevel level, SentPacket packet) {
@@ -321,6 +325,10 @@ public final class LossDetector {
             boolean ackEliciting, boolean inFlight, int sentBytes) {
         SentPacket packet = new SentPacket(packetNumber, nowMicros, ackEliciting, inFlight, sentBytes);
         sentPackets.get(level).put(packetNumber, packet);
+        if (level == EncryptionLevel.ONE_RTT && handshakeConfirmed && !recordingProbe && ecn.markNext()) {
+            packet.ecnMarked = true;
+            ecnMarkPending = true;
+        }
         if (ackEliciting && inFlight) {
             ackElicitingInFlightCount.put(level, ackElicitingInFlightCount.get(level) + 1);
         }
@@ -343,6 +351,29 @@ public final class LossDetector {
     }
 
     /**
+     * Sets whether packets can be marked ECT(0): whether the path they go
+     * by can set the codepoint, and it has not been turned off.
+     *
+     * @param available true if they can
+     */
+    public void setEcnAvailable(boolean available) {
+        ecn.setAvailable(available);
+    }
+
+    /**
+     * Returns whether a packet recorded since the last call is to be
+     * marked ECT(0). Only 1-RTT packets sent once the handshake is confirmed
+     * are.
+     *
+     * @return true if the datagram carrying it is to be marked
+     */
+    public boolean takeEcnMark() {
+        boolean mark = ecnMarkPending;
+        ecnMarkPending = false;
+        return mark;
+    }
+
+    /**
      * Records that a path MTU probe was sent. It is tracked as any other
      * 1-RTT packet, except that losing it is not taken as a sign of
      * congestion (RFC 9000 section 14.4).
@@ -352,7 +383,10 @@ public final class LossDetector {
      * @param sentBytes the number of bytes sent
      */
     public void onMtuProbeSent(long packetNumber, long nowMicros, int sentBytes) {
+        // a probe has already gone, unmarked
+        recordingProbe = true;
         onPacketSent(EncryptionLevel.ONE_RTT, packetNumber, nowMicros, true, true, sentBytes);
+        recordingProbe = false;
         sentPackets.get(EncryptionLevel.ONE_RTT).get(Long.valueOf(packetNumber)).mtuProbe = true;
     }
 
@@ -470,6 +504,27 @@ public final class LossDetector {
      */
     public AckResult onAckReceived(EncryptionLevel level, long largestAcked, long ackDelayMicros,
             long[][] ackRanges, long maxAckDelayMicros, long nowMicros, boolean peerAddressValidated) {
+        return onAckReceived(level, largestAcked, ackDelayMicros, ackRanges, maxAckDelayMicros, nowMicros,
+                peerAddressValidated, null);
+    }
+
+    /**
+     * Processes an ACK frame, with the ECN counts it carried.
+     *
+     * @param level the packet number space
+     * @param largestAcked the largest packet number acknowledged
+     * @param ackDelayMicros the ACK delay
+     * @param ackRanges the acknowledged ranges
+     * @param maxAckDelayMicros the peer's {@code max_ack_delay}
+     * @param nowMicros the current time
+     * @param peerAddressValidated as for the method without counts
+     * @param ecnCounts the ECT(0), ECT(1) and ECN-CE counts, or null if the
+     *                  frame had none
+     * @return the newly acknowledged and newly lost packets
+     */
+    public AckResult onAckReceived(EncryptionLevel level, long largestAcked, long ackDelayMicros,
+            long[][] ackRanges, long maxAckDelayMicros, long nowMicros, boolean peerAddressValidated,
+            long[] ecnCounts) {
         long currentLargest = largestAckedPacket.get(level);
         largestAckedPacket.put(level, currentLargest < 0 ? largestAcked : Math.max(currentLargest, largestAcked));
 
@@ -491,6 +546,19 @@ public final class LossDetector {
 
         List<SentPacket> newlyLost = detectAndRemoveLostPackets(level, nowMicros);
         onPacketsLost(level, newlyLost, maxAckDelayMicros, nowMicros);
+
+        // RFC 9000 section 13.4.2.1: a reordered ACK's counts are stale
+        if (level == EncryptionLevel.ONE_RTT && largestAcked > currentLargest) {
+            int marked = 0;
+            for (SentPacket acked : newlyAcked) {
+                if (acked.ecnMarked) {
+                    marked++;
+                }
+            }
+            if (ecn.onAcknowledgement(marked, ecnCounts) && onCurrentPath(level, largestNewlyAcked)) {
+                congestionController.onEcnCongestion(largestNewlyAcked.getTimeSentMicros(), nowMicros);
+            }
+        }
 
         for (SentPacket acked : newlyAcked) {
             if (acked.isInFlight() && onCurrentPath(level, acked)) {
@@ -606,6 +674,9 @@ public final class LossDetector {
                 // loss would take its bytes out of the window for good
                 congestionController.removeFromBytesInFlight(packet.getSentBytes());
                 if (!packet.mtuProbe) {
+                    if (packet.ecnMarked) {
+                        ecn.onMarkedPacketLost();
+                    }
                     long lostSinceSent = sampler.onLost(packet);
                     congestionController.onPacketLost(packet.getSentBytes(), packet.txInFlight, lostSinceSent,
                             packet.appLimited, nowMicros);
@@ -820,6 +891,7 @@ public final class LossDetector {
         Object[] ptoTimeAndSpace = ptoTimeAndSpace(peerAddressValidated, hasHandshakeKeys, maxAckDelayMicros, nowMicros);
         EncryptionLevel probeSpace = (EncryptionLevel) ptoTimeAndSpace[1];
         ptoCount++;
+        ecn.onProbeTimeout(ptoCount);
         return new TimeoutResult(new ArrayList<SentPacket>(), null, probeSpace);
     }
 

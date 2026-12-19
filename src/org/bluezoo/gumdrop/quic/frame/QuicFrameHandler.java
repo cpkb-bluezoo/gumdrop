@@ -103,9 +103,8 @@ public interface QuicFrameHandler {
     /**
      * Called when an ACK frame is received (RFC 9000 section 19.3),
      * with every acknowledged range resolved from the wire's Gap/ACK
-     * Range Length chain (section 19.3.1). ECN counts are parsed, for
-     * correctness of frame boundary detection, but not yet surfaced
-     * here.
+     * Range Length chain (section 19.3.1). A frame with ECN counts goes
+     * to {@link #ackEcnFrameReceived}.
      *
      * @param largestAcknowledged the largest packet number being acknowledged
      * @param ackDelay the ACK Delay field, in the sender's declared units
@@ -116,6 +115,24 @@ public interface QuicFrameHandler {
      *               {@code largestAcknowledged}
      */
     void ackFrameReceived(long largestAcknowledged, long ackDelay, long[][] ranges);
+
+    /**
+     * Called for an ACK frame that carries ECN counts (RFC 9000 section
+     * 19.3.2). The counts are the peer's totals for the packet number
+     * space. By default they are dropped and the frame is passed to
+     * {@link #ackFrameReceived}.
+     *
+     * @param largestAcknowledged the largest packet number being acknowledged
+     * @param ackDelay the ACK Delay field
+     * @param ranges every acknowledged range, as for {@link #ackFrameReceived}
+     * @param ect0 packets received marked ECT(0)
+     * @param ect1 packets received marked ECT(1)
+     * @param ce packets received marked ECN-CE
+     */
+    default void ackEcnFrameReceived(long largestAcknowledged, long ackDelay, long[][] ranges, long ect0,
+            long ect1, long ce) {
+        ackFrameReceived(largestAcknowledged, ackDelay, ranges);
+    }
 
     /**
      * Called when a RESET_STREAM frame is received (RFC 9000 section 19.4),

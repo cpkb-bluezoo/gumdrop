@@ -59,16 +59,13 @@
  * calls {@link org.bluezoo.gumdrop.quic.recovery.CongestionController#onPersistentCongestion()}
  * to drop straight to the minimum window.
  *
- * <p>Not implemented: ECN processing (RFC 9002 section 7.1/7.7, an
- * optional additional congestion signal on top of loss-based detection).
- * Real ECN marking needs the sender to set the IP-layer ECN codepoint on
- * outgoing datagrams -- {@code DatagramChannel}'s {@code IP_TOS} socket
- * option is notoriously unreliable across JVMs/OSes for this, and RFC
- * 9000 section 13.4.2 additionally requires detecting and permanently
- * disabling ECN per path if marks stop working (a real "black hole"
- * risk any half-implemented version would carry) -- a materially
- * different, higher-risk scope than the loss-detection-side persistent
- * congestion work above, and one this codebase does not take on.
+ * <p>ECN (RFC 9000 section 13.4, RFC 9002 section 7.1): 1-RTT datagrams
+ * are marked ECT(0), each path is validated as in RFC 9000 appendix A.4,
+ * and a rise in the peer's ECN-CE count is a congestion event. The other
+ * half, reporting the marks of datagrams received, is not implemented:
+ * {@code DatagramChannel} does not deliver them, so a peer marking towards
+ * gumdrop sees its validation fail and stops. Reading them would take native
+ * calls on the socket's descriptor, which the JDK keeps internal.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc9002">RFC 9002</a>

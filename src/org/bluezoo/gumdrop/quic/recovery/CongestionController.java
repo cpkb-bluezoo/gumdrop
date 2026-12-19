@@ -27,9 +27,8 @@ package org.bluezoo.gumdrop.quic.recovery;
  * period and persistent congestion's minimum-window reset (RFC 9002
  * section 7.6, triggered by {@link LossDetector} via {@link
  * #onPersistentCongestion()}); they differ in how far the window drops on
- * loss and how it grows in congestion avoidance. ECN processing (RFC 9002
- * section 7.1/7.7) is not implemented; see the package documentation for
- * why.
+ * loss and how it grows in congestion avoidance. A rise in the ECN-CE count is a
+ * congestion event like a loss (RFC 9002 section 7.1).
  *
  * <p>Three states, exactly as RFC 9002 section 7.3 describes: slow
  * start ({@code congestionWindow < ssthresh}, exponential growth on
@@ -407,8 +406,7 @@ public final class CongestionController implements CongestionControl {
 
     /**
      * Records a new congestion event -- packet loss, or an increase in
-     * the peer-reported ECN-CE count (not implemented here, so in
-     * practice only loss) -- entering a recovery period if not already
+     * the peer-reported ECN-CE count -- entering a recovery period if not already
      * in one (RFC 9002 Appendix B.6's {@code OnCongestionEvent}).
      *
      * @param sentTimeMicros the send time of the packet whose loss (or
