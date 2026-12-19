@@ -6,6 +6,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- **QUIC DATAGRAM frames no longer make oversized packets.** A large payload, or
+  many queued ones, could produce a packet over 1200 bytes. `sendDatagram` now
+  returns `false` for a payload that cannot fit in one packet (a little under
+  1180 bytes, depending on the connection ID), and queued datagrams are spread
+  over as many packets as they need.
+
 ## [3.4.0] - 2026-12-13
 
 This release is mostly the result of reviewing Gumdrop against the

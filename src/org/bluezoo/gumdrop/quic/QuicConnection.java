@@ -1538,7 +1538,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      * packet. Not retransmitted if lost. Dropped (and returns
      * {@code false}) when the peer has not advertised a non-zero
      * {@code max_datagram_frame_size}, or when the encoded frame would
-     * exceed that limit.
+     * exceed that limit or would not fit in one packet: a DATAGRAM frame
+     * cannot be split (RFC 9221 section 5).
      *
      * @param data the payload; copied, the caller's buffer is not retained
      * @return true if queued, false if it cannot be sent
@@ -1550,6 +1551,12 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         byte[] copy = new byte[data.remaining()];
         data.get(copy);
         int encoded = QuicFrameWriter.datagramLength(copy.length);
+        // before the peer's connection ID is known, the queue is checked
+        // when the packet is built
+        if (peerConnectionId != null && encoded > maxDatagramFrameBytes()) {
+            qlogDatagramDropped(QlogEvents.DIRECTION_SENDING, copy.length, QlogEvents.TRIGGER_TOO_LARGE);
+            return false;
+        }
         if (peerTransportParameters != null) {
             if (peerMaxDatagramFrameSize <= 0 || encoded > peerMaxDatagramFrameSize) {
                 qlogDatagramDropped(QlogEvents.DIRECTION_SENDING, copy.length, QlogEvents.TRIGGER_TOO_LARGE);
@@ -3809,8 +3816,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
     }
 
-    // Builds and sends one datagram. Returns true if it carried 1-RTT
-    // data and more stream data is still queued.
+    // Builds and sends one datagram. Returns true if it went out and
+    // more queued data may go in another.
     private boolean flushOneDatagram() {
         if (closed) {
             return false;
@@ -3956,7 +3963,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // Early data goes on in the same way: a client's first flight is
         // 0-RTT stream data until the handshake keys arrive, and stopping
         // after one such datagram left the rest to wait for an acknowledgement.
-        return ((oneRttBytes != null || zeroRttBytes != null) && !pendingStream.isEmpty()) || hasPendingCrypto();
+        // DATAGRAM frames that did not fit follow in the next datagram.
+        boolean moreDatagrams = (handshakeBytes != null || oneRttBytes != null) && !pendingDatagrams.isEmpty();
+        return ((oneRttBytes != null || zeroRttBytes != null) && !pendingStream.isEmpty())
+                || moreDatagrams || hasPendingCrypto();
     }
 
     // Too little of a datagram to be worth starting another packet in.
@@ -5027,18 +5037,35 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         return MAX_DATAGRAM_SIZE - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
     }
 
-    // RFC 9221: DATAGRAM frames that currently fit the peer's advertised
-    // max_datagram_frame_size. Not removed from pendingDatagrams until
-    // actually written, matching STREAM's drain-then-commit pattern.
-    private List<byte[]> eligibleDatagrams() {
+    // The largest DATAGRAM frame a 1-RTT packet can carry on its own.
+    private int maxDatagramFrameBytes() {
+        return MAX_DATAGRAM_SIZE - packetOverhead(EncryptionLevel.ONE_RTT);
+    }
+
+    // RFC 9221: the DATAGRAM frames, oldest first, that fit in the `budget`
+    // bytes left of the packet being built; the rest stay queued for the
+    // next one (RFC 9000 section 14). Not removed from pendingDatagrams
+    // until actually written, matching STREAM's drain-then-commit pattern.
+    private List<byte[]> eligibleDatagrams(int budget) {
         List<byte[]> toSend = new ArrayList<byte[]>();
         if (peerMaxDatagramFrameSize <= 0) {
             return toSend;
         }
-        for (int i = 0; i < pendingDatagrams.size(); i++) {
+        int remaining = budget;
+        int i = 0;
+        while (i < pendingDatagrams.size()) {
             byte[] payload = pendingDatagrams.get(i);
-            if (QuicFrameWriter.datagramLength(payload.length) <= peerMaxDatagramFrameSize) {
+            int length = QuicFrameWriter.datagramLength(payload.length);
+            if (length > maxDatagramFrameBytes()) {
+                // queued under a shorter connection ID: it can never fit now
+                pendingDatagrams.remove(i);
+                qlogDatagramDropped(QlogEvents.DIRECTION_SENDING, payload.length, QlogEvents.TRIGGER_TOO_LARGE);
+            } else if (length > remaining) {
+                break;
+            } else {
                 toSend.add(payload);
+                remaining -= length;
+                i++;
             }
         }
         return toSend;
@@ -5129,8 +5156,6 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         boolean includeMaxStreamsUni = oneRtt && maxStreamsUniOwed;
         boolean includeStreamsBlockedBidi = oneRtt && streamsBlockedBidiOwed;
         boolean includeStreamsBlockedUni = oneRtt && streamsBlockedUniOwed;
-        List<byte[]> datagramsToSend = oneRtt
-                ? eligibleDatagrams() : Collections.<byte[]>emptyList();
 
         int frameBytes = 0;
         long[][] ackRanges = ackRangesForLevel;
@@ -5184,6 +5209,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (includeStreamsBlockedUni) {
             frameBytes += QuicFrameWriter.streamsBlockedLength(false, peerMaxStreamsUni);
         }
+        List<byte[]> datagramsToSend = oneRtt
+                ? eligibleDatagrams(maxDatagramFrameBytes() - coalescedBytes - frameBytes)
+                : Collections.<byte[]>emptyList();
         for (byte[] datagram : datagramsToSend) {
             frameBytes += QuicFrameWriter.datagramLength(datagram.length);
         }

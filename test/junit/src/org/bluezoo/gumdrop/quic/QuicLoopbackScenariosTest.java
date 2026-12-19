@@ -27,6 +27,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -259,6 +260,75 @@ public class QuicLoopbackScenariosTest {
         }
         assertTrue("datagrams grew from " + earlyLargest + " to " + lateLargest + " octets over "
                 + exchanges + " exchanges", lateLargest <= earlyLargest + 16);
+    }
+
+    /** Records the size of the largest UDP datagram sent either way. */
+    private static final class LargestDatagram implements QuicLoopback.Filter {
+        int size;
+
+        @Override
+        public boolean deliver(boolean toServer, int index, byte[] datagram) {
+            size = Math.max(size, datagram.length);
+            return true;
+        }
+    }
+
+    // RFC 9000 section 14: a DATAGRAM frame cannot be split (RFC 9221
+    // section 5), so one too large for a packet must be refused.
+    @Test
+    public void datagramTooLargeForOnePacketIsRefused() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        lb.startServer(server);
+        Rec c = new Rec();
+        lb.startClient(c, client);
+        lb.pump();
+        Rec received = new Rec();
+        server.conn.setDatagramHandler(received);
+        LargestDatagram largest = new LargestDatagram();
+        lb.filter = largest;
+
+        assertFalse(client.conn.sendDatagram(ByteBuffer.wrap(bytes(1200))));
+        lb.pump();
+        assertTrue("sent " + largest.size + " bytes", largest.size <= QuicConnection.MAX_DATAGRAM_SIZE);
+
+        // one that still fits is delivered
+        assertTrue(client.conn.sendDatagram(ByteBuffer.wrap(bytes(1100))));
+        lb.pump();
+        assertTrue("sent " + largest.size + " bytes", largest.size <= QuicConnection.MAX_DATAGRAM_SIZE);
+        assertEquals(1, received.datagrams.size());
+        assertEquals(1100, received.datagrams.get(0).length);
+    }
+
+    @Test
+    public void queuedDatagramsAreSpreadOverPackets() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        lb.startServer(server);
+        Rec c = new Rec();
+        lb.startClient(c, client);
+        lb.pump();
+        Rec received = new Rec();
+        server.conn.setDatagramHandler(received);
+        LargestDatagram largest = new LargestDatagram();
+        lb.filter = largest;
+
+        // held back as during receive(), so that a single flush finds them all
+        Field hold = QuicConnection.class.getDeclaredField("suppressFlush");
+        hold.setAccessible(true);
+        hold.setBoolean(client.conn, true);
+        for (int i = 0; i < 20; i++) {
+            assertTrue(client.conn.sendDatagram(ByteBuffer.wrap(bytes(200))));
+        }
+        hold.setBoolean(client.conn, false);
+        client.conn.flush();
+        lb.pump();
+        assertTrue("sent " + largest.size + " bytes", largest.size <= QuicConnection.MAX_DATAGRAM_SIZE);
+        assertEquals(20, received.datagrams.size());
     }
 
     @Test
