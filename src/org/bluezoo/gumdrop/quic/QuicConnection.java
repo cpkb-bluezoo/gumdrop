@@ -778,6 +778,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     }
 
     private boolean handshakeConfirmed;
+
+    // the ECN field of the datagram being processed
+    private int arrivalEcn;
+    // packets received ECT(0), ECT(1) and CE in each packet number space
+    private final long[][] receivedEcn = new long[EncryptionLevel.values().length][3];
     private boolean handshakeDoneOwed;
     // A server's NEW_TOKEN: owed to the client, and the 1-RTT packet that
     // last carried one, or -1
@@ -2249,6 +2254,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      * @param source the peer address it came from
      * @param via the local path it arrived on, or null for the engine's primary
      */
+    void receive(ByteBuffer datagram, InetSocketAddress source, QuicDatagramPath via, int ecn) {
+        arrivalEcn = ecn;
+        try {
+            receive(datagram, source, via);
+        } finally {
+            arrivalEcn = 0;
+        }
+    }
+
     void receive(ByteBuffer datagram, InetSocketAddress source, QuicDatagramPath via) {
         byte[] bytes = new byte[datagram.remaining()];
         datagram.get(bytes);
@@ -3177,6 +3191,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 if (previousLargest >= 0 && reorderingCallsForAck(fullPacketNumber, previousLargest)) {
                     ackImmediate[space] = true;
                 }
+                // likewise one marked as having met congestion
+                if (arrivalEcn == 3) {
+                    ackImmediate[space] = true;
+                }
             }
             // Every packet received is named in the next ACK frame this
             // endpoint sends, whether or not it is one that makes an ACK
@@ -3192,7 +3210,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 unacked = new TreeSet<Long>();
                 receivedUnacked.put(level, unacked);
             }
-            unacked.add(Long.valueOf(fullPacketNumber));
+            if (unacked.add(Long.valueOf(fullPacketNumber)) && arrivalEcn != 0) {
+                // the field's values, in the order an ACK frame counts them
+                int counted = arrivalEcn == 2 ? 0 : arrivalEcn == 1 ? 1 : 2;
+                receivedEcn[level.ordinal()][counted]++;
+            }
             PacketProcessedObserver processed = packetProcessedObserver;
             if (processed != null) {
                 processed.packetProcessed(this, level, fullPacketNumber);
@@ -4456,7 +4478,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             size += QuicFrameWriter.cryptoLength(chunk.offset, chunk.data.length);
         }
         if (ack) {
-            size += QuicFrameWriter.ackLength(computeAckRanges(level), computeAckDelay(level));
+            size += QuicFrameWriter.ackLength(computeAckRanges(level), computeAckDelay(level),
+                    ecnCountsToReport(level));
         }
         if (ping) {
             size += QuicFrameWriter.pingLength();
@@ -5665,6 +5688,12 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // updated for a genuinely new largest received packet number (see
     // processPacket), matching what "receiving the largest acknowledged
     // packet" means here.
+    // Null until a marked packet has arrived in the space.
+    private long[] ecnCountsToReport(EncryptionLevel level) {
+        long[] counts = receivedEcn[level.ordinal()];
+        return counts[0] + counts[1] + counts[2] == 0 ? null : counts;
+    }
+
     private long computeAckDelay(EncryptionLevel level) {
         long receivedAt = largestReceivedTime[level.ordinal()];
         if (receivedAt < 0) {
@@ -5712,7 +5741,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         int frameBytes = 0;
         long[][] ackRanges = ackRangesForLevel;
         if (includeAck) {
-            frameBytes += QuicFrameWriter.ackLength(ackRanges, ackDelay);
+            frameBytes += QuicFrameWriter.ackLength(ackRanges, ackDelay, ecnCountsToReport(level));
         }
         if (includeHandshakeDone) {
             frameBytes += QuicFrameWriter.handshakeDoneLength();
@@ -5882,7 +5911,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
 
         if (includeAck) {
-            QuicFrameWriter.writeAck(payload, ackRanges, ackDelay);
+            QuicFrameWriter.writeAck(payload, ackRanges, ackDelay, ecnCountsToReport(level));
             if (qf != null) {
                 qf.ack(ackRanges, ackDelay << DEFAULT_ACK_DELAY_EXPONENT);
             }

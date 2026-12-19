@@ -61,11 +61,12 @@
  *
  * <p>ECN (RFC 9000 section 13.4, RFC 9002 section 7.1): 1-RTT datagrams
  * are marked ECT(0), each path is validated as in RFC 9000 appendix A.4,
- * and a rise in the peer's ECN-CE count is a congestion event. The other
- * half, reporting the marks of datagrams received, is not implemented:
- * {@code DatagramChannel} does not deliver them, so a peer marking towards
- * gumdrop sees its validation fail and stops. Reading them would take native
- * calls on the socket's descriptor, which the JDK keeps internal.
+ * and a rise in the peer's ECN-CE count is a congestion event. The marks of
+ * datagrams received are reported in ACK frames where they can be read:
+ * {@code DatagramChannel} does not deliver them, so they are read by native
+ * calls, on 64-bit Linux, when the JVM is run with
+ * {@code --enable-native-access}. Without that a peer marking towards
+ * gumdrop sees its validation fail and stops.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc9002">RFC 9002</a>

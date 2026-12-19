@@ -923,6 +923,8 @@
            logfailedtests='true' forkmode='perTest' timeout='120000'>
       <sysproperty key='java.util.logging.config.file'
                    value='${testdir}/junit/resources/logging-unit-test.properties'/>
+      <!-- reading the ECN marks of received datagrams (EcnReceiverTest) -->
+      <jvmarg value='--enable-native-access=ALL-UNNAMED'/>
       <classpath>
         <pathelement location='${testdir}/junit/classes'/>
         <pathelement location='${testdir}/junit/lib/${junit.jar}'/>

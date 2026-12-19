@@ -49,8 +49,8 @@ public enum InteropTestCase {
     KEYUPDATE("keyupdate", true, false),
     /** Server-only case; the client side of it runs as {@link #TRANSFER}. The server advertises a {@code preferred_address}. */
     CONNECTIONMIGRATION("connectionmigration", false, true),
-    /** Needs both endpoints to report marks; NIO does not expose received codepoints. */
-    ECN("ecn", false, false),
+    /** A transfer with marked datagrams; reading the marks needs native access. */
+    ECN("ecn", true, true),
     VERSIONNEGOTIATION("versionnegotiation", false, false);
 
     /** Exit status the runner reads as "this endpoint does not implement the test case". */

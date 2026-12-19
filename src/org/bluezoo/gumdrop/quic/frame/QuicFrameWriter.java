@@ -37,7 +37,8 @@ import org.bluezoo.gumdrop.quic.packet.VarInt;
  * both need the payload length before any frame bytes exist.
  *
  * <p>ACK frames support arbitrarily many ranges (RFC 9000 section
- * 19.3.1), but never ECN counts (always type
+ * 19.3.1), with ECN counts when there are any (type
+ * {@link QuicFrameHandler#TYPE_ACK_ECN}), and otherwise type
  * {@link QuicFrameHandler#TYPE_ACK}, never {@code TYPE_ACK_ECN}).
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
@@ -141,6 +142,44 @@ public final class QuicFrameWriter {
             VarInt.encode(rangeLength, out);
             previousLow = ranges[i][0];
         }
+    }
+
+    /**
+     * Writes an ACK frame that reports ECN counts (RFC 9000 section
+     * 19.3.2), or an ordinary one for null.
+     *
+     * @param out the buffer
+     * @param ranges the acknowledged ranges, as for the method without counts
+     * @param ackDelay the ACK Delay field
+     * @param ecnCounts the ECT(0), ECT(1) and ECN-CE counts, or null
+     */
+    public static void writeAck(ByteBuffer out, long[][] ranges, long ackDelay, long[] ecnCounts) {
+        int start = out.position();
+        writeAck(out, ranges, ackDelay);
+        if (ecnCounts != null) {
+            out.put(start, (byte) QuicFrameHandler.TYPE_ACK_ECN);
+            for (long count : ecnCounts) {
+                VarInt.encode(count, out);
+            }
+        }
+    }
+
+    /**
+     * Returns the encoded length of an ACK frame with ECN counts.
+     *
+     * @param ranges the acknowledged ranges
+     * @param ackDelay the ACK Delay field
+     * @param ecnCounts the ECT(0), ECT(1) and ECN-CE counts, or null
+     * @return the encoded length in bytes
+     */
+    public static int ackLength(long[][] ranges, long ackDelay, long[] ecnCounts) {
+        int length = ackLength(ranges, ackDelay);
+        if (ecnCounts != null) {
+            for (long count : ecnCounts) {
+                length += VarInt.encodedLength(count);
+            }
+        }
+        return length;
     }
 
     /**

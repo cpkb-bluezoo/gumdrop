@@ -716,4 +716,19 @@ public class QuicFrameCodecTest {
         new QuicFrameParser(handler).receive(buf);
         org.junit.Assert.assertArrayEquals(new long[] {5, 1, 2}, counts);
     }
+
+    @Test
+    public void anAckWithCountsIsWrittenAsAckEcn() {
+        long[][] ranges = {{0, 4}};
+        long[] counts = {70, 0, 2};
+        ByteBuffer buf = ByteBuffer.allocate(64);
+        QuicFrameWriter.writeAck(buf, ranges, 3, counts);
+        assertEquals(QuicFrameWriter.ackLength(ranges, 3, counts), buf.position());
+        assertEquals(QuicFrameHandler.TYPE_ACK_ECN, buf.get(0));
+        // ECT0 of 70 takes two bytes, the other counts one each
+        assertEquals(QuicFrameWriter.ackLength(ranges, 3) + 4, buf.position());
+        buf.clear();
+        QuicFrameWriter.writeAck(buf, ranges, 3, null);
+        assertEquals(QuicFrameHandler.TYPE_ACK, buf.get(0));
+    }
 }

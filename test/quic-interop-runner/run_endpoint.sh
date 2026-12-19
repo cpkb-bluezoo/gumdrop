@@ -21,7 +21,8 @@ LOGGING=/gumdrop/logging.properties
 if [ -n "$INTEROP_DEBUG" ]; then
     LOGGING=/gumdrop/logging-debug.properties
 fi
-JVM_OPTS="-XX:MaxRAMPercentage=50 -Djava.util.logging.config.file=$LOGGING $JAVA_OPTS"
+# native access: to read the ECN codepoints of received datagrams
+JVM_OPTS="--enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Djava.util.logging.config.file=$LOGGING $JAVA_OPTS"
 CLASSPATH="/gumdrop/classes:/gumdrop/lib/*"
 
 # The connectionmigration server case advertises this host's own addresses

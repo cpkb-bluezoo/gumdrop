@@ -417,8 +417,10 @@ public class QuicTransportFactory extends TransportFactory {
      * Sets whether datagrams are marked for explicit congestion
      * notification (RFC 9000 section 13.4), so that a congested router can
      * say so without dropping them. Marking stops by itself on a path whose
-     * peer does not report the marks. On by default. The marks of datagrams
-     * received are not read or reported.
+     * peer does not report the marks. On by default.
+     *
+     * <p>Also covers reporting the marks of datagrams received, which needs
+     * 64-bit Linux and {@code --enable-native-access}.
      *
      * @param enabled true to mark
      */

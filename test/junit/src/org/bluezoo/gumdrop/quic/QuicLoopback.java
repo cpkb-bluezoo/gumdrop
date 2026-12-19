@@ -73,6 +73,10 @@ public final class QuicLoopback {
     public int sentToServer;
     /** Whether the client's paths can mark datagrams for ECN. */
     public boolean ecn;
+    /** Whether the server is told how the client's datagrams were marked. */
+    public boolean deliverEcn;
+    /** Marks every marked datagram as congested on its way to the server. */
+    public boolean congested;
     /** For each datagram the client sent, whether it was marked. */
     public final java.util.List<Boolean> toServerMarks = new java.util.ArrayList<Boolean>();
     public int sentToClient;
@@ -105,6 +109,7 @@ public final class QuicLoopback {
 
     /** One datagram in flight: its bytes, where it came from, and the address it was sent to. */
     private static final class Delivery {
+        int ecn;
         final byte[] bytes;
         final InetSocketAddress source;
         final InetSocketAddress destination;
@@ -173,7 +178,11 @@ public final class QuicLoopback {
                     int n = sentToServer++;
                     if (bytes.length <= mtu && !local.equals(deadAddress)
                             && (filter == null || filter.deliver(true, n, bytes))) {
-                        toServer.add(new Delivery(bytes, source, destination));
+                        Delivery delivery = new Delivery(bytes, source, destination);
+                        if (deliverEcn && marking) {
+                            delivery.ecn = congested ? 3 : 2;
+                        }
+                        toServer.add(delivery);
                     }
                 } else {
                     toClientLog.add(bytes);
@@ -304,7 +313,8 @@ public final class QuicLoopback {
         while ((!toServer.isEmpty() || !toClient.isEmpty()) && guard++ < 10000) {
             if (!toServer.isEmpty()) {
                 Delivery d = toServer.remove(0);
-                serverEngine.receivePathDatagram(d.bytes, d.source, pathFor(serverPaths, d.destination, SERVER_ADDRESS));
+                serverEngine.receivePathDatagram(d.bytes, d.source, pathFor(serverPaths, d.destination, SERVER_ADDRESS),
+                        d.ecn);
                 total++;
             }
             if (!toClient.isEmpty()) {

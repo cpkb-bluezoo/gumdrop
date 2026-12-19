@@ -65,7 +65,7 @@ The runner knows nothing about gumdrop; it only runs the image.
 | `v2` | yes | yes | Compatible version negotiation to QUIC v2 (RFC 9368/9369): the server prefers v2 and switches any client that offers it; the client opens in v1 and lists v2 first |
 | `keyupdate` | - | yes | Client-only case: the client initiates a key update after the first 100 KiB; servers follow a peer's update in every case |
 | `connectionmigration` | yes | - | Server-only case: the server offers its own addresses on port 4434 (`INTEROP_PREFERRED_*`) as `preferred_address`; gumdrop clients migrate to a server's preferred address in every case |
-| `ecn` | 127 | 127 | Gumdrop marks what it sends, but needs the ECN codepoint of received datagrams to report it, which `DatagramChannel` cannot deliver |
+| `ecn` | yes | yes | A transfer; the received ECN codepoints are read natively, so `run_endpoint.sh` passes `--enable-native-access` |
 
 ## Building the image
 

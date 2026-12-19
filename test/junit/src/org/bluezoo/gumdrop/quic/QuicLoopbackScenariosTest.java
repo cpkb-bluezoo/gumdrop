@@ -37,6 +37,7 @@ import org.bluezoo.gumdrop.ProtocolHandler;
 import org.bluezoo.gumdrop.SecurityInfo;
 import org.bluezoo.gumdrop.StreamAcceptHandler;
 import org.bluezoo.gumdrop.testsupport.TestCertificates;
+import org.bluezoo.gumdrop.quic.recovery.LossDetector;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -363,6 +364,54 @@ public class QuicLoopbackScenariosTest {
         lb.pump();
         assertFalse(lb.toServerMarks.subList(acknowledged, lb.toServerMarks.size()).contains(Boolean.TRUE));
         assertEquals(200, received(server));
+    }
+
+    // Sends a little data and lets the server acknowledge it.
+    private static void exchange(QuicLoopback lb, ConnCapture server, ConnCapture client) throws Exception {
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(bytes(100)));
+        lb.pump();
+        QuicForger.invoke(server.conn, "onAckTimeout");
+        lb.pump();
+    }
+
+    private static QuicLoopback ecnLoopback(ConnCapture server, ConnCapture client) throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.ecn = true;
+        lb.deliverEcn = true;
+        lb.startFactories();
+        lb.startServer(server);
+        lb.startClient(new Rec(), client);
+        lb.pump();
+        QuicForger.invoke(server.conn, "onAckTimeout");
+        lb.pump();
+        return lb;
+    }
+
+    @Test
+    public void reportedMarksKeepMarkingOn() throws Exception {
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        QuicLoopback lb = ecnLoopback(server, client);
+        exchange(lb, server, client);
+        exchange(lb, server, client);
+        int before = lb.toServerMarks.size();
+        exchange(lb, server, client);
+        assertTrue(lb.toServerMarks.subList(before, lb.toServerMarks.size()).contains(Boolean.TRUE));
+    }
+
+    // RFC 9000 section 13.4.1 and RFC 9002 section 7.1: the server reports
+    // the congestion mark and the client slows down, with nothing lost.
+    @Test
+    public void aReportedCongestionMarkShrinksTheWindow() throws Exception {
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        QuicLoopback lb = ecnLoopback(server, client);
+        exchange(lb, server, client);
+        LossDetector detector = (LossDetector) QuicForger.field(client.conn, "lossDetector");
+        long window = detector.getCongestionControl().getCongestionWindow();
+        lb.congested = true;
+        exchange(lb, server, client);
+        assertTrue(detector.getCongestionControl().getCongestionWindow() < window);
     }
 
     @Test

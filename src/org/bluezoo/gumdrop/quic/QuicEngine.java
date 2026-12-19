@@ -230,7 +230,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
 
     void init(DatagramChannel channel) {
         this.channel = channel;
-        this.path = new DatagramChannelPath(channel);
+        this.path = new DatagramChannelPath(channel, factory.isEcnEnabled());
         this.recvBuf = ByteBuffer.allocateDirect(65535);
     }
 
@@ -279,7 +279,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      * channel with the selector loop, naming this engine as its handler.
      */
     void addListeningChannel(DatagramChannel additional) {
-        QuicDatagramPath additionalPath = new DatagramChannelPath(additional);
+        QuicDatagramPath additionalPath = new DatagramChannelPath(additional, factory.isEcnEnabled());
         additionalChannels.add(additional);
         additionalChannelPaths.add(additionalPath);
         additionalPaths.add(additionalPath);
@@ -446,8 +446,16 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     private void readOne(DatagramChannel from, QuicDatagramPath via) {
         recvBuf.clear();
         InetSocketAddress source;
+        int ecn = 0;
+        EcnReceiver receiver = via instanceof DatagramChannelPath
+                ? ((DatagramChannelPath) via).ecnReceiver : null;
         try {
-            source = (InetSocketAddress) from.receive(recvBuf);
+            if (receiver != null && from.isOpen()) {
+                source = receiver.receive(recvBuf);
+                ecn = receiver.getEcn();
+            } else {
+                source = (InetSocketAddress) from.receive(recvBuf);
+            }
         } catch (IOException e) {
             events().warn("warn.recv_error").thrown(e).emit();
             return;
@@ -461,7 +469,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         }
         byte[] bytes = new byte[recvBuf.remaining()];
         recvBuf.get(bytes);
-        receiveDatagram(bytes, source, via);
+        receiveDatagram(bytes, source, via, ecn);
     }
 
     /**
@@ -494,15 +502,29 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      * @param via the path it arrived on (see {@link #addPath})
      */
     public void receivePathDatagram(final byte[] bytes, final InetSocketAddress source, final QuicDatagramPath via) {
+        receivePathDatagram(bytes, source, via, 0);
+    }
+
+    /**
+     * As {@link #receivePathDatagram(byte[], InetSocketAddress,
+     * QuicDatagramPath)}, for a path that knows the ECN field of the
+     * datagram's IP header, which is then reported to the peer.
+     *
+     * @param ecn the field: 0 not ECN-capable, 1 ECT(1), 2 ECT(0),
+     *            3 congestion experienced
+     */
+    public void receivePathDatagram(final byte[] bytes, final InetSocketAddress source, final QuicDatagramPath via,
+            final int ecn) {
         selectorLoop.invokeLater(new Runnable() {
             @Override
             public void run() {
-                receiveDatagram(bytes, source, via);
+                receiveDatagram(bytes, source, via, ecn);
             }
         });
     }
 
-    private void receiveDatagram(byte[] bytes, InetSocketAddress source, QuicDatagramPath via) {
+
+    private void receiveDatagram(byte[] bytes, InetSocketAddress source, QuicDatagramPath via, int ecn) {
         if (bytes.length == 0) {
             // an empty datagram has no header to dispatch on (onReadable
             // already drops them, but path datagrams arrive here directly)
@@ -527,7 +549,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                     QuicConnection attempt = connections.get(
                             new ConnectionIdKey(invariants.getDestinationConnectionId()));
                     if (attempt != null) {
-                        attempt.receive(ByteBuffer.wrap(bytes), source, via);
+                        attempt.receive(ByteBuffer.wrap(bytes), source, via, ecn);
                     }
                 }
                 return;
@@ -618,7 +640,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                 return;
             }
         }
-        conn.receive(ByteBuffer.wrap(bytes), source, via);
+        conn.receive(ByteBuffer.wrap(bytes), source, via, ecn);
         if (conn.isClosed() && clientConnection == conn) {
             clientConnection = null;
         }
@@ -1521,8 +1543,14 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         private final DatagramChannel channel;
         private boolean marking;
 
-        DatagramChannelPath(DatagramChannel channel) {
+        // null where the codepoints of what arrives cannot be read
+        final EcnReceiver ecnReceiver;
+
+        // The channel is bound, and nothing has been read from it: a peer
+        // checks that its first marks are reported.
+        DatagramChannelPath(DatagramChannel channel, boolean ecn) {
             this.channel = channel;
+            this.ecnReceiver = ecn ? EcnReceiver.open(channel) : null;
         }
 
         @Override
@@ -1573,6 +1601,9 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
 
         @Override
         public void close() throws IOException {
+            if (ecnReceiver != null) {
+                ecnReceiver.release();
+            }
             channel.close();
         }
     }
