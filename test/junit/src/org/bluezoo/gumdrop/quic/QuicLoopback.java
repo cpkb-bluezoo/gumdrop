@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.quic;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -81,6 +82,8 @@ public final class QuicLoopback {
     public boolean mtuProbing;
     /** Datagrams larger than this are lost. */
     public int mtu = 65535;
+    /** Sending a datagram larger than this fails, as past an interface MTU. */
+    public int refuseAbove = 65535;
 
     private final List<Delivery> toServer = new ArrayList<Delivery>();
     private final List<Delivery> toClient = new ArrayList<Delivery>();
@@ -131,10 +134,13 @@ public final class QuicLoopback {
     private QuicDatagramPath path(final boolean fromClient, final InetSocketAddress local) {
         QuicDatagramPath path = new QuicDatagramPath() {
             @Override
-            public int send(SocketAddress address, ByteBuffer packet) {
+            public int send(SocketAddress address, ByteBuffer packet) throws IOException {
                 byte[] bytes = new byte[packet.remaining()];
                 packet.get(bytes);
                 InetSocketAddress destination = (InetSocketAddress) address;
+                if (bytes.length > refuseAbove) {
+                    throw new IOException("Message too long");
+                }
                 if (fromClient) {
                     // The primary client path is the one NAT rebinding
                     // tests move about with clientSource.

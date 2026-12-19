@@ -176,6 +176,7 @@ public class QuicTransportFactory extends TransportFactory {
     private InetSocketAddress preferredAddressIpv6;
     private boolean migrateToPreferredAddress = true;
     private boolean disableActiveMigration;
+    private boolean pathMtuDiscoveryEnabled = true;
 
     public QuicTransportFactory() {
         this.secure = true;
@@ -407,6 +408,25 @@ public class QuicTransportFactory extends TransportFactory {
 
     QuicTokenStore getTokenStore() {
         return tokenStore;
+    }
+
+    /**
+     * Sets whether connections probe their path for a datagram size above
+     * 1200 bytes (RFC 9000 section 14.3). On by default.
+     *
+     * @param enabled the new state
+     */
+    public void setPathMtuDiscoveryEnabled(boolean enabled) {
+        this.pathMtuDiscoveryEnabled = enabled;
+    }
+
+    /**
+     * Returns whether connections probe the path MTU.
+     *
+     * @return the current state
+     */
+    public boolean isPathMtuDiscoveryEnabled() {
+        return pathMtuDiscoveryEnabled;
     }
 
     /**

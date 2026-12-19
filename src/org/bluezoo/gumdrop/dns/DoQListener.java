@@ -92,6 +92,7 @@ public class DoQListener extends TcpListener
     // that already anti-spoofs.
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
+    private boolean pathMtuDiscovery = true;
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
 
@@ -294,6 +295,19 @@ public class DoQListener extends TcpListener
     }
 
     /**
+     * Sets whether connections probe their path for a datagram size above
+     * 1200 bytes. Default {@code true}.
+     * XML: {@code path-mtu-discovery}
+     *
+     * @param enabled the new state
+     * @return this
+     */
+    public DoQListener pathMtuDiscovery(boolean enabled) {
+        this.pathMtuDiscovery = enabled;
+        return this;
+    }
+
+    /**
      * Sets whether clients are asked not to migrate to a new address
      * ({@code disable_active_migration}, RFC 9000 section 18.2). A change
      * of address the client did not choose, such as a NAT rebinding, is
@@ -381,6 +395,7 @@ public class DoQListener extends TcpListener
         }
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
+        factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
         if (addressTokenKeyFile != null) {
             factory.setAddressTokenKeyFile(addressTokenKeyFile);
         }

@@ -103,4 +103,13 @@ public class DoQListenerTest {
             assertTrue(expected.getCause() instanceof IllegalArgumentException);
         }
     }
+
+    @Test
+    public void pathMtuDiscoveryCanBeTurnedOff() throws Exception {
+        Method method = DoQListener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        assertTrue(((QuicTransportFactory) method.invoke(new DoQListener())).isPathMtuDiscoveryEnabled());
+        DoQListener listener = new DoQListener().pathMtuDiscovery(false);
+        assertFalse(((QuicTransportFactory) method.invoke(listener)).isPathMtuDiscoveryEnabled());
+    }
 }

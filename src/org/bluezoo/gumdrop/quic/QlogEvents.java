@@ -43,6 +43,7 @@ final class QlogEvents {
     static final String KEY_DISCARDED = "quic:key_discarded";
     static final String RECOVERY_METRICS_UPDATED = "quic:recovery_metrics_updated";
     static final String PACKET_LOST = "quic:packet_lost";
+    static final String MTU_UPDATED = "quic:mtu_updated";
     static final String PACKET_SENT = "quic:packet_sent";
     static final String PACKET_RECEIVED = "quic:packet_received";
     static final String PACKET_DROPPED = "quic:packet_dropped";

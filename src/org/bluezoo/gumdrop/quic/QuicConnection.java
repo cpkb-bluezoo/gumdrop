@@ -786,6 +786,13 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private int mtuProbeSize;
     // What fits an Ethernet frame under IPv6 or IPv4
     private static final int MTU_PROBE_CEILING = 1452;
+    // Black hole detection (RFC 8899 section 4.3): datagrams over the base
+    // size lost since one was last acknowledged, and probe timeouts in a row
+    private long largestAckedLargePacket = -1;
+    private int largeDatagramsLost;
+    private int consecutiveProbeTimeouts;
+    private static final int BLACK_HOLE_LOSSES = 3;
+    private static final int BLACK_HOLE_PROBE_TIMEOUTS = 2;
 
     // A client keeps the tokens it is sent here, under this key
     private QuicTokenStore tokenStore;
@@ -3270,6 +3277,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 if (qlog != null) {
                     qlogPacketLost(level, lost.getPacketNumber(), null);
                 }
+                if (level == EncryptionLevel.ONE_RTT) {
+                    noteLost(lost);
+                }
                 requeueLostPacket(level, lost.getPacketNumber());
                 // The ACK this packet would have carried (if any) never
                 // reached the peer -- nothing to retire, and no further
@@ -3818,6 +3828,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         immediateAckSinceLastAck = false;
         for (SentPacket acked : result.getNewlyAcked()) {
+            noteAcknowledged(acked);
             if (acked.getPacketNumber() == mtuProbePacketNumber) {
                 mtuProbeAcknowledged();
             }
@@ -4053,6 +4064,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             return;
         }
         if (pathMtu == null) {
+            if (!engine.isPathMtuDiscoveryEnabled()) {
+                return;
+            }
             QuicDatagramPath path = sendPath != null ? sendPath : engine.getPrimaryPath();
             if (path == null || !path.supportsMtuProbing()) {
                 return;
@@ -4060,22 +4074,26 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             pathMtu = new PathMtuDiscovery((int) Math.min(MTU_PROBE_CEILING,
                     peerTransportParameters.getMaxUdpPayloadSize()));
         }
-        int size = pathMtu.nextProbeSize(nowMicros());
-        if (size == 0 || !lossDetector.getCongestionController().canSend(size)) {
-            return;
-        }
         try {
-            long packetNumber = sendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()];
-            byte[] probe = buildStandalonePathFramePacket(PING_ONLY, null, size, peerConnectionId);
-            if (probe == null) {
-                return;
+            // a size the system refuses is ruled out at once: try the next
+            int size = pathMtu.nextProbeSize(nowMicros());
+            while (size != 0 && lossDetector.getCongestionController().canSend(size)) {
+                long packetNumber = sendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()];
+                byte[] probe = buildStandalonePathFramePacket(PING_ONLY, null, size, peerConnectionId);
+                if (probe == null) {
+                    return;
+                }
+                pathMtu.onProbeSent(size);
+                if (engine.sendPacket(this, probe)) {
+                    mtuProbePacketNumber = packetNumber;
+                    mtuProbeSize = size;
+                    lossDetector.onMtuProbeSent(packetNumber, nowMicros(), probe.length);
+                    scheduleLossDetectionTimer();
+                    return;
+                }
+                pathMtu.onProbeRefused(size);
+                size = pathMtu.nextProbeSize(nowMicros());
             }
-            pathMtu.onProbeSent(size);
-            mtuProbePacketNumber = packetNumber;
-            mtuProbeSize = size;
-            lossDetector.onMtuProbeSent(packetNumber, nowMicros(), probe.length);
-            engine.sendPacket(this, probe);
-            scheduleLossDetectionTimer();
         } catch (PacketProtectionException e) {
             events().warn("warn.protection_failure")
                     .attr("remote_address", String.valueOf(remoteAddress))
@@ -4089,8 +4107,43 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         setDatagramSize(pathMtu.getCurrentSize());
     }
 
+    private void noteAcknowledged(SentPacket packet) {
+        consecutiveProbeTimeouts = 0;
+        if (packet.getSentBytes() > MIN_DATAGRAM_SIZE && packet.getPacketNumber() > largestAckedLargePacket) {
+            largestAckedLargePacket = packet.getPacketNumber();
+            largeDatagramsLost = 0;
+        }
+    }
+
+    // A loss older than a large datagram that did arrive says nothing of
+    // the path's size.
+    private void noteLost(SentPacket packet) {
+        if (packet.getSentBytes() > MIN_DATAGRAM_SIZE && packet.getPacketNumber() > largestAckedLargePacket
+                && packet.getPacketNumber() != mtuProbePacketNumber
+                && ++largeDatagramsLost >= BLACK_HOLE_LOSSES) {
+            blackHoleDetected();
+        }
+    }
+
+    private void blackHoleDetected() {
+        if (pathMtu == null || datagramSize == MIN_DATAGRAM_SIZE) {
+            return;
+        }
+        pathMtu.onBlackHole();
+        mtuProbePacketNumber = -1;
+        largeDatagramsLost = 0;
+        consecutiveProbeTimeouts = 0;
+        setDatagramSize(MIN_DATAGRAM_SIZE);
+    }
+
     private void setDatagramSize(int size) {
         if (size != datagramSize) {
+            if (qlog != null) {
+                QlogJson data = QlogJson.object();
+                data.put(QlogEvents.OLD, datagramSize);
+                data.put(QlogEvents.NEW, size);
+                qlog.emit(QlogEvents.MTU_UPDATED, nowNanos(), data);
+            }
             datagramSize = size;
             lossDetector.setMaxDatagramSize(size);
         }
@@ -4100,6 +4153,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private void forgetPathMtu() {
         pathMtu = null;
         mtuProbePacketNumber = -1;
+        largestAckedLargePacket = -1;
+        largeDatagramsLost = 0;
+        consecutiveProbeTimeouts = 0;
         setDatagramSize(MIN_DATAGRAM_SIZE);
     }
 
@@ -6255,6 +6311,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 if (qlog != null) {
                     qlogPacketLost(lossSpace, lost.getPacketNumber(), QlogEvents.TRIGGER_TIME_THRESHOLD);
                 }
+                if (lossSpace == EncryptionLevel.ONE_RTT) {
+                    noteLost(lost);
+                }
                 requeueLostPacket(lossSpace, lost.getPacketNumber());
             }
             if (qlog != null) {
@@ -6268,6 +6327,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // data to repeat (Appendix A.9). Nothing is declared lost here:
             // that still waits for the acknowledgement the probe elicits.
             EncryptionLevel probeSpace = result.getProbeSpace();
+            // nothing gets through at all: full datagrams are the suspect
+            if (probeSpace == EncryptionLevel.ONE_RTT
+                    && ++consecutiveProbeTimeouts >= BLACK_HOLE_PROBE_TIMEOUTS) {
+                blackHoleDetected();
+            }
             if (probeSpace != null && sendKeys.get(probeSpace) != null) {
                 pendingPing[probeSpace.ordinal()] = true;
                 if (repeatOldestUnacknowledgedData(probeSpace) && probeSpace == EncryptionLevel.ONE_RTT) {

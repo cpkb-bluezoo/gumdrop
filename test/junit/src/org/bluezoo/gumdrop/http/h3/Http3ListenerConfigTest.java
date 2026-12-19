@@ -256,4 +256,13 @@ public class Http3ListenerConfigTest {
             assertTrue(expected.getCause() instanceof IllegalArgumentException);
         }
     }
+
+    @Test
+    public void pathMtuDiscoveryCanBeTurnedOff() throws Exception {
+        Method method = Http3Listener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        assertTrue(((QuicTransportFactory) method.invoke(new Http3Listener())).isPathMtuDiscoveryEnabled());
+        Http3Listener listener = new Http3Listener().pathMtuDiscovery(false);
+        assertFalse(((QuicTransportFactory) method.invoke(listener)).isPathMtuDiscoveryEnabled());
+    }
 }

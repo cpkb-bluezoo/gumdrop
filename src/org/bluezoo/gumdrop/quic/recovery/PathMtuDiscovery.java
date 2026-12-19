@@ -154,6 +154,21 @@ public final class PathMtuDiscovery {
     }
 
     /**
+     * Records that the system would not send the outstanding probe, as when
+     * it exceeds the interface's MTU: its size is ruled out at once.
+     *
+     * @param size the probe's size
+     */
+    public void onProbeRefused(int size) {
+        if (size != outstanding) {
+            return;
+        }
+        outstanding = 0;
+        losses = 0;
+        upper = size - 1;
+    }
+
+    /**
      * Records that datagrams of the current size have stopped getting
      * through (RFC 8899 section 4.3): goes back to the base size, and
      * searches again below the size that failed.

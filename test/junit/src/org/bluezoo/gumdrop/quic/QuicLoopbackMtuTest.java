@@ -27,6 +27,11 @@ import java.net.StandardProtocolFamily;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 
+import java.util.List;
+import java.util.Map;
+import org.bluezoo.gumdrop.telemetry.LogRecord;
+import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
+import org.bluezoo.gumdrop.testsupport.FlatJson;
 import org.junit.After;
 import org.junit.Test;
 
@@ -151,5 +156,85 @@ public class QuicLoopbackMtuTest {
         } finally {
             channel.close();
         }
+    }
+
+    // Sends a large amount, firing the timers that a lossy path needs.
+    private Rec bulk(int length) throws Exception {
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(new byte[length]));
+        for (int i = 0; i < 200; i++) {
+            lb.pump();
+            QuicForger.invoke(client.conn, "onLossDetectionTimeout");
+            lb.pump();
+            QuicForger.invoke(server.conn, "onAckTimeout");
+        }
+        lb.pump();
+        assertTrue("nothing arrived", !server.bidi.recs.isEmpty());
+        return server.bidi.recs.get(0);
+    }
+
+    @Test
+    public void aPathThatShrinksToTheBaseStillDelivers() throws Exception {
+        connect(65535);
+        lb.mtu = 1200;
+        assertEquals(30000, bulk(30000).bytes);
+        assertEquals(1200, datagramSize(client.conn));
+    }
+
+    @Test
+    public void aPathThatShrinksIsSearchedAgain() throws Exception {
+        connect(65535);
+        lb.mtu = 1350;
+        assertEquals(30000, bulk(30000).bytes);
+        traffic(100);
+        int size = datagramSize(client.conn);
+        assertTrue("settled on " + size, size <= 1350 && size > 1330);
+    }
+
+    @Test
+    public void someLostFullDatagramsAreNotABlackHole() throws Exception {
+        connect(65535);
+        final int[] dropped = new int[1];
+        lb.filter = new QuicLoopback.Filter() {
+            @Override
+            public boolean deliver(boolean toServer, int index, byte[] datagram) {
+                if (toServer && datagram.length > 1200 && dropped[0] < 4) {
+                    dropped[0]++;
+                    return false;
+                }
+                return true;
+            }
+        };
+        assertEquals(30000, bulk(30000).bytes);
+        assertEquals(1452, datagramSize(client.conn));
+    }
+
+    @Test
+    public void aRefusedSendRulesTheSizeOutAtOnce() throws Exception {
+        lb.refuseAbove = 1350;
+        connect(65535);
+        int size = datagramSize(client.conn);
+        assertTrue("settled on " + size, size <= 1350 && size > 1330);
+    }
+
+    @Test
+    public void probingCanBeTurnedOff() throws Exception {
+        lb.clientFactory.setPathMtuDiscoveryEnabled(false);
+        connect(65535);
+        assertEquals(1200, datagramSize(client.conn));
+        assertEquals("the server still probes", 1452, datagramSize(server.conn));
+    }
+
+    @Test
+    public void theNewSizeIsLogged() throws Exception {
+        QuicLoopbackQlogTest.Capture capture = new QuicLoopbackQlogTest.Capture();
+        TelemetryConfig config = new TelemetryConfig();
+        config.exporter(capture);
+        lb.clientFactory.setTelemetryConfig(config);
+        connect(65535);
+        List<LogRecord> records = capture.named("client", "quic:mtu_updated");
+        assertEquals(1, records.size());
+        Map<String, String> data = FlatJson.flatten(records.get(0).getBody());
+        assertEquals("1200", data.get("old"));
+        assertEquals("1452", data.get("new"));
     }
 }

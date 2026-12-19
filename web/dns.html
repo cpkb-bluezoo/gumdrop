@@ -711,6 +711,7 @@ DoQ-specific options:
 <ul>
 <li><code>.newTokenLifetimeMs(long)</code>, <code>.addressTokenKeyFile(Path)</code> - for DoQ, the lifetime and key of the
 address validation tokens that let a returning client skip Retry, as for HTTP/3</li>
+<li><code>.pathMtuDiscovery(boolean)</code> - for DoQ, probe each path for datagrams larger than 1200 bytes (default true)</li>
 <li><code>.disableActiveMigration(boolean)</code> - for DoQ, ask clients not to move to a new address
 (RFC 9000 section 9; default: false). NAT rebinding is still followed</li>
 <li><code>.requireRetry(boolean)</code> - send a QUIC Retry (RFC 9000 section

@@ -118,4 +118,14 @@ public class PathMtuDiscoveryTest {
         search(mtu, 1350, 0);
         assertFound(1350, mtu);
     }
+
+    // A send the system refuses needs no repeat to be believed.
+    @Test
+    public void aRefusedProbeRulesItsSizeOutAtOnce() {
+        PathMtuDiscovery mtu = new PathMtuDiscovery(1452);
+        mtu.onProbeSent(mtu.nextProbeSize(0));
+        mtu.onProbeRefused(1452);
+        int next = mtu.nextProbeSize(0);
+        assertTrue("then " + next, next > 1200 && next < 1452);
+    }
 }

@@ -110,6 +110,7 @@ public class Http3Listener extends TcpListener
     // so programmatic/test engines are unchanged).
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
+    private boolean pathMtuDiscovery = true;
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
 
@@ -287,6 +288,19 @@ public class Http3Listener extends TcpListener
      */
     public Http3Listener newTokenLifetimeMs(long millis) {
         this.newTokenLifetimeMs = millis;
+        return this;
+    }
+
+    /**
+     * Sets whether connections probe their path for a datagram size above
+     * 1200 bytes. Default {@code true}.
+     * XML: {@code path-mtu-discovery}
+     *
+     * @param enabled the new state
+     * @return this
+     */
+    public Http3Listener pathMtuDiscovery(boolean enabled) {
+        this.pathMtuDiscovery = enabled;
         return this;
     }
 
@@ -684,6 +698,7 @@ public class Http3Listener extends TcpListener
         }
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
+        factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
         if (addressTokenKeyFile != null) {
             factory.setAddressTokenKeyFile(addressTokenKeyFile);
         }

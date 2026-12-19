@@ -11,7 +11,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **QUIC path MTU discovery.** A connection probes its path once the handshake
   is confirmed and sends datagrams of up to 1452 bytes where they get through,
   instead of 1200. Sockets now send with don't-fragment, and nothing is probed
-  where the platform cannot.
+  where the platform cannot. A path that stops carrying the larger size drops
+  back to 1200 and is searched again. `pathMtuDiscovery(false)` on
+  `Http3Listener` or `DoQListener` turns probing off.
 - **QUIC clients present NEW_TOKEN tokens.** The token a server sends is kept
   in a `QuicTokenStore` and presented once on the next connection to it, so a
   returning client needs no Retry. The default store is in memory and shared by

@@ -1129,13 +1129,14 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         connection.flush();
     }
 
-    void sendPacket(QuicConnection connection, byte[] packet) {
+    // Returns false only if the system refused the datagram.
+    boolean sendPacket(QuicConnection connection, byte[] packet) {
         QuicDatagramPath by = connection.getSendPath();
         if (by == null) {
             by = path;
         }
         if (by == null || !by.isOpen()) {
-            return;
+            return true;
         }
         try {
             int sent = by.send(connection.getRemoteAddress(), ByteBuffer.wrap(packet));
@@ -1144,7 +1145,9 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             }
         } catch (IOException e) {
             logDatagramSendFailure(L10N.getString("warn.send_packet_failed"), e);
+            return false;
         }
+        return true;
     }
 
     private boolean datagramPathOpen() {
@@ -1214,6 +1217,10 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     }
 
     /** Returns whether to send ACK_FREQUENCY and IMMEDIATE_ACK frames. */
+    boolean isPathMtuDiscoveryEnabled() {
+        return factory.isPathMtuDiscoveryEnabled();
+    }
+
     boolean isAckFrequencyEnabled() {
         return factory.isAckFrequencyEnabled();
     }
