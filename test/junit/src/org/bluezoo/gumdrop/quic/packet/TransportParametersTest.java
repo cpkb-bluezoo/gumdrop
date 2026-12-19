@@ -398,4 +398,28 @@ public class TransportParametersTest {
         assertEquals(5, decoded.getAckDelayExponent());
         assertEquals(5, params.copyWithoutMinAckDelay().getAckDelayExponent());
     }
+
+    // RFC 9000 section 18.2: a zero-length parameter, id 0x0c.
+    @Test
+    public void testDisableActiveMigration() {
+        TransportParameters decoded = TransportParameters.decode(
+                ByteBuffer.wrap(ByteArrays.toByteArray("0c00")));
+        assertTrue(decoded.isDisableActiveMigration());
+        assertTrue(decoded.copyWithoutMinAckDelay().isDisableActiveMigration());
+
+        TransportParameters params = new TransportParameters();
+        assertFalse(TransportParameters.decode(ByteBuffer.wrap(params.encode())).isDisableActiveMigration());
+        params.setDisableActiveMigration(true);
+        assertTrue(TransportParameters.decode(ByteBuffer.wrap(params.encode())).isDisableActiveMigration());
+    }
+
+    @Test
+    public void testDisableActiveMigrationWithAValueIsMalformed() {
+        try {
+            TransportParameters.decode(ByteBuffer.wrap(ByteArrays.toByteArray("0c0100")));
+            fail("expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("disable_active_migration"));
+        }
+    }
 }

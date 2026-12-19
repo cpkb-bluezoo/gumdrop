@@ -109,6 +109,7 @@ public class Http3Listener extends TcpListener
     // that already anti-spoofs (the factory itself still defaults off
     // so programmatic/test engines are unchanged).
     private boolean requireRetry = true;
+    private boolean disableActiveMigration;
 
     // draft-ietf-quic-load-balancers-21: routable connection IDs. Active
     // when a server ID is configured (here or via QUIC_LB_SERVER_ID).
@@ -257,6 +258,30 @@ public class Http3Listener extends TcpListener
     public Http3Listener maxDtlsPeers(int max) {
         super.maxDtlsPeers(max);
         return this;
+    }
+
+    /**
+     * Sets whether clients are asked not to migrate to a new address
+     * ({@code disable_active_migration}, RFC 9000 section 18.2). A change
+     * of address the client did not choose, such as a NAT rebinding, is
+     * still followed. Default {@code false}.
+     * XML: {@code disable-active-migration}
+     *
+     * @param disable whether to send the parameter
+     * @return this
+     */
+    public Http3Listener disableActiveMigration(boolean disable) {
+        this.disableActiveMigration = disable;
+        return this;
+    }
+
+    /**
+     * Returns whether clients are asked not to migrate.
+     *
+     * @return true if {@code disable_active_migration} is sent
+     */
+    public boolean isDisableActiveMigration() {
+        return disableActiveMigration;
     }
 
     /**
@@ -628,6 +653,7 @@ public class Http3Listener extends TcpListener
             factory.setKeyFile(keyFile);
         }
         factory.setRequireRetry(requireRetry);
+        factory.setDisableActiveMigration(disableActiveMigration);
         factory.setListener(this);
         try {
             factory.setQuicLbConfig(buildQuicLbConfig());

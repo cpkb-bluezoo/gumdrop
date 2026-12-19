@@ -163,6 +163,7 @@ public class QuicTransportFactory extends TransportFactory {
     private InetSocketAddress preferredAddressIpv4;
     private InetSocketAddress preferredAddressIpv6;
     private boolean migrateToPreferredAddress = true;
+    private boolean disableActiveMigration;
 
     public QuicTransportFactory() {
         this.secure = true;
@@ -291,6 +292,27 @@ public class QuicTransportFactory extends TransportFactory {
 
     public InetSocketAddress getPreferredAddressIpv6() {
         return preferredAddressIpv6;
+    }
+
+    /**
+     * Sets whether this endpoint sends {@code disable_active_migration},
+     * asking peers not to move to a new address of their own (RFC 9000
+     * section 9). A change of address the peer did not choose, such as a
+     * NAT rebinding, is still followed. Off by default.
+     *
+     * @param disable the new state
+     */
+    public void setDisableActiveMigration(boolean disable) {
+        this.disableActiveMigration = disable;
+    }
+
+    /**
+     * Returns whether this endpoint sends {@code disable_active_migration}.
+     *
+     * @return the current state
+     */
+    public boolean isDisableActiveMigration() {
+        return disableActiveMigration;
     }
 
     /**
@@ -843,6 +865,7 @@ public class QuicTransportFactory extends TransportFactory {
         params.setInitialMaxStreamsBidi(maxStreamsBidi);
         params.setInitialMaxStreamsUni(maxStreamsUni);
         params.setMaxDatagramFrameSize(maxDatagramFrameSize);
+        params.setDisableActiveMigration(disableActiveMigration);
         // draft-ietf-quic-ack-frequency section 3: accept ACK_FREQUENCY
         params.setMinAckDelay(AckFrequencyDraft.LOCAL_MIN_ACK_DELAY_MICROS);
         if (server) {

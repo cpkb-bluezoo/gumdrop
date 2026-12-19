@@ -6,6 +6,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **QUIC listeners can ask clients not to migrate.** `disableActiveMigration`
+  on `Http3Listener` and `DoQListener` (XML `disable-active-migration`) sends
+  the `disable_active_migration` transport parameter, which is now also decoded.
+
 ### Fixed
 
 - **A QUIC connection moves to a new path only when the peer does.** A server

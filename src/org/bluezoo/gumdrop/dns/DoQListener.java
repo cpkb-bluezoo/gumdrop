@@ -91,6 +91,7 @@ public class DoQListener extends TcpListener
     // on for public-facing listeners; set false for a trusted network
     // that already anti-spoofs.
     private boolean requireRetry = true;
+    private boolean disableActiveMigration;
 
     private SelectorLoop selectorLoop;
     private final List<QuicEngine> engines = new ArrayList<>();
@@ -263,6 +264,30 @@ public class DoQListener extends TcpListener
     }
 
     /**
+     * Sets whether clients are asked not to migrate to a new address
+     * ({@code disable_active_migration}, RFC 9000 section 18.2). A change
+     * of address the client did not choose, such as a NAT rebinding, is
+     * still followed. Default {@code false}.
+     * XML: {@code disable-active-migration}
+     *
+     * @param disable whether to send the parameter
+     * @return this
+     */
+    public DoQListener disableActiveMigration(boolean disable) {
+        this.disableActiveMigration = disable;
+        return this;
+    }
+
+    /**
+     * Returns whether clients are asked not to migrate.
+     *
+     * @return true if {@code disable_active_migration} is sent
+     */
+    public boolean isDisableActiveMigration() {
+        return disableActiveMigration;
+    }
+
+    /**
      * Sets whether this listener requires RFC 9000 section 8.1.2 Retry
      * before accepting a new connection. Default {@code true}. Set
      * {@code false} for lab / loopback / already-anti-spoofed paths.
@@ -325,6 +350,7 @@ public class DoQListener extends TcpListener
             factory.setKeyFile(keyFile);
         }
         factory.setRequireRetry(requireRetry);
+        factory.setDisableActiveMigration(disableActiveMigration);
         factory.setListener(this);
         return factory;
     }

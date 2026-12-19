@@ -228,4 +228,14 @@ public class Http3ListenerConfigTest {
         Http3Listener plain = Http3Listener.builder().build();
         assertEquals(-1, plain.getPort());
     }
+
+    @Test
+    public void disableActiveMigrationReachesTheTransport() throws Exception {
+        Method method = Http3Listener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        assertFalse(((QuicTransportFactory) method.invoke(new Http3Listener())).isDisableActiveMigration());
+        Http3Listener listener = new Http3Listener().disableActiveMigration(true);
+        assertTrue(listener.isDisableActiveMigration());
+        assertTrue(((QuicTransportFactory) method.invoke(listener)).isDisableActiveMigration());
+    }
 }

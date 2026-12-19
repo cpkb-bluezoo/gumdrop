@@ -709,6 +709,8 @@ DoQ-specific options:
 </p>
 
 <ul>
+<li><code>.disableActiveMigration(boolean)</code> - for DoQ, ask clients not to move to a new address
+(RFC 9000 section 9; default: false). NAT rebinding is still followed</li>
 <li><code>.requireRetry(boolean)</code> - send a QUIC Retry (RFC 9000 section
 8.1.2) to validate the client's address before committing any state. Default
 <code>true</code>; set it to <code>false</code> only on a loopback or trusted

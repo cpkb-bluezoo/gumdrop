@@ -313,6 +313,8 @@ connection limits, timeouts, see <a href="security.html">Security</a>),
 <li><code>.quicMaxStreamDataBidiLocal(long)</code>, <code>.quicMaxStreamDataBidiRemote(long)</code>,
 <code>.quicMaxStreamDataUni(long)</code> - per-stream flow control limits in bytes</li>
 <li><code>.quicMaxStreamsBidi(long)</code>, <code>.quicMaxStreamsUni(long)</code> - maximum concurrent streams</li>
+<li><code>.disableActiveMigration(boolean)</code> - ask clients not to move to a new address of their own (RFC 9000 section 9;
+default: false). A change the client did not choose, such as a NAT rebinding, is still followed</li>
 <li><code>.requireRetry(boolean)</code> - require RFC 9000 section 8.1.2 Retry before accepting a new connection (default: true; set false for a trusted network)</li>
 <li><code>.quicLb(...)</code> and the other <code>quicLb*</code> methods - QUIC-LB connection ID routing for load balancers</li>
 <li><code>.streamHandler(HttpStreamHandler)</code>, <code>.authenticationProvider(...)</code>,

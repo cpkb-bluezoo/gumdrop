@@ -64,6 +64,7 @@ public final class TransportParameters {
     public static final long MAX_IDLE_TIMEOUT = 0x01;
     /** Server-only: token for the handshake connection ID (RFC 9000 section 18.2). */
     public static final long STATELESS_RESET_TOKEN = 0x02;
+    private static final long DISABLE_ACTIVE_MIGRATION = 0x0c;
     private static final long PREFERRED_ADDRESS = 0x0d;
     private static final long ACTIVE_CONNECTION_ID_LIMIT = 0x0e;
     public static final long MAX_UDP_PAYLOAD_SIZE = 0x03;
@@ -114,6 +115,7 @@ public final class TransportParameters {
     private byte[] preferredAddressConnectionId;
     private byte[] preferredAddressResetToken;
     private long maxDatagramFrameSize;
+    private boolean disableActiveMigration;
     // microseconds; negative when the parameter is absent
     private long minAckDelay = -1;
     /** RFC 9000 section 18.2: how many connection IDs the sender keeps for its peer; 2 when absent. */
@@ -179,6 +181,7 @@ public final class TransportParameters {
         c.preferredAddressConnectionId = preferredAddressConnectionId;
         c.preferredAddressResetToken = preferredAddressResetToken;
         c.maxDatagramFrameSize = maxDatagramFrameSize;
+        c.disableActiveMigration = disableActiveMigration;
         c.activeConnectionIdLimit = activeConnectionIdLimit;
         c.versionInformationChosen = versionInformationChosen;
         c.versionInformationAvailable = versionInformationAvailable;
@@ -330,6 +333,25 @@ public final class TransportParameters {
      */
     public void setStatelessResetToken(byte[] statelessResetToken) {
         this.statelessResetToken = statelessResetToken;
+    }
+
+    /**
+     * Returns whether {@code disable_active_migration} is present (RFC 9000
+     * section 18.2).
+     *
+     * @return true if the sender does not want its peer to migrate
+     */
+    public boolean isDisableActiveMigration() {
+        return disableActiveMigration;
+    }
+
+    /**
+     * Sets whether to send {@code disable_active_migration}.
+     *
+     * @param disableActiveMigration true to ask the peer not to migrate
+     */
+    public void setDisableActiveMigration(boolean disableActiveMigration) {
+        this.disableActiveMigration = disableActiveMigration;
     }
 
     /**
@@ -507,6 +529,9 @@ public final class TransportParameters {
         if (statelessResetToken != null) {
             size += entryLength(STATELESS_RESET_TOKEN, statelessResetToken.length);
         }
+        if (disableActiveMigration) {
+            size += entryLength(DISABLE_ACTIVE_MIGRATION, 0);
+        }
         if (preferredAddressConnectionId != null) {
             size += entryLength(PREFERRED_ADDRESS, preferredAddressLength());
         }
@@ -547,6 +572,9 @@ public final class TransportParameters {
         }
         if (statelessResetToken != null) {
             writeBytesParam(buf, STATELESS_RESET_TOKEN, statelessResetToken);
+        }
+        if (disableActiveMigration) {
+            writeBytesParam(buf, DISABLE_ACTIVE_MIGRATION, new byte[0]);
         }
         if (preferredAddressConnectionId != null) {
             VarInt.encode(PREFERRED_ADDRESS, buf);
@@ -737,6 +765,12 @@ public final class TransportParameters {
             } else if (id == STATELESS_RESET_TOKEN) {
                 params.statelessResetToken = new byte[length];
                 buf.get(params.statelessResetToken);
+            } else if (id == DISABLE_ACTIVE_MIGRATION) {
+                if (length != 0) {
+                    throw new IllegalArgumentException(
+                            "Malformed transport parameters: disable_active_migration has a value");
+                }
+                params.disableActiveMigration = true;
             } else if (id == PREFERRED_ADDRESS) {
                 params.decodePreferredAddress(buf, length);
             } else if (id == MAX_DATAGRAM_FRAME_SIZE) {

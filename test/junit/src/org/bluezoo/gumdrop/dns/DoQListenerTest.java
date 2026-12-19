@@ -72,4 +72,14 @@ public class DoQListenerTest {
         method.setAccessible(true);
         return (QuicTransportFactory) method.invoke(listener);
     }
+
+    @Test
+    public void disableActiveMigrationReachesTheTransport() throws Exception {
+        Method method = DoQListener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        assertFalse(((QuicTransportFactory) method.invoke(new DoQListener())).isDisableActiveMigration());
+        DoQListener listener = new DoQListener().disableActiveMigration(true);
+        assertTrue(listener.isDisableActiveMigration());
+        assertTrue(((QuicTransportFactory) method.invoke(listener)).isDisableActiveMigration());
+    }
 }
