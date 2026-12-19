@@ -93,6 +93,15 @@ public final class Pacer {
     }
 
     /**
+     * Refills the bucket and forgets when it was last checked, for a new
+     * network path.
+     */
+    void reset() {
+        credit = burstBytes;
+        started = false;
+    }
+
+    /**
      * Returns the pacing rate for the current congestion state.
      *
      * @param congestionWindow the congestion window, in bytes

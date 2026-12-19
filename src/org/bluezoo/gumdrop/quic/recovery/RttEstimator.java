@@ -57,6 +57,18 @@ public final class RttEstimator {
     }
 
     /**
+     * Forgets every sample, for a new network path (RFC 9000 section 9.4).
+     */
+    void reset() {
+        latestRtt = 0;
+        smoothedRtt = K_INITIAL_RTT;
+        rttvar = K_INITIAL_RTT / 2;
+        minRtt = 0;
+        hasSample = false;
+        sampleCount = 0;
+    }
+
+    /**
      * Records a new RTT sample and updates the smoothed estimate (RFC
      * 9002 Appendix A.7's {@code UpdateRtt}).
      *

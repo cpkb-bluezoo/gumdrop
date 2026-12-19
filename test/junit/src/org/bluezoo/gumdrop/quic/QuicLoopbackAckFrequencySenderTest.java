@@ -355,7 +355,7 @@ public class QuicLoopbackAckFrequencySenderTest {
         settle(f);
         long before = field(f.client.conn, "lastAckFrequencySequence");
         assertTrue(before >= 0);
-        f.lb.clientSource = new java.net.InetSocketAddress("127.0.0.1", 50077);
+        f.lb.clientSource = new java.net.InetSocketAddress("127.0.0.2", 50077);
         e.send(ByteBuffer.wrap(new byte[10]));
         f.lb.pump();
         assertEquals(f.lb.clientSource, f.server.conn.getRemoteAddress());

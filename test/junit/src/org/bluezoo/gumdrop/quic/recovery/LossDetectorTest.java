@@ -372,4 +372,47 @@ public class LossDetectorTest {
                 1_000_250, true);
         assertEquals(250, detector.getRttEstimator().getLatestRtt());
     }
+
+    // Sends packets 0 to 4 and takes an RTT sample on the old path, then
+    // moves: packets from number 3 on went by the new one.
+    private static LossDetector moved() {
+        LossDetector detector = new LossDetector(1200);
+        detector.onPacketSent(EncryptionLevel.ONE_RTT, 0, 100 * MS, true, true, 1000);
+        detector.onAckReceived(EncryptionLevel.ONE_RTT, 0, 0, new long[][] { { 0, 0 } }, 25 * MS, 150 * MS, true);
+        for (int i = 1; i < 5; i++) {
+            detector.onPacketSent(EncryptionLevel.ONE_RTT, i, 160 * MS, true, true, 1000);
+        }
+        detector.resetForNewPath(3);
+        return detector;
+    }
+
+    // RFC 9000 section 9.4
+    @Test
+    public void testNewPathForgetsTheRttAndOldPackets() {
+        LossDetector detector = moved();
+        assertTrue(!detector.getRttEstimator().hasRttSample());
+        assertEquals(2000, detector.getCongestionController().getBytesInFlight());
+    }
+
+    @Test
+    public void testOldPathAckDoesNotMeasureTheNewPath() {
+        LossDetector detector = moved();
+        long window = detector.getCongestionController().getCongestionWindow();
+        detector.onAckReceived(EncryptionLevel.ONE_RTT, 2, 0, new long[][] { { 1, 2 } }, 25 * MS, 200 * MS, true);
+        assertTrue(!detector.getRttEstimator().hasRttSample());
+        assertEquals(window, detector.getCongestionController().getCongestionWindow());
+        assertEquals(2000, detector.getCongestionController().getBytesInFlight());
+    }
+
+    @Test
+    public void testOldPathLossDoesNotShrinkTheNewWindow() {
+        LossDetector detector = moved();
+        long window = detector.getCongestionController().getCongestionWindow();
+        // packet 4 acknowledged, so 1 is past the reordering threshold
+        LossDetector.AckResult result = detector.onAckReceived(EncryptionLevel.ONE_RTT, 4, 0,
+                new long[][] { { 4, 4 } }, 25 * MS, 170 * MS, true);
+        assertContainsPacketNumber(result.getNewlyLost(), 1);
+        assertTrue(detector.getCongestionController().getCongestionWindow() >= window);
+        assertEquals(1000, detector.getCongestionController().getBytesInFlight());
+    }
 }

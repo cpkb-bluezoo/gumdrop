@@ -15,6 +15,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **QUIC sends to a client's new address while validating it.** It sends no more
   than three times what it has received from there, challenges the old path
   too, and goes back if validation fails.
+- **QUIC starts congestion state again on a new path.** A migration now resets
+  the RTT estimate and pacer along with the congestion window, and keeps all
+  three when only the peer's port changed.
 - **QUIC DATAGRAM frames no longer make oversized packets.** A large payload, or
   many queued ones, could produce a packet over 1200 bytes. `sendDatagram` now
   returns `false` for a payload that cannot fit in one packet (a little under

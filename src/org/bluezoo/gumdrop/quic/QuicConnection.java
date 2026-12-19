@@ -683,6 +683,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private byte[] fallbackConnectionId;
     private long fallbackConnectionIdSequence;
     private int currentDatagramLength;
+    // The first 1-RTT packet number sent to the fallbackPath's successor.
+    private long newPathFirstPacketNumber;
     private InetSocketAddress currentDatagramSource;
     // The path the datagram being processed arrived on (RFC 9000 section
     // 9: a path is a local and a remote address; the local side is which
@@ -2338,6 +2340,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             fallbackConnectionIdSequence = activePeerConnectionIdSequence;
         }
         switchSendingTo(path);
+        newPathFirstPacketNumber = sendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()];
         // RFC 9000 section 9.5: a connection ID not used on the old path, if
         // the peer has issued one; the old one is kept until this succeeds
         ConnectionIdEntry fresh = connectionIdManager.getActivePeerConnectionId();
@@ -4543,11 +4546,13 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
     // Called once a PATH_RESPONSE has proven the candidate path is real
     // (RFC 9000 section 8.2.3) and the peer has moved there: settles on it
-    // and, per RFC 9000 section 9.4, resets congestion control state, since
-    // the old path's measurements no longer apply to the new one. Any other
+    // and, per RFC 9000 section 9.4, forgets what was measured on the old
+    // one, unless only the port differs. Any other
     // outstanding candidates are moot.
     private void completeMigration(PathKey candidate, PathValidationAttempt attempt) {
         PathKey left = fallbackPath != null ? fallbackPath : currentPath();
+        long firstPacketNumber = fallbackPath != null
+                ? newPathFirstPacketNumber : sendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()];
         if (left.remote != null && !left.remote.equals(candidate.remote)) {
             previousRemoteAddresses.add(left.remote);
             if (previousRemoteAddresses.size() > MAX_PREVIOUS_ADDRESSES) {
@@ -4598,9 +4603,14 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
         }
 
-        lossDetector.getCongestionController().reset();
-        // the request was sized for the old path's window and RTT
-        queueAckFrequency();
+        // RFC 9000 section 9.4: a change of port alone, as when a NAT
+        // rebinds, leaves the path what it was
+        if (left.path != candidate.path || left.remote == null
+                || !left.remote.getAddress().equals(candidate.remote.getAddress())) {
+            lossDetector.resetForNewPath(firstPacketNumber);
+            // the request was sized for the old path's window and RTT
+            queueAckFrequency();
+        }
         requestFlush();
     }
 

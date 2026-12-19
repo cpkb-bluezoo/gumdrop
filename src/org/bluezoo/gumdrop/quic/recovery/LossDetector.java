@@ -172,6 +172,9 @@ public final class LossDetector {
     private final CongestionController congestionController;
     private final Pacer pacer;
     private boolean appLimited;
+    // 1-RTT packets below this number went by a path since left: their
+    // fate says nothing about this one (RFC 9000 section 9.4).
+    private long pathFirstPacketNumber;
 
     private int ptoCount;
     private boolean handshakeConfirmed;
@@ -182,7 +185,7 @@ public final class LossDetector {
      * persistent congestion only considers packets sent after this
      * point, since {@code first_rtt_sample} is itself the earliest
      * moment the RTT-based persistent-congestion duration in section
-     * 7.6.1 is even meaningful). Set once, connection-wide, never reset.
+     * 7.6.1 is even meaningful). Cleared only for a new path.
      */
     private long firstRttSampleTime;
 
@@ -245,6 +248,33 @@ public final class LossDetector {
      */
     public void setAckElicitingThreshold(long threshold) {
         this.ackElicitingThreshold = threshold < 0 ? NO_THRESHOLD : threshold;
+    }
+
+    /**
+     * Starts again for a new network path (RFC 9000 section 9.4): the
+     * RTT estimate, congestion window and pacer return to their initial
+     * state, and 1-RTT packets sent before the move no longer count in
+     * flight, nor will their acknowledgement or loss be measured.
+     *
+     * @param firstPacketNumber the first 1-RTT packet number sent on the new path
+     */
+    public void resetForNewPath(long firstPacketNumber) {
+        for (SentPacket packet : sentPackets.get(EncryptionLevel.ONE_RTT).values()) {
+            if (packet.isInFlight() && packet.getPacketNumber() < firstPacketNumber
+                    && onCurrentPath(EncryptionLevel.ONE_RTT, packet)) {
+                congestionController.removeFromBytesInFlight(packet.getSentBytes());
+            }
+        }
+        pathFirstPacketNumber = firstPacketNumber;
+        rttEstimator.reset();
+        congestionController.reset();
+        pacer.reset();
+        firstRttSampleTime = 0;
+        ptoCount = 0;
+    }
+
+    private boolean onCurrentPath(EncryptionLevel level, SentPacket packet) {
+        return level != EncryptionLevel.ONE_RTT || packet.getPacketNumber() >= pathFirstPacketNumber;
     }
 
     /**
@@ -397,7 +427,8 @@ public final class LossDetector {
         }
 
         SentPacket largestNewlyAcked = newlyAcked.get(newlyAcked.size() - 1);
-        if (largestNewlyAcked.getPacketNumber() == largestAcked && includesAckEliciting(newlyAcked)) {
+        if (largestNewlyAcked.getPacketNumber() == largestAcked && includesAckEliciting(newlyAcked)
+                && onCurrentPath(level, largestNewlyAcked)) {
             rttEstimator.onRttSample(nowMicros - largestNewlyAcked.getTimeSentMicros(), ackDelayMicros,
                     maxAckDelayMicros, handshakeConfirmed);
             congestionController.onRttSample(rttEstimator.getLatestRtt());
@@ -407,10 +438,10 @@ public final class LossDetector {
         }
 
         List<SentPacket> newlyLost = detectAndRemoveLostPackets(level, nowMicros);
-        onPacketsLost(newlyLost, maxAckDelayMicros, nowMicros);
+        onPacketsLost(level, newlyLost, maxAckDelayMicros, nowMicros);
 
         for (SentPacket acked : newlyAcked) {
-            if (acked.isInFlight()) {
+            if (acked.isInFlight() && onCurrentPath(level, acked)) {
                 congestionController.onPacketAcked(acked.getTimeSentMicros(), acked.getSentBytes(), appLimited,
                         nowMicros, rttEstimator.getSmoothedRtt());
             }
@@ -500,13 +531,14 @@ public final class LossDetector {
     // shrinks the congestion window exactly like an ACK-driven one does,
     // which onLossDetectionTimeout previously skipped entirely), then
     // checks whether that loss also constitutes persistent congestion.
-    private void onPacketsLost(List<SentPacket> lost, long maxAckDelayMicros, long nowMicros) {
+    private void onPacketsLost(EncryptionLevel level, List<SentPacket> lost, long maxAckDelayMicros,
+            long nowMicros) {
         if (lost.isEmpty()) {
             return;
         }
         long sentTimeOfLastLoss = 0;
         for (SentPacket packet : lost) {
-            if (packet.isInFlight()) {
+            if (packet.isInFlight() && onCurrentPath(level, packet)) {
                 // a lost packet is no longer in flight: left counted, each
                 // loss would take its bytes out of the window for good
                 congestionController.removeFromBytesInFlight(packet.getSentBytes());
@@ -713,7 +745,7 @@ public final class LossDetector {
         if (earliestLossTime != 0) {
             EncryptionLevel space = earliestLossSpace();
             List<SentPacket> lost = detectAndRemoveLostPackets(space, nowMicros);
-            onPacketsLost(lost, maxAckDelayMicros, nowMicros);
+            onPacketsLost(space, lost, maxAckDelayMicros, nowMicros);
             return new TimeoutResult(lost, space, null);
         }
 
@@ -737,7 +769,7 @@ public final class LossDetector {
         if (packet == null) {
             return;
         }
-        if (packet.isInFlight()) {
+        if (packet.isInFlight() && onCurrentPath(level, packet)) {
             congestionController.removeFromBytesInFlight(packet.getSentBytes());
         }
         if (packet.isAckEliciting()) {

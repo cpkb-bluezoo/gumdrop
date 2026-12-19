@@ -32,6 +32,8 @@ import org.junit.Test;
 
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.quic.frame.QuicFrameWriter;
+import org.bluezoo.gumdrop.quic.recovery.CongestionController;
+import org.bluezoo.gumdrop.quic.recovery.LossDetector;
 
 import static org.junit.Assert.*;
 
@@ -236,6 +238,56 @@ public class QuicLoopbackMigrationTest {
         QuicForger.invoke(f.server.conn, "onPathValidationTimeout",
                 new QuicConnection.PathKey(f.lb.serverEngine.getPrimaryPath(), OTHER));
         assertTrue("the challenge was not repeated", sentTo(OTHER) > before);
+    }
+
+    // RFC 9000 section 9.4: what was measured on the old path does not
+    // describe a new one.
+    @Test
+    public void newAddressStartsTheRttAgain() throws Exception {
+        long before = manyRttSamples();
+        moveTo(new InetSocketAddress("127.0.0.2", 50001));
+        assertTrue(rttSamples() < before);
+    }
+
+    // ... unless only the port changed, as when a NAT rebinds.
+    @Test
+    public void newPortKeepsTheRtt() throws Exception {
+        long before = manyRttSamples();
+        CongestionController window = detector().getCongestionController();
+        long initial = window.getCongestionWindow();
+        window.onCongestionEvent(1, 2);
+        long reduced = window.getCongestionWindow();
+        assertTrue(reduced < initial);
+        moveTo(OTHER);
+        assertTrue(rttSamples() >= before);
+        assertTrue("the window was reset", window.getCongestionWindow() < initial);
+    }
+
+    private long manyRttSamples() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            f.server.bidi.recs.get(0).endpoint.send(ByteBuffer.wrap(new byte[10]));
+            f.lb.pump();
+            QuicForger.invoke(f.client.conn, "onAckTimeout");
+            f.lb.pump();
+        }
+        long samples = rttSamples();
+        assertTrue("only " + samples + " samples", samples >= 10);
+        return samples;
+    }
+
+    private long rttSamples() throws Exception {
+        return detector().getRttEstimator().getSampleCount();
+    }
+
+    private LossDetector detector() throws Exception {
+        return (LossDetector) QuicForger.field(f.server.conn, "lossDetector");
+    }
+
+    private void moveTo(InetSocketAddress address) throws Exception {
+        f.lb.clientSource = address;
+        send();
+        f.lb.pump();
+        assertEquals(address, f.server.conn.getRemoteAddress());
     }
 
     // Moves the client, letting only its first packet from the new address
