@@ -64,6 +64,7 @@ and everything else about TLS, DTLS and QUIC are on the
   <li><a href="#slow-clients">Slow and abusive clients</a></li>
   <li><a href="#auth-lockout">Authentication lockout</a></li>
   <li><a href="#cidr">Network filtering (CIDR)</a></li>
+  <li><a href="#quic-tokens">QUIC address validation tokens</a></li>
   </ul>
 </li>
 <li><a href="#quota">Storage quotas</a></li>
@@ -795,6 +796,27 @@ then the per-address limits above. <code>CidrNetwork</code>
 (<code>org.bluezoo.gumdrop.util</code>) parses a single block with its
 constructor, a comma-separated list with <code>parseList</code>, and tests an
 address with <code>matches</code>.
+</p>
+
+<h3 id="quic-tokens">QUIC address validation tokens</h3>
+
+<p>
+A QUIC server makes a new client prove it can be reached at its address,
+with a Retry, before spending much on it. To spare returning clients that
+round trip it sends each one a token to present next time (RFC 9000 section
+8.1.3). The token is sealed with the address token key, tied to the client's
+IP address and QUIC version, and accepted for
+<code>newTokenLifetimeMs</code>, a day unless set otherwise.
+</p>
+
+<p>
+The server keeps no record of tokens, so one is not limited to a single use
+(RFC 9000 section 8.1.4). Somebody who captures a token and can send packets
+with the same source address, or forge it, can skip the Retry until the token
+expires, and so direct the server's first replies at that address without the
+usual limit on their size. Where that matters, shorten the lifetime, or set
+it to zero to send and accept no tokens. Keep the key file as private as a
+TLS key.
 </p>
 
 <h2 id="quota">Storage quotas</h2>

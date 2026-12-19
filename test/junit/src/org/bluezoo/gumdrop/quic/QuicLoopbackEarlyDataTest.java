@@ -152,6 +152,8 @@ public class QuicLoopbackEarlyDataTest {
         QuicLoopback lb = new QuicLoopback();
         firstConnection(lb);
         assertNotNull(SessionTicketCache.get("localhost", 4433));
+        // the token from that connection would spare this one the Retry
+        lb.clientFactory.setTokenStore(null);
 
         QuicLoopbackQlogTest.Capture capture = new QuicLoopbackQlogTest.Capture();
         org.bluezoo.gumdrop.telemetry.TelemetryConfig config = new org.bluezoo.gumdrop.telemetry.TelemetryConfig();

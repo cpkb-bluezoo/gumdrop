@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
@@ -1020,7 +1021,23 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         if (cached != null) {
             start = cached.getVersion();
         }
-        startClientAttempt(remote, handler, connHandler, earlyDataHandler, serverName, start, false, cached);
+        // likewise a token from NEW_TOKEN; a ticket, if there is one,
+        // decides which version that is
+        QuicTokenStore.Token token = takeToken(host, remote.getPort(),
+                cached != null ? new QuicVersion[] { start } : configured);
+        if (token != null) {
+            start = token.getVersion();
+        }
+        startClientAttempt(remote, handler, connHandler, earlyDataHandler, serverName, start, false, cached, token);
+    }
+
+    private QuicTokenStore.Token takeToken(String host, int port, QuicVersion[] versions) {
+        QuicTokenStore store = factory.getTokenStore();
+        return store == null ? null : store.take(tokenKey(host, port), versions);
+    }
+
+    private static String tokenKey(String host, int port) {
+        return host.toLowerCase(Locale.ROOT) + ":" + port;
     }
 
     private boolean isConfigured(QuicVersion version) {
@@ -1040,14 +1057,19 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      * handlers move over to it.
      */
     void restartClientAttempt(QuicConnection previous, QuicVersion version) {
-        startClientAttempt(previous.getRemoteSocketAddress(), previous.getClientHandler(),
+        InetSocketAddress remote = previous.getRemoteSocketAddress();
+        String serverName = previous.getServerName();
+        String host = (serverName != null) ? serverName : remote.getAddress().getHostAddress();
+        startClientAttempt(remote, previous.getClientHandler(),
                 previous.getClientConnectionAcceptedHandler(), previous.getEarlyDataHandler(),
-                previous.getServerName(), version, true, null);
+                serverName, version, true, null,
+                takeToken(host, remote.getPort(), new QuicVersion[] { version }));
     }
 
     private void startClientAttempt(InetSocketAddress remote, ProtocolHandler handler,
             ConnectionAcceptedHandler connHandler, EarlyDataHandler earlyDataHandler, String serverName,
-            QuicVersion startVersion, boolean afterVersionNegotiation, SessionTicketCache.Entry cached) {
+            QuicVersion startVersion, boolean afterVersionNegotiation, SessionTicketCache.Entry cached,
+            QuicTokenStore.Token token) {
         byte[] clientScid = generateConnectionId();
         byte[] clientInitialDcid = generateConnectionId();
         InetSocketAddress local = getLocalSocketAddress();
@@ -1070,6 +1092,8 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             tlsEngine.setVerifyHostname(false);
         }
         conn.setTlsEngine(tlsEngine);
+        String host = (serverName != null) ? serverName : remote.getAddress().getHostAddress();
+        conn.useTokens(factory.getTokenStore(), tokenKey(host, remote.getPort()), token);
         if (connHandler != null) {
             conn.setClientConnectionAcceptedHandler(connHandler);
         }

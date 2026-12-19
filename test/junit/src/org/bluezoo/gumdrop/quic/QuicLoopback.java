@@ -75,6 +75,8 @@ public final class QuicLoopback {
     public final List<byte[]> toClientLog = new ArrayList<byte[]>();
     /** The address each entry of {@link #toClientLog} was sent to. */
     public final List<InetSocketAddress> toClientDestinations = new ArrayList<InetSocketAddress>();
+    /** The tokens the client holds; share one to connect again with them. */
+    public QuicTokenStore tokens = new InMemoryQuicTokenStore(16);
 
     private final List<Delivery> toServer = new ArrayList<Delivery>();
     private final List<Delivery> toClient = new ArrayList<Delivery>();
@@ -113,6 +115,7 @@ public final class QuicLoopback {
 
     /** Starts both factories (call after configuring them). */
     public void startFactories() {
+        clientFactory.setTokenStore(tokens);
         serverFactory.start();
         clientFactory.start();
     }

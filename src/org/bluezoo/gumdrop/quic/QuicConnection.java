@@ -624,7 +624,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // associated data (RFC 9001 section 5.8) and, once a Retry has been
     // processed, as the value advertised back by the server in
     // original_destination_connection_id, which this endpoint doesn't
-    // itself validate but keeps for symmetry/future use. retryToken is
+    // itself validate but keeps for symmetry/future use. initialToken is
     // echoed back in every subsequent Initial packet's Token field until
     // the handshake completes. expectedRetrySourceConnectionId is checked
     // against the peer's eventual retry_source_connection_id transport
@@ -649,7 +649,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // Negotiation packet (RFC 9368 section 4).
     private final boolean afterVersionNegotiation;
     private boolean retryProcessed;
-    private byte[] retryToken = EMPTY_TOKEN;
+    private byte[] initialToken = EMPTY_TOKEN;
     private byte[] expectedRetrySourceConnectionId;
 
     // RFC 9000 section 9: passive/reactive connection migration only --
@@ -777,8 +777,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // last carried one, or -1
     private boolean newTokenOwed;
     private long newTokenPacketNumber = -1;
-    // the newest token a client has been sent
-    byte[] receivedNewToken;
+    // A client keeps the tokens it is sent here, under this key
+    private QuicTokenStore tokenStore;
+    private String tokenKey;
+    // Longer ones would leave too little of the first flight for CRYPTO data
+    private static final int MAX_CLIENT_TOKEN_LENGTH = 800;
     // Issue 571: the 1-RTT packet that last carried HANDSHAKE_DONE, or -1,
     // so that the frame is queued again if that packet is declared lost
     // (RFC 9000 section 13.3: sent until acknowledged).
@@ -1612,6 +1615,19 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         this.peerMaxStreamsBidi = remembered.getInitialMaxStreamsBidi();
         this.peerMaxStreamsUni = remembered.getInitialMaxStreamsUni();
         this.peerMaxDatagramFrameSize = remembered.getMaxDatagramFrameSize();
+    }
+
+    // Client only, before the handshake starts: where to keep the tokens
+    // the server sends, and the one to present in the first Initial.
+    void useTokens(QuicTokenStore store, String key, QuicTokenStore.Token token) {
+        this.tokenStore = store;
+        this.tokenKey = key;
+        if (token != null) {
+            byte[] bytes = token.getBytes();
+            if (bytes.length <= MAX_CLIENT_TOKEN_LENGTH) {
+                initialToken = bytes;
+            }
+        }
     }
 
     /**
@@ -2813,7 +2829,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
 
         retryProcessed = true;
-        retryToken = retry.getRetryToken();
+        initialToken = retry.getRetryToken();
         expectedRetrySourceConnectionId = retry.getSourceConnectionId();
         if (qlog != null) {
             qlogConnectionIdUpdated(QlogEvents.INITIATOR_REMOTE, peerConnectionId, retry.getSourceConnectionId());
@@ -3317,10 +3333,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             if (isServer) {
                 // RFC 9000 section 19.7: only a server sends this frame
                 closeWithError(TRANSPORT_ERROR_PROTOCOL_VIOLATION, "NEW_TOKEN from a client");
-            } else {
+            } else if (tokenStore != null && token.remaining() <= MAX_CLIENT_TOKEN_LENGTH) {
                 byte[] copy = new byte[token.remaining()];
                 token.get(copy);
-                receivedNewToken = copy;
+                tokenStore.put(tokenKey, version, copy);
             }
         }
 
@@ -4243,7 +4259,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         int size = 1 + 4 + 1 + peerConnectionId.length + 1 + ourConnectionId.length + 2 + 4
                 + QuicAeadAlgorithm.TAG_LENGTH;
         if (level == EncryptionLevel.INITIAL) {
-            int tokenLength = (retryToken != null) ? retryToken.length : 0;
+            int tokenLength = (initialToken != null) ? initialToken.length : 0;
             size += VarInt.encodedLength(tokenLength) + tokenLength;
         }
         return size;
@@ -5539,7 +5555,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         while (true) {
             header = longHeader
                     ? LongHeaderCodec.build(packetType, version.getWireValue(), peerConnectionId, ourConnectionId,
-                            packetType == LongHeaderCodec.TYPE_INITIAL ? retryToken : EMPTY_TOKEN,
+                            packetType == LongHeaderCodec.TYPE_INITIAL ? initialToken : EMPTY_TOKEN,
                             packetNumber, pnLength, frameBytes + paddingBytes + QuicAeadAlgorithm.TAG_LENGTH)
                     : ShortHeaderCodec.build(peerConnectionId, sendKeyPhase, packetNumber, pnLength);
             int required = minDatagramSize - (header.length + frameBytes + paddingBytes + QuicAeadAlgorithm.TAG_LENGTH);
@@ -6417,7 +6433,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         while (true) {
             header = longHeader
                     ? LongHeaderCodec.build(packetType, version.getWireValue(), peerConnectionId, ourConnectionId,
-                            packetType == LongHeaderCodec.TYPE_INITIAL ? retryToken : EMPTY_TOKEN,
+                            packetType == LongHeaderCodec.TYPE_INITIAL ? initialToken : EMPTY_TOKEN,
                             packetNumber, pnLength, frameBytes + paddingBytes + QuicAeadAlgorithm.TAG_LENGTH)
                     : ShortHeaderCodec.build(peerConnectionId, sendKeyPhase, packetNumber, pnLength);
             int shortfall = minSize - (header.length + frameBytes + paddingBytes + QuicAeadAlgorithm.TAG_LENGTH);

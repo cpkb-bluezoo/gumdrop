@@ -150,6 +150,10 @@ public class QuicTransportFactory extends TransportFactory {
     private X509TrustManager trustManager;
     private static final int ADDRESS_TOKEN_KEY_LENGTH = 32;
 
+    // shared, since a client makes a factory for each connection
+    private static final QuicTokenStore SHARED_TOKENS = new InMemoryQuicTokenStore(256);
+
+    private volatile QuicTokenStore tokenStore = SHARED_TOKENS;
     // Random per factory, generated from the runtime's services on first use
     private byte[] connectionIdStaticKey;
     private byte[] addressTokenKey;
@@ -387,6 +391,21 @@ public class QuicTransportFactory extends TransportFactory {
      */
     public long getNewTokenLifetimeMs() {
         return newTokenLifetimeMs;
+    }
+
+    /**
+     * Sets where a client keeps the tokens servers send it for its next
+     * connection to them. The default is one in-memory store shared by
+     * every factory in the process.
+     *
+     * @param store the store, or null to keep and present no tokens
+     */
+    public void setTokenStore(QuicTokenStore store) {
+        this.tokenStore = store;
+    }
+
+    QuicTokenStore getTokenStore() {
+        return tokenStore;
     }
 
     /**

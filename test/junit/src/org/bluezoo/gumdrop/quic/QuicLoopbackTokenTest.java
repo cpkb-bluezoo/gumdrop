@@ -35,6 +35,7 @@ import org.bluezoo.gumdrop.quic.QuicLoopbackScenariosTest.Rec;
 import org.bluezoo.gumdrop.quic.cid.QuicLbConfig;
 import org.bluezoo.gumdrop.quic.frame.QuicFrameWriter;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderCodec;
+import org.bluezoo.gumdrop.quic.packet.QuicVersion;
 import org.bluezoo.gumdrop.quic.tls.EncryptionLevel;
 
 import static org.junit.Assert.assertEquals;
@@ -65,6 +66,15 @@ public class QuicLoopbackTokenTest {
     @After
     public void clearTickets() {
         SessionTicketCache.clear();
+    }
+
+    private static final QuicVersion[] VERSIONS = { QuicVersion.V1, QuicVersion.V2 };
+    private static final String SERVER = "localhost:" + QuicLoopback.SERVER_ADDRESS.getPort();
+
+    // Takes the token the client has stored for the server.
+    private byte[] issued() {
+        QuicTokenStore.Token token = lb.tokens.take(SERVER, VERSIONS);
+        return token == null ? null : token.getBytes();
     }
 
     private void start() throws Exception {
@@ -180,7 +190,7 @@ public class QuicLoopbackTokenTest {
         lb.serverFactory.setRequireRetry(true);
         start();
         lb.pump();
-        byte[] token = client.conn.receivedNewToken;
+        byte[] token = issued();
         assertNotNull("no NEW_TOKEN arrived", token);
         assertEquals(2, token[0]);
         present(token, "127.0.0.1", 1);
@@ -192,7 +202,7 @@ public class QuicLoopbackTokenTest {
         lb.serverFactory.setRequireRetry(true);
         start();
         lb.pump();
-        byte[] token = client.conn.receivedNewToken;
+        byte[] token = issued();
         assertNotNull("no NEW_TOKEN arrived", token);
         assertRetried(token, "127.0.0.2", 1);
     }
@@ -201,7 +211,7 @@ public class QuicLoopbackTokenTest {
     public void tokenLiftsTheAmplificationLimitWithoutRetry() throws Exception {
         start();
         lb.pump();
-        byte[] token = client.conn.receivedNewToken;
+        byte[] token = issued();
         assertNotNull("no NEW_TOKEN arrived", token);
         present(token, "127.0.0.1", 1);
         assertValidated();
@@ -211,7 +221,7 @@ public class QuicLoopbackTokenTest {
     public void lostTokenIsSentAgain() throws Exception {
         start();
         lb.pump();
-        client.conn.receivedNewToken = null;
+        assertNotNull(issued());
         long packetNumber = ((Long) QuicForger.field(server.conn, "newTokenPacketNumber")).longValue();
         java.lang.reflect.Method requeue = QuicConnection.class.getDeclaredMethod("requeueLostPacket",
                 EncryptionLevel.class, long.class);
@@ -220,7 +230,7 @@ public class QuicLoopbackTokenTest {
         // as after any loss, the next flush sends what was requeued
         QuicForger.invoke(server.conn, "flush");
         lb.pump();
-        assertNotNull(client.conn.receivedNewToken);
+        assertNotNull(issued());
     }
 
     @Test
@@ -228,11 +238,11 @@ public class QuicLoopbackTokenTest {
         lb.serverFactory.setRequireRetry(true);
         start();
         lb.pump();
-        client.conn.receivedNewToken = null;
+        assertNotNull(issued());
         lb.clientSource = new InetSocketAddress("127.0.0.2", 50001);
         client.conn.openStream(new Rec()).send(ByteBuffer.wrap(new byte[10]));
         lb.pump();
-        byte[] token = client.conn.receivedNewToken;
+        byte[] token = issued();
         assertNotNull("no NEW_TOKEN followed the move", token);
         present(token, "127.0.0.2", 1);
         assertValidated();
@@ -243,7 +253,7 @@ public class QuicLoopbackTokenTest {
         lb.serverFactory.setNewTokenLifetimeMs(0);
         start();
         lb.pump();
-        assertNull(client.conn.receivedNewToken);
+        assertNull(issued());
     }
 
     // Tokens would let a client's own choice of connection ID create state,
@@ -255,6 +265,92 @@ public class QuicLoopbackTokenTest {
         start();
         lb.pump();
         assertTrue(client.conn.isEstablished());
-        assertNull(client.conn.receivedNewToken);
+        assertNull(issued());
+    }
+
+    // A pair whose server shares the token key, its client the token store.
+    private QuicLoopback again(byte[] key) throws Exception {
+        QuicLoopback next = new QuicLoopback();
+        next.serverFactory.setAddressTokenKey(key);
+        next.serverFactory.setRequireRetry(true);
+        next.tokens = lb.tokens;
+        return next;
+    }
+
+    private static void connect(QuicLoopback pair) {
+        pair.startFactories();
+        pair.startServer(new ConnCapture());
+        pair.startClient(null, new ConnCapture());
+        pair.pump();
+    }
+
+    private static int tokenLength(QuicLoopback pair) {
+        return LongHeaderCodec.parsePrefix(pair.toServerLog.get(0)).getToken().length;
+    }
+
+    @Test
+    public void nextConnectionPresentsTheTokenAndSkipsRetry() throws Exception {
+        byte[] key = new byte[32];
+        lb.serverFactory.setAddressTokenKey(key);
+        start();
+        lb.pump();
+
+        QuicLoopback second = again(key);
+        second.serverFactory.setNewTokenLifetimeMs(60000);
+        connect(second);
+        assertTrue(tokenLength(second) > 0);
+        assertTrue(LongHeaderCodec.parsePrefix(second.toClientLog.get(0)).getPacketType()
+                != LongHeaderCodec.TYPE_RETRY);
+        assertTrue(QuicForger.clientConnection(second.clientEngine).isEstablished());
+    }
+
+    @Test
+    public void aTokenIsPresentedOnlyOnce() throws Exception {
+        lb.tokens.put(SERVER, QuicVersion.V1, new byte[48]);
+        start();
+        assertEquals(48, tokenLength(lb));
+        QuicLoopback second = again(new byte[32]);
+        connect(second);
+        assertEquals(0, tokenLength(second));
+    }
+
+    @Test
+    public void tokenIsNotPresentedInAnotherVersion() throws Exception {
+        lb.clientFactory.setVersions("1");
+        lb.tokens.put(SERVER, QuicVersion.V2, new byte[48]);
+        start();
+        assertEquals(0, tokenLength(lb));
+        assertNotNull("it is kept for later", lb.tokens.take(SERVER, VERSIONS));
+    }
+
+    @Test
+    public void clientStartsInTheVersionOfItsToken() throws Exception {
+        lb.tokens.put(SERVER, QuicVersion.V2, new byte[48]);
+        start();
+        assertEquals(48, tokenLength(lb));
+        assertEquals(QuicVersion.V2, client.conn == null
+                ? QuicForger.clientConnection(lb.clientEngine).getVersion() : client.conn.getVersion());
+    }
+
+    @Test
+    public void largeTokenLeavesAValidFirstFlight() throws Exception {
+        lb.tokens.put(SERVER, QuicVersion.V1, new byte[600]);
+        start();
+        lb.pump();
+        assertEquals(600, tokenLength(lb));
+        assertTrue(client.conn.isEstablished());
+        for (byte[] datagram : lb.toServerLog) {
+            assertTrue("datagram of " + datagram.length, datagram.length <= 1200);
+        }
+        assertEquals(1200, lb.toServerLog.get(0).length);
+    }
+
+    @Test
+    public void tokenTooLargeForAFirstFlightIsLeftOut() throws Exception {
+        lb.tokens.put(SERVER, QuicVersion.V1, new byte[2000]);
+        start();
+        lb.pump();
+        assertEquals(0, tokenLength(lb));
+        assertTrue(client.conn.isEstablished());
     }
 }

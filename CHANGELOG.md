@@ -8,6 +8,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **QUIC clients present NEW_TOKEN tokens.** The token a server sends is kept
+  in a `QuicTokenStore` and presented once on the next connection to it, so a
+  returning client needs no Retry. The default store is in memory and shared by
+  the process; `QuicTransportFactory.setTokenStore` replaces it.
 - **QUIC servers send NEW_TOKEN.** A client that presents the token on a later
   connection, from the same IP address, needs no Retry. `Http3Listener` and
   `DoQListener` gain `newTokenLifetimeMs` (default one day) and
