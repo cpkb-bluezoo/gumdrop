@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **QUIC client-initiated migration.** `QuicConnection.migrate(localAddress,
+  handler)` moves a client connection to a new local address. The old path stays
+  in use until the new one is validated.
+- **QUIC connection IDs are replaced when retired**, so that a peer can migrate
+  more than once.
 - **QUIC path MTU discovery.** A connection probes its path once the handshake
   is confirmed and sends datagrams of up to 1452 bytes where they get through,
   instead of 1200. Sockets now send with don't-fragment, and nothing is probed

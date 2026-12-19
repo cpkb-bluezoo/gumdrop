@@ -252,7 +252,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      * whose datagrams do not travel over sockets of their own.
      */
     interface AdditionalPathOpener {
-        QuicDatagramPath open(InetAddress remote) throws IOException;
+        QuicDatagramPath open(InetAddress remote, InetSocketAddress local) throws IOException;
     }
 
     void setAdditionalPathOpener(AdditionalPathOpener opener) {
@@ -291,9 +291,9 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      *
      * @return the path, or null if this engine cannot open paths
      */
-    QuicDatagramPath openAdditionalPath(InetAddress remote) throws IOException {
+    QuicDatagramPath openAdditionalPath(InetAddress remote, InetSocketAddress local) throws IOException {
         if (additionalPathOpener != null) {
-            QuicDatagramPath opened = additionalPathOpener.open(remote);
+            QuicDatagramPath opened = additionalPathOpener.open(remote, local);
             if (opened != null) {
                 additionalPaths.add(opened);
             }
@@ -304,11 +304,36 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         }
         DatagramChannel dc = DatagramChannel.open(remote instanceof Inet6Address
                 ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET);
-        factory.configureSocket(dc);
-        dc.bind(null);
+        boolean bound = false;
+        try {
+            factory.configureSocket(dc);
+            dc.bind(local);
+            bound = true;
+        } finally {
+            if (!bound) {
+                dc.close();
+            }
+        }
         addListeningChannel(dc);
         selectorLoop.registerDatagram(dc, this);
         return additionalChannelPaths.get(additionalChannelPaths.size() - 1);
+    }
+
+    /** Closes a path that no connection will use again. */
+    void closeAdditionalPath(QuicDatagramPath closing) {
+        if (!additionalPaths.remove(closing)) {
+            return;
+        }
+        int i = additionalChannelPaths.indexOf(closing);
+        if (i >= 0) {
+            additionalChannelPaths.remove(i);
+            additionalChannels.remove(i);
+        }
+        try {
+            closing.close();
+        } catch (IOException e) {
+            events().warn("warn.close_channel_failed").thrown(e).emit();
+        }
     }
 
     QuicTransportFactory getFactory() {

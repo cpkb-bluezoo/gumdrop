@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeMap;
@@ -695,6 +696,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private QuicDatagramPath sendPath;
     // Client: a server preferred_address awaiting handshake confirmation.
     private boolean preferredAddressPending;
+    // a client that has moved to the server's preferred_address
+    private boolean onPreferredAddress;
     private boolean sawValidOneRttThisReceive;
     // RFC 9000 section 9.3: whether this datagram holds the highest
     // numbered non-probing packet so far, the only kind that moves the
@@ -2806,6 +2809,54 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         engine.onConnectionClosed(this);
     }
 
+    /**
+     * Moves this client connection to a new local address (RFC 9000
+     * section 9), as when the network changes. The path from it is
+     * validated first, while the connection goes on using the old one;
+     * the connection then moves, or stays if the path does not answer.
+     * Call on the connection's selector loop.
+     *
+     * @param localAddress the local address to send from, of the same
+     *        family as the server's, or null for one the system chooses
+     * @param handler told the outcome
+     * @throws IOException if no socket can be opened at that address
+     * @throws IllegalStateException if the connection may not migrate:
+     *         this is a server, the handshake is not confirmed, the server
+     *         forbade it or has given no spare connection ID, a path is
+     *         already being validated, or the connection is closed
+     */
+    public void migrate(InetSocketAddress localAddress, QuicMigrationHandler handler) throws IOException {
+        Objects.requireNonNull(handler, "handler");
+        ConnectionIdEntry spare = connectionIdManager == null ? null
+                : connectionIdManager.getSparePeerConnectionId(activePeerConnectionIdSequence);
+        String refusal = null;
+        if (closed) {
+            refusal = "err.migration_closed";
+        } else if (isServer) {
+            refusal = "err.migration_server";
+        } else if (!established || !handshakeConfirmed) {
+            refusal = "err.migration_handshake";
+        } else if (peerTransportParameters.isDisableActiveMigration() && !onPreferredAddress) {
+            // RFC 9000 section 18.2: it speaks of the address the handshake
+            // used, not of a preferred_address since moved to
+            refusal = "err.migration_disabled";
+        } else if (!pathValidationAttempts.isEmpty() || fallbackPath != null) {
+            refusal = "err.migration_in_progress";
+        } else if (spare == null) {
+            // RFC 9000 section 9.5: not the one seen on the old path
+            refusal = "err.migration_no_connection_id";
+        }
+        if (refusal != null) {
+            throw new IllegalStateException(L10N.getString(refusal));
+        }
+        QuicDatagramPath path = engine.openAdditionalPath(remoteAddress.getAddress(), localAddress);
+        if (path == null) {
+            throw new IllegalStateException(L10N.getString("err.migration_no_path"));
+        }
+        beginMigrationValidation(new PathKey(path, remoteAddress), spare.getConnectionId(),
+                spare.getSequenceNumber(), handler);
+    }
+
     InetSocketAddress getRemoteSocketAddress() {
         return remoteAddress;
     }
@@ -3578,6 +3629,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             if (retired != null) {
                 engine.unregisterConnectionId(retired);
                 engine.markResetEligible(retired);
+                // RFC 9000 section 5.1.1: supply another in its place, or a
+                // peer that migrates runs out
+                issueSpareConnectionIds();
+                requestFlush();
             }
             Runnable hook = retireConnectionIdHook;
             if (hook != null) {
@@ -4514,6 +4569,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         long destinationConnectionIdSequence;
         // preferred_address: the packet that is not a probe has been sent
         boolean pinged;
+        // the application asked for this move, and is told how it went
+        QuicMigrationHandler handler;
         // whether to move here once validated, and whether it has been
         boolean migrate;
         boolean validated;
@@ -4571,7 +4628,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         QuicDatagramPath path;
         try {
-            path = engine.openAdditionalPath(target.getAddress());
+            path = engine.openAdditionalPath(target.getAddress(), null);
         } catch (IOException e) {
             LOGGER.log(Level.FINE, L10N.getString("fine.path_validation_abandoned"), e);
             return;
@@ -4598,6 +4655,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      */
     private void beginMigrationValidation(PathKey candidate, byte[] destinationConnectionId,
             long destinationConnectionIdSequence) {
+        beginMigrationValidation(candidate, destinationConnectionId, destinationConnectionIdSequence, null);
+    }
+
+    private void beginMigrationValidation(PathKey candidate, byte[] destinationConnectionId,
+            long destinationConnectionIdSequence, QuicMigrationHandler handler) {
         if (isServer && !engine.isMigrationPermitted(candidate.remote)) {
             // The listener would have refused this address at the
             // handshake: send it nothing, not even a challenge
@@ -4625,6 +4687,13 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         attempt.destinationConnectionId = destinationConnectionId;
         attempt.destinationConnectionIdSequence = destinationConnectionIdSequence;
         attempt.bytesReceived = isServer ? currentDatagramLength : 0;
+        if (handler != null) {
+            // only probes until the path is known to work, so that the
+            // server does not move before then
+            attempt.handler = handler;
+            attempt.pinged = true;
+            attempt.migrate = true;
+        }
         pathValidationAttempts.put(candidate, attempt);
         sendPathChallengeAndScheduleRetry(candidate, attempt, pto);
     }
@@ -4706,6 +4775,13 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (attempt != null && fallbackPath != null && candidate.equals(currentPath())) {
             revertToFallbackPath();
         }
+        if (attempt != null && attempt.handler != null) {
+            // its connection ID has been seen on that path: done with
+            connectionIdManager.retirePeerConnectionId(attempt.destinationConnectionIdSequence);
+            engine.closeAdditionalPath(candidate.path);
+            requestFlush();
+            attempt.handler.migrationFailed(new IOException(L10N.getString("err.migration_unanswered")));
+        }
         if (attempt != null) {
             PathValidationAbandonedObserver observer = pathValidationAbandonedObserver;
             if (observer != null) {
@@ -4722,12 +4798,16 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // map -- used both when one candidate wins (the others are moot)
     // and on connection teardown (nothing left to validate for).
     private void cancelAllPathValidationAttempts() {
-        for (PathValidationAttempt attempt : pathValidationAttempts.values()) {
+        List<PathValidationAttempt> cancelled = new ArrayList<PathValidationAttempt>(pathValidationAttempts.values());
+        pathValidationAttempts.clear();
+        for (PathValidationAttempt attempt : cancelled) {
             if (attempt.timerHandle != null) {
                 attempt.timerHandle.cancel();
             }
+            if (attempt.handler != null) {
+                attempt.handler.migrationFailed(new IOException(L10N.getString("err.migration_closed")));
+            }
         }
-        pathValidationAttempts.clear();
     }
 
     // RFC 9002 Appendix A.3's PTO formula (the same one
@@ -4783,6 +4863,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (observer != null) {
             observer.migrationCompleted(this, candidate.remote);
         }
+        QuicMigrationHandler handler = attempt.handler;
+        attempt.handler = null;
         cancelAllPathValidationAttempts();
         cancelIdleTimer();
 
@@ -4826,7 +4908,20 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // the request was sized for the old path's window and RTT
             queueAckFrequency();
         }
+        if (!isServer && handler == null && attempt.destinationConnectionId != null) {
+            onPreferredAddress = true;
+        }
+        if (handler != null) {
+            // something that is not a probe, to bring the server over
+            pendingPing[EncryptionLevel.ONE_RTT.ordinal()] = true;
+        }
+        if (!isServer && left.path != candidate.path && left.path != engine.getPrimaryPath()) {
+            engine.closeAdditionalPath(left.path);
+        }
         requestFlush();
+        if (handler != null) {
+            handler.migrated(candidate.path.getLocalAddress());
+        }
     }
 
     private void sendPathChallenge(byte[] data, PathKey destination, byte[] destinationConnectionId) {
@@ -4867,7 +4962,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     }
 
     private void sendPathResponse(byte[] data, PathKey destination) {
-        sendPathFramePacket(QuicFrameHandler.TYPE_PATH_RESPONSE, data, destination, peerConnectionId);
+        // RFC 9000 section 9.5: a path being probed has its own connection ID
+        PathValidationAttempt attempt = pathValidationAttempts.get(destination);
+        sendPathFramePacket(QuicFrameHandler.TYPE_PATH_RESPONSE, data, destination,
+                attempt != null && attempt.destinationConnectionId != null
+                        ? attempt.destinationConnectionId : peerConnectionId);
     }
 
     private void sendPathFramePacket(long frameType, byte[] data, PathKey destination,

@@ -487,6 +487,24 @@ public final class ConnectionIdManager {
     }
 
     /**
+     * Returns the oldest of the peer's connection IDs other than the one in
+     * use. Those left behind are retired, so it has not been sent yet.
+     *
+     * @param sequenceInUse the sequence number of the ID in use
+     * @return the spare, or {@code null} if the peer has given none
+     */
+    public ConnectionIdEntry getSparePeerConnectionId(long sequenceInUse) {
+        ConnectionIdEntry spare = null;
+        for (ConnectionIdEntry entry : peers) {
+            if (entry.getSequenceNumber() != sequenceInUse
+                    && (spare == null || entry.getSequenceNumber() < spare.getSequenceNumber())) {
+                spare = entry;
+            }
+        }
+        return spare;
+    }
+
+    /**
      * Returns the connection ID to use as the Destination Connection ID
      * on the next packet sent: the most recently added, unretired
      * connection ID the peer has issued.

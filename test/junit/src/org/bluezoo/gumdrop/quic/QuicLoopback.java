@@ -84,6 +84,12 @@ public final class QuicLoopback {
     public int mtu = 65535;
     /** Sending a datagram larger than this fails, as past an interface MTU. */
     public int refuseAbove = 65535;
+    /** A client address nothing gets to or from. */
+    public InetSocketAddress deadAddress;
+    /** The client addresses of the paths that have been closed. */
+    public final List<InetSocketAddress> closedPaths = new ArrayList<InetSocketAddress>();
+    /** The client address each entry of {@link #toServerLog} was sent from. */
+    public final List<InetSocketAddress> toServerSources = new ArrayList<InetSocketAddress>();
 
     private final List<Delivery> toServer = new ArrayList<Delivery>();
     private final List<Delivery> toClient = new ArrayList<Delivery>();
@@ -146,15 +152,18 @@ public final class QuicLoopback {
                     // tests move about with clientSource.
                     InetSocketAddress source = local.equals(CLIENT_ADDRESS) ? clientSource : local;
                     toServerLog.add(bytes);
+                    toServerSources.add(source);
                     int n = sentToServer++;
-                    if (bytes.length <= mtu && (filter == null || filter.deliver(true, n, bytes))) {
+                    if (bytes.length <= mtu && !local.equals(deadAddress)
+                            && (filter == null || filter.deliver(true, n, bytes))) {
                         toServer.add(new Delivery(bytes, source, destination));
                     }
                 } else {
                     toClientLog.add(bytes);
                     toClientDestinations.add(destination);
                     int n = sentToClient++;
-                    if (bytes.length <= mtu && (filter == null || filter.deliver(false, n, bytes))) {
+                    if (bytes.length <= mtu && !destination.equals(deadAddress)
+                            && (filter == null || filter.deliver(false, n, bytes))) {
                         toClient.add(new Delivery(bytes, local, destination));
                     }
                 }
@@ -178,6 +187,7 @@ public final class QuicLoopback {
 
             @Override
             public void close() {
+                closedPaths.add(local);
             }
         };
         (fromClient ? clientPaths : serverPaths).put(local, path);
@@ -219,8 +229,8 @@ public final class QuicLoopback {
         // A migrating client opens a fresh local path, as it would a new socket.
         engine.setAdditionalPathOpener(new QuicEngine.AdditionalPathOpener() {
             @Override
-            public QuicDatagramPath open(InetAddress remote) {
-                return path(true, CLIENT_ADDRESS_2);
+            public QuicDatagramPath open(InetAddress remote, InetSocketAddress local) {
+                return path(true, local != null ? local : CLIENT_ADDRESS_2);
             }
         });
         return engine;
