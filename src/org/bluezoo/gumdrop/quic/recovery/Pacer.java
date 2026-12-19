@@ -74,6 +74,8 @@ public final class Pacer {
     private final double burstBytes;
     private int datagramBytes;
     private double credit;
+    // what the controller would have released at once; a datagram at least
+    private long sendQuantum;
     // Set on the first check; times have an arbitrary origin (they may
     // be negative), so no value can mean "not yet".
     private boolean started;
@@ -99,6 +101,15 @@ public final class Pacer {
      */
     void setDatagramBytes(int datagramBytes) {
         this.datagramBytes = datagramBytes;
+    }
+
+    /**
+     * Changes how much is released at once.
+     *
+     * @param sendQuantum bytes; no less than a datagram is released
+     */
+    void setSendQuantum(long sendQuantum) {
+        this.sendQuantum = sendQuantum;
     }
 
     /**
@@ -141,7 +152,9 @@ public final class Pacer {
         if (credit >= bytes) {
             return 0;
         }
-        return (long) Math.ceil((bytes - credit) / rate);
+        // having to wait, wait for a whole release
+        long release = sendQuantum > datagramBytes ? Math.max(bytes, sendQuantum) : bytes;
+        return (long) Math.ceil((release - credit) / rate);
     }
 
     /**
@@ -176,7 +189,7 @@ public final class Pacer {
             return;
         }
         double tick = rate * TIMER_GRANULARITY_MICROS;
-        double cap = idle ? Math.max(burstBytes, tick) : datagramBytes + tick;
+        double cap = idle ? Math.max(burstBytes, tick) : Math.max(datagramBytes, sendQuantum) + tick;
         double accrued = credit + elapsed * rate;
         if (accrued <= cap) {
             credit = accrued;

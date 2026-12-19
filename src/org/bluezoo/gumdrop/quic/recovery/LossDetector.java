@@ -169,7 +169,8 @@ public final class LossDetector {
     private final Map<EncryptionLevel, Long> lossTime = new EnumMap<EncryptionLevel, Long>(EncryptionLevel.class);
 
     private final RttEstimator rttEstimator = new RttEstimator();
-    private final CongestionController congestionController;
+    private final CongestionControl congestionController;
+    private final DeliveryRateSampler sampler = new DeliveryRateSampler();
     private final Pacer pacer;
     private boolean appLimited;
     // 1-RTT packets below this number went by a path since left: their
@@ -207,7 +208,11 @@ public final class LossDetector {
      * @param algorithm the congestion control algorithm to run
      */
     public LossDetector(int maxDatagramSize, CongestionAlgorithm algorithm) {
-        this.congestionController = new CongestionController(maxDatagramSize, algorithm);
+        this(maxDatagramSize, new CongestionController(maxDatagramSize, algorithm));
+    }
+
+    LossDetector(int maxDatagramSize, CongestionControl control) {
+        this.congestionController = control;
         // RFC 9002 section 7.7: limit bursts to the initial congestion window.
         this.pacer = new Pacer(congestionController.getCongestionWindow(), maxDatagramSize);
         for (EncryptionLevel level : EncryptionLevel.values()) {
@@ -229,12 +234,22 @@ public final class LossDetector {
     }
 
     /**
-     * Returns the congestion controller this detector maintains.
+     * Returns the congestion control this detector drives.
      *
-     * @return the congestion controller
+     * @return the congestion control
+     */
+    public CongestionControl getCongestionControl() {
+        return congestionController;
+    }
+
+    /**
+     * Returns the NewReno or CUBIC controller this detector drives.
+     *
+     * @return the controller, or null if another algorithm is in use
      */
     public CongestionController getCongestionController() {
-        return congestionController;
+        return congestionController instanceof CongestionController
+                ? (CongestionController) congestionController : null;
     }
 
     /**
@@ -268,6 +283,7 @@ public final class LossDetector {
         pathFirstPacketNumber = firstPacketNumber;
         rttEstimator.reset();
         congestionController.reset();
+        sampler.reset();
         pacer.reset();
         firstRttSampleTime = 0;
         ptoCount = 0;
@@ -309,9 +325,11 @@ public final class LossDetector {
             if (ackEliciting) {
                 timeOfLastAckEliciting.put(level, nowMicros);
             }
-            boolean idle = congestionController.getBytesInFlight() == 0;
+            long bytesInFlight = congestionController.getBytesInFlight();
+            sampler.onSent(packet, bytesInFlight, nowMicros);
             congestionController.onPacketSent(sentBytes);
-            pacer.onPacketSent(sentBytes, nowMicros, pacingRate(), idle);
+            pacer.setSendQuantum(congestionController.getSendQuantum());
+            pacer.onPacketSent(sentBytes, nowMicros, pacingRate(), bytesInFlight == 0);
         }
     }
 
@@ -388,6 +406,7 @@ public final class LossDetector {
      * @return 0 if it may be sent now, otherwise the wait in microseconds
      */
     public long getPacingDelayMicros(int bytes, long nowMicros) {
+        pacer.setSendQuantum(congestionController.getSendQuantum());
         return pacer.delayMicros(bytes, nowMicros, pacingRate(), congestionController.getBytesInFlight() == 0);
     }
 
@@ -403,6 +422,9 @@ public final class LossDetector {
      */
     public void setAppLimited(boolean appLimited) {
         this.appLimited = appLimited;
+        if (appLimited) {
+            sampler.onAppLimited(congestionController.getBytesInFlight());
+        }
     }
 
     /**
@@ -419,11 +441,7 @@ public final class LossDetector {
     }
 
     private double pacingRate() {
-        if (!rttEstimator.hasRttSample()) {
-            return Double.POSITIVE_INFINITY;
-        }
-        return Pacer.rate(congestionController.getCongestionWindow(), congestionController.getSsthresh(),
-                rttEstimator.getSmoothedRtt());
+        return congestionController.getPacingRate(rttEstimator.hasRttSample() ? rttEstimator.getSmoothedRtt() : 0);
     }
 
     /**
@@ -467,9 +485,20 @@ public final class LossDetector {
 
         for (SentPacket acked : newlyAcked) {
             if (acked.isInFlight() && onCurrentPath(level, acked)) {
+                sampler.onDelivered(acked, nowMicros);
                 congestionController.onPacketAcked(acked.getTimeSentMicros(), acked.getSentBytes(), appLimited,
                         nowMicros, rttEstimator.getSmoothedRtt());
             }
+        }
+        long lostBytes = 0;
+        for (SentPacket lost : newlyLost) {
+            if (lost.isInFlight() && onCurrentPath(level, lost) && !lost.mtuProbe) {
+                lostBytes += lost.getSentBytes();
+            }
+        }
+        RateSample sample = sampler.takeSample(lostBytes, rttEstimator.getMinRtt(), nowMicros);
+        if (sample != null) {
+            congestionController.onRateSample(sample);
         }
 
         if (peerAddressValidated) {
@@ -568,6 +597,8 @@ public final class LossDetector {
                 // loss would take its bytes out of the window for good
                 congestionController.removeFromBytesInFlight(packet.getSentBytes());
                 if (!packet.mtuProbe) {
+                    sampler.onLost(packet);
+                    congestionController.onPacketLost(packet.getSentBytes(), packet.txInFlight, nowMicros);
                     sentTimeOfLastLoss = Math.max(sentTimeOfLastLoss, packet.getTimeSentMicros());
                 }
             }

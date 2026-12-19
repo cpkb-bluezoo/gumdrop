@@ -70,7 +70,7 @@ package org.bluezoo.gumdrop.quic.recovery;
  * @see <a href="https://www.rfc-editor.org/rfc/rfc9438">RFC 9438</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc9406">RFC 9406</a>
  */
-public final class CongestionController {
+public final class CongestionController implements CongestionControl {
 
     /** RFC 9002 section 7.3.2: NewReno halves the window on entering recovery. */
     private static final double NEW_RENO_BETA = 0.5;
@@ -165,7 +165,8 @@ public final class CongestionController {
      *
      * @param maxDatagramSize the largest UDP payload now sent
      */
-    void setMaxDatagramSize(int maxDatagramSize) {
+    @Override
+    public void setMaxDatagramSize(int maxDatagramSize) {
         this.maxDatagramSize = maxDatagramSize;
         this.minimumWindow = 2L * maxDatagramSize;
         congestionWindow = Math.max(congestionWindow, minimumWindow);
@@ -180,6 +181,7 @@ public final class CongestionController {
      *
      * @return the algorithm
      */
+    @Override
     public CongestionAlgorithm getAlgorithm() {
         return algorithm;
     }
@@ -191,6 +193,7 @@ public final class CongestionController {
      *
      * @return the loss reduction factor
      */
+    @Override
     public double getLossReductionFactor() {
         return algorithm == CongestionAlgorithm.CUBIC ? CUBIC_BETA : NEW_RENO_BETA;
     }
@@ -202,8 +205,32 @@ public final class CongestionController {
      * @param bytes the number of bytes that would be sent
      * @return true if sending would not exceed the congestion window
      */
+    @Override
     public boolean canSend(int bytes) {
         return bytesInFlight + bytes <= congestionWindow;
+    }
+
+    /**
+     * Returns the pacing rate: the window over a round trip, with the
+     * headroom RFC 9002 section 7.7 asks for.
+     *
+     * @param smoothedRttMicros the smoothed round-trip time, or 0 before the
+     *                          first sample
+     * @return bytes per microsecond
+     */
+    @Override
+    public double getPacingRate(long smoothedRttMicros) {
+        return Pacer.rate(congestionWindow, ssthresh, smoothedRttMicros);
+    }
+
+    /**
+     * Returns one datagram: these algorithms are paced packet by packet.
+     *
+     * @return the maximum datagram size
+     */
+    @Override
+    public long getSendQuantum() {
+        return maxDatagramSize;
     }
 
     /**
@@ -212,6 +239,7 @@ public final class CongestionController {
      *
      * @param sentBytes the number of bytes sent
      */
+    @Override
     public void onPacketSent(int sentBytes) {
         bytesInFlight += sentBytes;
     }
@@ -225,6 +253,7 @@ public final class CongestionController {
      *
      * @param sentBytes the number of bytes to remove
      */
+    @Override
     public void removeFromBytesInFlight(int sentBytes) {
         bytesInFlight -= sentBytes;
     }
@@ -246,6 +275,7 @@ public final class CongestionController {
      *                          which CUBIC's window function looks one
      *                          round trip ahead by (RFC 9438 section 4.2)
      */
+    @Override
     public void onPacketAcked(long sentTimeMicros, int sentBytes, boolean appOrFlowControlLimited,
             long nowMicros, long smoothedRttMicros) {
         bytesInFlight -= sentBytes;
@@ -273,6 +303,7 @@ public final class CongestionController {
      *
      * @param latestRttMicros the sample
      */
+    @Override
     public void onRttSample(long latestRttMicros) {
         hystartCurrentRoundMinRtt = Math.min(hystartCurrentRoundMinRtt, latestRttMicros);
         hystartRttSampleCount++;
@@ -381,6 +412,7 @@ public final class CongestionController {
      *                       ECN marking) triggered this event
      * @param nowMicros the current time
      */
+    @Override
     public void onCongestionEvent(long sentTimeMicros, long nowMicros) {
         if (inCongestionRecovery(sentTimeMicros)) {
             return;
@@ -416,6 +448,7 @@ public final class CongestionController {
      * ends too: congestion avoidance, when slow start next reaches it,
      * starts a fresh curve from that lower window.
      */
+    @Override
     public void onPersistentCongestion() {
         congestionWindow = minimumWindow;
         congestionRecoveryStartTime = 0;
@@ -433,6 +466,7 @@ public final class CongestionController {
      * it reflects data genuinely still outstanding, regardless of which
      * path carried it.
      */
+    @Override
     public void reset() {
         congestionWindow = initialWindow();
         ssthresh = Long.MAX_VALUE;
@@ -448,6 +482,7 @@ public final class CongestionController {
      *
      * @return the congestion window, in bytes
      */
+    @Override
     public long getCongestionWindow() {
         return congestionWindow;
     }
@@ -457,6 +492,7 @@ public final class CongestionController {
      *
      * @return the bytes in flight
      */
+    @Override
     public long getBytesInFlight() {
         return bytesInFlight;
     }
@@ -467,6 +503,7 @@ public final class CongestionController {
      * @return the slow start threshold, in bytes, or {@link Long#MAX_VALUE}
      *         if still infinite (no congestion event yet)
      */
+    @Override
     public long getSsthresh() {
         return ssthresh;
     }

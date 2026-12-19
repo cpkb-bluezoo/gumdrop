@@ -74,7 +74,7 @@ import org.bluezoo.gumdrop.quic.packet.TransportParameters;
 import org.bluezoo.gumdrop.quic.packet.QuicVersion;
 import org.bluezoo.gumdrop.quic.packet.VarInt;
 import org.bluezoo.gumdrop.quic.packet.VersionNegotiationPacket;
-import org.bluezoo.gumdrop.quic.recovery.CongestionController;
+import org.bluezoo.gumdrop.quic.recovery.CongestionControl;
 import org.bluezoo.gumdrop.quic.recovery.LossDetector;
 import org.bluezoo.gumdrop.quic.recovery.PathMtuDiscovery;
 import org.bluezoo.gumdrop.quic.recovery.RttEstimator;
@@ -500,6 +500,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // RFC 9221 DATAGRAM payloads queued for the next 1-RTT packet. Not
     // retransmitted if the packet is lost -- unreliable by design.
     private final List<byte[]> pendingDatagrams = new ArrayList<byte[]>();
+    // DATAGRAM frames held for the congestion window and pacer
+    private static final int MAX_QUEUED_DATAGRAMS = 256;
     private long peerMaxDatagramFrameSize;
     private ProtocolHandler datagramHandler;
 
@@ -1076,7 +1078,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private void qlogRecoveryMetrics(boolean lost) {
         qlogCongestionState(lost);
         RttEstimator rtt = lossDetector.getRttEstimator();
-        CongestionController cc = lossDetector.getCongestionController();
+        CongestionControl cc = lossDetector.getCongestionControl();
         long ssthresh = cc.getSsthresh();
         long[] now = { rtt.getMinRtt(), rtt.getSmoothedRtt(), rtt.getLatestRtt(), rtt.getRttVar(),
                 cc.getCongestionWindow(), cc.getBytesInFlight(), ssthresh };
@@ -1190,7 +1192,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     }
 
     private void qlogRecoveryParameters() {
-        CongestionController cc = lossDetector.getCongestionController();
+        CongestionControl cc = lossDetector.getCongestionControl();
         QlogJson data = QlogJson.object();
         data.put(QlogEvents.REORDERING_THRESHOLD, LossDetector.K_PACKET_THRESHOLD);
         data.put(QlogEvents.TIME_THRESHOLD, LossDetector.K_TIME_THRESHOLD);
@@ -1280,7 +1282,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     }
 
     private void qlogCongestionState(boolean lost) {
-        CongestionController cc = lossDetector.getCongestionController();
+        CongestionControl cc = lossDetector.getCongestionControl();
         String state = lost ? QlogEvents.STATE_RECOVERY
                 : cc.getCongestionWindow() < cc.getSsthresh()
                         ? QlogEvents.STATE_SLOW_START : QlogEvents.STATE_CONGESTION_AVOIDANCE;
@@ -1552,7 +1554,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      * {@code false}) when the peer has not advertised a non-zero
      * {@code max_datagram_frame_size}, or when the encoded frame would
      * exceed that limit or would not fit in one packet: a DATAGRAM frame
-     * cannot be split (RFC 9221 section 5).
+     * cannot be split (RFC 9221 section 5). DATAGRAM frames are congestion
+     * controlled, so they wait when the path is full, and more are refused
+     * once enough are waiting.
      *
      * @param data the payload; copied, the caller's buffer is not retained
      * @return true if queued, false if it cannot be sent
@@ -1575,6 +1579,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 qlogDatagramDropped(QlogEvents.DIRECTION_SENDING, copy.length, QlogEvents.TRIGGER_TOO_LARGE);
                 return false;
             }
+        }
+        if (pendingDatagrams.size() >= MAX_QUEUED_DATAGRAMS) {
+            // the path is not keeping up: late is no use to unreliable data
+            qlogDatagramDropped(QlogEvents.DIRECTION_SENDING, copy.length, QlogEvents.TRIGGER_QUEUE_FULL);
+            return false;
         }
         pendingDatagrams.add(copy);
         if (qlog != null) {
@@ -3859,7 +3868,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         long delay = Math.min(srtt, TransportParameters.DEFAULT_MAX_ACK_DELAY * 1000L);
         delay = Math.max(delay, peerMinAckDelayMicros);
         delay = Math.min(delay, AckFrequencyDraft.REQUESTED_MAX_ACK_DELAY_LIMIT_MICROS - 1);
-        long window = lossDetector.getCongestionController().getCongestionWindow() / datagramSize;
+        long window = lossDetector.getCongestionControl().getCongestionWindow() / datagramSize;
         long threshold = Math.max(AckFrequencyDraft.DEFAULT_ACK_ELICITING_THRESHOLD, window / 4);
         return new long[] { delay, threshold };
     }
@@ -4132,7 +4141,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         try {
             // a size the system refuses is ruled out at once: try the next
             int size = pathMtu.nextProbeSize(nowMicros());
-            while (size != 0 && lossDetector.getCongestionController().canSend(size)) {
+            while (size != 0 && lossDetector.getCongestionControl().canSend(size)) {
                 long packetNumber = sendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()];
                 byte[] probe = buildStandalonePathFramePacket(PING_ONLY, null, size, peerConnectionId);
                 if (probe == null) {
@@ -5536,23 +5545,32 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // already sent once. Cleared when the probe's PING is written.
             return datagramSize - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
         }
-        if (!lossDetector.getCongestionController().canSend(datagramSize)) {
-            if (!pendingStream.isEmpty()) {
+        if (!mayAddData(!pendingStream.isEmpty())) {
+            return 0;
+        }
+        return datagramSize - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
+    }
+
+    // Whether the congestion window and the pacer let more stream or
+    // DATAGRAM data go now; if not and some is `waiting`, notes why.
+    private boolean mayAddData(boolean waiting) {
+        if (!lossDetector.getCongestionControl().canSend(datagramSize)) {
+            if (waiting) {
                 sendBlocked = true;
             }
-            return 0;
+            return false;
         }
         // RFC 9002 section 7.7: spread the window over the round trip. Only
         // bulk data waits here; ACKs, probes and close are built elsewhere.
         long wait = lossDetector.getPacingDelayMicros(datagramSize, nowMicros());
         if (wait > 0) {
-            if (!pendingStream.isEmpty()) {
+            if (waiting) {
                 sendBlocked = true;
                 pacingWaitMicros = pacingWaitMicros == 0 ? wait : Math.min(pacingWaitMicros, wait);
             }
-            return 0;
+            return false;
         }
-        return datagramSize - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
+        return true;
     }
 
     // The largest DATAGRAM frame a 1-RTT packet can carry on its own.
@@ -5566,7 +5584,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // until actually written, matching STREAM's drain-then-commit pattern.
     private List<byte[]> eligibleDatagrams(int budget) {
         List<byte[]> toSend = new ArrayList<byte[]>();
-        if (peerMaxDatagramFrameSize <= 0) {
+        // RFC 9221 section 5.4: congestion controlled like stream data
+        if (peerMaxDatagramFrameSize <= 0 || pendingDatagrams.isEmpty()
+                || (!probeExemptFromWindow && !mayAddData(true))) {
             return toSend;
         }
         int remaining = budget;

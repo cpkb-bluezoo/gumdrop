@@ -195,6 +195,7 @@ final class QlogEvents {
     static final String DIRECTION_SENDING = "sending";
     static final String DIRECTION_RECEIVING = "receiving";
     static final String TRIGGER_TOO_LARGE = "too_large";
+    static final String TRIGGER_QUEUE_FULL = "queue_full";
     static final String TRIGGER_NO_HANDLER = "no_handler";
     static final String TRIGGER_TIME_THRESHOLD = "time_threshold";
 

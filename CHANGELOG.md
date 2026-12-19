@@ -54,6 +54,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   1180 bytes, depending on the connection ID), and queued datagrams are spread
   over as many packets as they need.
 
+### Changed
+
+- **QUIC DATAGRAM frames are congestion controlled and paced** (RFC 9221
+  section 5.4), as stream data is. Up to 256 wait when the path is full, after
+  which `sendDatagram` returns false.
+
 ## [3.4.0] - 2026-12-13
 
 This release is mostly the result of reviewing Gumdrop against the

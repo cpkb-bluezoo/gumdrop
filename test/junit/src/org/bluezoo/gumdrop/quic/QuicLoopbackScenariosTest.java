@@ -302,6 +302,41 @@ public class QuicLoopbackScenariosTest {
         assertEquals(1100, received.datagrams.get(0).length);
     }
 
+    // RFC 9221 section 5.4: DATAGRAM frames are congestion controlled.
+    @Test
+    public void datagramsWaitForTheCongestionWindow() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        lb.startServer(server);
+        lb.startClient(new Rec(), client);
+        lb.pump();
+        Rec received = new Rec();
+        server.conn.setDatagramHandler(received);
+        final List<byte[]> held = new ArrayList<byte[]>();
+        lb.filter = new QuicLoopback.Filter() {
+            @Override
+            public boolean deliver(boolean toServer, int index, byte[] datagram) {
+                if (!toServer) {
+                    held.add(datagram);
+                }
+                return toServer;
+            }
+        };
+        int before = lb.toServerLog.size();
+        int accepted = 0;
+        for (int i = 0; i < 400; i++) {
+            if (client.conn.sendDatagram(ByteBuffer.wrap(bytes(1000)))) {
+                accepted++;
+            }
+            lb.pump();
+        }
+        int sent = lb.toServerLog.size() - before;
+        assertTrue(sent + " datagrams sent with nothing acknowledged", sent < 30);
+        assertTrue("the queue has no bound", accepted < 400);
+    }
+
     @Test
     public void queuedDatagramsAreSpreadOverPackets() throws Exception {
         QuicLoopback lb = new QuicLoopback();

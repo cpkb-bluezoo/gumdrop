@@ -39,6 +39,14 @@ public final class SentPacket {
     // a path MTU probe: its loss says nothing about congestion
     boolean mtuProbe;
 
+    // what had been delivered and lost when it was sent, for rate samples
+    long delivered;
+    long deliveredTimeMicros;
+    long firstSentTimeMicros;
+    long lost;
+    long txInFlight;
+    boolean appLimited;
+
     /**
      * Creates a sent-packet record.
      *
