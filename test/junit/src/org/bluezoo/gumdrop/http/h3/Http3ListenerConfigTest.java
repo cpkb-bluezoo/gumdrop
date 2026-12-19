@@ -238,4 +238,22 @@ public class Http3ListenerConfigTest {
         assertTrue(listener.isDisableActiveMigration());
         assertTrue(((QuicTransportFactory) method.invoke(listener)).isDisableActiveMigration());
     }
+
+    @Test
+    public void addressTokenOptionsReachTheTransport() throws Exception {
+        Method method = Http3Listener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        Http3Listener listener = new Http3Listener().newTokenLifetimeMs(5000);
+        assertEquals(5000, ((QuicTransportFactory) method.invoke(listener)).getNewTokenLifetimeMs());
+        MemoryFileSystem files = MemoryFileSystem.create();
+        java.nio.file.Path keyFile = files.getPath("token.key");
+        java.nio.file.Files.write(keyFile, new byte[5]);
+        listener = new Http3Listener().addressTokenKeyFile(keyFile);
+        try {
+            method.invoke(listener);
+            fail("a short key was accepted");
+        } catch (java.lang.reflect.InvocationTargetException expected) {
+            assertTrue(expected.getCause() instanceof IllegalArgumentException);
+        }
+    }
 }

@@ -64,6 +64,7 @@ import org.bluezoo.gumdrop.quic.cid.StatelessResetToken;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderCodec;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderInvariants;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderPrefix;
+import org.bluezoo.gumdrop.quic.packet.NewToken;
 import org.bluezoo.gumdrop.quic.packet.PacketProtectionException;
 import org.bluezoo.gumdrop.quic.packet.QuicVersion;
 import org.bluezoo.gumdrop.quic.packet.RetryIntegrityTag;
@@ -545,12 +546,17 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                     // Refused before anything is sent, a Retry included
                     return;
                 }
-                if (factory.isRequireRetry()) {
+                byte[] token = prefix.getToken();
+                // RFC 9000 section 8.1.3: a token from an earlier connection
+                // validates the address. One that fails counts as none.
+                boolean knownAddress = issuesNewTokens() && NewToken.isValid(factory.getAddressTokenKey(), token,
+                        source.getAddress(), version, System.currentTimeMillis(), factory.getNewTokenLifetimeMs(),
+                        crypto);
+                if (factory.isRequireRetry() && !knownAddress) {
                     byte[] originalDcid = null;
-                    byte[] token = prefix.getToken();
                     // any other kind of token counts as none
                     if (RetryToken.isRetryToken(token)) {
-                        originalDcid = RetryToken.unseal(factory.getRetryTokenKey(), token, source.getAddress(),
+                        originalDcid = RetryToken.unseal(factory.getAddressTokenKey(), token, source.getAddress(),
                                 RETRY_TOKEN_MAX_AGE_MILLIS, crypto);
                         if (originalDcid == null) {
                             refuseToken(version, prefix.getSourceConnectionId(), dcid, source, via);
@@ -564,7 +570,8 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                     conn = acceptConnection(dcid, prefix.getSourceConnectionId(), source, originalDcid, dcid, true,
                             version);
                 } else {
-                    conn = acceptConnection(dcid, prefix.getSourceConnectionId(), source, dcid, null, false, version);
+                    conn = acceptConnection(dcid, prefix.getSourceConnectionId(), source, dcid, null, knownAddress,
+                            version);
                 }
                 if (conn == null) {
                     return;
@@ -858,7 +865,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     private void sendRetry(QuicVersion version, byte[] clientScid, byte[] originalClientDcid, InetSocketAddress source,
             QuicDatagramPath via) {
         byte[] retryScid = generateServerConnectionId();
-        byte[] token = RetryToken.seal(factory.getRetryTokenKey(), originalClientDcid, source.getAddress(),
+        byte[] token = RetryToken.seal(factory.getAddressTokenKey(), originalClientDcid, source.getAddress(),
                 System.currentTimeMillis(), crypto);
         byte[] withoutTag = LongHeaderCodec.buildRetryWithoutTag(version, clientScid, retryScid, token);
         byte[] tag = RetryIntegrityTag.compute(version, originalClientDcid, withoutTag, crypto);
@@ -1168,6 +1175,17 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     /** Returns the configured application protocols, comma separated, or null. */
     String getApplicationProtocols() {
         return factory.getApplicationProtocols();
+    }
+
+    // Not with QUIC-LB: a token would let an Initial under a connection ID
+    // of the client's choosing create state, which Retry is there to prevent.
+    boolean issuesNewTokens() {
+        return factory.getNewTokenLifetimeMs() > 0 && factory.getQuicLbConfig() == null;
+    }
+
+    byte[] sealNewToken(InetAddress clientAddress, QuicVersion version) {
+        return NewToken.seal(factory.getAddressTokenKey(), clientAddress, version, System.currentTimeMillis(),
+                crypto);
     }
 
     /** Returns whether to send ACK_FREQUENCY and IMMEDIATE_ACK frames. */

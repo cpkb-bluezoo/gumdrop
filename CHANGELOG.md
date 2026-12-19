@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **QUIC servers send NEW_TOKEN.** A client that presents the token on a later
+  connection, from the same IP address, needs no Retry. `Http3Listener` and
+  `DoQListener` gain `newTokenLifetimeMs` (default one day) and
+  `addressTokenKeyFile`, which lets tokens survive a restart and work across a
+  cluster.
 - **QUIC listeners can ask clients not to migrate.** `disableActiveMigration`
   on `Http3Listener` and `DoQListener` (XML `disable-active-migration`) sends
   the `disable_active_migration` transport parameter, which is now also decoded.

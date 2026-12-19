@@ -110,6 +110,8 @@ public class Http3Listener extends TcpListener
     // so programmatic/test engines are unchanged).
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
+    private Path addressTokenKeyFile;
+    private long newTokenLifetimeMs = -1;
 
     // draft-ietf-quic-load-balancers-21: routable connection IDs. Active
     // when a server ID is configured (here or via QUIC_LB_SERVER_ID).
@@ -257,6 +259,34 @@ public class Http3Listener extends TcpListener
     @Override
     public Http3Listener maxDtlsPeers(int max) {
         super.maxDtlsPeers(max);
+        return this;
+    }
+
+    /**
+     * Sets the file holding the key that Retry and NEW_TOKEN address
+     * validation tokens are sealed with (32 bytes, or 64 hexadecimal
+     * digits). Servers sharing a key accept each other's tokens, and keep
+     * accepting them after a restart. Without one a random key is made.
+     * XML: {@code address-token-key-file}
+     *
+     * @param file the key file
+     * @return this
+     */
+    public Http3Listener addressTokenKeyFile(Path file) {
+        this.addressTokenKeyFile = file;
+        return this;
+    }
+
+    /**
+     * Sets how long a token sent to a client in a NEW_TOKEN frame lets it
+     * connect again without a Retry. Zero sends none. Default one day.
+     * XML: {@code new-token-lifetime-ms}
+     *
+     * @param millis the lifetime in milliseconds
+     * @return this
+     */
+    public Http3Listener newTokenLifetimeMs(long millis) {
+        this.newTokenLifetimeMs = millis;
         return this;
     }
 
@@ -654,6 +684,12 @@ public class Http3Listener extends TcpListener
         }
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
+        if (addressTokenKeyFile != null) {
+            factory.setAddressTokenKeyFile(addressTokenKeyFile);
+        }
+        if (newTokenLifetimeMs >= 0) {
+            factory.setNewTokenLifetimeMs(newTokenLifetimeMs);
+        }
         factory.setListener(this);
         try {
             factory.setQuicLbConfig(buildQuicLbConfig());

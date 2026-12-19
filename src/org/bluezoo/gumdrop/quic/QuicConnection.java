@@ -773,6 +773,12 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
     private boolean handshakeConfirmed;
     private boolean handshakeDoneOwed;
+    // A server's NEW_TOKEN: owed to the client, and the 1-RTT packet that
+    // last carried one, or -1
+    private boolean newTokenOwed;
+    private long newTokenPacketNumber = -1;
+    // the newest token a client has been sent
+    byte[] receivedNewToken;
     // Issue 571: the 1-RTT packet that last carried HANDSHAKE_DONE, or -1,
     // so that the frame is queued again if that packet is declared lost
     // (RFC 9000 section 13.3: sent until acknowledged).
@@ -3311,6 +3317,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             if (isServer) {
                 // RFC 9000 section 19.7: only a server sends this frame
                 closeWithError(TRANSPORT_ERROR_PROTOCOL_VIOLATION, "NEW_TOKEN from a client");
+            } else {
+                byte[] copy = new byte[token.remaining()];
+                token.get(copy);
+                receivedNewToken = copy;
             }
         }
 
@@ -3914,6 +3924,11 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 // RFC 9000 section 13.3: HANDSHAKE_DONE is sent until acknowledged.
                 handshakeDonePacketNumber = -1;
                 handshakeDoneOwed = true;
+            }
+            if (packetNumber == newTokenPacketNumber) {
+                // RFC 9000 section 13.3
+                newTokenPacketNumber = -1;
+                newTokenOwed = true;
             }
             long[] lostAckFrequency = sentAckFrequency.remove(Long.valueOf(packetNumber));
             if (lostAckFrequency != null && lostAckFrequency[0] == latestAckFrequencySequenceSent) {
@@ -4650,6 +4665,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (left.path != candidate.path || left.remote == null
                 || !left.remote.getAddress().equals(candidate.remote.getAddress())) {
             lossDetector.resetForNewPath(firstPacketNumber);
+            if (isServer) {
+                // the client's token was sealed to the address it left
+                newTokenOwed = engine.issuesNewTokens();
+            }
             // the request was sized for the old path's window and RTT
             queueAckFrequency();
         }
@@ -5377,6 +5396,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         boolean includeAck = ackRangesForLevel != null;
         long ackDelay = includeAck ? computeAckDelay(level) : 0;
         boolean includeHandshakeDone = oneRtt && handshakeDoneOwed;
+        byte[] newToken = oneRtt && newTokenOwed && remoteAddress != null
+                ? engine.sealNewToken(remoteAddress.getAddress(), version) : null;
         boolean includePing = pendingPing[level.ordinal()];
         boolean includeAckFrequency = oneRtt && ackFrequencyOwed && handshakeConfirmed && mayAskForFewerAcks();
         boolean immediateAckDue = oneRtt && immediateAckOwed && mayAskForFewerAcks();
@@ -5410,6 +5431,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         if (includeHandshakeDone) {
             frameBytes += QuicFrameWriter.handshakeDoneLength();
+        }
+        if (newToken != null) {
+            frameBytes += QuicFrameWriter.newTokenLength(newToken.length);
         }
         if (includePing) {
             frameBytes += QuicFrameWriter.pingLength();
@@ -5485,7 +5509,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
 
         boolean nothingToSend = cryptoToSend.isEmpty() && streamChunksToSend.isEmpty() && !includeAck
-                && !includeHandshakeDone && !includePing && !includeAckFrequency && !immediateAckDue
+                && !includeHandshakeDone && newToken == null && !includePing && !includeAckFrequency && !immediateAckDue
                 && resetsToSend.isEmpty() && newCidsToSend.isEmpty()
                 && retiresToSend.length == 0 && !includeMaxData && maxStreamDataToSend.isEmpty()
                 && !includeDataBlocked && streamDataBlockedToSend.isEmpty()
@@ -5615,6 +5639,14 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
             handshakeDoneOwed = false;
             handshakeDonePacketNumber = packetNumber;
+        }
+        if (newToken != null) {
+            QuicFrameWriter.writeNewToken(payload, newToken);
+            if (qf != null) {
+                qf.newToken(newToken.length);
+            }
+            newTokenOwed = false;
+            newTokenPacketNumber = packetNumber;
         }
         if (includePing) {
             QuicFrameWriter.writePing(payload);
@@ -5760,7 +5792,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         PacketProtection.xorPacketNumberBytes(packet, pnOffset, pnLength, mask);
 
         boolean ackEliciting = !sentCryptoThisPacket.isEmpty() || !sentStreamThisPacket.isEmpty()
-                || includeHandshakeDone || includePing || includeAckFrequency || includeImmediateAck
+                || includeHandshakeDone || newToken != null || includePing || includeAckFrequency || includeImmediateAck
                 || !resetsToSend.isEmpty() || !newCidsToSend.isEmpty()
                 || retiresToSend.length > 0 || includeMaxData || !maxStreamDataToSend.isEmpty()
                 || includeDataBlocked || !streamDataBlockedToSend.isEmpty()
@@ -6509,6 +6541,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         if (isServer) {
             handshakeDoneOwed = true;
+            newTokenOwed = engine.issuesNewTokens();
             handshakeConfirmed = true; // RFC 9001 section 4.1.2: sending HANDSHAKE_DONE is the server's own confirmation
             lossDetector.setHandshakeConfirmed(true);
             requestFlush();

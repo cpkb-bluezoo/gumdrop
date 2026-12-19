@@ -21,6 +21,10 @@
 
 package org.bluezoo.gumdrop.quic;
 
+import org.bluezoo.util.ByteArrays;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
 import java.io.IOException;
 import java.net.Inet6Address;
 import java.net.InetAddress;
@@ -144,9 +148,12 @@ public class QuicTransportFactory extends TransportFactory {
     private boolean needClientAuth;
     private X509TrustManager explicitTrustManager;
     private X509TrustManager trustManager;
+    private static final int ADDRESS_TOKEN_KEY_LENGTH = 32;
+
     // Random per factory, generated from the runtime's services on first use
     private byte[] connectionIdStaticKey;
-    private byte[] retryTokenKey;
+    private byte[] addressTokenKey;
+    private long newTokenLifetimeMs = 24L * 60L * 60L * 1000L;
     private TicketKeys ticketKeys;
     private boolean requireRetry;
     private Listener listener;
@@ -171,7 +178,7 @@ public class QuicTransportFactory extends TransportFactory {
 
     /**
      * Generates this factory's per-instance secrets (the connection ID
-     * static key, the retry token key and the session ticket key) from the
+     * static key, the address token key and the session ticket key) from the
      * runtime's random source, once. Called from {@link #start()} and from
      * the accessors, so an engine created without a start still has them.
      */
@@ -182,11 +189,13 @@ public class QuicTransportFactory extends TransportFactory {
         CryptoServices crypto = getCryptoServices();
         byte[] cidKey = new byte[32];
         crypto.nextBytes(cidKey);
-        byte[] retryKey = new byte[32];
-        crypto.nextBytes(retryKey);
+        if (addressTokenKey == null) {
+            byte[] tokenKey = new byte[ADDRESS_TOKEN_KEY_LENGTH];
+            crypto.nextBytes(tokenKey);
+            addressTokenKey = tokenKey;
+        }
         byte[] ticketKey = new byte[16];
         crypto.nextBytes(ticketKey);
-        retryTokenKey = retryKey;
         ticketKeys = new TicketKeys(ticketKey);
         connectionIdStaticKey = cidKey;
     }
@@ -313,6 +322,71 @@ public class QuicTransportFactory extends TransportFactory {
      */
     public boolean isDisableActiveMigration() {
         return disableActiveMigration;
+    }
+
+    /**
+     * Sets the key that Retry and NEW_TOKEN address validation tokens are
+     * sealed with (RFC 9000 section 8.1). Without one, a random key is made
+     * for this factory, and its tokens are not accepted after a restart or
+     * by another server.
+     *
+     * @param key 32 bytes
+     * @throws IllegalArgumentException if it is not 32 bytes
+     */
+    public synchronized void setAddressTokenKey(byte[] key) {
+        if (key.length != ADDRESS_TOKEN_KEY_LENGTH) {
+            throw new IllegalArgumentException("The address token key must be " + ADDRESS_TOKEN_KEY_LENGTH
+                    + " bytes, not " + key.length);
+        }
+        this.addressTokenKey = key.clone();
+    }
+
+    /**
+     * Reads the address token key from a file holding either its 32 bytes or
+     * 64 hexadecimal digits.
+     *
+     * @param file the key file
+     * @see #setAddressTokenKey
+     */
+    public void setAddressTokenKeyFile(Path file) {
+        byte[] content;
+        try {
+            content = Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read the address token key file", e);
+        }
+        if (content.length != ADDRESS_TOKEN_KEY_LENGTH) {
+            content = ByteArrays.toByteArray(new String(content, StandardCharsets.US_ASCII).trim());
+        }
+        setAddressTokenKey(content);
+    }
+
+    byte[] getAddressTokenKey() {
+        ensureSecrets();
+        return addressTokenKey;
+    }
+
+    /**
+     * Sets how long a token sent to a client in a NEW_TOKEN frame is
+     * accepted for. Zero sends none and accepts none. The default is one
+     * day.
+     *
+     * @param millis the lifetime in milliseconds
+     */
+    public void setNewTokenLifetimeMs(long millis) {
+        if (millis < 0) {
+            throw new IllegalArgumentException("Negative token lifetime: " + millis);
+        }
+        this.newTokenLifetimeMs = millis;
+    }
+
+    /**
+     * Returns how long a NEW_TOKEN token is accepted for.
+     *
+     * @return the lifetime in milliseconds, zero if none are sent
+     */
+    public long getNewTokenLifetimeMs() {
+        return newTokenLifetimeMs;
     }
 
     /**
@@ -813,16 +887,11 @@ public class QuicTransportFactory extends TransportFactory {
         return connectionIdStaticKey;
     }
 
-    byte[] getRetryTokenKey() {
-        ensureSecrets();
-        return retryTokenKey;
-    }
-
     /**
      * Returns the session-ticket keyring shared by every server
      * connection of this factory, so a ticket issued on one connection
      * (and its 0-RTT early data, RFC 9001 section 4.6) can be resumed
-     * on another. Random per factory instance, like the retry token key.
+     * on another. Random per factory instance, like the address token key.
      */
     TicketKeys getTicketKeys() {
         ensureSecrets();

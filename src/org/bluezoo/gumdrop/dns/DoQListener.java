@@ -92,6 +92,8 @@ public class DoQListener extends TcpListener
     // that already anti-spoofs.
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
+    private Path addressTokenKeyFile;
+    private long newTokenLifetimeMs = -1;
 
     private SelectorLoop selectorLoop;
     private final List<QuicEngine> engines = new ArrayList<>();
@@ -264,6 +266,34 @@ public class DoQListener extends TcpListener
     }
 
     /**
+     * Sets the file holding the key that Retry and NEW_TOKEN address
+     * validation tokens are sealed with (32 bytes, or 64 hexadecimal
+     * digits). Servers sharing a key accept each other's tokens, and keep
+     * accepting them after a restart. Without one a random key is made.
+     * XML: {@code address-token-key-file}
+     *
+     * @param file the key file
+     * @return this
+     */
+    public DoQListener addressTokenKeyFile(Path file) {
+        this.addressTokenKeyFile = file;
+        return this;
+    }
+
+    /**
+     * Sets how long a token sent to a client in a NEW_TOKEN frame lets it
+     * connect again without a Retry. Zero sends none. Default one day.
+     * XML: {@code new-token-lifetime-ms}
+     *
+     * @param millis the lifetime in milliseconds
+     * @return this
+     */
+    public DoQListener newTokenLifetimeMs(long millis) {
+        this.newTokenLifetimeMs = millis;
+        return this;
+    }
+
+    /**
      * Sets whether clients are asked not to migrate to a new address
      * ({@code disable_active_migration}, RFC 9000 section 18.2). A change
      * of address the client did not choose, such as a NAT rebinding, is
@@ -351,6 +381,12 @@ public class DoQListener extends TcpListener
         }
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
+        if (addressTokenKeyFile != null) {
+            factory.setAddressTokenKeyFile(addressTokenKeyFile);
+        }
+        if (newTokenLifetimeMs >= 0) {
+            factory.setNewTokenLifetimeMs(newTokenLifetimeMs);
+        }
         factory.setListener(this);
         return factory;
     }

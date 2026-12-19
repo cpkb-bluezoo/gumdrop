@@ -315,6 +315,11 @@ connection limits, timeouts, see <a href="security.html">Security</a>),
 <li><code>.quicMaxStreamsBidi(long)</code>, <code>.quicMaxStreamsUni(long)</code> - maximum concurrent streams</li>
 <li><code>.disableActiveMigration(boolean)</code> - ask clients not to move to a new address of their own (RFC 9000 section 9;
 default: false). A change the client did not choose, such as a NAT rebinding, is still followed</li>
+<li><code>.newTokenLifetimeMs(long)</code> - how long a client that has connected before can connect again without a Retry,
+using the token it was sent (RFC 9000 section 8.1.3; default one day, 0 sends none). A token is tied to the client's IP
+address, but not limited to one use. None are sent when QUIC-LB is configured</li>
+<li><code>.addressTokenKeyFile(Path)</code> - the key for Retry and NEW_TOKEN tokens (32 bytes or 64 hexadecimal digits),
+so that tokens survive a restart and are accepted across a cluster</li>
 <li><code>.requireRetry(boolean)</code> - require RFC 9000 section 8.1.2 Retry before accepting a new connection (default: true; set false for a trusted network)</li>
 <li><code>.quicLb(...)</code> and the other <code>quicLb*</code> methods - QUIC-LB connection ID routing for load balancers</li>
 <li><code>.streamHandler(HttpStreamHandler)</code>, <code>.authenticationProvider(...)</code>,

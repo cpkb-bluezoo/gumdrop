@@ -29,6 +29,9 @@ import org.bluezoo.gumdrop.quic.QuicTransportFactory;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
+import static org.junit.Assert.fail;
+import static org.junit.Assert.assertEquals;
 
 /**
  * Tests for {@link DoQListener} Retry-based address validation
@@ -81,5 +84,23 @@ public class DoQListenerTest {
         DoQListener listener = new DoQListener().disableActiveMigration(true);
         assertTrue(listener.isDisableActiveMigration());
         assertTrue(((QuicTransportFactory) method.invoke(listener)).isDisableActiveMigration());
+    }
+
+    @Test
+    public void addressTokenOptionsReachTheTransport() throws Exception {
+        Method method = DoQListener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        DoQListener listener = new DoQListener().newTokenLifetimeMs(5000);
+        assertEquals(5000, ((QuicTransportFactory) method.invoke(listener)).getNewTokenLifetimeMs());
+        MemoryFileSystem files = MemoryFileSystem.create();
+        java.nio.file.Path keyFile = files.getPath("token.key");
+        java.nio.file.Files.write(keyFile, new byte[5]);
+        listener = new DoQListener().addressTokenKeyFile(keyFile);
+        try {
+            method.invoke(listener);
+            fail("a short key was accepted");
+        } catch (java.lang.reflect.InvocationTargetException expected) {
+            assertTrue(expected.getCause() instanceof IllegalArgumentException);
+        }
     }
 }

@@ -31,8 +31,11 @@ import org.junit.After;
 import org.junit.Test;
 
 import org.bluezoo.gumdrop.quic.QuicLoopbackScenariosTest.ConnCapture;
+import org.bluezoo.gumdrop.quic.QuicLoopbackScenariosTest.Rec;
+import org.bluezoo.gumdrop.quic.cid.QuicLbConfig;
 import org.bluezoo.gumdrop.quic.frame.QuicFrameWriter;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderCodec;
+import org.bluezoo.gumdrop.quic.tls.EncryptionLevel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -137,28 +140,121 @@ public class QuicLoopbackTokenTest {
     @Test
     public void unrecognisedTokenGetsARetry() throws Exception {
         lb.serverFactory.setRequireRetry(true);
-        lb.filter = new QuicLoopback.Filter() {
-            @Override
-            public boolean deliver(boolean toServer, int index, byte[] datagram) {
-                return false;
-            }
-        };
         start();
         lb.pump();
-        byte[] first = lb.toServerLog.get(0);
         byte[] junk = new byte[48];
         junk[0] = 0x7f;
-        byte[] dcid = LongHeaderCodec.parsePrefix(first).getDestinationConnectionId();
-        byte[] scid = LongHeaderCodec.parsePrefix(first).getSourceConnectionId();
-        byte[] initial = LongHeaderCodec.build(LongHeaderCodec.TYPE_INITIAL, 1, dcid, scid, junk, 0, 4, 1200);
-        byte[] datagram = new byte[1200];
-        System.arraycopy(initial, 0, datagram, 0, initial.length);
-        lb.filter = null;
+        assertRetried(junk, "127.0.0.1", 1);
+    }
+
+    // Delivers a first Initial carrying a token, from an address. Its
+    // payload is not protected: whether a connection is made for it is
+    // decided on the header.
+    private byte[] present(byte[] token, String address, int version) throws Exception {
+        byte[] dcid = new byte[] { 9, 8, 7, 6, 5, 4, 3, 2 };
+        byte[] header = LongHeaderCodec.build(LongHeaderCodec.TYPE_INITIAL, version, dcid, new byte[8], token, 0, 4,
+                1200);
+        byte[] datagram = new byte[header.length + 1200];
+        System.arraycopy(header, 0, datagram, 0, header.length);
+        server.conn = null;
+        lb.clientSource = new InetSocketAddress(address, 50009);
         int before = lb.toClientLog.size();
         lb.injectToServer(datagram);
-        assertEquals(before + 1, lb.toClientLog.size());
-        byte[] reply = lb.toClientLog.get(before);
+        return lb.toClientLog.size() > before ? lb.toClientLog.get(before) : null;
+    }
+
+    private void assertRetried(byte[] token, String address, int version) throws Exception {
+        byte[] reply = present(token, address, version);
+        assertNotNull(reply);
         assertEquals(LongHeaderCodec.TYPE_RETRY, LongHeaderCodec.parsePrefix(reply).getPacketType());
         assertNull(server.conn);
+    }
+
+    private void assertValidated() throws Exception {
+        assertNotNull("no connection was made", server.conn);
+        assertTrue(((Boolean) QuicForger.field(server.conn, "addressValidated")).booleanValue());
+    }
+
+    @Test
+    public void serverIssuesATokenThatSkipsRetry() throws Exception {
+        lb.serverFactory.setRequireRetry(true);
+        start();
+        lb.pump();
+        byte[] token = client.conn.receivedNewToken;
+        assertNotNull("no NEW_TOKEN arrived", token);
+        assertEquals(2, token[0]);
+        present(token, "127.0.0.1", 1);
+        assertValidated();
+    }
+
+    @Test
+    public void tokenForAnotherAddressCountsAsNone() throws Exception {
+        lb.serverFactory.setRequireRetry(true);
+        start();
+        lb.pump();
+        byte[] token = client.conn.receivedNewToken;
+        assertNotNull("no NEW_TOKEN arrived", token);
+        assertRetried(token, "127.0.0.2", 1);
+    }
+
+    @Test
+    public void tokenLiftsTheAmplificationLimitWithoutRetry() throws Exception {
+        start();
+        lb.pump();
+        byte[] token = client.conn.receivedNewToken;
+        assertNotNull("no NEW_TOKEN arrived", token);
+        present(token, "127.0.0.1", 1);
+        assertValidated();
+    }
+
+    @Test
+    public void lostTokenIsSentAgain() throws Exception {
+        start();
+        lb.pump();
+        client.conn.receivedNewToken = null;
+        long packetNumber = ((Long) QuicForger.field(server.conn, "newTokenPacketNumber")).longValue();
+        java.lang.reflect.Method requeue = QuicConnection.class.getDeclaredMethod("requeueLostPacket",
+                EncryptionLevel.class, long.class);
+        requeue.setAccessible(true);
+        requeue.invoke(server.conn, EncryptionLevel.ONE_RTT, Long.valueOf(packetNumber));
+        // as after any loss, the next flush sends what was requeued
+        QuicForger.invoke(server.conn, "flush");
+        lb.pump();
+        assertNotNull(client.conn.receivedNewToken);
+    }
+
+    @Test
+    public void newAddressIsSentATokenOfItsOwn() throws Exception {
+        lb.serverFactory.setRequireRetry(true);
+        start();
+        lb.pump();
+        client.conn.receivedNewToken = null;
+        lb.clientSource = new InetSocketAddress("127.0.0.2", 50001);
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(new byte[10]));
+        lb.pump();
+        byte[] token = client.conn.receivedNewToken;
+        assertNotNull("no NEW_TOKEN followed the move", token);
+        present(token, "127.0.0.2", 1);
+        assertValidated();
+    }
+
+    @Test
+    public void noTokenWhenTheLifetimeIsZero() throws Exception {
+        lb.serverFactory.setNewTokenLifetimeMs(0);
+        start();
+        lb.pump();
+        assertNull(client.conn.receivedNewToken);
+    }
+
+    // Tokens would let a client's own choice of connection ID create state,
+    // which QUIC-LB requires Retry to prevent.
+    @Test
+    public void noTokenWithQuicLb() throws Exception {
+        lb.serverFactory.setRequireRetry(true);
+        lb.serverFactory.setQuicLbConfig(new QuicLbConfig(0, new byte[] { 1, 2, 3 }, 4, new byte[16], true));
+        start();
+        lb.pump();
+        assertTrue(client.conn.isEstablished());
+        assertNull(client.conn.receivedNewToken);
     }
 }
