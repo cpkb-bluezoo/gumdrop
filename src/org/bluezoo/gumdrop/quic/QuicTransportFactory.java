@@ -30,6 +30,7 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.StandardProtocolFamily;
+import java.net.SocketOption;
 import java.net.StandardSocketOptions;
 import java.nio.channels.DatagramChannel;
 import java.nio.file.Path;
@@ -750,10 +751,31 @@ public class QuicTransportFactory extends TransportFactory {
      * non-blocking, and the requested send and receive buffer sizes. What
      * the OS actually granted is logged at fine level.
      */
+    /**
+     * Returns the don't-fragment socket option, which a runtime without the
+     * {@code jdk.net} module does not have.
+     *
+     * @return the option, or null
+     */
+    @SuppressWarnings("unchecked") // the JDK documents it as SocketOption<Boolean>
+    static SocketOption<Boolean> dontFragmentOption() {
+        try {
+            return (SocketOption<Boolean>) Class.forName("jdk.net.ExtendedSocketOptions")
+                    .getField("IP_DONTFRAGMENT").get(null);
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
     void configureSocket(DatagramChannel dc) throws IOException {
         dc.configureBlocking(false);
         dc.setOption(StandardSocketOptions.SO_RCVBUF, Integer.valueOf(socketBufferSize));
         dc.setOption(StandardSocketOptions.SO_SNDBUF, Integer.valueOf(socketBufferSize));
+        // RFC 9000 section 14: QUIC datagrams are not to be fragmented
+        SocketOption<Boolean> dontFragment = dontFragmentOption();
+        if (dontFragment != null && dc.supportedOptions().contains(dontFragment)) {
+            dc.setOption(dontFragment, Boolean.TRUE);
+        }
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(MessageFormat.format(L10N.getString("fine.socket_buffers"),
                     Integer.valueOf(socketBufferSize), dc.getOption(StandardSocketOptions.SO_RCVBUF),

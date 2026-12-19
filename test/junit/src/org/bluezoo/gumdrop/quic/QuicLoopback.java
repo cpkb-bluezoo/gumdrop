@@ -77,6 +77,10 @@ public final class QuicLoopback {
     public final List<InetSocketAddress> toClientDestinations = new ArrayList<InetSocketAddress>();
     /** The tokens the client holds; share one to connect again with them. */
     public QuicTokenStore tokens = new InMemoryQuicTokenStore(16);
+    /** Whether the paths let the engines probe the path MTU. */
+    public boolean mtuProbing;
+    /** Datagrams larger than this are lost. */
+    public int mtu = 65535;
 
     private final List<Delivery> toServer = new ArrayList<Delivery>();
     private final List<Delivery> toClient = new ArrayList<Delivery>();
@@ -137,18 +141,23 @@ public final class QuicLoopback {
                     InetSocketAddress source = local.equals(CLIENT_ADDRESS) ? clientSource : local;
                     toServerLog.add(bytes);
                     int n = sentToServer++;
-                    if (filter == null || filter.deliver(true, n, bytes)) {
+                    if (bytes.length <= mtu && (filter == null || filter.deliver(true, n, bytes))) {
                         toServer.add(new Delivery(bytes, source, destination));
                     }
                 } else {
                     toClientLog.add(bytes);
                     toClientDestinations.add(destination);
                     int n = sentToClient++;
-                    if (filter == null || filter.deliver(false, n, bytes)) {
+                    if (bytes.length <= mtu && (filter == null || filter.deliver(false, n, bytes))) {
                         toClient.add(new Delivery(bytes, local, destination));
                     }
                 }
                 return bytes.length;
+            }
+
+            @Override
+            public boolean supportsMtuProbing() {
+                return mtuProbing;
             }
 
             @Override

@@ -63,6 +63,17 @@ public interface QuicDatagramPath {
     int send(SocketAddress address, ByteBuffer packet) throws IOException;
 
     /**
+     * Returns whether datagrams sent over this path are never fragmented,
+     * so that one which arrives shows that the path carries its size. The
+     * path MTU is only probed on such a path.
+     *
+     * @return true if datagrams are sent with don't-fragment
+     */
+    default boolean supportsMtuProbing() {
+        return false;
+    }
+
+    /**
      * Returns the local address packets sent over this path are
      * considered to originate from -- used for QUIC connection state and
      * diagnostics, not to actually address anything (the path

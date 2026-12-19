@@ -26,6 +26,7 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.net.SocketOption;
 import java.net.StandardProtocolFamily;
 import java.nio.ByteBuffer;
 import java.nio.channels.ClosedChannelException;
@@ -1465,6 +1466,17 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         @Override
         public int send(SocketAddress address, ByteBuffer packet) throws IOException {
             return channel.send(packet, address);
+        }
+
+        @Override
+        public boolean supportsMtuProbing() {
+            SocketOption<Boolean> dontFragment = QuicTransportFactory.dontFragmentOption();
+            try {
+                return dontFragment != null && channel.supportedOptions().contains(dontFragment)
+                        && Boolean.TRUE.equals(channel.getOption(dontFragment));
+            } catch (IOException e) {
+                return false;
+            }
         }
 
         @Override

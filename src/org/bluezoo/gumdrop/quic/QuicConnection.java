@@ -75,6 +75,7 @@ import org.bluezoo.gumdrop.quic.packet.VarInt;
 import org.bluezoo.gumdrop.quic.packet.VersionNegotiationPacket;
 import org.bluezoo.gumdrop.quic.recovery.CongestionController;
 import org.bluezoo.gumdrop.quic.recovery.LossDetector;
+import org.bluezoo.gumdrop.quic.recovery.PathMtuDiscovery;
 import org.bluezoo.gumdrop.quic.recovery.RttEstimator;
 import org.bluezoo.gumdrop.quic.recovery.SentPacket;
 import org.bluezoo.gumdrop.quic.tls.QuicTlsAlertException;
@@ -777,6 +778,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // last carried one, or -1
     private boolean newTokenOwed;
     private long newTokenPacketNumber = -1;
+    // RFC 9000 section 14.3: the largest 1-RTT datagram now sent, and the
+    // search for a larger one on the current path, with its probe in flight
+    private int datagramSize = MIN_DATAGRAM_SIZE;
+    private PathMtuDiscovery pathMtu;
+    private long mtuProbePacketNumber = -1;
+    private int mtuProbeSize;
+    // What fits an Ethernet frame under IPv6 or IPv4
+    private static final int MTU_PROBE_CEILING = 1452;
+
     // A client keeps the tokens it is sent here, under this key
     private QuicTokenStore tokenStore;
     private String tokenKey;
@@ -2387,8 +2397,14 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (path.equals(currentPath())) {
             return;
         }
+        // a change of port alone, as when a NAT rebinds, leaves the path
+        QuicDatagramPath newSendPath = path.path == engine.getPrimaryPath() ? null : path.path;
+        if (newSendPath != sendPath || remoteAddress == null || path.remote == null
+                || !remoteAddress.getAddress().equals(path.remote.getAddress())) {
+            forgetPathMtu();
+        }
         remoteAddress = path.remote;
-        sendPath = path.path == engine.getPrimaryPath() ? null : path.path;
+        sendPath = newSendPath;
         if (qlog != null) {
             qlogTupleAssigned();
         }
@@ -3778,7 +3794,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         long delay = Math.min(srtt, TransportParameters.DEFAULT_MAX_ACK_DELAY * 1000L);
         delay = Math.max(delay, peerMinAckDelayMicros);
         delay = Math.min(delay, AckFrequencyDraft.REQUESTED_MAX_ACK_DELAY_LIMIT_MICROS - 1);
-        long window = lossDetector.getCongestionController().getCongestionWindow() / MAX_DATAGRAM_SIZE;
+        long window = lossDetector.getCongestionController().getCongestionWindow() / datagramSize;
         long threshold = Math.max(AckFrequencyDraft.DEFAULT_ACK_ELICITING_THRESHOLD, window / 4);
         return new long[] { delay, threshold };
     }
@@ -3802,6 +3818,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         immediateAckSinceLastAck = false;
         for (SentPacket acked : result.getNewlyAcked()) {
+            if (acked.getPacketNumber() == mtuProbePacketNumber) {
+                mtuProbeAcknowledged();
+            }
             if (acked.getPacketNumber() == handshakeDonePacketNumber) {
                 handshakeDonePacketNumber = -1; // acknowledged: no longer needs sending again
                 handshakeDoneAcknowledged = true;
@@ -3941,6 +3960,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 handshakeDonePacketNumber = -1;
                 handshakeDoneOwed = true;
             }
+            if (packetNumber == mtuProbePacketNumber) {
+                mtuProbePacketNumber = -1;
+                pathMtu.onProbeLost(mtuProbeSize, nowMicros());
+            }
             if (packetNumber == newTokenPacketNumber) {
                 // RFC 9000 section 13.3
                 newTokenPacketNumber = -1;
@@ -4019,6 +4042,65 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // Stopping at the cap with data still queued is not running out of data.
         lossDetector.setAppLimited(!sendBlocked && !more);
         armPacingTimer();
+        sendMtuProbeIfDue();
+    }
+
+    // RFC 9000 section 14.4: a probe is a PING padded to the size tried. It
+    // carries nothing that would need sending again.
+    private void sendMtuProbeIfDue() {
+        if (closed || !handshakeConfirmed || !established || (isServer && !addressValidated)
+                || fallbackPath != null || mtuProbePacketNumber >= 0 || peerTransportParameters == null) {
+            return;
+        }
+        if (pathMtu == null) {
+            QuicDatagramPath path = sendPath != null ? sendPath : engine.getPrimaryPath();
+            if (path == null || !path.supportsMtuProbing()) {
+                return;
+            }
+            pathMtu = new PathMtuDiscovery((int) Math.min(MTU_PROBE_CEILING,
+                    peerTransportParameters.getMaxUdpPayloadSize()));
+        }
+        int size = pathMtu.nextProbeSize(nowMicros());
+        if (size == 0 || !lossDetector.getCongestionController().canSend(size)) {
+            return;
+        }
+        try {
+            long packetNumber = sendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()];
+            byte[] probe = buildStandalonePathFramePacket(PING_ONLY, null, size, peerConnectionId);
+            if (probe == null) {
+                return;
+            }
+            pathMtu.onProbeSent(size);
+            mtuProbePacketNumber = packetNumber;
+            mtuProbeSize = size;
+            lossDetector.onMtuProbeSent(packetNumber, nowMicros(), probe.length);
+            engine.sendPacket(this, probe);
+            scheduleLossDetectionTimer();
+        } catch (PacketProtectionException e) {
+            events().warn("warn.protection_failure")
+                    .attr("remote_address", String.valueOf(remoteAddress))
+                    .thrown(e).emit();
+        }
+    }
+
+    private void mtuProbeAcknowledged() {
+        mtuProbePacketNumber = -1;
+        pathMtu.onProbeAcknowledged(mtuProbeSize, nowMicros());
+        setDatagramSize(pathMtu.getCurrentSize());
+    }
+
+    private void setDatagramSize(int size) {
+        if (size != datagramSize) {
+            datagramSize = size;
+            lossDetector.setMaxDatagramSize(size);
+        }
+    }
+
+    // A new path may carry less: start again from the size every path does
+    private void forgetPathMtu() {
+        pathMtu = null;
+        mtuProbePacketNumber = -1;
+        setDatagramSize(MIN_DATAGRAM_SIZE);
     }
 
     // Wakes the connection when the pacer will next allow a datagram. The
@@ -5297,9 +5379,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // may exceed the congestion window, and it does not wait for
             // pacing credit either; the data it repeats was, after all,
             // already sent once. Cleared when the probe's PING is written.
-            return MAX_DATAGRAM_SIZE - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
+            return datagramSize - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
         }
-        if (!lossDetector.getCongestionController().canSend(MAX_DATAGRAM_SIZE)) {
+        if (!lossDetector.getCongestionController().canSend(datagramSize)) {
             if (!pendingStream.isEmpty()) {
                 sendBlocked = true;
             }
@@ -5307,7 +5389,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         // RFC 9002 section 7.7: spread the window over the round trip. Only
         // bulk data waits here; ACKs, probes and close are built elsewhere.
-        long wait = lossDetector.getPacingDelayMicros(MAX_DATAGRAM_SIZE, nowMicros());
+        long wait = lossDetector.getPacingDelayMicros(datagramSize, nowMicros());
         if (wait > 0) {
             if (!pendingStream.isEmpty()) {
                 sendBlocked = true;
@@ -5315,12 +5397,12 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
             return 0;
         }
-        return MAX_DATAGRAM_SIZE - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
+        return datagramSize - coalescedBytes - headerBytes - QuicAeadAlgorithm.TAG_LENGTH - otherFrameBytes;
     }
 
     // The largest DATAGRAM frame a 1-RTT packet can carry on its own.
     private int maxDatagramFrameBytes() {
-        return MAX_DATAGRAM_SIZE - packetOverhead(EncryptionLevel.ONE_RTT);
+        return datagramSize - packetOverhead(EncryptionLevel.ONE_RTT);
     }
 
     // RFC 9221: the DATAGRAM frames, oldest first, that fit in the `budget`
@@ -5506,7 +5588,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // other frames leave of one datagram; the rest stays queued for
         // the next packet.
         List<PendingChunk> cryptoToSend = drainCryptoChunks(pendingCrypto.get(level),
-                MAX_DATAGRAM_SIZE - coalescedBytes - packetOverhead(level) - frameBytes);
+                datagramSize - coalescedBytes - packetOverhead(level) - frameBytes);
         for (PendingChunk chunk : cryptoToSend) {
             frameBytes += QuicFrameWriter.cryptoLength(chunk.offset, chunk.data.length);
         }
