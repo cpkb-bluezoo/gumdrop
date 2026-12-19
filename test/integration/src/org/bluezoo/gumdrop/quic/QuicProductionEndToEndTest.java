@@ -4538,6 +4538,11 @@ public class QuicProductionEndToEndTest {
             long responsePacketNumber = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
             final byte[] pathResponsePacket = forgePathResponsePacket(clientToServerKeys, serverConnectionId,
                     responsePacketNumber, challengeData);
+            // A rebound client sends everything from its new address, so a
+            // non-probing packet newer than any from the old one follows:
+            // only that moves the connection (RFC 9000 section 9.3).
+            final byte[] movedPingPacket = forgePingPacket(clientToServerKeys, serverConnectionId,
+                    clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++);
             QuicConnection serverConnection = getOnlyServerConnection(serverEngine);
             final DatagramChannel migrationChannel = rebindChannel;
             final InetSocketAddress migrationTarget = serverAddress;
@@ -4547,6 +4552,7 @@ public class QuicProductionEndToEndTest {
                 public void run() {
                     try {
                         sendReliably(migrationChannel, pathResponsePacket, migrationTarget);
+                        sendReliably(migrationChannel, movedPingPacket, migrationTarget);
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }
@@ -4910,6 +4916,11 @@ public class QuicProductionEndToEndTest {
             long responsePacketNumber = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
             final byte[] pathResponsePacket = forgePathResponsePacket(clientToServerKeys, serverConnectionId,
                     responsePacketNumber, secondChallengeData);
+            // A rebound client sends everything from its new address, so a
+            // non-probing packet newer than any from the old one follows:
+            // only that moves the connection (RFC 9000 section 9.3).
+            final byte[] movedPingPacket = forgePingPacket(clientToServerKeys, serverConnectionId,
+                    clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++);
             QuicConnection serverConnection = getOnlyServerConnection(serverEngine);
             final DatagramChannel migrationChannel = rebindChannel;
             final InetSocketAddress migrationTarget = serverAddress;
@@ -4919,6 +4930,7 @@ public class QuicProductionEndToEndTest {
                 public void run() {
                     try {
                         sendReliably(migrationChannel, pathResponsePacket, migrationTarget);
+                        sendReliably(migrationChannel, movedPingPacket, migrationTarget);
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }

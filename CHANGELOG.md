@@ -8,6 +8,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **A QUIC connection moves to a new path only when the peer does.** A server
+  now switches address only for the newest packet carrying a non-probing frame,
+  so a path probe or a reordered packet no longer moves the connection. A client
+  now discards packets from a server address it does not know.
 - **QUIC DATAGRAM frames no longer make oversized packets.** A large payload, or
   many queued ones, could produce a packet over 1200 bytes. `sendDatagram` now
   returns `false` for a payload that cannot fit in one packet (a little under

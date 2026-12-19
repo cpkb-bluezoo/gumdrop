@@ -164,6 +164,7 @@ final class QlogEvents {
     // values
     static final String PACKET_TYPE_0RTT = "0RTT";
     static final String TRIGGER_DECRYPTION_FAILURE = "decryption_failure";
+    static final String TRIGGER_REJECTED = "rejected";
     static final String TRIGGER_KEY_UNAVAILABLE = "key_unavailable";
     static final String TRIGGER_HEADER_PARSE_ERROR = "header_parse_error";
     static final String TRIGGER_TLS = "tls";
