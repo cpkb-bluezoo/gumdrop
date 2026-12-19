@@ -32,5 +32,11 @@ public enum CongestionAlgorithm {
     NEW_RENO,
 
     /** CUBIC, RFC 9438: reduce to 0.7 on loss, grow along a cubic curve through the last maximum. */
-    CUBIC
+    CUBIC,
+
+    /**
+     * BBRv3 (draft-ietf-ccwg-bbr-07): paces at the measured bottleneck rate
+     * and bounds what is in flight by it and the minimum round-trip time.
+     */
+    BBR
 }

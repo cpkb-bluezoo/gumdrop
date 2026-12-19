@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.bluezoo.gumdrop.quic.tls.EncryptionLevel;
 
@@ -208,7 +209,9 @@ public final class LossDetector {
      * @param algorithm the congestion control algorithm to run
      */
     public LossDetector(int maxDatagramSize, CongestionAlgorithm algorithm) {
-        this(maxDatagramSize, new CongestionController(maxDatagramSize, algorithm));
+        this(maxDatagramSize, algorithm == CongestionAlgorithm.BBR
+                ? new BbrCongestionControl(maxDatagramSize, ThreadLocalRandom.current().nextLong())
+                : new CongestionController(maxDatagramSize, algorithm));
     }
 
     LossDetector(int maxDatagramSize, CongestionControl control) {
@@ -326,6 +329,12 @@ public final class LossDetector {
                 timeOfLastAckEliciting.put(level, nowMicros);
             }
             long bytesInFlight = congestionController.getBytesInFlight();
+            if (bytesInFlight == 0 && sampler.isAppLimited()) {
+                congestionController.onRestartFromIdle(nowMicros);
+            }
+            if (congestionController.marksSamplesApplicationLimited()) {
+                sampler.onAppLimited(bytesInFlight);
+            }
             sampler.onSent(packet, bytesInFlight, nowMicros);
             congestionController.onPacketSent(sentBytes);
             pacer.setSendQuantum(congestionController.getSendQuantum());
@@ -597,8 +606,9 @@ public final class LossDetector {
                 // loss would take its bytes out of the window for good
                 congestionController.removeFromBytesInFlight(packet.getSentBytes());
                 if (!packet.mtuProbe) {
-                    sampler.onLost(packet);
-                    congestionController.onPacketLost(packet.getSentBytes(), packet.txInFlight, nowMicros);
+                    long lostSinceSent = sampler.onLost(packet);
+                    congestionController.onPacketLost(packet.getSentBytes(), packet.txInFlight, lostSinceSent,
+                            packet.appLimited, nowMicros);
                     sentTimeOfLastLoss = Math.max(sentTimeOfLastLoss, packet.getTimeSentMicros());
                 }
             }

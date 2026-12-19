@@ -96,8 +96,8 @@ import org.bluezoo.gumdrop.util.Tokens;
  * The named-group list is what a client offers and what a server
  * accepts, each in its own preference order: a server negotiates the
  * first group in its list that the client also supports.
- * {@link #setCongestionControl} chooses CUBIC (the default) or NewReno
- * for every connection the factory creates.
+ * {@link #setCongestionControl} chooses CUBIC (the default), NewReno or
+ * BBR for every connection the factory creates.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  */
@@ -122,6 +122,8 @@ public class QuicTransportFactory extends TransportFactory {
     public static final int CC_RENO = 0;
     /** CUBIC congestion control (RFC 9438), the default. */
     public static final int CC_CUBIC = 1;
+    /** BBRv3 congestion control (draft-ietf-ccwg-bbr-07). */
+    public static final int CC_BBR = 2;
 
     private String applicationProtocols;
     private Path caFile;
@@ -726,20 +728,39 @@ public class QuicTransportFactory extends TransportFactory {
      * interoperates with run, and with pacing and HyStart++ its faster
      * growth is kept in check.
      *
-     * @param algorithm {@link #CC_RENO} or {@link #CC_CUBIC}
+     * @param algorithm {@link #CC_RENO}, {@link #CC_CUBIC} or {@link #CC_BBR}
      * @throws IllegalArgumentException for any other value
      */
     public void setCongestionControl(int algorithm) {
-        if (algorithm != CC_RENO && algorithm != CC_CUBIC) {
+        if (algorithm != CC_RENO && algorithm != CC_CUBIC && algorithm != CC_BBR) {
             throw new IllegalArgumentException(String.valueOf(algorithm));
         }
         this.congestionControl = algorithm;
     }
 
     /**
+     * Sets the congestion control algorithm by name.
+     *
+     * @param name {@code reno}, {@code cubic} or {@code bbr}
+     * @throws IllegalArgumentException for any other name
+     */
+    public void setCongestionControlName(String name) {
+        if ("reno".equals(name)) {
+            congestionControl = CC_RENO;
+        } else if ("cubic".equals(name)) {
+            congestionControl = CC_CUBIC;
+        } else if ("bbr".equals(name)) {
+            congestionControl = CC_BBR;
+        } else {
+            throw new IllegalArgumentException(
+                    MessageFormat.format(L10N.getString("err.congestion_control"), name));
+        }
+    }
+
+    /**
      * Returns the congestion control algorithm.
      *
-     * @return {@link #CC_RENO} or {@link #CC_CUBIC}
+     * @return {@link #CC_RENO}, {@link #CC_CUBIC} or {@link #CC_BBR}
      */
     public int getCongestionControl() {
         return congestionControl;
@@ -804,6 +825,9 @@ public class QuicTransportFactory extends TransportFactory {
     }
 
     CongestionAlgorithm getCongestionAlgorithm() {
+        if (congestionControl == CC_BBR) {
+            return CongestionAlgorithm.BBR;
+        }
         return congestionControl == CC_CUBIC ? CongestionAlgorithm.CUBIC : CongestionAlgorithm.NEW_RENO;
     }
 

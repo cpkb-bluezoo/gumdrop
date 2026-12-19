@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **QUIC BBR congestion control** (BBRv3, draft-ietf-ccwg-bbr-07), chosen with
+  `congestionControl("bbr")` on `Http3Listener` or `DoQListener`, or
+  `setCongestionControl(CC_BBR)` on the transport factory. CUBIC remains the
+  default. `CongestionAlgorithm` has a new constant, `BBR`, so an exhaustive
+  switch over it needs a case for it. See `docs/QUIC-BBR.md`.
 - **QUIC client-initiated migration.** `QuicConnection.migrate(localAddress,
   handler)` moves a client connection to a new local address. The old path stays
   in use until the new one is validated.

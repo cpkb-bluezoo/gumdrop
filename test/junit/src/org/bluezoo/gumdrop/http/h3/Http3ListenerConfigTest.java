@@ -29,6 +29,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -264,5 +265,24 @@ public class Http3ListenerConfigTest {
         assertTrue(((QuicTransportFactory) method.invoke(new Http3Listener())).isPathMtuDiscoveryEnabled());
         Http3Listener listener = new Http3Listener().pathMtuDiscovery(false);
         assertFalse(((QuicTransportFactory) method.invoke(listener)).isPathMtuDiscoveryEnabled());
+    }
+
+    @Test
+    public void congestionControlIsChosenByName() throws Exception {
+        Method method = Http3Listener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        QuicTransportFactory factory = (QuicTransportFactory) method.invoke(new Http3Listener());
+        assertEquals(QuicTransportFactory.CC_CUBIC, factory.getCongestionControl());
+        factory = (QuicTransportFactory) method.invoke(new Http3Listener().congestionControl("bbr"));
+        assertEquals(QuicTransportFactory.CC_BBR, factory.getCongestionControl());
+        factory = (QuicTransportFactory) method.invoke(new Http3Listener().congestionControl("reno"));
+        assertEquals(QuicTransportFactory.CC_RENO, factory.getCongestionControl());
+        // an unknown name fails when the listener starts
+        try {
+            method.invoke(new Http3Listener().congestionControl("vegas"));
+            fail("unknown algorithm accepted");
+        } catch (InvocationTargetException expected) {
+            assertTrue(expected.getCause().getMessage().contains("vegas"));
+        }
     }
 }

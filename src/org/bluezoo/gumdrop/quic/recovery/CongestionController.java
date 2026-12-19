@@ -153,6 +153,9 @@ public final class CongestionController implements CongestionControl {
      * @param algorithm the algorithm to run
      */
     public CongestionController(int maxDatagramSize, CongestionAlgorithm algorithm) {
+        if (algorithm == CongestionAlgorithm.BBR) {
+            throw new IllegalArgumentException(algorithm.name());
+        }
         this.algorithm = algorithm;
         this.maxDatagramSize = maxDatagramSize;
         this.minimumWindow = 2L * maxDatagramSize;

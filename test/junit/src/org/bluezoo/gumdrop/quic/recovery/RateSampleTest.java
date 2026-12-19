@@ -104,7 +104,8 @@ public class RateSampleTest {
         }
 
         @Override
-        public void onPacketLost(int sentBytes, long txInFlight, long nowMicros) {
+        public void onPacketLost(int sentBytes, long txInFlight, long lostSinceSent, boolean appLimited,
+                long nowMicros) {
             lostTxInFlight.add(Long.valueOf(txInFlight));
         }
 

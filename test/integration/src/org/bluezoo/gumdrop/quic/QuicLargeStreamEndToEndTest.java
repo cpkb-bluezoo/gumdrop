@@ -136,6 +136,17 @@ public class QuicLargeStreamEndToEndTest {
 
     @Test
     public void testLargeResponseIsSplitIntoDatagramSizedPackets() throws Exception {
+        transfer(QuicTransportFactory.CC_CUBIC);
+    }
+
+    // BBR paces at a rate of its own and releases in bursts of its own size,
+    // so it is run with the loop's real timers too.
+    @Test
+    public void testLargeResponseArrivesUnderBbr() throws Exception {
+        transfer(QuicTransportFactory.CC_BBR);
+    }
+
+    private void transfer(int congestionControl) throws Exception {
         SelectorLoop loop = new SelectorLoop(0);
         loop.start();
         QuicEngine serverEngine = null;
@@ -145,6 +156,7 @@ public class QuicLargeStreamEndToEndTest {
             serverFactory.setApplicationProtocols(ALPN);
             serverFactory.setCertFile(TestTlsFiles.certFile());
             serverFactory.setKeyFile(TestTlsFiles.keyFile());
+            serverFactory.setCongestionControl(congestionControl);
             serverFactory.start();
 
             QuicTransportFactory clientFactory = new QuicTransportFactory();

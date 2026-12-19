@@ -93,6 +93,7 @@ public class DoQListener extends TcpListener
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
     private boolean pathMtuDiscovery = true;
+    private String congestionControl = "cubic";
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
 
@@ -295,6 +296,21 @@ public class DoQListener extends TcpListener
     }
 
     /**
+     * Sets the congestion control algorithm: {@code cubic} (the default),
+     * {@code reno} or {@code bbr}.
+     * XML: {@code congestion-control}
+     *
+     * @param algorithm the name
+     * @return this
+     *
+     * <p>Any other name fails the listener's start.
+     */
+    public DoQListener congestionControl(String algorithm) {
+        this.congestionControl = algorithm;
+        return this;
+    }
+
+    /**
      * Sets whether connections probe their path for a datagram size above
      * 1200 bytes. Default {@code true}.
      * XML: {@code path-mtu-discovery}
@@ -396,6 +412,7 @@ public class DoQListener extends TcpListener
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
         factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
+        factory.setCongestionControlName(congestionControl);
         if (addressTokenKeyFile != null) {
             factory.setAddressTokenKeyFile(addressTokenKeyFile);
         }

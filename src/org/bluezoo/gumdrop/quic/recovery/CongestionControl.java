@@ -138,9 +138,31 @@ public interface CongestionControl {
      *
      * @param sentBytes its size
      * @param txInFlight the bytes in flight when it was sent, itself included
+     * @param lostSinceSent the bytes declared lost since it was sent, itself included
+     * @param appLimited whether the sender had run short when it was sent
      * @param nowMicros the current time
      */
-    default void onPacketLost(int sentBytes, long txInFlight, long nowMicros) {
+    default void onPacketLost(int sentBytes, long txInFlight, long lostSinceSent, boolean appLimited,
+            long nowMicros) {
+    }
+
+    /**
+     * Sending starts again with nothing in flight, after the sender ran
+     * short of data.
+     *
+     * @param nowMicros the current time
+     */
+    default void onRestartFromIdle(long nowMicros) {
+    }
+
+    /**
+     * Returns whether what is sent now is held back by the algorithm itself,
+     * so that rate samples taken from it may understate the path.
+     *
+     * @return true to mark them application limited
+     */
+    default boolean marksSamplesApplicationLimited() {
+        return false;
     }
 
     /**

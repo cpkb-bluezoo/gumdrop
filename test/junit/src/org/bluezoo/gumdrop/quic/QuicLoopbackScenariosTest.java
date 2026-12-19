@@ -338,6 +338,37 @@ public class QuicLoopbackScenariosTest {
     }
 
     @Test
+    public void bbrCarriesALargeTransfer() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.serverFactory.setCongestionControl(QuicTransportFactory.CC_BBR);
+        lb.clientFactory.setCongestionControl(QuicTransportFactory.CC_BBR);
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        ConnCapture client = new ConnCapture();
+        lb.startServer(server);
+        lb.startClient(new Rec(), client);
+        lb.pump();
+        client.conn.openStream(new Rec()).send(ByteBuffer.wrap(bytes(500000)));
+        for (int i = 0; i < 2000 && received(server) < 500000; i++) {
+            lb.pump();
+            QuicForger.invoke(server.conn, "onAckTimeout");
+            if (i % 10 == 9) {
+                Thread.yield();
+                QuicForger.invoke(client.conn, "onPacingTimeout");
+            }
+        }
+        assertEquals(500000, received(server));
+    }
+
+    private static int received(ConnCapture server) {
+        int total = 0;
+        for (Rec rec : server.bidi.recs) {
+            total += rec.bytes;
+        }
+        return total;
+    }
+
+    @Test
     public void queuedDatagramsAreSpreadOverPackets() throws Exception {
         QuicLoopback lb = new QuicLoopback();
         lb.startFactories();

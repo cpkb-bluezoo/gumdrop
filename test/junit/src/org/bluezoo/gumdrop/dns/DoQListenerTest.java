@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.dns;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 import org.junit.Test;
@@ -111,5 +112,24 @@ public class DoQListenerTest {
         assertTrue(((QuicTransportFactory) method.invoke(new DoQListener())).isPathMtuDiscoveryEnabled());
         DoQListener listener = new DoQListener().pathMtuDiscovery(false);
         assertFalse(((QuicTransportFactory) method.invoke(listener)).isPathMtuDiscoveryEnabled());
+    }
+
+    @Test
+    public void congestionControlIsChosenByName() throws Exception {
+        Method method = DoQListener.class.getDeclaredMethod("createTransportFactory");
+        method.setAccessible(true);
+        QuicTransportFactory factory = (QuicTransportFactory) method.invoke(new DoQListener());
+        assertEquals(QuicTransportFactory.CC_CUBIC, factory.getCongestionControl());
+        factory = (QuicTransportFactory) method.invoke(new DoQListener().congestionControl("bbr"));
+        assertEquals(QuicTransportFactory.CC_BBR, factory.getCongestionControl());
+        factory = (QuicTransportFactory) method.invoke(new DoQListener().congestionControl("reno"));
+        assertEquals(QuicTransportFactory.CC_RENO, factory.getCongestionControl());
+        // an unknown name fails when the listener starts
+        try {
+            method.invoke(new DoQListener().congestionControl("vegas"));
+            fail("unknown algorithm accepted");
+        } catch (InvocationTargetException expected) {
+            assertTrue(expected.getCause().getMessage().contains("vegas"));
+        }
     }
 }

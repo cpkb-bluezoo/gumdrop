@@ -80,8 +80,14 @@ final class DeliveryRateSampler {
         }
     }
 
-    void onLost(SentPacket packet) {
+    // Returns the bytes lost since the packet was sent, itself included.
+    long onLost(SentPacket packet) {
         lost += packet.getSentBytes();
+        return lost - packet.lost;
+    }
+
+    boolean isAppLimited() {
+        return appLimitedUntil != 0;
     }
 
     // Returns the sample of the acknowledgement just processed, or null if
@@ -94,6 +100,7 @@ final class DeliveryRateSampler {
             appLimitedUntil = 0;
         }
         RateSample result = sample;
+        result.nowMicros = nowMicros;
         result.newlyLostBytes = newlyLostBytes;
         result.totalDelivered = delivered;
         result.priorDelivered = newest.delivered;

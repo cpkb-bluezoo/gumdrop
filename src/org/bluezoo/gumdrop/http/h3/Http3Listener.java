@@ -111,6 +111,7 @@ public class Http3Listener extends TcpListener
     private boolean requireRetry = true;
     private boolean disableActiveMigration;
     private boolean pathMtuDiscovery = true;
+    private String congestionControl = "cubic";
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
 
@@ -288,6 +289,21 @@ public class Http3Listener extends TcpListener
      */
     public Http3Listener newTokenLifetimeMs(long millis) {
         this.newTokenLifetimeMs = millis;
+        return this;
+    }
+
+    /**
+     * Sets the congestion control algorithm: {@code cubic} (the default),
+     * {@code reno} or {@code bbr}.
+     * XML: {@code congestion-control}
+     *
+     * @param algorithm the name
+     * @return this
+     *
+     * <p>Any other name fails the listener's start.
+     */
+    public Http3Listener congestionControl(String algorithm) {
+        this.congestionControl = algorithm;
         return this;
     }
 
@@ -699,6 +715,7 @@ public class Http3Listener extends TcpListener
         factory.setRequireRetry(requireRetry);
         factory.setDisableActiveMigration(disableActiveMigration);
         factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
+        factory.setCongestionControlName(congestionControl);
         if (addressTokenKeyFile != null) {
             factory.setAddressTokenKeyFile(addressTokenKeyFile);
         }

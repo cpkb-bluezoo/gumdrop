@@ -41,8 +41,14 @@ public final class RateSample {
     long rttMicros;
     long txInFlight;
     long lost;
+    long nowMicros;
 
     RateSample() {
+    }
+
+    /** @return when the acknowledgement was processed */
+    public long getNowMicros() {
+        return nowMicros;
     }
 
     /** @return the delivery rate, or 0 if this acknowledgement gives none */

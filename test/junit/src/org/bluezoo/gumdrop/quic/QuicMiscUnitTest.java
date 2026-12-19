@@ -205,7 +205,7 @@ public class QuicMiscUnitTest {
         f.setCongestionControl(QuicTransportFactory.CC_RENO);
         assertEquals(QuicTransportFactory.CC_RENO, f.getCongestionControl());
         try {
-            f.setCongestionControl(2); // BBR is not offered
+            f.setCongestionControl(3);
             fail("unknown algorithm accepted");
         } catch (IllegalArgumentException expected) {
         }
