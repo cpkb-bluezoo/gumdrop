@@ -232,7 +232,7 @@ public class QuicLoopbackLossTest {
         e.send(ByteBuffer.wrap(bytes(10)));
         f.lb.pump();
         assertEquals(moved, f.server.conn.getRemoteAddress());
-        // Traffic from the abandoned address is not another migration.
+        // Newer traffic from the old address is a move back to it.
         f.lb.clientSource = QuicLoopback.CLIENT_ADDRESS;
         e.send(ByteBuffer.wrap(bytes(10)));
         f.lb.pump();

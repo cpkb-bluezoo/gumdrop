@@ -73,6 +73,8 @@ public final class QuicLoopback {
     public int sentToClient;
     public final List<byte[]> toServerLog = new ArrayList<byte[]>();
     public final List<byte[]> toClientLog = new ArrayList<byte[]>();
+    /** The address each entry of {@link #toClientLog} was sent to. */
+    public final List<InetSocketAddress> toClientDestinations = new ArrayList<InetSocketAddress>();
 
     private final List<Delivery> toServer = new ArrayList<Delivery>();
     private final List<Delivery> toClient = new ArrayList<Delivery>();
@@ -137,6 +139,7 @@ public final class QuicLoopback {
                     }
                 } else {
                     toClientLog.add(bytes);
+                    toClientDestinations.add(destination);
                     int n = sentToClient++;
                     if (filter == null || filter.deliver(false, n, bytes)) {
                         toClient.add(new Delivery(bytes, local, destination));

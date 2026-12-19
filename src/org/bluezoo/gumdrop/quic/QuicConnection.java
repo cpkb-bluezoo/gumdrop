@@ -36,6 +36,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -108,16 +109,16 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * deliberately narrowed, passive/reactive form: a server's {@link #receive}
  * detects the client's address changing (e.g. NAT rebinding) once a packet
  * from the new address decrypts successfully with the existing 1-RTT keys,
- * validates the new path via PATH_CHALLENGE/PATH_RESPONSE, and switches
- * {@code remoteAddress} to it only if the highest numbered packet with a
- * non-probing frame came from there. A client discards datagrams from a
+ * and validates the new path via PATH_CHALLENGE/PATH_RESPONSE. If the
+ * highest numbered packet with a non-probing frame came from there, it
+ * sends there at once, within three times what it has received from that
+ * address, challenges the old path too, and goes back if validation
+ * fails. A client discards datagrams from a
  * server address it does not know. A migration rotates
  * to a fresh peer connection ID from {@link ConnectionIdManager} if one is
  * available. Deliberately out of scope: actively probing additional paths
  * or otherwise initiating migration on this endpoint's own accord,
- * concurrent multi-path use, {@code preferred_address}, a separate
- * anti-amplification budget for the new path before it validates (the
- * existing budget is reused as-is), and stateless-reset detection when
+ * concurrent multi-path use, and stateless-reset detection when
  * a datagram cannot be decrypted or parsed as a valid short-header
  * packet but its tail matches a known peer reset token (RFC 9000
  * section 10.3).
@@ -189,22 +190,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // races such as a NAT re-numbering twice in quick succession.
     private static final int MAX_CONCURRENT_PATH_VALIDATIONS = 3;
 
-    // How long an address stays "cooled down" after this connection
-    // deliberately migrates away from it, before traffic from it is
-    // eligible to be treated as a fresh migration candidate again --
-    // see recentlyMigratedFromAddresses below. Generous relative to
-    // path validation's own timing (bounded by max(3xPTO, 6xkInitialRtt),
-    // typically a couple of seconds) so it comfortably outlasts any
-    // immediate straggling traffic on the old path, without being a
-    // permanent block on an address that might legitimately reappear
-    // later (e.g. a NAT mapping flapping back).
-    private static final long MIGRATION_COOLDOWN_MILLIS = 10_000L;
-
-    // Bounds recentlyMigratedFromAddresses the same way
-    // MAX_CONCURRENT_PATH_VALIDATIONS bounds pathValidationAttempts --
-    // an attacker forcing many migrations shouldn't grow this without
-    // limit either.
-    private static final int MAX_RECENTLY_MIGRATED_FROM = 8;
+    // How many addresses moved away from are remembered.
+    private static final int MAX_PREVIOUS_ADDRESSES = 8;
 
     private static final byte[] EMPTY_TOKEN = new byte[0];
 
@@ -680,34 +667,22 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // beginMigrationValidation's comment), bounded by
     // MAX_CONCURRENT_PATH_VALIDATIONS.
     //
-    // recentlyMigratedFromAddresses guards against a related but
-    // distinct problem: once this connection deliberately migrates
-    // *away* from an address, that address doesn't stop being capable
-    // of producing valid-looking traffic -- e.g. a straggling ACK, or
-    // (in a real NAT-rebind, impossible, but in any scenario where the
-    // "old" address is still independently live) ordinary continued
-    // activity. Without this, such traffic looks exactly like a fresh
-    // migration candidate, gets challenged, and -- since it's genuinely
-    // the same peer holding the same keys -- gets a valid PATH_RESPONSE,
-    // flip-flopping the connection straight back to the address it just
-    // deliberately left. Recording a short cooldown per address we've
-    // migrated away from (see MIGRATION_COOLDOWN_MILLIS) closes that
-    // without permanently blacklisting an address that might
-    // legitimately reappear later.
-    //
     // currentDatagramSource/sawValidOneRttThisReceive are scratch state
     // valid only for the duration of one receive() call, letting the
     // frame callbacks below (which don't otherwise see the datagram's
     // source address) know where a PATH_CHALLENGE/PATH_RESPONSE
     // actually arrived from.
     private final Map<PathKey, PathValidationAttempt> pathValidationAttempts = new HashMap<PathKey, PathValidationAttempt>();
-    private final Map<InetSocketAddress, Long> recentlyMigratedFromAddresses =
-            new LinkedHashMap<InetSocketAddress, Long>() {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<InetSocketAddress, Long> eldest) {
-                    return size() > MAX_RECENTLY_MIGRATED_FROM;
-                }
-            };
+    // Peer addresses moved away from, oldest first: a client still accepts
+    // packets from them (see isKnownServerAddress).
+    private final Set<InetSocketAddress> previousRemoteAddresses = new LinkedHashSet<InetSocketAddress>();
+    // While the peer's new address is being validated (RFC 9000 section
+    // 9.3): the last validated path and the connection ID used on it, to go
+    // back to if validation fails; null otherwise.
+    private PathKey fallbackPath;
+    private byte[] fallbackConnectionId;
+    private long fallbackConnectionIdSequence;
+    private int currentDatagramLength;
     private InetSocketAddress currentDatagramSource;
     // The path the datagram being processed arrived on (RFC 9000 section
     // 9: a path is a local and a remote address; the local side is which
@@ -2231,13 +2206,23 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
             return;
         }
-        if (isServer && !addressValidated) {
-            amplificationBytesReceived += bytes.length;
-        }
         int offset = 0;
         suppressFlush = true;
         currentDatagramSource = source;
         currentDatagramPath = via != null ? via : engine.getPrimaryPath();
+        currentDatagramLength = bytes.length;
+        if (isServer) {
+            // RFC 9000 section 8.1: what each unvalidated address has sent
+            // bounds what may be sent to it
+            PathKey from = new PathKey(currentDatagramPath, source);
+            if (!addressValidated && (fallbackPath == null || from.equals(currentPath()))) {
+                amplificationBytesReceived += bytes.length;
+            }
+            PathValidationAttempt candidate = pathValidationAttempts.get(from);
+            if (candidate != null) {
+                candidate.bytesReceived += bytes.length;
+            }
+        }
         sawValidOneRttThisReceive = false;
         sawNewestNonProbingThisReceive = false;
         clientProbedBeforeHandshake = false;
@@ -2265,7 +2250,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // packet was (RFC 9000 sections 9.2 and 9.3).
         PathKey arrival = new PathKey(currentDatagramPath, source);
         if (sawValidOneRttThisReceive && established
-                && (!isServer || (sawNewestNonProbingThisReceive && !arrival.equals(currentPath())))) {
+                && (!isServer || (sawNewestNonProbingThisReceive
+                        && !arrival.equals(fallbackPath != null ? fallbackPath : currentPath())))) {
             // a server sees a peer move as its newest non-probing packet
             // coming from a new address, and a probe retires nothing; a
             // client cannot see its own address change, only the server
@@ -2303,17 +2289,20 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             if (peerMoved) {
                 // the peer is here after all: paths being validated are
                 // no longer where it is moving to
-                for (PathValidationAttempt attempt : pathValidationAttempts.values()) {
-                    attempt.migrate = false;
-                }
+                stayPut(null);
+            }
+            return;
+        }
+        if (fallbackPath != null && arrival.equals(fallbackPath)) {
+            if (peerMoved) {
+                // back to the address already validated
+                stayPut(null);
+                revertToFallbackPath();
             }
             return;
         }
         PathValidationAttempt attempt = pathValidationAttempts.get(arrival);
         if (attempt == null) {
-            if (isRecentlyMigratedFrom(arrival.remote)) {
-                return;
-            }
             if (pathValidationAttempts.size() >= MAX_CONCURRENT_PATH_VALIDATIONS) {
                 forgetAProbedPath();
             }
@@ -2321,11 +2310,76 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             attempt = pathValidationAttempts.get(arrival);
         }
         if (attempt != null && peerMoved) {
+            stayPut(attempt);
             attempt.migrate = true;
             if (attempt.validated) {
                 completeMigration(arrival, attempt);
+            } else {
+                sendToUnvalidatedPath(arrival, attempt);
             }
         }
+    }
+
+    // No path being validated is to be moved to, `except` this one.
+    private void stayPut(PathValidationAttempt except) {
+        for (PathValidationAttempt attempt : pathValidationAttempts.values()) {
+            if (attempt != except) {
+                attempt.migrate = false;
+            }
+        }
+    }
+
+    // RFC 9000 section 9.3: the peer has moved, so send to its new address
+    // while that is validated, within the anti-amplification limit for it.
+    private void sendToUnvalidatedPath(PathKey path, PathValidationAttempt attempt) {
+        if (fallbackPath == null) {
+            fallbackPath = currentPath();
+            fallbackConnectionId = peerConnectionId;
+            fallbackConnectionIdSequence = activePeerConnectionIdSequence;
+        }
+        switchSendingTo(path);
+        // RFC 9000 section 9.5: a connection ID not used on the old path, if
+        // the peer has issued one; the old one is kept until this succeeds
+        ConnectionIdEntry fresh = connectionIdManager.getActivePeerConnectionId();
+        if (fresh != null && !Arrays.equals(fresh.getConnectionId(), peerConnectionId)) {
+            if (qlog != null) {
+                qlogConnectionIdUpdated(QlogEvents.INITIATOR_REMOTE, peerConnectionId, fresh.getConnectionId());
+            }
+            peerConnectionId = fresh.getConnectionId();
+            activePeerConnectionIdSequence = fresh.getSequenceNumber();
+        }
+        addressValidated = false;
+        amplificationBytesReceived = attempt.bytesReceived;
+        amplificationBytesSent = attempt.bytesSent;
+        // RFC 9000 section 9.3.3: a challenge on the old path too. A peer
+        // still there answers with something newer, which brings us back.
+        byte[] data = new byte[QuicFrameHandler.PATH_DATA_LENGTH];
+        crypto.nextBytes(data);
+        sendPathChallenge(data, fallbackPath, fallbackConnectionId);
+    }
+
+    private void switchSendingTo(PathKey path) {
+        if (path.equals(currentPath())) {
+            return;
+        }
+        remoteAddress = path.remote;
+        sendPath = path.path == engine.getPrimaryPath() ? null : path.path;
+        if (qlog != null) {
+            qlogTupleAssigned();
+        }
+    }
+
+    private void revertToFallbackPath() {
+        switchSendingTo(fallbackPath);
+        if (!Arrays.equals(peerConnectionId, fallbackConnectionId)) {
+            // used towards the abandoned address, so not to be used again
+            connectionIdManager.retirePeerConnectionId(activePeerConnectionIdSequence);
+            peerConnectionId = fallbackConnectionId;
+            activePeerConnectionIdSequence = fallbackConnectionIdSequence;
+        }
+        fallbackPath = null;
+        addressValidated = true;
+        requestFlush();
     }
 
     // Makes room for a new candidate: a path that was only probed, and has
@@ -2342,7 +2396,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
     private boolean isKnownServerAddress(InetSocketAddress source) {
         if (remoteAddress == null || source.equals(remoteAddress)
-                || recentlyMigratedFromAddresses.containsKey(source)) {
+                || previousRemoteAddresses.contains(source)) {
             return true;
         }
         for (PathKey candidate : pathValidationAttempts.keySet()) {
@@ -2909,7 +2963,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 // requires it to have actually received and processed our
                 // Initial response -- an off-path attacker spoofing the
                 // client's address could not have produced this.
-                addressValidated = true;
+                if (fallbackPath == null) {
+                    addressValidated = true;
+                }
                 receivedHandshakePacket = true;
                 if (isServer && established) {
                     // Still sent after the handshake finished: the client
@@ -3451,7 +3507,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // starts validating gets its own challenge first, so that the
             // first packet on it carries one (the interop runner's
             // connection-migration check reads that packet).
-            pendingPathResponses.add(new Object[] { bytes, new PathKey(currentDatagramPath, currentDatagramSource) });
+            PathKey arrival = new PathKey(currentDatagramPath, currentDatagramSource);
+            pendingPathResponses.add(new Object[] { bytes, arrival });
+            // RFC 9000 section 9.3.3: challenged on the path in use, say
+            // with a non-probing packet that it is still in use -- unless
+            // this client is itself leaving it
+            if (established && arrival.equals(currentPath())
+                    && (isServer || pathValidationAttempts.isEmpty())) {
+                pendingPing[EncryptionLevel.ONE_RTT.ordinal()] = true;
+            }
         }
 
         @Override
@@ -4239,6 +4303,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         // whether to move here once validated, and whether it has been
         boolean migrate;
         boolean validated;
+        // server: the anti-amplification account of this address
+        long bytesReceived;
+        long bytesSent;
 
         PathValidationAttempt(long deadlineMillis) {
             this.deadlineMillis = deadlineMillis;
@@ -4248,8 +4315,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // Starts validating a candidate new path: computes the RFC 9000
     // section 8.2.4 abandon deadline (max(3*PTO, 6*kInitialRtt)) for
     // this attempt, then sends the first PATH_CHALLENGE and arms its
-    // retry timer. Ordinary traffic keeps going to the old,
-    // still-current remoteAddress until this validates.
+    // retry timer.
     //
     // A second, different candidate address arriving while one
     // validation is already in flight no longer evicts it -- each
@@ -4344,6 +4410,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         PathValidationAttempt attempt = new PathValidationAttempt(deadline);
         attempt.destinationConnectionId = destinationConnectionId;
         attempt.destinationConnectionIdSequence = destinationConnectionIdSequence;
+        attempt.bytesReceived = isServer ? currentDatagramLength : 0;
         pathValidationAttempts.put(candidate, attempt);
         sendPathChallengeAndScheduleRetry(candidate, attempt, pto);
     }
@@ -4413,15 +4480,17 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
 
     // RFC 9000 section 8.2.4: "an endpoint SHOULD abandon path
     // validation based on a timer." Failure here just means staying on
-    // the existing, already-validated path -- leaving remoteAddress
-    // untouched already achieves that; this only needs to remove the
-    // attempt's own entry so a stray late PATH_RESPONSE for the
+    // the last validated path, going back to it if already sending on the
+    // failed one; the attempt's own entry is removed so a stray late PATH_RESPONSE for the
     // abandoned candidate is no longer treated as validating anything.
     // Other concurrently-outstanding candidates, if any, are untouched.
     private void abandonMigrationValidation(PathKey candidate) {
         PathValidationAttempt attempt = pathValidationAttempts.remove(candidate);
         if (attempt != null && attempt.timerHandle != null) {
             attempt.timerHandle.cancel();
+        }
+        if (attempt != null && fallbackPath != null && candidate.equals(currentPath())) {
+            revertToFallbackPath();
         }
         if (attempt != null) {
             PathValidationAbandonedObserver observer = pathValidationAbandonedObserver;
@@ -4445,23 +4514,6 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
         }
         pathValidationAttempts.clear();
-    }
-
-    // See recentlyMigratedFromAddresses' field comment. Expires lazily
-    // (checked here, not swept by a timer) rather than needing its own
-    // scheduled cleanup -- an address that's never checked again simply
-    // ages out of relevance without costing anything beyond map space,
-    // already bounded by MAX_RECENTLY_MIGRATED_FROM.
-    private boolean isRecentlyMigratedFrom(InetSocketAddress source) {
-        Long migratedAtMillis = recentlyMigratedFromAddresses.get(source);
-        if (migratedAtMillis == null) {
-            return false;
-        }
-        if (nowMillis() - migratedAtMillis.longValue() >= MIGRATION_COOLDOWN_MILLIS) {
-            recentlyMigratedFromAddresses.remove(source);
-            return false;
-        }
-        return true;
     }
 
     // RFC 9002 Appendix A.3's PTO formula (the same one
@@ -4490,24 +4542,27 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     }
 
     // Called once a PATH_RESPONSE has proven the candidate path is real
-    // (RFC 9000 section 8.2.3): switches over to it and, per RFC 9000
-    // section 9.4, resets congestion control state, since the old
-    // path's measurements no longer apply to the new one. Any other
-    // concurrently-outstanding candidates are moot once we've actually
-    // migrated -- cancelled and dropped rather than left to keep
-    // sending PATH_CHALLENGEs for no purpose. The address being left
-    // behind is recorded so its continued traffic doesn't immediately
-    // look like another fresh migration candidate (see
-    // recentlyMigratedFromAddresses' field comment).
+    // (RFC 9000 section 8.2.3) and the peer has moved there: settles on it
+    // and, per RFC 9000 section 9.4, resets congestion control state, since
+    // the old path's measurements no longer apply to the new one. Any other
+    // outstanding candidates are moot.
     private void completeMigration(PathKey candidate, PathValidationAttempt attempt) {
-        if (remoteAddress != null) {
-            recentlyMigratedFromAddresses.put(remoteAddress, Long.valueOf(nowMillis()));
+        PathKey left = fallbackPath != null ? fallbackPath : currentPath();
+        if (left.remote != null && !left.remote.equals(candidate.remote)) {
+            previousRemoteAddresses.add(left.remote);
+            if (previousRemoteAddresses.size() > MAX_PREVIOUS_ADDRESSES) {
+                Iterator<InetSocketAddress> oldest = previousRemoteAddresses.iterator();
+                oldest.next();
+                oldest.remove();
+            }
         }
-        remoteAddress = candidate.remote;
-        if (qlog != null) {
-            qlogTupleAssigned();
+        if (fallbackPath != null && fallbackConnectionIdSequence != activePeerConnectionIdSequence) {
+            // RFC 9000 section 9.5: the old path's connection ID is done with
+            connectionIdManager.retirePeerConnectionId(fallbackConnectionIdSequence);
         }
-        sendPath = candidate.path == engine.getPrimaryPath() ? null : candidate.path;
+        fallbackPath = null;
+        addressValidated = true;
+        switchSendingTo(candidate);
         MigrationCompletedObserver observer = migrationCompletedObserver;
         if (observer != null) {
             observer.migrationCompleted(this, candidate.remote);
@@ -4556,6 +4611,36 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // frame type marker for a packet of a PING and padding alone
     private static final long PING_ONLY = -1L;
 
+    // What the anti-amplification limit still allows towards a path.
+    private long sendAllowance(PathKey destination) {
+        if (!isServer || destination.equals(fallbackPath)) {
+            return MAX_DATAGRAM_SIZE;
+        }
+        if (destination.equals(currentPath())) {
+            return addressValidated ? MAX_DATAGRAM_SIZE
+                    : amplificationFactor * amplificationBytesReceived - amplificationBytesSent;
+        }
+        PathValidationAttempt attempt = pathValidationAttempts.get(destination);
+        if (attempt == null) {
+            return (long) amplificationFactor * currentDatagramLength;
+        }
+        return attempt.validated ? MAX_DATAGRAM_SIZE
+                : amplificationFactor * attempt.bytesReceived - attempt.bytesSent;
+    }
+
+    private void noteSentTo(PathKey destination, int length) {
+        if (destination.equals(currentPath())) {
+            if (!addressValidated) {
+                amplificationBytesSent += length;
+            }
+            return;
+        }
+        PathValidationAttempt attempt = pathValidationAttempts.get(destination);
+        if (attempt != null) {
+            attempt.bytesSent += length;
+        }
+    }
+
     private void sendPathResponse(byte[] data, PathKey destination) {
         sendPathFramePacket(QuicFrameHandler.TYPE_PATH_RESPONSE, data, destination, peerConnectionId);
     }
@@ -4569,9 +4654,13 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             // amplified response; applied uniformly to PATH_RESPONSE too
             // for simplicity, even though the RFC only requires it of the
             // challenge (a PATH_RESPONSE is tiny either way).
-            byte[] packet = buildStandalonePathFramePacket(frameType, data, MIN_DATAGRAM_SIZE,
-                    destinationConnectionId);
-            if (packet != null) {
+            // Unless the address has not yet earned that much (section
+            // 8.2.1): then unpadded, so that a lost one can be repeated.
+            long allowance = sendAllowance(destination);
+            byte[] packet = buildStandalonePathFramePacket(frameType, data,
+                    allowance >= MIN_DATAGRAM_SIZE ? MIN_DATAGRAM_SIZE : 0, destinationConnectionId);
+            if (packet != null && packet.length <= allowance) {
+                noteSentTo(destination, packet.length);
                 engine.sendTo(destination.path, destination.remote, packet);
             }
         } catch (PacketProtectionException e) {

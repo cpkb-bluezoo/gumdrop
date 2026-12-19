@@ -4527,6 +4527,7 @@ public class QuicProductionEndToEndTest {
             // packet, sent from the new local address -- decrypting
             // successfully with the connection's real 1-RTT keys is
             // exactly the proof the server needs that this isn't spoofed.
+            silence(clientEngine);
             long pingPacketNumber = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
             byte[] pingPacket = forgePingPacket(clientToServerKeys, serverConnectionId, pingPacketNumber);
             sendReliably(rebindChannel, pingPacket, serverAddress);
@@ -4895,8 +4896,11 @@ public class QuicProductionEndToEndTest {
             rebindChannel.configureBlocking(false);
             InetSocketAddress rebindLocalAddress = (InetSocketAddress) rebindChannel.getLocalAddress();
 
+            silence(clientEngine);
             long pingPacketNumber = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
-            byte[] pingPacket = forgePingPacket(clientToServerKeys, serverConnectionId, pingPacketNumber);
+            // Large enough that three times its size allows several
+            // challenges and ACKs (RFC 9000 section 8.1).
+            byte[] pingPacket = forgePingPacket(clientToServerKeys, serverConnectionId, pingPacketNumber, 200);
             sendReliably(rebindChannel, pingPacket, serverAddress);
 
             byte[] firstChallengeData = receivePathChallengeData(rebindChannel, serverToClientKeys,
@@ -5250,6 +5254,7 @@ public class QuicProductionEndToEndTest {
             // Both PINGs go out before either response comes back, so
             // neither candidate has a chance to complete (and clear
             // pathValidationAttempts) before the other is even detected.
+            silence(clientEngine);
             long pingA = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
             sendReliably(channelA, forgePingPacket(clientToServerKeys, serverConnectionId, pingA), serverAddress);
             long pingB = clientSendPacketNumber[EncryptionLevel.ONE_RTT.ordinal()]++;
@@ -5741,13 +5746,27 @@ public class QuicProductionEndToEndTest {
         return sealShortHeaderPacket(keys, header, plaintext, packetNumber, destinationConnectionId.length, pnLength);
     }
 
+    /**
+     * Takes away the real client's socket before packets are forged from
+     * another address: a rebound client has no old socket to go on
+     * answering from, which would rightly bring the server back to it.
+     */
+    private static void silence(QuicEngine client) throws Exception {
+        getPrivateField(client, "channel", DatagramChannel.class).close();
+    }
+
     private static byte[] forgePingPacket(PacketProtectionKeys keys, byte[] destinationConnectionId, long packetNumber)
+            throws Exception {
+        return forgePingPacket(keys, destinationConnectionId, packetNumber, 0);
+    }
+
+    private static byte[] forgePingPacket(PacketProtectionKeys keys, byte[] destinationConnectionId, long packetNumber, int padding)
             throws Exception {
         int pnLength = PacketNumberCodec.encodedLength(packetNumber, -1);
         byte[] header = ShortHeaderCodec.build(destinationConnectionId, false, packetNumber, pnLength);
 
         int frameBytes = QuicFrameWriter.pingLength();
-        int paddingBytes = hpSamplePadding(pnLength, frameBytes);
+        int paddingBytes = Math.max(padding, hpSamplePadding(pnLength, frameBytes));
         ByteBuffer payload = ByteBuffer.allocate(frameBytes + paddingBytes);
         QuicFrameWriter.writePing(payload);
         if (paddingBytes > 0) {
@@ -5819,46 +5838,50 @@ public class QuicProductionEndToEndTest {
         Selector selector = Selector.open();
         try {
             channel.register(selector, SelectionKey.OP_READ);
-            if (selector.select(timeoutMs) == 0) {
-                return null;
-            }
-            selector.selectedKeys().clear();
-            ByteBuffer buf = ByteBuffer.allocate(2048);
-            if (channel.receive(buf) == null) {
-                return null;
-            }
-            buf.flip();
-            byte[] packet = new byte[buf.remaining()];
-            buf.get(packet);
-
-            int pnOffset = ShortHeaderCodec.packetNumberOffset(dcidLength);
-            byte[] sample = new byte[QuicAeadAlgorithm.SAMPLE_LENGTH];
-            System.arraycopy(packet, pnOffset + 4, sample, 0, sample.length);
-            byte[] mask = PacketProtection.headerProtectionMask(recvKeys, sample);
-            PacketProtection.xorFirstByte(packet, mask, false);
-            int pnLength = (packet[0] & 0x03) + 1;
-            PacketProtection.xorPacketNumberBytes(packet, pnOffset, pnLength, mask);
-
-            long truncatedPn = 0;
-            for (int i = 0; i < pnLength; i++) {
-                truncatedPn = (truncatedPn << 8) | (packet[pnOffset + i] & 0xff);
-            }
-            long fullPacketNumber = PacketNumberCodec.decode(-1, truncatedPn, pnLength);
-
-            int headerLength = pnOffset + pnLength;
-            byte[] aad = java.util.Arrays.copyOfRange(packet, 0, headerLength);
-            byte[] ciphertext = java.util.Arrays.copyOfRange(packet, headerLength, packet.length);
-            byte[] plaintext = PacketProtection.open(recvKeys, fullPacketNumber, aad, ciphertext);
-
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
             final AtomicReference<byte[]> result = new AtomicReference<byte[]>();
-            new QuicFrameParser(new NoOpFrameHandler() {
-                @Override
-                public void pathChallengeFrameReceived(ByteBuffer data) {
-                    byte[] bytes = new byte[data.remaining()];
-                    data.get(bytes);
-                    result.set(bytes);
+            while (result.get() == null) {
+                long left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                if (left <= 0 || selector.select(left) == 0) {
+                    return null;
                 }
-            }).receive(ByteBuffer.wrap(plaintext));
+                selector.selectedKeys().clear();
+                ByteBuffer buf = ByteBuffer.allocate(2048);
+                if (channel.receive(buf) == null) {
+                    return null;
+                }
+                buf.flip();
+                byte[] packet = new byte[buf.remaining()];
+                buf.get(packet);
+
+                int pnOffset = ShortHeaderCodec.packetNumberOffset(dcidLength);
+                byte[] sample = new byte[QuicAeadAlgorithm.SAMPLE_LENGTH];
+                System.arraycopy(packet, pnOffset + 4, sample, 0, sample.length);
+                byte[] mask = PacketProtection.headerProtectionMask(recvKeys, sample);
+                PacketProtection.xorFirstByte(packet, mask, false);
+                int pnLength = (packet[0] & 0x03) + 1;
+                PacketProtection.xorPacketNumberBytes(packet, pnOffset, pnLength, mask);
+
+                long truncatedPn = 0;
+                for (int i = 0; i < pnLength; i++) {
+                    truncatedPn = (truncatedPn << 8) | (packet[pnOffset + i] & 0xff);
+                }
+                long fullPacketNumber = PacketNumberCodec.decode(-1, truncatedPn, pnLength);
+
+                int headerLength = pnOffset + pnLength;
+                byte[] aad = java.util.Arrays.copyOfRange(packet, 0, headerLength);
+                byte[] ciphertext = java.util.Arrays.copyOfRange(packet, headerLength, packet.length);
+                byte[] plaintext = PacketProtection.open(recvKeys, fullPacketNumber, aad, ciphertext);
+
+                new QuicFrameParser(new NoOpFrameHandler() {
+                    @Override
+                    public void pathChallengeFrameReceived(ByteBuffer data) {
+                        byte[] bytes = new byte[data.remaining()];
+                        data.get(bytes);
+                        result.set(bytes);
+                    }
+                }).receive(ByteBuffer.wrap(plaintext));
+            }
             return result.get();
         } finally {
             selector.close();

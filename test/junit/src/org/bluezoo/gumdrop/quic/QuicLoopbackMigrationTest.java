@@ -171,4 +171,93 @@ public class QuicLoopbackMigrationTest {
         assertEquals(before, f.lb.sentToServer);
         assertTrue(attempts(f.client.conn).isEmpty());
     }
+
+    // RFC 9000 section 9.3: the server sends to the new address while it
+    // validates it, not only once it has.
+    @Test
+    public void serverSendsToTheNewAddressAtOnce() throws Exception {
+        moveWithoutAnswering();
+        assertEquals(OTHER, f.server.conn.getRemoteAddress());
+    }
+
+    // RFC 9000 section 9.3.1: until then, at most three times the bytes
+    // received from there.
+    @Test
+    public void unvalidatedAddressIsLimitedToThreeTimes() throws Exception {
+        int received = moveWithoutAnswering();
+        f.server.bidi.recs.get(0).endpoint.send(ByteBuffer.wrap(new byte[5000]));
+        f.lb.pump();
+        int sent = sentTo(OTHER);
+        assertTrue("nothing sent to the new address", sent > 0);
+        assertTrue("sent " + sent + " having received " + received, sent <= 3 * received);
+    }
+
+    @Test
+    public void failedValidationRevertsToTheOldAddress() throws Exception {
+        moveWithoutAnswering();
+        assertEquals(OTHER, f.server.conn.getRemoteAddress());
+        // the clock passes the attempt's deadline
+        f.server.conn.clockOffsetMillis += 3600000L;
+        QuicForger.invoke(f.server.conn, "onPathValidationTimeout",
+                new QuicConnection.PathKey(f.lb.serverEngine.getPrimaryPath(), OTHER));
+        assertEquals(ORIGINAL, f.server.conn.getRemoteAddress());
+    }
+
+    // RFC 9000 section 9.3.3
+    @Test
+    public void previousPathIsChallenged() throws Exception {
+        int before = sentTo(ORIGINAL);
+        moveWithoutAnswering();
+        assertTrue(sentTo(ORIGINAL) > before);
+    }
+
+    // RFC 9000 section 9.3.3: a copy of a genuine packet forwarded from
+    // another address first does not keep the connection there, since the
+    // challenge on the old path makes the peer send something newer.
+    @Test
+    public void forwardedCopyDoesNotKeepTheConnection() throws Exception {
+        Hold hold = new Hold(0);
+        f.lb.filter = hold;
+        send();
+        f.lb.filter = null;
+        f.lb.clientSource = OTHER;
+        f.lb.injectToServer(hold.held.get(0));
+        f.lb.clientSource = ORIGINAL;
+        f.lb.pump();
+        assertEquals(ORIGINAL, f.server.conn.getRemoteAddress());
+    }
+
+    // A lost challenge must be repeatable within that limit (section
+    // 8.2.1 asks for 1200 bytes only where the limit permits them).
+    @Test
+    public void lostChallengeIsRepeatedWithinTheLimit() throws Exception {
+        moveWithoutAnswering();
+        int before = sentTo(OTHER);
+        QuicForger.invoke(f.server.conn, "onPathValidationTimeout",
+                new QuicConnection.PathKey(f.lb.serverEngine.getPrimaryPath(), OTHER));
+        assertTrue("the challenge was not repeated", sentTo(OTHER) > before);
+    }
+
+    // Moves the client, letting only its first packet from the new address
+    // arrive; returns that packet's size.
+    private int moveWithoutAnswering() throws Exception {
+        Hold hold = new Hold(1);
+        int before = f.lb.toServerLog.size();
+        f.lb.filter = hold;
+        f.lb.clientSource = OTHER;
+        send();
+        int received = f.lb.toServerLog.get(before).length;
+        f.lb.pump();
+        return received;
+    }
+
+    private int sentTo(InetSocketAddress destination) {
+        int total = 0;
+        for (int i = 0; i < f.lb.toClientLog.size(); i++) {
+            if (destination.equals(f.lb.toClientDestinations.get(i))) {
+                total += f.lb.toClientLog.get(i).length;
+            }
+        }
+        return total;
+    }
 }

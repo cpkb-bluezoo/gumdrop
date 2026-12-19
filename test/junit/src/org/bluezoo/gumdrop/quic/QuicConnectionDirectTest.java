@@ -352,27 +352,6 @@ public class QuicConnectionDirectTest {
         assertFalse(f.client.conn.isClosed());
     }
 
-    @Test
-    public void recentlyMigratedAddressCooldownExpires() throws Exception {
-        Fixture f = Fixture.create();
-        java.util.Map<InetSocketAddress, Long> recent = castMap(
-                QuicForger.field(f.server.conn, "recentlyMigratedFromAddresses"));
-        InetSocketAddress old = new InetSocketAddress("127.0.0.1", 50123);
-        recent.put(old, Long.valueOf(1L));
-        assertFalse((Boolean) QuicForger.invoke(f.server.conn, "isRecentlyMigratedFrom", old));
-        assertTrue(recent.isEmpty());
-        // stamped one hour ahead of the connection's clock: inside the cooldown
-        // regardless of how long the test takes to run
-        Long connNow = (Long) QuicForger.invoke(f.server.conn, "nowMillis");
-        recent.put(old, Long.valueOf(connNow.longValue() + 3600000L));
-        assertTrue((Boolean) QuicForger.invoke(f.server.conn, "isRecentlyMigratedFrom", old));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static java.util.Map<InetSocketAddress, Long> castMap(Object o) {
-        return (java.util.Map<InetSocketAddress, Long>) o;
-    }
-
     /**
      * A write larger than the peer's flow-control window must still send as
      * much as the window allows (RFC 9000 section 4.1) rather than wait for
