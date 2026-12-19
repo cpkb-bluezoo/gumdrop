@@ -2526,6 +2526,42 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         recvKeys.put(EncryptionLevel.INITIAL, isServer ? initialKeys[0] : initialKeys[1]);
     }
 
+    /**
+     * Builds a server's Initial packet that only closes the connection, for
+     * a client refused before any connection state is made for it.
+     *
+     * @param version the version of the client's Initial
+     * @param clientScid the client's Source Connection ID
+     * @param dcid the Destination Connection ID the client used
+     * @param errorCode the transport error
+     * @param reason the reason phrase
+     * @param crypto the services the keys come from
+     * @return the datagram
+     */
+    static byte[] initialClose(QuicVersion version, byte[] clientScid, byte[] dcid, long errorCode, String reason,
+            CryptoServices crypto) throws PacketProtectionException {
+        PacketProtectionKeys keys = deriveInitialKeys(version, dcid, crypto)[1];
+        ByteBuffer payload = ByteBuffer.allocate(
+                QuicFrameWriter.connectionCloseLength(false, errorCode, reason));
+        QuicFrameWriter.writeConnectionClose(payload, false, errorCode, 0, reason);
+        byte[] plaintext = payload.array();
+        int pnLength = PacketNumberCodec.encodedLength(0, -1);
+        byte[] header = LongHeaderCodec.build(LongHeaderCodec.TYPE_INITIAL, version.getWireValue(), clientScid,
+                dcid, EMPTY_TOKEN, 0, pnLength, plaintext.length + QuicAeadAlgorithm.TAG_LENGTH);
+        byte[] ciphertext = PacketProtection.seal(keys, 0, header, plaintext);
+        byte[] packet = new byte[header.length + ciphertext.length];
+        System.arraycopy(header, 0, packet, 0, header.length);
+        System.arraycopy(ciphertext, 0, packet, header.length, ciphertext.length);
+
+        int pnOffset = header.length - pnLength;
+        byte[] sample = new byte[QuicAeadAlgorithm.SAMPLE_LENGTH];
+        System.arraycopy(packet, pnOffset + 4, sample, 0, sample.length);
+        byte[] mask = PacketProtection.headerProtectionMask(keys, sample);
+        PacketProtection.xorFirstByte(packet, mask, true);
+        PacketProtection.xorPacketNumberBytes(packet, pnOffset, pnLength, mask);
+        return packet;
+    }
+
     // Derives the Initial protection keys (RFC 9001 section 5.2, RFC 9369
     // section 3.3.1) for both directions: {client, server}.
     private static PacketProtectionKeys[] deriveInitialKeys(QuicVersion version, byte[] dcid, CryptoServices crypto) {
@@ -3272,6 +3308,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 qlogFrames.newToken(token.remaining());
             }
             ackEliciting = true;
+            if (isServer) {
+                // RFC 9000 section 19.7: only a server sends this frame
+                closeWithError(TRANSPORT_ERROR_PROTOCOL_VIOLATION, "NEW_TOKEN from a client");
+            }
         }
 
         @Override
@@ -3662,6 +3702,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             events().warn("warn.frame_error")
                     .attr("remote_address", String.valueOf(remoteAddress))
                     .attr("message", message).emit();
+            // RFC 9000 section 12.4
+            closeWithError(TRANSPORT_ERROR_FRAME_ENCODING_ERROR, message);
         }
     }
 
@@ -6142,6 +6184,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private static final long TRANSPORT_ERROR_TRANSPORT_PARAMETER_ERROR = 0x8;
     /** RFC 9000 section 20.1: an endpoint received a frame that violates protocol rules, e.g. a DATAGRAM when max_datagram_frame_size was not advertised (RFC 9221). */
     private static final long TRANSPORT_ERROR_PROTOCOL_VIOLATION = 0xa;
+    static final long TRANSPORT_ERROR_INVALID_TOKEN = 0xb;
     /** RFC 9000 section 20.1: the amount of buffered reordered CRYPTO data exceeds this endpoint's ability to buffer it. */
     private static final long TRANSPORT_ERROR_CRYPTO_BUFFER_EXCEEDED = 0xd;
     /** RFC 9368 section 4: a version negotiation error. */

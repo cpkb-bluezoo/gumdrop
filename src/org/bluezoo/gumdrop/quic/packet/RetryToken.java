@@ -41,13 +41,17 @@ import org.bluezoo.gumdrop.crypto.CryptoServices;
  * gumdrop's own scheme: an AES-256-GCM-sealed, per-{@code QuicTransportFactory}
  * key, binding the token to the client's source address and an issue
  * timestamp, so a subsequent Initial carrying the token can be validated
- * without any server-side per-client state.
+ * without any server-side per-client state. The first byte, sent in the
+ * clear and authenticated, says it is a Retry token, so that one which
+ * fails to validate is still recognised.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc9000#section-8.1.3">RFC 9000 section 8.1.3</a>
  */
 public final class RetryToken {
 
+    private static final byte TYPE_RETRY = 1;
+    private static final int TYPE_LENGTH = 1;
     private static final int NONCE_LENGTH = 12;
     private static final int GCM_TAG_LENGTH = 16;
 
@@ -78,10 +82,12 @@ public final class RetryToken {
         try {
             Cipher cipher = crypto.cipher("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(GCM_TAG_LENGTH * 8, nonce));
+            cipher.updateAAD(new byte[] { TYPE_RETRY });
             cipher.updateAAD(clientAddress.getAddress());
             byte[] ciphertext = cipher.doFinal(plaintext.array());
 
-            ByteBuffer token = ByteBuffer.allocate(NONCE_LENGTH + ciphertext.length);
+            ByteBuffer token = ByteBuffer.allocate(TYPE_LENGTH + NONCE_LENGTH + ciphertext.length);
+            token.put(TYPE_RETRY);
             token.put(nonce);
             token.put(ciphertext);
             return token.array();
@@ -90,6 +96,17 @@ public final class RetryToken {
             // always available; a real JCE provider never fails this call.
             throw new IllegalStateException("Retry token sealing failed", e);
         }
+    }
+
+    /**
+     * Returns whether a received token is marked as a Retry token, whether
+     * or not it validates.
+     *
+     * @param token the received token bytes
+     * @return true if it claims to be a Retry token
+     */
+    public static boolean isRetryToken(byte[] token) {
+        return token.length > 0 && token[0] == TYPE_RETRY;
     }
 
     /**
@@ -110,13 +127,13 @@ public final class RetryToken {
      */
     public static byte[] unseal(byte[] key, byte[] token, InetAddress clientAddress, long maxAgeMillis,
             CryptoServices crypto) {
-        if (token.length < NONCE_LENGTH + GCM_TAG_LENGTH) {
+        if (!isRetryToken(token) || token.length < TYPE_LENGTH + NONCE_LENGTH + GCM_TAG_LENGTH) {
             return null;
         }
         byte[] nonce = new byte[NONCE_LENGTH];
-        System.arraycopy(token, 0, nonce, 0, NONCE_LENGTH);
-        byte[] ciphertext = new byte[token.length - NONCE_LENGTH];
-        System.arraycopy(token, NONCE_LENGTH, ciphertext, 0, ciphertext.length);
+        System.arraycopy(token, TYPE_LENGTH, nonce, 0, NONCE_LENGTH);
+        byte[] ciphertext = new byte[token.length - TYPE_LENGTH - NONCE_LENGTH];
+        System.arraycopy(token, TYPE_LENGTH + NONCE_LENGTH, ciphertext, 0, ciphertext.length);
 
         byte[] plaintext;
         try {
@@ -128,6 +145,7 @@ public final class RetryToken {
             // decrypt a GCM ciphertext at all.
             // codeql[java/static-initialization-vector]
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(GCM_TAG_LENGTH * 8, nonce));
+            cipher.updateAAD(new byte[] { TYPE_RETRY });
             cipher.updateAAD(clientAddress.getAddress());
             plaintext = cipher.doFinal(ciphertext);
         } catch (AEADBadTagException e) {

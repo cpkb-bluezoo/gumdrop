@@ -14,6 +14,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **QUIC rejects bad tokens and frames.** A server closes on a NEW_TOKEN from a
+  client, and answers an invalid Retry token with INVALID_TOKEN instead of
+  another Retry. A malformed frame, such as an empty NEW_TOKEN, now closes the
+  connection with FRAME_ENCODING_ERROR; it was only logged.
 - **A QUIC connection moves to a new path only when the peer does.** A server
   now switches address only for the newest packet carrying a non-probing frame,
   so a path probe or a reordered packet no longer moves the connection. A client

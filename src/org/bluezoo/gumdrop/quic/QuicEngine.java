@@ -64,6 +64,7 @@ import org.bluezoo.gumdrop.quic.cid.StatelessResetToken;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderCodec;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderInvariants;
 import org.bluezoo.gumdrop.quic.packet.LongHeaderPrefix;
+import org.bluezoo.gumdrop.quic.packet.PacketProtectionException;
 import org.bluezoo.gumdrop.quic.packet.QuicVersion;
 import org.bluezoo.gumdrop.quic.packet.RetryIntegrityTag;
 import org.bluezoo.gumdrop.quic.packet.RetryToken;
@@ -547,9 +548,14 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                 if (factory.isRequireRetry()) {
                     byte[] originalDcid = null;
                     byte[] token = prefix.getToken();
-                    if (token.length > 0) {
+                    // any other kind of token counts as none
+                    if (RetryToken.isRetryToken(token)) {
                         originalDcid = RetryToken.unseal(factory.getRetryTokenKey(), token, source.getAddress(),
                                 RETRY_TOKEN_MAX_AGE_MILLIS, crypto);
+                        if (originalDcid == null) {
+                            refuseToken(version, prefix.getSourceConnectionId(), dcid, source, via);
+                            return;
+                        }
                     }
                     if (originalDcid == null) {
                         sendRetry(version, prefix.getSourceConnectionId(), dcid, source, via);
@@ -812,6 +818,21 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         QuicServerMetrics m = getMetrics();
         if (m != null) {
             m.statelessResetSent();
+        }
+    }
+
+    // RFC 9000 section 8.1.2: the client accepts only one Retry, so an
+    // invalid Retry token is answered by closing the connection. No state
+    // is kept for it.
+    private void refuseToken(QuicVersion version, byte[] clientScid, byte[] dcid, InetSocketAddress source,
+            QuicDatagramPath via) {
+        try {
+            sendTo(via, source, QuicConnection.initialClose(version, clientScid, dcid,
+                    QuicConnection.TRANSPORT_ERROR_INVALID_TOKEN, "invalid Retry token", crypto));
+        } catch (PacketProtectionException e) {
+            events().warn("warn.quic_datagram_error")
+                    .attr("remote_address", String.valueOf(source))
+                    .thrown(e).emit();
         }
     }
 

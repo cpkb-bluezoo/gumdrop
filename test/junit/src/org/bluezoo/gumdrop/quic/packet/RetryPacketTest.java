@@ -28,6 +28,7 @@ import java.security.SecureRandom;
 import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -119,6 +120,17 @@ public class RetryPacketTest {
 
         assertNotNull(recovered);
         assertArrayEquals(originalDcid, recovered);
+    }
+
+    // A server tells its kinds of token apart by the first byte.
+    @Test
+    public void testRetryTokenIsMarkedAsSuch() throws Exception {
+        byte[] key = new byte[32];
+        InetAddress address = InetAddress.getByName("192.0.2.1");
+        for (int i = 0; i < 8; i++) {
+            byte[] token = RetryToken.seal(key, new byte[8], address, System.currentTimeMillis(), new CryptoServices());
+            assertEquals(1, token[0]);
+        }
     }
 
     @Test
