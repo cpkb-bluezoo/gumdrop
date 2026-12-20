@@ -4,7 +4,8 @@
 Usage: chart.py RESULTS.csv OUTPUT_DIR
 
 Writes http1.svg, http2.svg and http3.svg (those the CSV has rows for) and
-medians.md, a table of the medians. A window with a failed request is left
+medians.md, a table of the medians, with each bar's p50 and p99 latency noted
+beside its foot. A window with a failed request is left
 out, and a server with no window left has no bar. Standard library only.
 """
 import csv
@@ -85,15 +86,24 @@ def bar(x, width, height, fill):
                BASELINE, fill))
 
 
+def latencies(entry):
+    """The percentiles noted beside a bar, those the CSV has."""
+    return [(name, entry[name + "_ms"]) for name in ("p50", "p99") if entry[name + "_ms"] is not None]
+
+
 def draw(name, entries):
     bars = [e for e in entries if e["rps"] is not None]
     if not bars:
         return None
     title = "%s: requests per second" % name
     first = bars[0]
-    subtitle = ("GET of 13 bytes over TLS, %s requests in flight on %s connections; median of %d windows"
+    subtitle = ("13-byte GET over TLS, %s in flight on %s connections; median of %d windows; "
+                "p50 and p99 beside each bar"
                 % (first["concurrency"], first["connections"], max(e["of"] for e in bars)))
-    description = "; ".join("%s %s requests per second" % (e["label"], format(round(e["rps"]), ",")) for e in bars)
+    description = "; ".join("%s %s requests per second%s"
+                            % (e["label"], format(round(e["rps"]), ","),
+                               "".join(", %s %.1f ms" % (name, value) for name, value in latencies(e)))
+                            for e in bars)
     out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
            'font-family="%s">' % (WIDTH, HEIGHT, WIDTH, HEIGHT, FONT),
            "<title>%s</title>" % escape(title),
@@ -102,13 +112,20 @@ def draw(name, entries):
            text(MARGIN, 30, title, 18, INK, "600", "start"),
            text(MARGIN, 52, subtitle, 12, INK_SECONDARY, "normal", "start")]
     slot = (WIDTH - 2 * MARGIN) / len(bars)
-    width = min(72.0, slot - 24)
+    # narrow enough to leave room for the note between one bar and the next
+    width = min(72.0, slot * 0.45)
     largest = max(e["rps"] for e in bars)
     for i, e in enumerate(bars):
         centre = MARGIN + slot * (i + 0.5)
         height = (BASELINE - TOP) * e["rps"] / largest
         out.append(bar(centre - width / 2, width, height, GUMDROP if e["server"] == "gumdrop" else OTHER))
         out.append(text(centre, BASELINE - height - 7, format(round(e["rps"]), ","), 13, INK, "600"))
+        # at the foot, where it clears the value however short the bar
+        notes = latencies(e)
+        for line, (name, value) in enumerate(notes):
+            foot = BASELINE - 6 - 28 * (len(notes) - 1 - line)
+            for y, part in ((foot - 12, name), (foot, "%.1f ms" % value)):
+                out.append(text(centre + width / 2 + 5, y, part, 10, INK_SECONDARY, "normal", "start"))
         for line, part in enumerate(wrap(e["label"])):
             out.append(text(centre, BASELINE + 19 + 15 * line, part, 12, INK_SECONDARY))
     out.append('<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="%s"/>'

@@ -1,0 +1,16 @@
+date: 2026-12-20 11:24 UTC
+commit: e7ea1a2df1568e70a2298a0a653f0ce387aedad6
+runner: ubuntu24 20261129.29.1
+os: Linux-7.0.0-1018-aws-x86_64-with-glibc2.39
+cpu: Intel(R) Xeon(R) 6975P-C (4 logical processors)
+memory: 16078392 kB
+java: openjdk version "25.0.5.1" 2026-11-17 LTS; OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS); OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+netty: 4.1.121.Final
+jetty: 12.1.16
+spring boot: 4.2.1
+tomcat: 11.0.30
+node: v26.13.1
+python: 3.13.18
+python packages: annotated-doc==0.0.7 annotated-types==0.8.0 anyio==4.16.0 click==8.5.1 fastapi==0.168.3 h11==0.16.0 httptools==0.9.0 idna==3.22 opentelemetry-api==1.46.2 pydantic==2.14.4 pydantic_core==2.50.5 starlette==1.11.2 typing-inspection==0.4.5 typing_extensions==4.16.0 uvicorn==0.58.0 uvloop==0.24.0 zttp==0.0.37
+frankenphp: FrankenPHP v1.14.2 PHP 8.6.1 Caddy v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+laravel: Laravel Framework 13.48.0

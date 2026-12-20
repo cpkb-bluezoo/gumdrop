@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>HTTP/3: requests per second</title>
+<desc>Gumdrop 206,284 requests per second, p50 0.9 ms, p99 2.5 ms; Netty 4.1 (quiche) 144,060 requests per second, p50 1.2 ms, p99 4.1 ms; Jetty 12 (quiche) 17,754 requests per second, p50 11.3 ms, p99 15.1 ms; Laravel (FrankenPHP, Caddy) 4,494 requests per second, p50 44.3 ms, p99 58.6 ms</desc>
+<rect width="800" height="420" fill="#fcfcfb"/>
+<text x="24.0" y="30.0" font-size="18" fill="#0b0b0b" font-weight="600" text-anchor="start">HTTP/3: requests per second</text>
+<text x="24.0" y="52.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="start">13-byte GET over TLS, 200 in flight on 10 connections; median of 3 windows; p50 and p99 beside each bar</text>
+<path d="M82.0 350 V84.0 Q82.0 80.0 86.0 80.0 H150.0 Q154.0 80.0 154.0 84.0 V350 Z" fill="#2a78d6"/>
+<text x="118.0" y="73.0" font-size="13" fill="#0b0b0b" font-weight="600" text-anchor="middle">206,284</text>
+<text x="159.0" y="304.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p50</text>
+<text x="159.0" y="316.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">0.9 ms</text>
+<text x="159.0" y="332.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p99</text>
+<text x="159.0" y="344.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">2.5 ms</text>
+<text x="118.0" y="369.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">Gumdrop</text>
+<path d="M270.0 350 V165.4 Q270.0 161.4 274.0 161.4 H338.0 Q342.0 161.4 342.0 165.4 V350 Z" fill="#898781"/>
+<text x="306.0" y="154.4" font-size="13" fill="#0b0b0b" font-weight="600" text-anchor="middle">144,060</text>
+<text x="347.0" y="304.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p50</text>
+<text x="347.0" y="316.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">1.2 ms</text>
+<text x="347.0" y="332.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p99</text>
+<text x="347.0" y="344.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">4.1 ms</text>
+<text x="306.0" y="369.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">Netty 4.1</text>
+<text x="306.0" y="384.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">(quiche)</text>
+<path d="M458.0 350 V330.8 Q458.0 326.8 462.0 326.8 H526.0 Q530.0 326.8 530.0 330.8 V350 Z" fill="#898781"/>
+<text x="494.0" y="319.8" font-size="13" fill="#0b0b0b" font-weight="600" text-anchor="middle">17,754</text>
+<text x="535.0" y="304.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p50</text>
+<text x="535.0" y="316.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">11.3 ms</text>
+<text x="535.0" y="332.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p99</text>
+<text x="535.0" y="344.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">15.1 ms</text>
+<text x="494.0" y="369.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">Jetty 12</text>
+<text x="494.0" y="384.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">(quiche)</text>
+<path d="M646.0 350 V348.1 Q646.0 344.1 650.0 344.1 H714.0 Q718.0 344.1 718.0 348.1 V350 Z" fill="#898781"/>
+<text x="682.0" y="337.1" font-size="13" fill="#0b0b0b" font-weight="600" text-anchor="middle">4,494</text>
+<text x="723.0" y="304.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p50</text>
+<text x="723.0" y="316.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">44.3 ms</text>
+<text x="723.0" y="332.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">p99</text>
+<text x="723.0" y="344.0" font-size="10" fill="#52514e" font-weight="normal" text-anchor="start">58.6 ms</text>
+<text x="682.0" y="369.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">Laravel</text>
+<text x="682.0" y="384.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">(FrankenPHP,</text>
+<text x="682.0" y="399.0" font-size="12" fill="#52514e" font-weight="normal" text-anchor="middle">Caddy)</text>
+<line x1="24" y1="350.5" x2="776" y2="350.5" stroke="#c3c2b7"/>
+</svg>

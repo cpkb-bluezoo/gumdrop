@@ -117,7 +117,7 @@ Every request is a `GET /` for 13 bytes over TLS, with 200 in flight: on 200
 connections for HTTP/1.1, and on 10 connections for HTTP/2 and HTTP/3. HTTP/3 is
 measured for Gumdrop, Netty and Jetty (both over Cloudflare's quiche) and
 Laravel (Caddy's quic-go), which are those that serve it; its load client is
-built on `quinn` and `h3`, which none of them is. Each server is
+built on `quinn` and `h3`, which none of them is.
 
 Gumdrop and Netty serve HTTP/3 on one event loop for each processor, up to
 16 (Gumdrop's default; TCP has two loops for each processor), with a UDP
@@ -129,7 +129,8 @@ Jetty's HTTP/3 server is given a 4 MiB UDP receive buffer. With the system
 default (208 KiB) it loses packets under this load, and some connections then
 stop answering, so that windows fail with requests that never finish. Linux
 caps the buffer at `net.core.rmem_max`, which must be at least that large.
-measured in three windows of 12 s, restarted and warmed up for 5 s before each,
+
+Each server is measured in three windows of 12 s, restarted and warmed up for 5 s before each,
 and the servers take turns going first. A bar is the median of its windows; a
 window with a failed request is left out.
 
@@ -141,11 +142,18 @@ has few cores, shared by the server and the load client: much higher throughput
 is seen on machines with more cores, and the comparison between the servers is
 what matters rather than the absolute figures.
 
+The top-level README shows the run kept in `published/`. To replace it, copy a
+run's `charts.csv` and `charts-environment.txt` there, draw the charts from
+them, and bring the README's sentences up to date:
+
+```bash
+test/benchmark/chart.py test/benchmark/published/charts.csv test/benchmark/published
+```
+
 ## The two load clients
 
 `CLIENT=LoadClient` (the default) uses the JDK `HttpClient` with one virtual
-thread per concurrent client. This is the method the published figures came
-from. It is the only client here that speaks HTTP/2.
+thread per concurrent client. It is the only client here that speaks HTTP/2.
 
 **Its HTTP/1.1 numbers say little about the server.** Measured in October
 2026 on plaintext at concurrency 50, the load client used about four cores
