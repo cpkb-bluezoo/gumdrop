@@ -518,6 +518,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private long nextPeerUniStreamId;
 
     private final Map<Long, QuicStreamEndpoint> streams = new HashMap<Long, QuicStreamEndpoint>();
+    // Retired streams whose data is still queued: whoever sent it is waiting
+    // to hear that it has gone (see retireStreamIfFullyClosed)
+    private final Map<Long, QuicStreamEndpoint> retiredSending = new HashMap<Long, QuicStreamEndpoint>();
     // Streams of the peer's below nextPeerBidiStreamId/nextPeerUniStreamId
     // that a higher-numbered stream opened implicitly and that have not yet
     // been seen themselves (see acceptStream). MAX_STREAMS bounds it.
@@ -1992,7 +1995,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // Data awaiting retransmission is not counted: the congestion window
     // bounds it.
     private void updateUnsentBytes(Long key) {
-        QuicStreamEndpoint stream = streams.get(key);
+        QuicStreamEndpoint stream = sendingStream(key);
         if (stream == null) {
             return;
         }
@@ -2003,6 +2006,13 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             unsent = queued.longValue() - (sent == null ? 0 : sent.longValue());
         }
         stream.setUnsentBytes((int) Math.max(0, Math.min(unsent, Integer.MAX_VALUE)));
+    }
+
+    // The endpoint that queued a stream's data, whether or not the stream
+    // has been retired since
+    private QuicStreamEndpoint sendingStream(Long key) {
+        QuicStreamEndpoint stream = streams.get(key);
+        return stream != null ? stream : retiredSending.get(key);
     }
 
     // Registers a brand-new pendingStream entry (chunks must not already
@@ -2018,6 +2028,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private void removePendingStream(Long streamKey) {
         pendingStream.remove(streamKey);
         pendingStreamOrder.remove(streamKey);
+        retiredSending.remove(streamKey);
         if (!streams.containsKey(streamKey)) {
             // Retired while its data was still queued (see
             // retireStreamIfFullyClosed): the priority was kept until now
@@ -2129,8 +2140,14 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         long finalSize = streamSendOffset.containsKey(key) ? streamSendOffset.get(key).longValue() : 0;
         pendingResetStreams.add(new long[] { streamId, errorCode, finalSize });
-        removePendingStream(Long.valueOf(streamId));
+        QuicStreamEndpoint retired = retiredSending.get(key);
+        removePendingStream(key);
         updateUnsentBytes(key);
+        if (retired != null) {
+            // nothing more of it will be sent
+            retired.setUnsentBytes(0);
+            retired.markClosed();
+        }
         requestFlush();
     }
 
@@ -2168,6 +2185,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (stream.isFullyClosed()) {
             Long key = Long.valueOf(streamId);
             streams.remove(key);
+            if (pendingStream.containsKey(key)) {
+                retiredSending.put(key, stream);
+            }
             streamReassemblers.remove(key);
             pendingFinOffset.remove(key);
             streamReceiveWindow.remove(key);
@@ -5899,8 +5919,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             queued.subList(0, entry.getValue().size()).clear();
             updateUnsentBytes(entry.getKey());
             if (queued.isEmpty()) {
+                QuicStreamEndpoint stream = sendingStream(entry.getKey());
                 removePendingStream(entry.getKey());
-                QuicStreamEndpoint stream = streams.get(entry.getKey());
                 if (stream != null) {
                     streamsToNotify.add(stream);
                 }
@@ -6227,8 +6247,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             queued.subList(0, entry.getValue().size()).clear();
             updateUnsentBytes(entry.getKey());
             if (queued.isEmpty()) {
+                QuicStreamEndpoint stream = sendingStream(entry.getKey());
                 removePendingStream(entry.getKey());
-                QuicStreamEndpoint stream = streams.get(entry.getKey());
                 if (stream != null) {
                     streamsToNotify.add(stream);
                 }
@@ -6694,6 +6714,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private void tearDownStreams(Exception streamError) {
         // Iterate a snapshot: a handler notified here may close a sibling
         // stream, which retires it from the live table mid-iteration.
+        for (QuicStreamEndpoint stream : new ArrayList<QuicStreamEndpoint>(retiredSending.values())) {
+            stream.markClosed();
+        }
+        retiredSending.clear();
         for (QuicStreamEndpoint stream : new ArrayList<QuicStreamEndpoint>(streams.values())) {
             stream.markClosed();
             if (streamError != null) {

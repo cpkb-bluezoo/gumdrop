@@ -21,6 +21,7 @@
 
 package org.bluezoo.gumdrop.quic;
 
+import org.bluezoo.gumdrop.Endpoint;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
@@ -202,5 +203,17 @@ public final class QuicConnectionTestFactory {
         pending.setAccessible(true);
         java.util.Map<?, ?> map = (java.util.Map<?, ?>) pending.get(conn);
         return (java.util.List<?>) map.get(Long.valueOf(streamId));
+    }
+
+    /**
+     * Reports everything queued on the stream as sent, as building the packet
+     * that carries the last of it does.
+     *
+     * @param endpoint a stream of a connection from {@link #create}
+     */
+    public static void markSent(Endpoint endpoint) {
+        QuicStreamEndpoint stream = (QuicStreamEndpoint) endpoint;
+        stream.setUnsentBytes(0);
+        stream.notifyWriteReady();
     }
 }

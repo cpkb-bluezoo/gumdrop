@@ -74,6 +74,7 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
     private ByteBuffer pendingIn;
     private Runnable pendingCompletion;
     private Runnable writeReadyCallback;
+    private Runnable sentCallback;
     private volatile int unsentBytes;
     private Trace trace;
 
@@ -118,6 +119,7 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
      * container, for its own timeout).
      */
     private void releaseWriteWaiter() {
+        runSentCallback();
         Runnable callback = writeReadyCallback;
         writeReadyCallback = null;
         if (callback != null) {
@@ -262,8 +264,32 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
      * if one is registered.
      */
     void notifyWriteReady() {
+        // an earlier stream's callback may have queued more on this one
+        if (unsentBytes <= 0) {
+            runSentCallback();
+        }
         Runnable callback = writeReadyCallback;
         writeReadyCallback = null;
+        if (callback != null) {
+            callback.run();
+        }
+    }
+
+    /**
+     * Runs a callback once nothing queued on this stream is left to send:
+     * when it has all gone into packets, or when it never will because the
+     * stream has been reset or closed. It is run once, and is separate from
+     * {@link #onWriteReady}, which belongs to whoever is sending.
+     *
+     * @param callback the callback, replacing any not yet run
+     */
+    public void onSent(Runnable callback) {
+        this.sentCallback = callback;
+    }
+
+    private void runSentCallback() {
+        Runnable callback = sentCallback;
+        sentCallback = null;
         if (callback != null) {
             callback.run();
         }

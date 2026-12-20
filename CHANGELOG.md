@@ -48,6 +48,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- HTTP/3: a server under load kept every finished request in memory until a
+  response stall timer expired, and most of its time went on managing those
+  timers. A QUIC stream whose response was still queued when both directions
+  closed was also never told that the data had gone, so its count of unsent
+  bytes stayed above zero and an `onWriteReady` callback did not run.
+
 - **A QUIC server recovers from a NAT rebinding during a transfer.** If more
   arrived from a client's new address before it had answered the challenge
   there, the server never accepted the address as validated, and went on

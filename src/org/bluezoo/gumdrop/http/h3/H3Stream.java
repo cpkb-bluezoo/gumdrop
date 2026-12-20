@@ -384,6 +384,21 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
         stallSeen = sentTotal - endpoint.pendingWriteBytes();
         stallProgressMs = connection.clockMs();
         scheduleStallCheck(timeoutMs);
+        // an armed timer holds this stream, so drop it as soon as it has
+        // nothing left to watch
+        endpoint.onSent(new Runnable() {
+            @Override
+            public void run() {
+                cancelStallTimer();
+            }
+        });
+    }
+
+    private void cancelStallTimer() {
+        if (stallTimer != null) {
+            stallTimer.cancel();
+            stallTimer = null;
+        }
     }
 
     // Not cancelled when the stream closes: a close waits for unsent data,

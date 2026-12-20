@@ -105,4 +105,54 @@ public class QuicLoopbackRetiredStreamTest {
         assertEquals("stream 4 response", RESPONSE, second.bytes);
         assertEquals("stream 0 response", RESPONSE, first.bytes);
     }
+
+    // A response usually goes out after both directions are closed, which
+    // is when the connection forgets the stream. Whoever is sending still
+    // has to hear that its data has gone
+    @Test
+    public void aStreamRetiredWithDataQueuedIsToldWhenItHasGone() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        lb.startServer(server);
+        ConnCapture client = new ConnCapture();
+        lb.startClient(null, client);
+        lb.pump();
+        long now = System.nanoTime();
+        client.conn.frozenNanos = now;
+        server.conn.frozenNanos = now;
+        // as above, so that the response is still queued when it is closed
+        Object rtt = ((LossDetector) QuicForger.field(server.conn, "lossDetector")).getRttEstimator();
+        Field smoothed = RttEstimator.class.getDeclaredField("smoothedRtt");
+        smoothed.setAccessible(true);
+        smoothed.setLong(rtt, 100_000L);
+
+        Rec received = new Rec();
+        Endpoint request = client.conn.openStream(received);
+        request.send(ByteBuffer.wrap(new byte[] {1}));
+        request.close();
+        lb.pump();
+        QuicStreamEndpoint response = (QuicStreamEndpoint) server.bidi.recs.get(0).endpoint;
+        response.send(ByteBuffer.wrap(new byte[RESPONSE]));
+        final boolean[] sent = new boolean[1];
+        response.onSent(new Runnable() {
+            @Override
+            public void run() {
+                sent[0] = true;
+            }
+        });
+        response.close();
+        lb.pump();
+        assertTrue("still queued after the close", response.pendingWriteBytes() > 0);
+        for (int tick = 0; tick < 500 && received.bytes < RESPONSE; tick++) {
+            server.conn.clockOffsetMillis += 1;
+            client.conn.clockOffsetMillis += 1;
+            QuicForger.invoke(server.conn, "onPacingTimeout");
+            lb.pump();
+        }
+
+        assertEquals("response received", RESPONSE, received.bytes);
+        assertEquals("nothing left unsent", 0, response.pendingWriteBytes());
+        assertTrue("told the data was sent", sent[0]);
+    }
 }

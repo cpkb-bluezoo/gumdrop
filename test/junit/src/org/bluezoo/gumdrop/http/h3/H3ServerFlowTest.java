@@ -209,6 +209,7 @@ public class H3ServerFlowTest {
         }
 
         final List<FakeTimer> timers = new ArrayList<FakeTimer>();
+        final List<Endpoint> endpoints = new ArrayList<Endpoint>();
         long clock = 1000000L;
 
         // Runs the timers due now, as the loop would; a timer may schedule another
@@ -228,6 +229,7 @@ public class H3ServerFlowTest {
 
         H3Stream open() {
             Endpoint ep = conn.openStream(new Noop());
+            endpoints.add(ep);
             ProtocolHandler stream = server.acceptStream(ep);
             assertNotNull(stream);
             stream.connected(ep);
@@ -334,6 +336,41 @@ public class H3ServerFlowTest {
         f.clock += 30000L;
         f.fireTimers();
         assertEquals(-1L,
+                QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
+    }
+
+    // A timer left armed holds its stream until it fires, so a busy server
+    // would keep every request it had answered for a quarter of the limit
+    @Test
+    public void testSentResponseLeavesNoStallTimer() throws Exception {
+        Fixture f = new Fixture();
+        f.server.setTimeouts(0L, 60000L);
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        stream.readFinished();
+        f.rec.state.status(HttpStatus.OK.code);
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100]));
+        assertFalse("watched while unsent", f.timers.isEmpty());
+        QuicConnectionTestFactory.markSent(f.endpoints.get(0));
+        for (FakeTimer timer : f.timers) {
+            assertTrue("cancelled once sent", timer.cancelled);
+        }
+    }
+
+    @Test
+    public void testMoreResponseAfterADrainIsWatchedAgain() throws Exception {
+        Fixture f = new Fixture();
+        f.server.setTimeouts(0L, 60000L);
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        stream.readFinished();
+        f.rec.state.status(HttpStatus.OK.code);
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100]));
+        QuicConnectionTestFactory.markSent(f.endpoints.get(0));
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100000]));
+        f.clock += 61000L;
+        f.fireTimers();
+        assertEquals(H3ErrorCode.H3_REQUEST_CANCELLED,
                 QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
     }
 
