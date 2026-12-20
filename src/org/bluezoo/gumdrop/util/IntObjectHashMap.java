@@ -32,10 +32,10 @@ package org.bluezoo.gumdrop.util;
  * the boxing).
  *
  * <p>Open addressing with linear probing and tombstone-marked deletions.
- * Tombstones are reclaimed on the next resize, which is triggered by
- * {@code live + tombstoned} slot count rather than live count alone, so a
- * put/remove-heavy workload cannot accumulate tombstones indefinitely
- * without eventually triggering a compacting resize.
+ * Tombstones are reclaimed by rebuilding the table, which is triggered by
+ * {@code live + tombstoned} slot count. The table doubles only if the live
+ * entries need the room, so its size follows how many entries there are and
+ * not how many there have been.
  *
  * <p>Values may not be {@code null} -- {@link #remove} is how an entry is
  * cleared. Not thread-safe; callers needing concurrent access must
@@ -132,7 +132,9 @@ public final class IntObjectHashMap<V> {
             throw new NullPointerException("value");
         }
         if ((used + 1) > keys.length * LOAD_FACTOR) {
-            resize(keys.length * 2);
+            // double for the live entries only: otherwise just drop the tombstones
+            boolean crowded = size + 1 > keys.length * LOAD_FACTOR / 2;
+            resize(crowded ? keys.length * 2 : keys.length);
         }
         int capacity = keys.length;
         int idx = spread(key) & (capacity - 1);

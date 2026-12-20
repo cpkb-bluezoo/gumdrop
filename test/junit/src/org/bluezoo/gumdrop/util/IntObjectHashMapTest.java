@@ -23,6 +23,8 @@ package org.bluezoo.gumdrop.util;
 
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -62,6 +64,25 @@ public class IntObjectHashMapTest {
         assertFalse(map.containsKey(1));
         assertTrue(map.isEmpty());
         assertNull(map.remove(1));
+    }
+
+    /**
+     * The map holds streams that come and go under ever higher IDs: the
+     * table must follow how many are live, not how many there have been.
+     */
+    @Test
+    public void testTableDoesNotGrowWithEntriesThatWereRemoved() throws Exception {
+        IntObjectHashMap<String> map = new IntObjectHashMap<String>();
+        Field keys = IntObjectHashMap.class.getDeclaredField("keys");
+        keys.setAccessible(true);
+        for (int i = 0; i < 100000; i++) {
+            int key = 2 * i + 1;
+            map.put(key, "value");
+            assertEquals("value", map.get(key));
+            assertEquals("value", map.remove(key));
+        }
+        assertEquals(0, map.size());
+        assertEquals(16, ((int[]) keys.get(map)).length);
     }
 
     @Test

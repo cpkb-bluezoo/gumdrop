@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.bluezoo.gumdrop.http.Header;
+import org.bluezoo.gumdrop.http.PriorityParams;
 import org.bluezoo.gumdrop.testsupport.BinaryRecordingEndpoint;
 import org.bluezoo.gumdrop.testsupport.InlineSelectorLoop;
 import org.bluezoo.gumdrop.testsupport.RecordingWebSocketEventHandler;
@@ -228,6 +229,27 @@ public class HttpProtocolHandlerHttp1Test {
         assertTrue(f.wire(), f.wire().contains("Transfer-Encoding: chunked"));
         assertTrue(f.wire(), f.wire().endsWith("2\r\nok\r\n0\r\n\r\n"));
         assertEquals(1, f.endpoint.getWrites().size());
+    }
+
+    /**
+     * Each request records its priority by stream ID. A finished request's
+     * entry must go with its stream, or a connection that stays open holds
+     * one for every request it has ever carried.
+     */
+    @Test
+    public void testFinishedRequestsLeaveNoPriorityBehind() {
+        Fixture f = new Fixture();
+        f.open();
+        for (int i = 0; i < 50; i++) {
+            f.feed("GET /x HTTP/1.1\r\nHost: h.test\r\nPriority: u=1\r\n\r\n",
+                    Integer.MAX_VALUE);
+        }
+        assertEquals(50, f.rec.completed);
+        // client stream IDs are odd; only the latest request may remain
+        for (int streamId = 1; streamId < 99; streamId += 2) {
+            assertEquals("stream " + streamId, PriorityParams.DEFAULT,
+                    f.handler.h2PriorityOf(streamId));
+        }
     }
 
     @Test

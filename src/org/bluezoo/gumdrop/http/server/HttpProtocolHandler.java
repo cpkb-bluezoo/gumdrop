@@ -1969,6 +1969,9 @@ public class HttpProtocolHandler extends HttpConnectionLike
             // into real HTTP/2 processing, and a future state added to the
             // enum defaults to not clearing rather than clearing wrongly.
             if (isSequentialHttp1State() && !streams.isEmpty()) {
+                for (Integer evicted : streams.keySet()) {
+                    h2Priority.remove(evicted.intValue());
+                }
                 streams.clear();
             }
             s = newStream(this, streamId);
