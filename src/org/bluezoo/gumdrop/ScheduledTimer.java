@@ -83,6 +83,9 @@ public final class ScheduledTimer implements Runnable {
      */
     private final AtomicInteger deadCount = new AtomicInteger();
 
+    // How often scheduling a timer has woken the timer thread; guarded by lock
+    private long wakeups;
+
     private Thread thread;
     private volatile boolean active;
     private final String name;
@@ -260,7 +263,13 @@ public final class ScheduledTimer implements Runnable {
         lock.lock();
         try {
             queue.offer(entry);
-            condition.signal();
+            // The thread is waiting for the earliest entry. Only a new
+            // earliest one changes how long it should wait, and waking it
+            // costs a system call on each side
+            if (queue.peek() == entry) {
+                wakeups++;
+                condition.signal();
+            }
         } finally {
             lock.unlock();
         }
@@ -328,6 +337,21 @@ public final class ScheduledTimer implements Runnable {
         lock.lock();
         try {
             purgeCancelledIfNeeded();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Returns how many times scheduling a timer has woken the timer thread.
+     * Intended for tests.
+     *
+     * @return the number of wakeups
+     */
+    long wakeupCount() {
+        lock.lock();
+        try {
+            return wakeups;
         } finally {
             lock.unlock();
         }

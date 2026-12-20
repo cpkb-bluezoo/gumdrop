@@ -24,11 +24,14 @@ package org.bluezoo.gumdrop;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.*;
 
 import java.nio.channels.SelectionKey;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * Regression tests for {@link ScheduledTimer}'s reclamation of cancelled
@@ -104,6 +107,35 @@ public class ScheduledTimerTest {
         for (TimerHandle h : keep) {
             assertFalse("live timers must not be cancelled", h.isCancelled());
         }
+    }
+
+    // Waking a sleeping thread is a system call on each side, and a busy
+    // server arms several timers for every request, nearly all of them due
+    // after one it is already waiting for
+    @Test
+    public void testOnlyTheEarliestTimerWakesTheThread() throws Exception {
+        ChannelHandler handler = new NoopHandler();
+        timer.schedule(handler, 30_000, NOOP);
+        assertEquals("the first is the earliest", 1L, timer.wakeupCount());
+        for (int i = 0; i < 100; i++) {
+            timer.schedule(handler, 60_000, NOOP);
+        }
+        assertEquals("later timers leave it asleep", 1L, timer.wakeupCount());
+        timer.schedule(handler, 10_000, NOOP);
+        assertEquals("an earlier one wakes it", 2L, timer.wakeupCount());
+    }
+
+    @Test
+    public void testAnEarlierTimerFiresWhileALaterOneIsAwaited() throws Exception {
+        final CountDownLatch fired = new CountDownLatch(1);
+        timer.start();
+        timer.schedule(null, 60_000, NOOP);
+        timer.schedule(null, 10, new Runnable() {
+            public void run() {
+                fired.countDown();
+            }
+        });
+        assertTrue(fired.await(10, TimeUnit.SECONDS));
     }
 
     private static final Runnable NOOP = new Runnable() {

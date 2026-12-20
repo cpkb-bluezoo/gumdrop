@@ -48,6 +48,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Scheduling a timer woke the timer thread even when the new timer was not the
+  next one due. An HTTP/3 server arms several for every request, and waking the
+  thread for each cost more than half its throughput.
+
 - HTTP/3: a server under load kept every finished request in memory until a
   response stall timer expired, and most of its time went on managing those
   timers. A QUIC stream whose response was still queued when both directions
