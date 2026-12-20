@@ -369,6 +369,24 @@ public final class QuicStreamEndpoint implements Endpoint, QlogSink {
         releaseWriteWaiter();
     }
 
+    /**
+     * Resets the stream if some of what was queued on it has never been sent,
+     * including after it has been closed: the end of a stream waits behind
+     * its data, which a peer that has stopped reading never allows. A stream
+     * with nothing waiting is left alone.
+     *
+     * @param errorCode the application protocol error code
+     */
+    public void resetIfUnsent(long errorCode) {
+        if (unsentBytes <= 0) {
+            return;
+        }
+        closing = true;
+        open = false;
+        connection.resetStream(streamId, errorCode);
+        releaseWriteWaiter();
+    }
+
     @Override
     public SocketAddress getLocalAddress() {
         return connection.getLocalAddress();

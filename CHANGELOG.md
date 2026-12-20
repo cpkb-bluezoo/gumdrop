@@ -54,6 +54,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   closed was also never told that the data had gone, so its count of unsent
   bytes stayed above zero and an `onWriteReady` callback did not run.
 
+- HTTP/3: a response already ended was never abandoned when the client stopped
+  reading it, and stayed in memory for as long as the connection did. A QUIC
+  RESET_STREAM also gave the number of bytes queued as the stream's final size
+  instead of the number sent, which a peer may treat as a flow control error
+  and close the connection.
+
 - **A QUIC server recovers from a NAT rebinding during a transfer.** If more
   arrived from a client's new address before it had answered the challenge
   there, the server never accepted the address as validated, and went on

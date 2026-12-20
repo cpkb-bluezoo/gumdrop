@@ -324,6 +324,24 @@ public class H3ServerFlowTest {
                 QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
     }
 
+    // Ending the response closes the stream with the body still queued,
+    // and the client can stop reading just the same
+    @Test
+    public void testStalledResponseIsResetAfterItHasEnded() throws Exception {
+        Fixture f = new Fixture();
+        f.server.setTimeouts(0L, 60000L);
+        H3Stream stream = f.open();
+        feed(stream, get("/"));
+        stream.readFinished();
+        f.rec.state.status(HttpStatus.OK.code);
+        f.rec.state.bodyContent(ByteBuffer.wrap(new byte[100000]));
+        f.rec.state.endMessage();
+        f.clock += 61000L;
+        f.fireTimers();
+        assertEquals(H3ErrorCode.H3_REQUEST_CANCELLED,
+                QuicConnectionTestFactory.pendingResetCode(f.conn, stream.getStreamId()));
+    }
+
     @Test
     public void testResponseWithinTheStallTimeIsKept() throws Exception {
         Fixture f = new Fixture();

@@ -2138,7 +2138,9 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         if (!resetStreamIds.add(key)) {
             return;
         }
-        long finalSize = streamSendOffset.containsKey(key) ? streamSendOffset.get(key).longValue() : 0;
+        // RFC 9000 section 4.5: what was sent, not what was queued, which
+        // may be more than the peer has allowed
+        long finalSize = highestOffsetSent(streamId);
         pendingResetStreams.add(new long[] { streamId, errorCode, finalSize });
         QuicStreamEndpoint retired = retiredSending.get(key);
         removePendingStream(key);

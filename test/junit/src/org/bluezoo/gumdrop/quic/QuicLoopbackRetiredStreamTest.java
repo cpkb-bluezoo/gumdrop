@@ -27,6 +27,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
+import java.util.List;
 
 import org.bluezoo.gumdrop.Endpoint;
 import org.bluezoo.gumdrop.quic.QuicLoopbackScenariosTest.ConnCapture;
@@ -154,5 +155,38 @@ public class QuicLoopbackRetiredStreamTest {
         assertEquals("response received", RESPONSE, received.bytes);
         assertEquals("nothing left unsent", 0, response.pendingWriteBytes());
         assertTrue("told the data was sent", sent[0]);
+    }
+
+    // RFC 9000 section 4.5: the final size is what was sent, not what was
+    // queued. A peer that has stopped reading has not allowed the rest, and
+    // closes the connection over a final size beyond its limit
+    @Test
+    public void aResetStatesTheSizeSentNotTheSizeQueued() throws Exception {
+        QuicLoopback lb = new QuicLoopback();
+        lb.clientFactory.setMaxStreamDataBidiLocal(10000);
+        lb.startFactories();
+        ConnCapture server = new ConnCapture();
+        lb.startServer(server);
+        ConnCapture client = new ConnCapture();
+        lb.startClient(null, client);
+        lb.pump();
+
+        Rec received = new Rec();
+        Endpoint request = client.conn.openStream(received);
+        request.send(ByteBuffer.wrap(new byte[] {1}));
+        lb.pump();
+        request.pauseRead();
+        QuicStreamEndpoint response = (QuicStreamEndpoint) server.bidi.recs.get(0).endpoint;
+        response.send(ByteBuffer.wrap(new byte[RESPONSE * 2]));
+        lb.pump();
+        assertTrue("held back by the peer's limit", response.pendingWriteBytes() > 0);
+
+        // hold the frame back, to read it before it goes
+        Field suppress = QuicConnection.class.getDeclaredField("suppressFlush");
+        suppress.setAccessible(true);
+        suppress.setBoolean(server.conn, true);
+        response.resetStream(1L);
+        List<?> resets = (List<?>) QuicForger.field(server.conn, "pendingResetStreams");
+        assertEquals("final size", 10000L, ((long[]) resets.get(0))[2]);
     }
 }

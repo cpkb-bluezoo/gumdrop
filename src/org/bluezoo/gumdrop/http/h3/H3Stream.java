@@ -420,7 +420,7 @@ class H3Stream implements ProtocolHandler, H3FrameHandler, HttpResponse {
                     stallProgressMs = now;
                 } else if (now - stallProgressMs >= timeoutMs) {
                     // the client is not reading: drop what cannot be sent
-                    endpoint.resetStream(H3ErrorCode.H3_REQUEST_CANCELLED);
+                    endpoint.resetIfUnsent(H3ErrorCode.H3_REQUEST_CANCELLED);
                     return;
                 }
                 scheduleStallCheck(timeoutMs);
