@@ -119,10 +119,11 @@ measured for Gumdrop, Netty and Jetty (both over Cloudflare's quiche) and
 Laravel (Caddy's quic-go), which are those that serve it; its load client is
 built on `quinn` and `h3`, which none of them is. Each server is
 
-Gumdrop and Netty serve HTTP/3 as they do TCP, on two event loops for each
-processor, with a UDP socket for each loop sharing the port (`SO_REUSEPORT`),
-which spreads the connections only on Linux. A socket and the connections
-arriving on it belong to one loop.
+Gumdrop and Netty serve HTTP/3 on one event loop for each processor, up to
+16 (Gumdrop's default; TCP has two loops for each processor), with a UDP
+socket for each loop sharing the port (`SO_REUSEPORT`), which spreads the
+connections only on Linux. A socket and the connections arriving on it belong
+to one loop.
 
 Jetty's HTTP/3 server is given a 4 MiB UDP receive buffer. With the system
 default (208 KiB) it loses packets under this load, and some connections then

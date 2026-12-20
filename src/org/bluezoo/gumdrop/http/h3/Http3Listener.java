@@ -22,6 +22,8 @@
 package org.bluezoo.gumdrop.http.h3;
 
 import org.bluezoo.gumdrop.util.CidrNetwork;
+import java.text.MessageFormat;
+import java.util.Arrays;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.file.Path;
@@ -88,6 +90,9 @@ public class Http3Listener extends TcpListener
     private HttpAuthenticationProvider authenticationProvider;
     private HttpServerMetrics metrics;
     private SelectorLoop selectorLoop;
+    // the worker loops to spread connections over; zero for the default
+    private int loopCount;
+    private static final int DEFAULT_MAX_LOOPS = 16;
     // set when the application names a loop, which then serves everything
     private boolean loopChosen;
     private boolean addSecurityHeaders = true;
@@ -533,6 +538,28 @@ public class Http3Listener extends TcpListener
     }
 
     /**
+     * Sets how many of the runtime's worker loops serve this listener, each
+     * with a socket of its own sharing the port. The default is one for each
+     * processor, up to 16: more loops than that wake for less work each
+     * time, which costs processor time without serving more. No more are
+     * used than the runtime has, and only one where the system cannot share
+     * a port between sockets (other than Linux) or a
+     * {@linkplain #selectorLoop loop has been named}.
+     *
+     * @param count the number of loops, at least 1
+     * @return this
+     * @throws IllegalArgumentException if the count is less than 1
+     */
+    public Http3Listener loops(int count) {
+        if (count < 1) {
+            throw new IllegalArgumentException(MessageFormat.format(
+                    L10N.getString("err.loop_count"), Integer.valueOf(count)));
+        }
+        this.loopCount = count;
+        return this;
+    }
+
+    /**
      * Sets the SelectorLoop used for QUIC datagram I/O. Without this,
      * connections are spread over all the runtime's worker loops where the
      * system can share a port between sockets (Linux), and are served by
@@ -788,7 +815,14 @@ public class Http3Listener extends TcpListener
                     "SelectorLoop must be set before starting "
                             + "Http3Listener");
         }
-        bindEngines(loopChosen ? new SelectorLoop[] {selectorLoop} : gumdrop.getWorkerLoops());
+        bindEngines(loopChosen ? new SelectorLoop[] {selectorLoop} : servingLoops(gumdrop));
+    }
+
+    private SelectorLoop[] servingLoops(Gumdrop gumdrop) {
+        SelectorLoop[] workers = gumdrop.getWorkerLoops();
+        int wanted = loopCount > 0 ? loopCount
+                : Math.min(DEFAULT_MAX_LOOPS, Runtime.getRuntime().availableProcessors());
+        return Arrays.copyOf(workers, Math.min(wanted, workers.length));
     }
 
     // for tests

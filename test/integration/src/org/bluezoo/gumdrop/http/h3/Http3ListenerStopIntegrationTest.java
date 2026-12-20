@@ -111,19 +111,46 @@ public class Http3ListenerStopIntegrationTest {
             fail("the loop's close task releases the socket");
         }
     }
-    // A server starting the listener must leave it to choose its own loops
-    @Test
-    public void listenerOfAServerIsServedByEveryWorkerLoop() throws Exception {
-        Assume.assumeTrue(System.getProperty("os.name").startsWith("Linux"));
-        gumdrop = Gumdrop.boot(GumdropConfig.create().workerThreads(3).drainTimeoutMs(0));
+    // Starts an HTTP/3 server on a runtime of so many worker loops, and
+    // returns how many of them serve its one address
+    private int enginesStarted(int workers, Integer loops) throws Exception {
+        gumdrop = Gumdrop.boot(GumdropConfig.create().workerThreads(workers).drainTimeoutMs(0));
         Http3Listener listener = new Http3Listener();
         listener.tls(TlsConfig.credentials(TestCertificates.ec256().credentials()));
         listener.port(freeUdpPort());
         listener.addresses(InetAddress.getLoopbackAddress());
-
+        if (loops != null) {
+            listener.loops(loops.intValue());
+        }
         gumdrop.addServer(HttpServer.compose().listener(listener).server());
-
-        assertEquals(3, listener.engineCount());
+        return listener.engineCount();
     }
 
+    private static void assumeSharedPorts() {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Linux"));
+    }
+
+    @Test
+    public void defaultIsOneLoopForEachProcessorUpToSixteen() throws Exception {
+        assumeSharedPorts();
+        int expected = Math.min(16, Runtime.getRuntime().availableProcessors());
+        assertEquals(expected, enginesStarted(40, null));
+    }
+
+    @Test
+    public void askedForNumberOfLoopsIsUsed() throws Exception {
+        assumeSharedPorts();
+        assertEquals(2, enginesStarted(3, Integer.valueOf(2)));
+    }
+
+    @Test
+    public void noMoreLoopsThanTheRuntimeHas() throws Exception {
+        assumeSharedPorts();
+        assertEquals(3, enginesStarted(3, Integer.valueOf(10)));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void fewerThanOneLoopIsRefused() {
+        new Http3Listener().loops(0);
+    }
 }
