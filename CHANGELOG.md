@@ -48,6 +48,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- TLS and DTLS treated a `user_canceled` alert as a failure: a warning was
+  logged, the application was told of an error and the `close_notify` that
+  follows was never read. Java's TLS closes this way, so ordinary
+  disconnections were reported as errors.
+
 - Scheduling a timer woke the timer thread even when the new timer was not the
   next one due. An HTTP/3 server arms several for every request, and waking the
   thread for each cost more than half its throughput.

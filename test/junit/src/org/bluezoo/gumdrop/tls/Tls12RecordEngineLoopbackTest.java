@@ -432,4 +432,24 @@ public class Tls12RecordEngineLoopbackTest {
         p.client.start(p.cs);
         assertTrue(p.cs.outbound.size() > 0);
     }
+
+    // RFC 8446 section 6.1, RFC 5246 section 7.2.1: user_canceled announces
+    // a closure and is followed by close_notify; it is not a failure. Java's
+    // own TLS closes this way
+    @Test
+    public void userCanceledBeforeCloseNotifyIsAQuietClosure() throws Exception {
+        Pair p = connected(false);
+        sendAlert(p.client, 90, p.cs);
+        p.client.sendCloseNotify(p.cs);
+        p.pump(0);
+        assertNull("no error", p.ss.error);
+        assertTrue("closure reported", p.ss.peerClosed);
+    }
+
+    private static void sendAlert(Tls12RecordEngine from, int code, TlsRecordSink sink) throws Exception {
+        java.lang.reflect.Method write = Tls12RecordEngine.class.getDeclaredMethod("writeFragmented",
+                int.class, byte[].class, TlsRecordSink.class);
+        write.setAccessible(true);
+        write.invoke(from, Integer.valueOf(21), new byte[] {1, (byte) code}, sink);
+    }
 }

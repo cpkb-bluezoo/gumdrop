@@ -510,4 +510,25 @@ public class Dtls13RecordEngineTest {
         assertEquals(appBefore, lb.serverSink.appData.size());
         assertNull(lb.serverSink.error);
     }
+
+    // RFC 8446 section 6.1, RFC 5246 section 7.2.1: user_canceled announces
+    // a closure and is followed by close_notify; it is not a failure. Java's
+    // own TLS closes this way
+    @Test
+    public void userCanceledBeforeCloseNotifyIsAQuietClosure() throws Exception {
+        Loopback lb = runLoopback();
+        lb.clientSink.outbound.clear();
+        sendAlert(lb.client, 90, lb.clientSink);
+        lb.client.sendCloseNotify(lb.clientSink);
+        relayDatagrams(lb.clientSink, lb.server, lb.serverSink, DatagramDelivery.IN_ORDER);
+        assertNull("no error", lb.serverSink.error);
+        assertTrue("closure reported", lb.serverSink.events.contains("peer_closed"));
+    }
+
+    private static void sendAlert(Dtls13RecordEngine from, int code, TlsRecordSink sink) throws Exception {
+        java.lang.reflect.Method write = Dtls13RecordEngine.class.getDeclaredMethod("writeUnifiedRecord",
+                int.class, byte[].class, TlsRecordSink.class);
+        write.setAccessible(true);
+        write.invoke(from, Integer.valueOf(21), new byte[] {1, (byte) code}, sink);
+    }
 }

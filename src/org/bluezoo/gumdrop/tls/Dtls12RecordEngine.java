@@ -58,6 +58,7 @@ public final class Dtls12RecordEngine {
     private static final int ALERT_LEVEL_WARNING = 1;
     private static final int ALERT_LEVEL_FATAL = 2;
     private static final int ALERT_CLOSE_NOTIFY = 0;
+    private static final int ALERT_USER_CANCELED = 90;
 
     private static final int MAX_FRAGMENT = 16384;
 
@@ -594,6 +595,10 @@ public final class Dtls12RecordEngine {
         }
         int level = payload[0] & 0xff;
         int code = payload[1] & 0xff;
+        if (code == ALERT_USER_CANCELED) {
+            // announces a closure: close_notify follows (RFC 8446 section 6.1)
+            return true;
+        }
         if (code == ALERT_CLOSE_NOTIFY) {
             failed = true;
             alertSent = true;
