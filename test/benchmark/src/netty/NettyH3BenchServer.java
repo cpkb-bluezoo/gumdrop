@@ -1,5 +1,6 @@
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.socket.nio.NioChannelOption;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -22,6 +23,9 @@ import io.netty.util.CharsetUtil;
 import io.netty.util.ReferenceCountUtil;
 
 import java.io.File;
+import java.net.StandardSocketOptions;
+import java.util.ArrayList;
+import java.util.List;
 import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -52,7 +56,27 @@ public class NettyH3BenchServer {
         QuicSslContext sslContext = QuicSslContextBuilder.forServer(
                         new File(keyFile), null, new File(certFile))
                 .applicationProtocols(Http3.supportedApplicationProtocols()).build();
-        ChannelHandler codec = Http3.newQuicServerCodecBuilder()
+        // A socket is served by one event loop, and its connections with it, so
+        // each loop binds one of its own, sharing the port
+        Bootstrap bs = new Bootstrap().group(group).channel(NioDatagramChannel.class);
+        if (threads > 1) {
+            bs.option(NioChannelOption.of(StandardSocketOptions.SO_REUSEPORT), true);
+        }
+        List<Channel> channels = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            bs.handler(codec(sslContext));
+            channels.add(bs.bind(new InetSocketAddress(port)).sync().channel());
+        }
+        System.out.println("NettyH3BenchServer port=" + port + " sockets=" + channels.size() + " ready");
+        for (Channel channel : channels) {
+            channel.closeFuture().sync();
+        }
+        group.shutdownGracefully();
+    }
+
+    // A codec keeps the connections of its socket, so each socket has its own
+    private static ChannelHandler codec(QuicSslContext sslContext) {
+        return Http3.newQuicServerCodecBuilder()
                 .sslContext(sslContext)
                 .maxIdleTimeout(30000, TimeUnit.MILLISECONDS)
                 .initialMaxData(10000000)
@@ -72,14 +96,6 @@ public class NettyH3BenchServer {
                                 }));
                     }
                 }).build();
-        Bootstrap bs = new Bootstrap();
-        Channel channel = bs.group(group)
-                .channel(NioDatagramChannel.class)
-                .handler(codec)
-                .bind(new InetSocketAddress(port)).sync().channel();
-        System.out.println("NettyH3BenchServer port=" + port + " ready");
-        channel.closeFuture().sync();
-        group.shutdownGracefully();
     }
 
     static class PlaintextHandler extends Http3RequestStreamInboundHandler {

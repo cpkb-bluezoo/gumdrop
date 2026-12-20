@@ -63,7 +63,7 @@ def servers():
     pem = ["--cert=" + cert, "--key=" + key]
     netty_h3 = ["java", "-cp", classpath("lib/netty/*.jar", "lib/netty-h3/*.jar", "../../lib/jsonparser-*.jar",
                                          "out/netty", "out/netty-h3"),
-                "NettyH3BenchServer", "--port=%d" % PORT] + pem
+                "NettyH3BenchServer", "--port=%d" % PORT, "--threads=%d" % (2 * processors)] + pem
     jetty = classpath("out/jetty/classes", "out/jetty/deps/*.jar")
     gumdrop = classpath("../../dist/gumdrop.jar", "../../lib/*.jar", "out/gumdrop")
     uvicorn = [os.path.abspath("out/venv/bin/uvicorn"), "app:app", "--app-dir", os.path.abspath("servers/fastapi"),
@@ -81,9 +81,8 @@ def servers():
         },
         "netty": {
             "label": {"http1": "Netty 4.1", "http2": "Netty 4.1", "http3": "Netty 4.1 (quiche)"},
-            # HTTP/3 is one UDP socket, which one event loop reads
-            "workers": {"http1": "%d event loops" % (2 * processors), "http2": "%d event loops" % (2 * processors),
-                        "http3": "1 event loop"},
+            # HTTP/3 has a UDP socket for each loop, sharing the port
+            "workers": "%d event loops" % (2 * processors),
             "command": {"http1": java_server("NettyBenchServer",
                                              classpath("lib/netty/*.jar", "../../lib/jsonparser-*.jar", "out/netty")),
                         "http2": java_server("NettyBenchServer",
