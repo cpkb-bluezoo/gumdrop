@@ -170,6 +170,7 @@ def port_open():
 def ready():
     """Whether a TLS handshake completes: a port may be open before anything serves it."""
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     try:
