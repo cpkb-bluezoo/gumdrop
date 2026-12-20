@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.http.HttpMethod;
 import org.bluezoo.gumdrop.http.HttpServer;
@@ -63,6 +64,8 @@ public class GumdropBenchServer {
         }
 
         Gumdrop gumdrop = Gumdrop.boot();
+        // the servers measured against record no metrics, so neither does this one
+        gumdrop.telemetryConfig(new TelemetryConfig().metricsEnabled(false));
         gumdrop.addServer(composer.server());
 
         System.out.println("GumdropBenchServer mode=" + mode + " port=" + port + " ready");

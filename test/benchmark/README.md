@@ -130,6 +130,8 @@ default (208 KiB) it loses packets under this load, and some connections then
 stop answering, so that windows fail with requests that never finish. Linux
 caps the buffer at `net.core.rmem_max`, which must be at least that large.
 
+The Gumdrop server has its metrics turned off, as the others record none.
+
 Each server is measured in three windows of 12 s, restarted and warmed up for 5 s before each,
 and the servers take turns going first. A bar is the median of its windows; a
 window with a failed request is left out.
