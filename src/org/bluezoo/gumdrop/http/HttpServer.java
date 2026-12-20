@@ -393,12 +393,6 @@ public abstract class HttpServer implements Server {
      * Starts a single listener.
      */
     private void startListener(Gumdrop gumdrop, Object listener) {
-        if (listener instanceof Http3Listener) {
-            Http3Listener h3 = (Http3Listener) listener;
-            if (h3.getSelectorLoop() == null) {
-                h3.selectorLoop(gumdrop.nextWorkerLoop());
-            }
-        }
         if (listener instanceof Listener) {
             try {
                 ((Listener) listener).start(gumdrop);

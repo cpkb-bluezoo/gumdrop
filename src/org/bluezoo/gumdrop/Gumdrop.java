@@ -1829,6 +1829,17 @@ public class Gumdrop {
     }
 
     /**
+     * Returns every worker loop, for a server that spreads its own work
+     * over them. Empty before the runtime has started.
+     *
+     * @return the worker loops, in an array of the caller's own
+     */
+    public SelectorLoop[] getWorkerLoops() {
+        SelectorLoop[] loops = workerLoops;
+        return loops != null ? loops.clone() : new SelectorLoop[0];
+    }
+
+    /**
      * Returns the accept loop.
      *
      * <p>This is primarily for internal use and dynamic server registration.

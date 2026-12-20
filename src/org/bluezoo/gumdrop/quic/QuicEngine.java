@@ -216,6 +216,13 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     // connections (graceful shutdown): existing connections carry on.
     private boolean admitting = true;
 
+    // the other engines on this address, or null if this one has it alone
+    private QuicEngineGroup group;
+
+    void setGroup(QuicEngineGroup group) {
+        this.group = group;
+    }
+
     QuicEngine(QuicTransportFactory factory, boolean serverMode) {
         this.factory = factory;
         this.serverMode = serverMode;
@@ -516,6 +523,31 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         receivePathDatagram(bytes, source, path);
     }
 
+    // This engine's socket was chosen for a datagram of another engine's
+    // connection, as happens once a peer has changed address. The owner
+    // takes it as arrived on its own socket for the same local address.
+    private void passOn(final QuicEngine owner, final byte[] bytes, final InetSocketAddress source,
+            QuicDatagramPath via, final int ecn) {
+        final int further = via == path ? -1 : additionalPaths.indexOf(via);
+        SelectorLoop loop = owner.getSelectorLoop();
+        loop.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                if (!owner.isClosing()) {
+                    owner.receiveDatagram(bytes, source,
+                            further < 0 ? owner.path : owner.additionalPaths.get(further), ecn);
+                }
+            }
+        });
+    }
+
+    private void addConnectionId(ConnectionIdKey key, QuicConnection connection) {
+        connections.put(key, connection);
+        if (group != null) {
+            group.register(key, this);
+        }
+    }
+
     /**
      * As {@link #receivePathDatagram(byte[], InetSocketAddress)}, for a
      * datagram that arrived on one of the engine's further paths.
@@ -598,6 +630,13 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
 
         ConnectionIdKey key = new ConnectionIdKey(dcid);
         QuicConnection conn = connections.get(key);
+        if (conn == null && group != null) {
+            QuicEngine owner = group.ownerOf(key);
+            if (owner != null && owner != this) {
+                passOn(owner, bytes, source, via, ecn);
+                return;
+            }
+        }
         if (conn == null) {
             // An Initial addressed to a connection ID this server chose for a
             // connection it has since closed is a late packet for that
@@ -763,7 +802,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
         // chosen Destination Connection ID, so a retransmitted Initial
         // must be routed to this connection, not accepted as a new one.
         // (After a Retry that ID is the server's own, registered above.)
-        connections.put(new ConnectionIdKey(clientDcid), conn);
+        addConnectionId(new ConnectionIdKey(clientDcid), conn);
         Listener listener = factory.getListener();
         if (listener != null) {
             // The address is kept: the connection may migrate from it
@@ -774,7 +813,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     }
 
     void registerConnectionId(byte[] connectionId, QuicConnection connection) {
-        connections.put(new ConnectionIdKey(connectionId), connection);
+        addConnectionId(new ConnectionIdKey(connectionId), connection);
         ConnectionRegisteredObserver observer = connectionRegisteredObserver;
         if (observer != null) {
             observer.connectionRegistered(this, connection);
@@ -782,7 +821,11 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     }
 
     void unregisterConnectionId(byte[] connectionId) {
-        connections.remove(new ConnectionIdKey(connectionId));
+        ConnectionIdKey key = new ConnectionIdKey(connectionId);
+        connections.remove(key);
+        if (group != null) {
+            group.unregister(key, this);
+        }
     }
 
     void markResetEligible(byte[] connectionId) {
@@ -833,7 +876,11 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     private void removeConnection(QuicConnection connection) {
         Iterator<Map.Entry<ConnectionIdKey, QuicConnection>> it = connections.entrySet().iterator();
         while (it.hasNext()) {
-            if (it.next().getValue() == connection) {
+            Map.Entry<ConnectionIdKey, QuicConnection> entry = it.next();
+            if (entry.getValue() == connection) {
+                if (group != null) {
+                    group.unregister(entry.getKey(), this);
+                }
                 it.remove();
             }
         }
@@ -1469,6 +1516,11 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                 conn.abort();
             }
             releaseAdmission(conn);
+        }
+        if (group != null) {
+            for (ConnectionIdKey key : connections.keySet()) {
+                group.unregister(key, this);
+            }
         }
         connections.clear();
         if (path != null) {

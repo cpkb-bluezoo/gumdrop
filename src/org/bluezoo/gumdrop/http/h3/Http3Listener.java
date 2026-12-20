@@ -88,6 +88,8 @@ public class Http3Listener extends TcpListener
     private HttpAuthenticationProvider authenticationProvider;
     private HttpServerMetrics metrics;
     private SelectorLoop selectorLoop;
+    // set when the application names a loop, which then serves everything
+    private boolean loopChosen;
     private boolean addSecurityHeaders = true;
 
     private boolean hstsEnabled;
@@ -531,13 +533,17 @@ public class Http3Listener extends TcpListener
     }
 
     /**
-     * Sets the SelectorLoop used for QUIC datagram I/O.
+     * Sets the SelectorLoop used for QUIC datagram I/O. Without this,
+     * connections are spread over all the runtime's worker loops where the
+     * system can share a port between sockets (Linux), and are served by
+     * one of them otherwise.
      *
      * @param loop the selector loop
      * @return this
      */
     public Http3Listener selectorLoop(SelectorLoop loop) {
         this.selectorLoop = loop;
+        this.loopChosen = loop != null;
         return this;
     }
 
@@ -782,13 +788,18 @@ public class Http3Listener extends TcpListener
                     "SelectorLoop must be set before starting "
                             + "Http3Listener");
         }
-        bindEngines();
+        bindEngines(loopChosen ? new SelectorLoop[] {selectorLoop} : gumdrop.getWorkerLoops());
+    }
+
+    // for tests
+    int engineCount() {
+        return engines.size();
     }
 
     /**
-     * Creates and binds a QuicEngine for each configured address.
+     * Creates and binds the QuicEngines for each configured address.
      */
-    private void bindEngines() {
+    private void bindEngines(SelectorLoop[] loops) {
         QuicTransportFactory factory =
                 (QuicTransportFactory) getTransportFactory();
 
@@ -797,9 +808,8 @@ public class Http3Listener extends TcpListener
              it.hasNext(); ) {
             InetAddress addr = it.next();
             try {
-                QuicEngine engine = factory.createServerEngine(
-                        addr, port, this, selectorLoop);
-                engines.add(engine);
+                engines.addAll(factory.createServerEngines(
+                        addr, port, this, loops));
             } catch (IOException e) {
                 events().warn("warn.bind_failed")
                         .attr("host_address", addr.getHostAddress())
@@ -827,7 +837,8 @@ public class Http3Listener extends TcpListener
         for (int i = 0; i < snapshot.size(); i++) {
             final QuicEngine engine = snapshot.get(i);
             SelectorLoop loop = engine.getSelectorLoop();
-            if (loop != null) {
+            // a loop that has stopped has closed its engine, and takes no task
+            if (loop != null && !engine.isClosing()) {
                 loop.invokeLater(new Runnable() {
                     @Override
                     public void run() {

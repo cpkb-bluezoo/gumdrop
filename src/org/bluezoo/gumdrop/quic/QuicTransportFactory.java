@@ -22,6 +22,10 @@
 package org.bluezoo.gumdrop.quic;
 
 import org.bluezoo.util.ByteArrays;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.Collections;
+import java.util.ArrayList;
 import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.io.UncheckedIOException;
@@ -1258,12 +1262,127 @@ public class QuicTransportFactory extends TransportFactory {
         return engine;
     }
 
-    private QuicEngine newBoundServerEngine(InetAddress bindAddress, int port, SelectorLoop loop) throws IOException {
-        checkRuntime(loop);
+    /**
+     * Binds server engines for one address, one for each selector loop
+     * where the system can share a port between sockets, so that
+     * connections are spread over the loops.
+     *
+     * @param bindAddress the local address to bind to
+     * @param port the local port to bind to
+     * @param handler the handler notified of each new connection, on the
+     *        connection's own loop
+     * @param loops the selector loops to spread connections over
+     * @return the engines: one for each loop, or a single engine on the
+     *         first loop where a port cannot be shared
+     * @throws IOException if the address cannot be bound
+     */
+    public List<QuicEngine> createServerEngines(InetAddress bindAddress, int port,
+            QuicEngine.ConnectionAcceptedHandler handler, SelectorLoop[] loops) throws IOException {
+        if (loops.length == 1 || !canSharePorts()) {
+            return Collections.singletonList(createServerEngine(bindAddress, port, handler, loops[0]));
+        }
+        for (int i = 0; i < loops.length; i++) {
+            checkRuntime(loops[i]);
+        }
+        // Sockets that share a port must all say so before binding, which
+        // would also let a second server take a share of it. Binding one
+        // that does not first finds a port already in use.
+        int shared = freePort(bindAddress, port);
+        Set<Integer> preferred = preferredPorts(shared);
+        for (Integer other : preferred) {
+            freePort(bindAddress, other.intValue());
+        }
+        QuicEngineGroup group = new QuicEngineGroup();
+        List<QuicEngine> engines = new ArrayList<QuicEngine>(loops.length);
+        List<List<DatagramChannel>> sockets = new ArrayList<List<DatagramChannel>>(loops.length);
+        boolean bound = false;
+        try {
+            for (int i = 0; i < loops.length; i++) {
+                List<DatagramChannel> own = new ArrayList<DatagramChannel>();
+                sockets.add(own);
+                own.add(bindSocket(bindAddress, shared, true));
+                QuicEngine engine = new QuicEngine(this, true);
+                engine.init(own.get(0));
+                engine.setGroup(group);
+                engine.setConnectionAcceptedHandler(handler);
+                for (Integer other : preferred) {
+                    DatagramChannel dc = bindSocket(bindAddress, other.intValue(), true);
+                    own.add(dc);
+                    engine.addListeningChannel(dc);
+                }
+                engines.add(engine);
+            }
+            bound = true;
+        } finally {
+            if (!bound) {
+                closeAll(sockets);
+            }
+        }
+        for (int i = 0; i < loops.length; i++) {
+            for (DatagramChannel dc : sockets.get(i)) {
+                loops[i].registerDatagram(dc, engines.get(i));
+            }
+        }
+        LOGGER.fine(MessageFormat.format(L10N.getString("fine.bound_server_engine"), bindAddress,
+                Integer.valueOf(shared)));
+        return engines;
+    }
+
+    // Linux shares a port's datagrams out among its sockets by their
+    // addresses; other systems that allow sharing need not.
+    private static boolean canSharePorts() throws IOException {
+        if (!System.getProperty("os.name", "").startsWith("Linux")) {
+            return false;
+        }
+        DatagramChannel probe = DatagramChannel.open();
+        try {
+            return probe.supportedOptions().contains(StandardSocketOptions.SO_REUSEPORT);
+        } finally {
+            probe.close();
+        }
+    }
+
+    // The port asked for, or one the system chooses if that is zero, once
+    // found to be unused
+    private int freePort(InetAddress bindAddress, int port) throws IOException {
+        DatagramChannel probe = bindSocket(bindAddress, port, false);
+        try {
+            return ((InetSocketAddress) probe.getLocalAddress()).getPort();
+        } finally {
+            probe.close();
+        }
+    }
+
+    private DatagramChannel bindSocket(InetAddress bindAddress, int port, boolean shared) throws IOException {
         DatagramChannel dc = DatagramChannel.open(bindAddress instanceof Inet6Address
                 ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET);
-        configureSocket(dc);
-        dc.bind(new InetSocketAddress(bindAddress, port));
+        boolean bound = false;
+        try {
+            configureSocket(dc);
+            if (shared) {
+                dc.setOption(StandardSocketOptions.SO_REUSEPORT, Boolean.TRUE);
+            }
+            dc.bind(new InetSocketAddress(bindAddress, port));
+            bound = true;
+            return dc;
+        } finally {
+            if (!bound) {
+                dc.close();
+            }
+        }
+    }
+
+    private static void closeAll(List<List<DatagramChannel>> sockets) throws IOException {
+        for (List<DatagramChannel> own : sockets) {
+            for (DatagramChannel dc : own) {
+                dc.close();
+            }
+        }
+    }
+
+    private QuicEngine newBoundServerEngine(InetAddress bindAddress, int port, SelectorLoop loop) throws IOException {
+        checkRuntime(loop);
+        DatagramChannel dc = bindSocket(bindAddress, port, false);
         QuicEngine engine = new QuicEngine(this, true);
         engine.init(dc);
         loop.registerDatagram(dc, engine);
@@ -1277,23 +1396,22 @@ public class QuicTransportFactory extends TransportFactory {
     // RFC 9000 section 9.6: the server must be reachable at its preferred
     // address, so each distinct preferred port gets a socket of its own on
     // the same bind address, feeding the same engine.
-    private void bindPreferredAddressChannels(QuicEngine engine, InetAddress bindAddress, int primaryPort,
-            SelectorLoop loop) throws IOException {
-        java.util.Set<Integer> ports = new java.util.LinkedHashSet<Integer>();
+    private Set<Integer> preferredPorts(int primaryPort) {
+        Set<Integer> ports = new LinkedHashSet<Integer>();
         if (preferredAddressIpv4 != null) {
             ports.add(Integer.valueOf(preferredAddressIpv4.getPort()));
         }
         if (preferredAddressIpv6 != null) {
             ports.add(Integer.valueOf(preferredAddressIpv6.getPort()));
         }
-        for (Integer port : ports) {
-            if (port.intValue() == primaryPort) {
-                continue;
-            }
-            DatagramChannel dc = DatagramChannel.open(bindAddress instanceof Inet6Address
-                    ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET);
-            configureSocket(dc);
-            dc.bind(new InetSocketAddress(bindAddress, port.intValue()));
+        ports.remove(Integer.valueOf(primaryPort));
+        return ports;
+    }
+
+    private void bindPreferredAddressChannels(QuicEngine engine, InetAddress bindAddress, int primaryPort,
+            SelectorLoop loop) throws IOException {
+        for (Integer port : preferredPorts(primaryPort)) {
+            DatagramChannel dc = bindSocket(bindAddress, port.intValue(), false);
             engine.addListeningChannel(dc);
             loop.registerDatagram(dc, engine);
         }

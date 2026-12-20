@@ -34,9 +34,11 @@ import java.net.SocketException;
 import org.bluezoo.gumdrop.Gumdrop;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 import org.bluezoo.gumdrop.GumdropConfig;
+import org.bluezoo.gumdrop.http.HttpServer;
 import org.bluezoo.gumdrop.testsupport.RecordingSelectorLoop;
 import org.bluezoo.gumdrop.testsupport.TestCertificates;
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Test;
 
 /**
@@ -109,4 +111,19 @@ public class Http3ListenerStopIntegrationTest {
             fail("the loop's close task releases the socket");
         }
     }
+    // A server starting the listener must leave it to choose its own loops
+    @Test
+    public void listenerOfAServerIsServedByEveryWorkerLoop() throws Exception {
+        Assume.assumeTrue(System.getProperty("os.name").startsWith("Linux"));
+        gumdrop = Gumdrop.boot(GumdropConfig.create().workerThreads(3).drainTimeoutMs(0));
+        Http3Listener listener = new Http3Listener();
+        listener.tls(TlsConfig.credentials(TestCertificates.ec256().credentials()));
+        listener.port(freeUdpPort());
+        listener.addresses(InetAddress.getLoopbackAddress());
+
+        gumdrop.addServer(HttpServer.compose().listener(listener).server());
+
+        assertEquals(3, listener.engineCount());
+    }
+
 }

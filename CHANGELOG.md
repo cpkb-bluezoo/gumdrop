@@ -104,6 +104,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- On Linux an HTTP/3 listener spreads its connections over all the worker
+  loops, with a socket for each sharing the port, instead of serving them
+  all on one. Give the listener a selector loop to keep them on one.
+  Handlers for HTTP/3 may now run on any worker loop, as HTTP/1.1 and
+  HTTP/2 handlers do.
+
 - HTTP/3 and other QUIC servers read the datagrams waiting on a socket as
   a batch and reply once per connection, rather than after each datagram.
   Replies share datagrams, which raises throughput considerably under load.

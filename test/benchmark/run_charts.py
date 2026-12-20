@@ -72,9 +72,8 @@ def servers():
     return {
         "gumdrop": {
             "label": "Gumdrop",
-            # HTTP/3 is one UDP socket, which one selector loop reads
-            "workers": {"http1": "%d selector loops" % (2 * processors),
-                        "http2": "%d selector loops" % (2 * processors), "http3": "1 selector loop"},
+            # HTTP/3 has a UDP socket for each loop, sharing the port
+            "workers": "%d selector loops" % (2 * processors),
             "command": {"http1": java_server("GumdropBenchServer", gumdrop),
                         "http2": java_server("GumdropBenchServer", gumdrop),
                         "http3": ["java", "-cp", gumdrop, "GumdropBenchServer", "--mode=h3",

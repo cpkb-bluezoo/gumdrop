@@ -1056,7 +1056,8 @@ public abstract class Listener {
     public boolean acceptConnection(SocketAddress remoteAddress) {
         // Global admission backstop: reject once the hard connection cap is
         // reached, before any per-IP checks. Safe to check-then-admit without
-        // locking because accepts are serialised on the single accept thread.
+        // locking because TCP accepts are serialised on the single accept
+        // thread. QUIC engines on several loops can exceed it by one each.
         if (maxConnections > 0
                 && activeConnectionCount.get() >= maxConnections) {
             if (LOGGER.isLoggable(Level.FINE)) {
