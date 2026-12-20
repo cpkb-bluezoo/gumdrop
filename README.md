@@ -97,17 +97,17 @@ Gumdrop's native HTTP framework (`HttpServer`, no servlet container) against mai
 
 ![HTTP/1.1 requests per second by server](test/benchmark/published/http1.svg)
 
-On HTTP/1.1, with 200 connections, Gumdrop is within a few percent of Netty and ahead of the rest.
+On HTTP/1.1, with 200 connections, Gumdrop is level with Netty and ahead of the rest.
 
 ![HTTP/2 requests per second by server](test/benchmark/published/http2.svg)
 
-With the requests sharing 10 HTTP/2 connections, Gumdrop serves about two thirds more than Netty, the next fastest.
+With the requests sharing 10 HTTP/2 connections, Gumdrop serves over 80% more than Netty, the next fastest.
 
 ![HTTP/3 requests per second by server](test/benchmark/published/http3.svg)
 
 HTTP/3, on 10 connections, is served by Gumdrop (pure Java), Netty and Jetty (both Cloudflare's quiche, native code) and Laravel on FrankenPHP (Caddy's quic-go). Jetty's rate differs widely from one server start to the next.
 
-Measured on a GitHub Actions runner (Ubuntu 24.04, Intel Xeon 6975P-C, 4 logical processors shared by the server and the load client, Java 25) in December 2026; each figure is the median of three 12 s windows. We have seen much higher throughput on machines with more cores, but the comparison is what matters here rather than the absolute numbers. See the [data](test/benchmark/published/charts.csv), the [machine and versions](test/benchmark/published/charts-environment.txt), and [test/benchmark](test/benchmark) for how it is run.
+Measured on a GitHub Actions runner (Ubuntu 24.04, AMD EPYC 9V45, 4 logical processors shared by the server and the load client, Java 25) in December 2026; each figure is the median of three 12 s windows. We have seen much higher throughput on machines with more cores, but the comparison is what matters here rather than the absolute numbers. See the [data](test/benchmark/published/charts.csv), the [machine and versions](test/benchmark/published/charts-environment.txt), and [test/benchmark](test/benchmark) for how it is run.
 
 ## Full feature list
 

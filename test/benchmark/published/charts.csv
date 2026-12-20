@@ -1,55 +1,55 @@
 protocol,server,label,window,concurrency,connections,workers,requests,errors,duration_s,rps,p50_ms,p99_ms,server_cpu_us_per_req
-http1,gumdrop,Gumdrop,1,200,200,8 selector loops,1756469,0,12.0001,146371.23,1.147,5.636,14.44
-http1,netty,Netty 4.1,1,200,200,8 event loops,1748333,0,12.0001,145693.19,1.147,5.112,15.08
-http1,jetty,Jetty 12,1,200,200,up to 200 pool threads,1615854,0,12.0001,134653.51,1.409,2.818,13.83
-http1,node,Node.js node:http,1,200,200,4 processes,1521184,0,12.0001,126764.14,1.475,3.539,18.99
-http1,spring,Spring Boot (Tomcat),1,200,200,up to 200 request threads,527837,0,12.0002,43985.54,2.884,24.642,75.06
-http1,fastapi,FastAPI (uvicorn),1,200,200,4 processes,320057,0,12.0001,26671.20,6.947,13.894,126.36
-http1,laravel,Laravel (FrankenPHP),1,200,200,8 PHP workers,48814,0,12.0001,4067.80,48.234,65.012,831.66
-http1,netty,Netty 4.1,2,200,200,8 event loops,1844256,0,12.0001,153686.59,1.114,4.588,13.86
-http1,jetty,Jetty 12,2,200,200,up to 200 pool threads,1536006,0,12.0001,127999.04,1.442,2.818,14.11
-http1,node,Node.js node:http,2,200,200,4 processes,1538129,0,12.0001,128176.39,1.442,3.539,18.93
-http1,spring,Spring Boot (Tomcat),2,200,200,up to 200 request threads,522931,0,12.0002,43576.96,3.473,19.923,76.36
-http1,fastapi,FastAPI (uvicorn),2,200,200,4 processes,322336,0,12.0001,26861.08,7.733,14.418,125.56
-http1,laravel,Laravel (FrankenPHP),2,200,200,8 PHP workers,54424,0,12.0009,4534.99,44.040,55.575,824.72
-http1,gumdrop,Gumdrop,2,200,200,8 selector loops,1788691,0,12.0003,149053.89,0.868,7.340,14.34
-http1,jetty,Jetty 12,3,200,200,up to 200 pool threads,1526711,0,12.0003,127222.82,1.475,2.818,14.49
-http1,node,Node.js node:http,3,200,200,4 processes,1535352,0,12.0005,127941.19,1.442,3.604,18.78
-http1,spring,Spring Boot (Tomcat),3,200,200,up to 200 request threads,687834,0,12.0001,57319.03,1.606,17.826,56.28
-http1,fastapi,FastAPI (uvicorn),3,200,200,4 processes,326547,0,12.0001,27211.95,6.423,12.845,124.43
-http1,laravel,Laravel (FrankenPHP),3,200,200,8 PHP workers,54479,0,12.0006,4539.68,42.992,55.575,825.65
-http1,gumdrop,Gumdrop,3,200,200,8 selector loops,1801333,0,12.0013,150094.22,0.868,6.423,14.15
-http1,netty,Netty 4.1,3,200,200,8 event loops,1856827,0,12.0001,154734.27,1.114,4.850,13.79
-http2,gumdrop,Gumdrop,1,200,10,8 selector loops,9490180,0,12.0003,790828.32,0.201,1.016,4.34
-http2,netty,Netty 4.1,1,200,10,8 event loops,5664680,0,12.0001,472052.59,0.295,2.425,7.64
-http2,jetty,Jetty 12,1,200,10,up to 200 pool threads,2337943,0,12.0018,194798.65,0.377,6.160,12.30
-http2,node,Node.js node:http2,1,200,10,4 processes,1819720,0,12.0001,151642.04,0.967,11.010,24.68
-http2,spring,Spring Boot (Tomcat),1,200,10,up to 200 request threads,697055,0,12.0010,58083.15,1.737,18.874,54.84
-http2,fastapi,"FastAPI (uvicorn zttp, experimental)",1,200,10,4 processes,315262,0,12.0001,26271.61,7.340,16.777,127.66
-http2,laravel,Laravel (FrankenPHP),1,200,10,8 PHP workers,52626,0,12.0014,4384.97,45.089,57.672,840.10
-http2,netty,Netty 4.1,2,200,10,8 event loops,6060140,0,12.0001,505005.82,0.279,2.228,7.09
-http2,jetty,Jetty 12,2,200,10,up to 200 pool threads,2341968,0,12.0001,195162.41,0.369,5.898,12.22
-http2,node,Node.js node:http2,2,200,10,4 processes,1827960,0,12.0006,152322.50,0.819,10.748,24.58
-http2,spring,Spring Boot (Tomcat),2,200,10,up to 200 request threads,700184,0,12.0001,58348.18,1.606,19.923,54.88
-http2,fastapi,"FastAPI (uvicorn zttp, experimental)",2,200,10,4 processes,315248,0,12.0001,26270.47,7.078,17.826,126.54
-http2,laravel,Laravel (FrankenPHP),2,200,10,8 PHP workers,52622,0,12.0001,4385.13,45.089,58.720,841.12
-http2,gumdrop,Gumdrop,2,200,10,8 selector loops,8531980,0,12.0001,710991.90,0.225,1.114,4.87
-http2,jetty,Jetty 12,3,200,10,up to 200 pool threads,2347663,0,12.0002,195635.55,0.393,5.898,12.20
-http2,node,Node.js node:http2,3,200,10,4 processes,1827880,0,12.0001,152321.99,1.180,11.010,24.62
-http2,spring,Spring Boot (Tomcat),3,200,10,up to 200 request threads,725947,0,12.0001,60494.85,1.442,18.874,52.28
-http2,fastapi,"FastAPI (uvicorn zttp, experimental)",3,200,10,4 processes,314584,0,12.0005,26214.24,6.947,17.302,127.50
-http2,laravel,Laravel (FrankenPHP),3,200,10,8 PHP workers,52762,0,12.0027,4395.85,45.089,57.672,841.35
-http2,gumdrop,Gumdrop,3,200,10,8 selector loops,9409200,0,12.0005,784066.96,0.205,0.983,4.36
-http2,netty,Netty 4.1,3,200,10,8 event loops,5322940,0,12.0001,443574.42,0.295,2.949,8.14
-http3,gumdrop,Gumdrop,1,200,10,4 selector loops,2475596,0,12.0009,206284.45,0.874,2.646,9.46
-http3,netty,Netty 4.1 (quiche),1,200,10,4 event loops,1789434,0,12.0010,149106.48,1.189,4.091,16.35
-http3,jetty,Jetty 12 (quiche),1,200,10,up to 200 pool threads,213062,0,12.0009,17753.86,11.271,14.574,137.94
-http3,laravel,"Laravel (FrankenPHP, Caddy)",1,200,10,8 PHP workers,53923,0,12.0021,4492.81,44.323,58.582,823.10
-http3,netty,Netty 4.1 (quiche),2,200,10,4 event loops,1728859,0,12.0010,144059.93,1.150,4.301,16.74
-http3,jetty,Jetty 12 (quiche),2,200,10,up to 200 pool threads,115109,0,12.0008,9591.75,19.214,26.952,106.82
-http3,laravel,"Laravel (FrankenPHP, Caddy)",2,200,10,8 PHP workers,54002,0,12.0012,4499.73,44.236,59.033,821.50
-http3,gumdrop,Gumdrop,2,200,10,4 selector loops,2461141,0,12.0014,205071.63,0.902,2.519,9.62
-http3,jetty,Jetty 12 (quiche),3,200,10,up to 200 pool threads,213864,0,12.0010,17820.50,11.235,15.122,137.55
-http3,laravel,"Laravel (FrankenPHP, Caddy)",3,200,10,8 PHP workers,53928,0,12.0007,4493.73,44.308,58.634,822.45
-http3,gumdrop,Gumdrop,3,200,10,4 selector loops,2476221,0,12.0013,206329.27,0.901,2.501,9.93
-http3,netty,Netty 4.1 (quiche),3,200,10,4 event loops,1711336,0,12.0010,142599.99,1.393,3.602,16.64
+http1,gumdrop,Gumdrop,1,200,200,8 selector loops,1663263,0,12.0002,138602.65,1.212,5.374,13.75
+http1,netty,Netty 4.1,1,200,200,8 event loops,1595613,0,12.0009,132957.28,1.311,5.636,14.64
+http1,jetty,Jetty 12,1,200,200,up to 200 pool threads,1383480,0,12.0001,115288.98,1.638,3.539,14.36
+http1,node,Node.js node:http,1,200,200,4 processes,1413588,0,12.0001,117797.88,1.573,4.063,18.09
+http1,spring,Spring Boot (Tomcat),1,200,200,up to 200 request threads,802253,0,12.0001,66853.90,2.097,14.680,40.85
+http1,fastapi,FastAPI (uvicorn),1,200,200,4 processes,334504,0,12.0004,27874.39,6.947,13.631,114.72
+http1,laravel,Laravel (FrankenPHP),1,200,200,8 PHP workers,71999,0,12.0001,5999.87,32.506,49.283,582.24
+http1,netty,Netty 4.1,2,200,200,8 event loops,1599105,0,12.0004,133254.43,1.278,5.898,14.56
+http1,jetty,Jetty 12,2,200,200,up to 200 pool threads,1336259,0,12.0001,111354.02,1.704,3.604,14.59
+http1,node,Node.js node:http,2,200,200,4 processes,1363687,0,12.0001,113639.24,1.638,3.998,18.79
+http1,spring,Spring Boot (Tomcat),2,200,200,up to 200 request threads,724698,0,12.0001,60390.97,2.621,15.991,47.54
+http1,fastapi,FastAPI (uvicorn),2,200,200,4 processes,315430,0,12.0006,26284.58,6.947,15.991,117.77
+http1,laravel,Laravel (FrankenPHP),2,200,200,8 PHP workers,73288,0,12.0001,6107.28,32.506,46.137,596.25
+http1,gumdrop,Gumdrop,2,200,200,8 selector loops,1620346,0,12.0001,135027.80,1.245,5.636,13.91
+http1,jetty,Jetty 12,3,200,200,up to 200 pool threads,1194150,0,12.0006,99507.36,1.933,3.998,16.13
+http1,node,Node.js node:http,3,200,200,4 processes,1236501,0,12.0001,103040.88,1.802,4.588,20.82
+http1,spring,Spring Boot (Tomcat),3,200,200,up to 200 request threads,527095,0,12.0001,43924.17,4.194,18.874,64.37
+http1,fastapi,FastAPI (uvicorn),3,200,200,4 processes,298473,0,12.0001,24872.44,7.078,15.466,125.18
+http1,laravel,Laravel (FrankenPHP),3,200,200,8 PHP workers,71278,0,12.0001,5939.78,33.030,46.137,618.85
+http1,gumdrop,Gumdrop,3,200,200,8 selector loops,1518251,0,12.0001,126519.63,1.311,6.423,14.80
+http1,netty,Netty 4.1,3,200,200,8 event loops,1510796,0,12.0001,125898.27,1.376,5.767,15.46
+http2,gumdrop,Gumdrop,1,200,10,8 selector loops,11698740,0,12.0001,974886.57,0.160,0.770,3.11
+http2,netty,Netty 4.1,1,200,10,8 event loops,6459220,0,12.0001,538263.66,0.262,2.097,6.31
+http2,jetty,Jetty 12,1,200,10,up to 200 pool threads,1841068,0,12.0001,153421.02,0.287,8.913,13.87
+http2,node,Node.js node:http2,1,200,10,4 processes,1732840,0,12.0023,144375.63,0.786,12.583,22.57
+http2,spring,Spring Boot (Tomcat),1,200,10,up to 200 request threads,586628,0,12.0116,48838.49,2.097,22.020,62.05
+http2,fastapi,"FastAPI (uvicorn zttp, experimental)",1,200,10,4 processes,291971,0,12.0001,24330.73,7.078,22.020,128.21
+http2,laravel,Laravel (FrankenPHP),1,200,10,8 PHP workers,62524,0,12.0001,5210.29,37.749,51.380,683.98
+http2,netty,Netty 4.1,2,200,10,8 event loops,5657740,0,12.0001,471474.32,0.279,2.818,7.33
+http2,jetty,Jetty 12,2,200,10,up to 200 pool threads,1867597,0,12.0001,155631.74,0.279,8.651,13.58
+http2,node,Node.js node:http2,2,200,10,4 processes,1932420,0,12.0027,160998.45,0.868,12.059,22.78
+http2,spring,Spring Boot (Tomcat),2,200,10,up to 200 request threads,751881,0,12.0002,62655.95,1.769,16.253,44.74
+http2,fastapi,"FastAPI (uvicorn zttp, experimental)",2,200,10,4 processes,308864,0,12.0001,25738.47,6.947,19.923,121.83
+http2,laravel,Laravel (FrankenPHP),2,200,10,8 PHP workers,65256,0,12.0002,5437.89,35.652,50.332,652.85
+http2,gumdrop,Gumdrop,2,200,10,8 selector loops,11940840,0,12.0011,994976.50,0.156,0.885,3.05
+http2,jetty,Jetty 12,3,200,10,up to 200 pool threads,1989876,0,12.0001,165821.67,0.254,8.913,12.68
+http2,node,Node.js node:http2,3,200,10,4 processes,1965220,0,12.0009,163756.54,0.852,12.059,22.43
+http2,spring,Spring Boot (Tomcat),3,200,10,up to 200 request threads,691997,0,12.0001,57665.93,1.835,17.826,50.53
+http2,fastapi,"FastAPI (uvicorn zttp, experimental)",3,200,10,4 processes,308247,0,12.0006,25685.95,7.209,16.777,122.34
+http2,laravel,Laravel (FrankenPHP),3,200,10,8 PHP workers,66775,0,12.0010,5564.14,34.603,47.186,638.98
+http2,gumdrop,Gumdrop,3,200,10,8 selector loops,12112900,0,12.0004,1009378.49,0.156,0.803,3.00
+http2,netty,Netty 4.1,3,200,10,8 event loops,6544380,0,12.0001,545360.25,0.258,2.097,6.25
+http3,gumdrop,Gumdrop,1,200,10,4 selector loops,2259958,0,12.0008,188317.23,0.956,3.026,9.03
+http3,netty,Netty 4.1 (quiche),1,200,10,4 event loops,1579103,0,12.0013,131577.20,1.482,4.121,16.74
+http3,jetty,Jetty 12 (quiche),1,200,10,up to 200 pool threads,345061,0,12.0011,28752.46,6.532,18.219,79.89
+http3,laravel,"Laravel (FrankenPHP, Caddy)",1,200,10,8 PHP workers,70151,0,12.0034,5844.28,33.920,53.684,622.71
+http3,netty,Netty 4.1 (quiche),2,200,10,4 event loops,1622985,0,12.0017,135229.75,1.226,4.681,16.80
+http3,jetty,Jetty 12 (quiche),2,200,10,up to 200 pool threads,335260,0,12.0012,27935.61,6.845,18.358,82.97
+http3,laravel,"Laravel (FrankenPHP, Caddy)",2,200,10,8 PHP workers,70821,0,12.0003,5901.62,33.590,51.970,615.25
+http3,gumdrop,Gumdrop,2,200,10,4 selector loops,2353306,0,12.0011,196091.56,0.932,2.694,8.47
+http3,jetty,Jetty 12 (quiche),3,200,10,up to 200 pool threads,329081,0,12.0012,27420.64,7.042,16.914,85.28
+http3,laravel,"Laravel (FrankenPHP, Caddy)",3,200,10,8 PHP workers,73158,0,12.0004,6096.32,32.510,50.452,600.68
+http3,gumdrop,Gumdrop,3,200,10,4 selector loops,2317335,0,12.0007,193100.13,0.950,2.722,8.97
+http3,netty,Netty 4.1 (quiche),3,200,10,4 event loops,1649552,0,12.0004,137458.15,1.258,4.357,16.56

@@ -1,9 +1,9 @@
-date: 2026-12-20 11:24 UTC
-commit: e7ea1a2df1568e70a2298a0a653f0ce387aedad6
+date: 2026-12-20 17:06 UTC
+commit: 3437b5fdbe1cfdff18551b398c3f619b128e9876
 runner: ubuntu24 20261129.29.1
-os: Linux-7.0.0-1018-aws-x86_64-with-glibc2.39
-cpu: Intel(R) Xeon(R) 6975P-C (4 logical processors)
-memory: 16078392 kB
+os: Linux-7.0.0-1020-azure-x86_64-with-glibc2.39
+cpu: AMD EPYC 9V45 96-Core Processor (4 logical processors)
+memory: 16367500 kB
 java: openjdk version "25.0.5.1" 2026-11-17 LTS; OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS); OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
 netty: 4.1.121.Final
 jetty: 12.1.16
