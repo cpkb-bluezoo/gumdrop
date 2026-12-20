@@ -2180,6 +2180,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // themselves are perfectly willing to combine everything pending
     // into one.
     private boolean suppressFlush;
+    // set by the engine while this connection waits for the end of a batch
+    boolean flushDeferred;
 
     void requestFlush() {
         if (suppressFlush) {
@@ -6682,6 +6684,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     void close() {
         if (closed) {
             return;
+        }
+        if (flushDeferred && !closedByPeer) {
+            // what was written before this would have been sent by now,
+            // had it not been waiting for the end of a batch of datagrams
+            flushDeferred = false;
+            flush();
+            if (closed) {
+                return;
+            }
         }
         closed = true;
         qlogConnectionClosed(closedByPeer ? QlogEvents.INITIATOR_REMOTE : QlogEvents.INITIATOR_LOCAL, null);

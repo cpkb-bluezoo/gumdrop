@@ -90,11 +90,12 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * server-side connections by constructing a {@link QuicTlsServerEngine}
  * + {@link QuicConnection} pair for each.
  *
- * <p>Sending is synchronous and immediate ({@link #requestFlush} calls
+ * <p>Sending is synchronous ({@link #requestFlush} calls
  * {@link QuicConnection#flush} directly rather than deferring to
- * {@code OP_WRITE}) -- simple and correct, at the cost of not batching
- * multiple small sends into fewer packets (packet coalescing is
- * deferred anyway, see {@link QuicConnection}'s documentation). A
+ * {@code OP_WRITE}) except while {@link #onReadable} is reading a batch of
+ * datagrams: each connection with something to send then does so once, at
+ * the end of the batch, so that one datagram can carry the replies to
+ * many. A
  * datagram send that the OS declines because its own send buffer is
  * momentarily full is treated exactly like ordinary network loss: this
  * engine does not retry it, relying on {@link org.bluezoo.gumdrop.quic.recovery.LossDetector}'s
@@ -189,6 +190,11 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     // by -- a server's preferred_address sockets, a client's socket for a
     // migration. Those with a channel of their own are read in onReadable.
     private final List<QuicDatagramPath> additionalPaths = new ArrayList<QuicDatagramPath>();
+    // the most datagrams read from one channel before anything else gets a turn
+    private static final int MAX_DATAGRAMS_PER_READ = 64;
+    // connections to flush once the current batch of datagrams has been read
+    private final List<QuicConnection> deferred = new ArrayList<QuicConnection>();
+    private boolean batching;
     private final List<DatagramChannel> additionalChannels = new ArrayList<DatagramChannel>();
     private final List<QuicDatagramPath> additionalChannelPaths = new ArrayList<QuicDatagramPath>();
     private AdditionalPathOpener additionalPathOpener;
@@ -433,17 +439,31 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      * datagram ready to read.
      */
     public void onReadable() {
-        if (channel != null) {
-            readOne(channel, path);
-        }
-        for (int i = 0; i < additionalChannels.size(); i++) {
-            readOne(additionalChannels.get(i), additionalChannelPaths.get(i));
+        batching = true;
+        try {
+            if (channel != null) {
+                readBatch(channel, path);
+            }
+            for (int i = 0; i < additionalChannels.size(); i++) {
+                readBatch(additionalChannels.get(i), additionalChannelPaths.get(i));
+            }
+        } finally {
+            batching = false;
+            sendDeferred();
         }
     }
 
-    // Reads at most one datagram: the selector reports readiness again
-    // while more wait, so each channel gets its turn.
-    private void readOne(DatagramChannel from, QuicDatagramPath via) {
+    // The limit leaves timers and other channels their turn: the selector
+    // reports readiness again while more datagrams wait.
+    private void readBatch(DatagramChannel from, QuicDatagramPath via) {
+        int count = 0;
+        while (count < MAX_DATAGRAMS_PER_READ && from.isOpen() && readOne(from, via)) {
+            count++;
+        }
+    }
+
+    // False if there was nothing to read
+    private boolean readOne(DatagramChannel from, QuicDatagramPath via) {
         recvBuf.clear();
         InetSocketAddress source;
         int ecn = 0;
@@ -458,18 +478,19 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
             }
         } catch (IOException e) {
             events().warn("warn.recv_error").thrown(e).emit();
-            return;
+            return false;
         }
         if (source == null) {
-            return;
+            return false;
         }
         recvBuf.flip();
         if (!recvBuf.hasRemaining()) {
-            return;
+            return true;
         }
         byte[] bytes = new byte[recvBuf.remaining()];
         recvBuf.get(bytes);
         receiveDatagram(bytes, source, via, ecn);
+        return true;
     }
 
     /**
@@ -1175,7 +1196,24 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     }
 
     void requestFlush(QuicConnection connection) {
-        connection.flush();
+        if (!batching) {
+            connection.flush();
+        } else if (!connection.flushDeferred) {
+            connection.flushDeferred = true;
+            deferred.add(connection);
+        }
+    }
+
+    private void sendDeferred() {
+        // batching is over, so anything a flush gives rise to is immediate
+        for (int i = 0; i < deferred.size(); i++) {
+            QuicConnection connection = deferred.get(i);
+            if (connection.flushDeferred) {
+                connection.flushDeferred = false;
+                connection.flush();
+            }
+        }
+        deferred.clear();
     }
 
     // Returns false only if the system refused the datagram.

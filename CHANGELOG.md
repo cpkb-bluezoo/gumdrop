@@ -104,6 +104,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- HTTP/3 and other QUIC servers read the datagrams waiting on a socket as
+  a batch and reply once per connection, rather than after each datagram.
+  Replies share datagrams, which raises throughput considerably under load.
+
 - **QUIC DATAGRAM frames are congestion controlled and paced** (RFC 9221
   section 5.4), as stream data is. Up to 256 wait when the path is full, after
   which `sendDatagram` returns false.
