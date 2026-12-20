@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.quic.packet;
 import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -108,12 +109,10 @@ public final class NewToken {
         if (token.length != TOKEN_LENGTH || token[0] != TYPE_NEW_TOKEN) {
             return false;
         }
-        byte[] nonce = new byte[NONCE_LENGTH];
-        System.arraycopy(token, TYPE_LENGTH, nonce, 0, NONCE_LENGTH);
+        // the random nonce seal() put in the token
+        byte[] nonce = Arrays.copyOfRange(token, TYPE_LENGTH, TYPE_LENGTH + NONCE_LENGTH);
         try {
             Cipher cipher = crypto.cipher("AES/GCM/NoPadding");
-            // the decrypt side: the nonce is the random one read back from the token
-            // codeql[java/static-initialization-vector]
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
                     new GCMParameterSpec(GCM_TAG_LENGTH * 8, nonce));
             cipher.updateAAD(new byte[] { TYPE_NEW_TOKEN });
