@@ -482,6 +482,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     // stream ID). Held here until a later delivery catches up to this
     // offset.
     private final Map<Long, Long> pendingFinOffset = new HashMap<Long, Long>();
+    // The final size a FIN has stated, which no later frame may contradict
+    private final Map<Long, Long> finalSizes = new HashMap<Long, Long>();
     // packetNumber (ONE_RTT) -> streamId -> chunks sent in that packet, for retransmission on loss.
     private final Map<Long, Map<Long, List<PendingChunk>>> sentStream = new HashMap<Long, Map<Long, List<PendingChunk>>>();
     // Client-only: same shape as sentStream, but for chunks sent as 0-RTT
@@ -1897,6 +1899,34 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         return count > limit;
     }
 
+    // Records that a stream of the peer's has been seen; false if it had
+    // been already
+    private boolean notePeerStreamSeen(long streamId) {
+        boolean unidirectional = isUnidirectional(streamId);
+        // RFC 9000 section 3.2: a peer's stream opens every lower-numbered
+        // stream of its type with it. Those not yet seen are remembered, so
+        // that one whose first frame arrives late is still accepted, while
+        // a stream that has been seen and has finished is not accepted a
+        // second time: delivering it again would hand the application the
+        // same request twice.
+        long nextPeer = unidirectional ? nextPeerUniStreamId : nextPeerBidiStreamId;
+        if (streamId < nextPeer) {
+            if (!peerStreamsNotYetSeen.remove(Long.valueOf(streamId))) {
+                return false;
+            }
+        } else {
+            for (long id = nextPeer; id < streamId; id += 4) {
+                peerStreamsNotYetSeen.add(Long.valueOf(id));
+            }
+            if (unidirectional) {
+                nextPeerUniStreamId = streamId + 4;
+            } else {
+                nextPeerBidiStreamId = streamId + 4;
+            }
+        }
+        return true;
+    }
+
     private QuicStreamEndpoint acceptStream(long streamId) {
         boolean unidirectional = isUnidirectional(streamId);
         if (!isPeerInitiated(streamId)) {
@@ -1917,26 +1947,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                     "peer opened a stream beyond the advertised MAX_STREAMS limit");
             return null;
         }
-        // RFC 9000 section 3.2: a peer's stream opens every lower-numbered
-        // stream of its type with it. Those not yet seen are remembered, so
-        // that one whose first frame arrives late is still accepted, while
-        // a stream that has been seen and has finished is not accepted a
-        // second time: delivering it again would hand the application the
-        // same request twice.
-        long nextPeer = unidirectional ? nextPeerUniStreamId : nextPeerBidiStreamId;
-        if (streamId < nextPeer) {
-            if (!peerStreamsNotYetSeen.remove(Long.valueOf(streamId))) {
-                return null;
-            }
-        } else {
-            for (long id = nextPeer; id < streamId; id += 4) {
-                peerStreamsNotYetSeen.add(Long.valueOf(id));
-            }
-            if (unidirectional) {
-                nextPeerUniStreamId = streamId + 4;
-            } else {
-                nextPeerBidiStreamId = streamId + 4;
-            }
+        if (!notePeerStreamSeen(streamId)) {
+            return null;
         }
         StreamAcceptHandler handler = unidirectional ? unidirectionalStreamAcceptHandler : streamAcceptHandler;
         if (handler == null) {
@@ -2192,6 +2204,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
             streamReassemblers.remove(key);
             pendingFinOffset.remove(key);
+            finalSizes.remove(key);
             streamReceiveWindow.remove(key);
             streamWindowRaisedMicros.remove(key);
             // Issue 574: the receive side is finished with. A late frame
@@ -3416,11 +3429,37 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
             }
             ackEliciting = true;
             Long key = Long.valueOf(streamId);
-            if (streams.get(key) == null && peerInitiatedStreamExceedsLimit(streamId)) {
-                closeWithError(TRANSPORT_ERROR_STREAM_LIMIT_ERROR,
-                        "RESET_STREAM would open a stream beyond the advertised MAX_STREAMS limit");
+            boolean unidirectional = isUnidirectional(streamId);
+            boolean peerInitiated = isPeerInitiated(streamId);
+            if (!peerInitiated) {
+                long next = unidirectional ? nextLocalUniStreamId : nextLocalBidiStreamId;
+                // section 19.4: not for a stream the peer can only read, or
+                // one of ours that has not been opened
+                if (unidirectional || streamId >= next) {
+                    closeWithError(TRANSPORT_ERROR_STREAM_STATE_ERROR,
+                            "RESET_STREAM for a stream the peer does not send on");
+                    return;
+                }
+            }
+            if (streams.get(key) == null) {
+                if (peerInitiated && peerInitiatedStreamExceedsLimit(streamId)) {
+                    closeWithError(TRANSPORT_ERROR_STREAM_LIMIT_ERROR,
+                            "RESET_STREAM would open a stream beyond the advertised MAX_STREAMS limit");
+                    return;
+                }
+                if (!peerInitiated || !notePeerStreamSeen(streamId)) {
+                    return; // finished with already: a repeat, or a late frame
+                }
+            }
+            if (!checkFinalSize(streamId, key, finalSize, true)
+                    || !recordBytesReceived(streamId, key, finalSize)) {
                 return;
             }
+            // nothing more of it is accepted, so its receive records go
+            finalSizes.remove(key);
+            streamBytesReceived.remove(key);
+            localMaxStreamData.remove(key);
+            maxStreamDataOwed.remove(key);
             streamReassemblers.remove(key);
             pendingFinOffset.remove(key);
             QuicStreamEndpoint stream = streams.remove(key);
@@ -3504,8 +3543,15 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 }
             }
             int length = data.remaining();
+            long end = offset + length;
+            if (!checkFinalSize(streamId, key, end, fin)) {
+                return;
+            }
             if (!checkAndRecordFlowControl(streamId, key, offset, length)) {
                 return;
+            }
+            if (fin) {
+                finalSizes.put(key, Long.valueOf(end));
             }
             byte[] chunk = new byte[length];
             data.get(chunk);
@@ -5415,13 +5461,27 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      */
     private boolean checkAndRecordFlowControl(long streamId, Long key, long offset, int length) {
         long highestOffset = offset + length;
-        Long previous = streamBytesReceived.get(key);
-        long previousHighest = previous != null ? previous.longValue() : 0;
-        if (highestOffset <= previousHighest) {
+        if (highestOffset <= highestReceived(key)) {
             // No new bytes implied by this frame (duplicate/retransmission
             // of already-accounted-for data) -- nothing to check or record.
             return true;
         }
+        if (!recordBytesReceived(streamId, key, highestOffset)) {
+            return false;
+        }
+        maybeGrowStreamLimit(streamId, key, highestOffset);
+        return true;
+    }
+
+    private long highestReceived(Long key) {
+        Long received = streamBytesReceived.get(key);
+        return received != null ? received.longValue() : 0;
+    }
+
+    // Charges a stream's bytes up to highestOffset, which is not below what
+    // it has been charged already, against its limit and the connection's
+    private boolean recordBytesReceived(long streamId, Long key, long highestOffset) {
+        long previousHighest = highestReceived(key);
         long streamLimit = currentLocalStreamLimit(streamId, key);
         if (highestOffset > streamLimit) {
             closeWithError(TRANSPORT_ERROR_FLOW_CONTROL_ERROR,
@@ -5436,9 +5496,23 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
         }
         streamBytesReceived.put(key, Long.valueOf(highestOffset));
         connectionBytesReceived += delta;
-        maybeGrowStreamLimit(streamId, key, highestOffset);
         maybeGrowConnectionLimit();
         return true;
+    }
+
+    // RFC 9000 section 4.5: whether a frame reaching end, and ending the
+    // stream there if isFinal, agrees with what has gone before. Closes the
+    // connection with FINAL_SIZE_ERROR if not.
+    private boolean checkFinalSize(long streamId, Long key, long end, boolean isFinal) {
+        Long known = finalSizes.get(key);
+        boolean agrees = known != null
+                ? end <= known.longValue() && (!isFinal || end == known.longValue())
+                : !isFinal || end >= highestReceived(key);
+        if (!agrees) {
+            closeWithError(TRANSPORT_ERROR_FINAL_SIZE_ERROR,
+                    "Stream " + streamId + " frame contradicts its final size");
+        }
+        return agrees;
     }
 
     /**
@@ -6555,6 +6629,8 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     /** RFC 9000 section 20.1: an endpoint received a STREAM/RESET_STREAM/STREAM_DATA_BLOCKED frame that would open more streams than it advertised. */
     private static final long TRANSPORT_ERROR_STREAM_LIMIT_ERROR = 0x4;
     private static final long TRANSPORT_ERROR_STREAM_STATE_ERROR = 0x5;
+    /** RFC 9000 section 20.1: a stream's final size changed, or data was sent beyond it. */
+    private static final long TRANSPORT_ERROR_FINAL_SIZE_ERROR = 0x6;
     /** RFC 9000 section 20.1: a frame was malformed, e.g. MAX_STREAMS greater than 2^60. */
     private static final long TRANSPORT_ERROR_FRAME_ENCODING_ERROR = 0x7;
     /** RFC 9000 section 20.1: a transport parameter was received with a value not permitted for its type, e.g. a mismatched retry_source_connection_id. */

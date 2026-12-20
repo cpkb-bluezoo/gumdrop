@@ -54,6 +54,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   closed was also never told that the data had gone, so its count of unsent
   bytes stayed above zero and an `onWriteReady` callback did not run.
 
+- QUIC checks the final size of a stream (RFC 9000 section 4.5). A
+  RESET_STREAM or FIN that changes it or falls below the data received now
+  closes the connection with FINAL_SIZE_ERROR, and a RESET_STREAM's final size
+  counts against flow control. Data for a stream reset before it was seen is
+  no longer delivered, and a RESET_STREAM for a stream only the receiver sends
+  on is refused.
+
 - HTTP/3: a response already ended was never abandoned when the client stopped
   reading it, and stayed in memory for as long as the connection did. A QUIC
   RESET_STREAM also gave the number of bytes queued as the stream's final size
