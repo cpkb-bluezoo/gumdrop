@@ -13,7 +13,6 @@ import org.bluezoo.gumdrop.http.server.Http2Listener;
 import org.bluezoo.gumdrop.http.server.HttpRequestHandler;
 import org.bluezoo.gumdrop.http.server.HttpResponse;
 import org.bluezoo.gumdrop.http.server.HttpStreamHandler;
-import org.bluezoo.gumdrop.mime.ContentType;
 import org.bluezoo.gumdrop.tls.TlsConfig;
 
 /**
@@ -28,8 +27,6 @@ import org.bluezoo.gumdrop.tls.TlsConfig;
 public class GumdropBenchServer {
 
     static final byte[] HELLO = "Hello, World!".getBytes(StandardCharsets.UTF_8);
-    static final ContentType TEXT_PLAIN = new ContentType("text", "plain", null);
-    static final ContentType APPLICATION_JSON = new ContentType("application", "json", null);
 
     public static void main(String[] args) throws Exception {
         Map<String, String> opt = parseArgs(args);
@@ -89,7 +86,7 @@ public class GumdropBenchServer {
         public void endHeaders() {
             if (get) {
                 response.status(200);
-                response.contentType(TEXT_PLAIN);
+                response.header("content-type", "text/plain");
                 response.bodyContent(ByteBuffer.wrap(HELLO));
                 response.endMessage();
             }
@@ -114,7 +111,7 @@ public class GumdropBenchServer {
             long id = extractor.finish();
             byte[] out = BenchJson.buildResponse(id);
             response.status(200);
-            response.contentType(APPLICATION_JSON);
+            response.header("content-type", "application/json");
             response.bodyContent(ByteBuffer.wrap(out));
             response.endMessage();
         }

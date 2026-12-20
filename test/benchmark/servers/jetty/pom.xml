@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Builds a benchmark server into out/jetty, its dependencies beside it in out/jetty/deps -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.bluezoo.gumdrop.benchmark</groupId>
+  <artifactId>jetty</artifactId>
+  <version>1</version>
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <jetty.version>12.1.16</jetty.version>
+  </properties>
+  <dependencies>
+    <dependency><groupId>org.eclipse.jetty</groupId><artifactId>jetty-server</artifactId><version>${jetty.version}</version></dependency>
+    <dependency><groupId>org.eclipse.jetty</groupId><artifactId>jetty-alpn-java-server</artifactId><version>${jetty.version}</version></dependency>
+    <dependency><groupId>org.eclipse.jetty.http2</groupId><artifactId>jetty-http2-server</artifactId><version>${jetty.version}</version></dependency>
+    <dependency><groupId>org.eclipse.jetty.http3</groupId><artifactId>jetty-http3-server</artifactId><version>${jetty.version}</version></dependency>
+    <dependency><groupId>org.eclipse.jetty.quic</groupId><artifactId>jetty-quic-quiche-server</artifactId><version>${jetty.version}</version></dependency>
+    <dependency><groupId>org.eclipse.jetty.quic</groupId><artifactId>jetty-quic-quiche-foreign</artifactId><version>${jetty.version}</version></dependency>
+    <!-- the quiche library itself, built for each platform -->
+    <dependency><groupId>org.mortbay.jetty.quiche</groupId><artifactId>jetty-quiche-native</artifactId><version>0.30.1</version></dependency>
+  </dependencies>
+  <build>
+    <directory>${project.basedir}/../../out/jetty</directory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <outputDirectory>${project.build.directory}/deps</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

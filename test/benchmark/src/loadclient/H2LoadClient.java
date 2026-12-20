@@ -29,8 +29,11 @@ import javax.net.ssl.TrustManager;
  *
  * It does not decode HPACK. The request needs none (static table entries and
  * literals that are never indexed), and of the response it looks only at the
- * first octet of the header block, which for a 200 is the static table
- * reference 0x88 from both servers.
+ * status that opens the header block.
+ *
+ * With {@code --max-requests} a connection is replaced once it has carried that
+ * many requests and they have all been answered, for a server that ends a
+ * connection itself after some number. A GOAWAY from the server is an error.
  */
 public class H2LoadClient {
 
@@ -61,6 +64,7 @@ public class H2LoadClient {
         int durationSec = Integer.parseInt(opt.getOrDefault("duration", "10"));
         int warmupSec = Integer.parseInt(opt.getOrDefault("warmup", "3"));
         String label = opt.getOrDefault("label", uri.toString());
+        final int maxRequests = Integer.parseInt(opt.getOrDefault("max-requests", "0"));
         final String host = uri.getHost();
         final int port = uri.getPort();
         String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
@@ -90,8 +94,11 @@ public class H2LoadClient {
                 public void run() {
                     try {
                         startLatch.await();
-                        Connection c = new Connection(host, port, sslContext, headerBlock, streams);
-                        c.run(stop, warmupDone, okCount, errCount, bytesReceived, hist);
+                        while (!stop.value) {
+                            Connection c = new Connection(host, port, sslContext, headerBlock, streams,
+                                    maxRequests);
+                            c.run(stop, warmupDone, okCount, errCount, bytesReceived, hist);
+                        }
                     } catch (InterruptedException ignored) {
                     } catch (IOException e) {
                         if (!stop.value) {
@@ -186,14 +193,17 @@ public class H2LoadClient {
         private final boolean[] ok;
         private final int ringMask;
         private int unacknowledgedData;
+        private int inFlight;
+        private final int maxRequests;
+        private int sent;
 
-        Connection(String host, int port, SSLContext sslContext, byte[] headerBlock, int streams) throws IOException {
+        Connection(String host, int port, SSLContext sslContext, byte[] headerBlock, int streams,
+                int maxRequests) throws IOException {
+            this.maxRequests = maxRequests;
             this.headerBlock = headerBlock;
             this.streams = streams;
-            int ring = 1;
-            while (ring < streams * 2) {
-                ring <<= 1;
-            }
+            // large, as responses may finish far out of the order of their streams
+            int ring = 1 << 16;
             this.ringMask = ring - 1;
             this.started = new long[ring];
             this.bodyBytes = new int[ring];
@@ -230,12 +240,12 @@ public class H2LoadClient {
                 // and a large connection window, so flow control stays out of the way
                 frameHeader(4, TYPE_WINDOW_UPDATE, 0, 0);
                 putInt((1 << 30) - 65535);
-                for (int i = 0; i < streams; i++) {
+                for (int i = 0; i < streams && !exhausted(); i++) {
                     request();
                 }
                 flush();
 
-                while (!stop.value) {
+                while (!stop.value && !(exhausted() && inFlight == 0)) {
                     readFrame(warmupDone, okCount, errCount, bytesReceived, hist);
                     // answer everything already read before writing: the
                     // requests that replace a batch of finished streams go
@@ -261,6 +271,8 @@ public class H2LoadClient {
         private void request() {
             int id = nextStreamId;
             nextStreamId += 2;
+            inFlight++;
+            sent++;
             int slot = (id >> 1) & ringMask;
             started[slot] = System.nanoTime();
             bodyBytes[slot] = 0;
@@ -303,8 +315,15 @@ public class H2LoadClient {
                     if ((flags & FLAG_PRIORITY) != 0) {
                         p += 5;
                     }
-                    // 0x88: the static table entry for :status 200
-                    if (p < payload + length && (buf[p] & 0xff) == 0x88) {
+                    // a block may open with dynamic table size updates (RFC 7541 section 6.3)
+                    while (p < payload + length && (buf[p] & 0xe0) == 0x20) {
+                        if ((buf[p++] & 0x1f) == 0x1f) {
+                            while (p < payload + length && (buf[p++] & 0x80) != 0) {
+                                // the rest of the size
+                            }
+                        }
+                    }
+                    if (isStatus200(p, payload + length)) {
                         ok[slot] = true;
                     }
                     ended = (flags & FLAG_END_STREAM) != 0;
@@ -338,7 +357,9 @@ public class H2LoadClient {
                     }
                     break;
                 case TYPE_GOAWAY:
-                    throw new IOException("GOAWAY received");
+                    // last stream id, then the error code (RFC 9113 section 6.8)
+                    throw new IOException("GOAWAY received, error code " + (length >= 8
+                            ? ((buf[payload + 6] & 0xff) << 8) | (buf[payload + 7] & 0xff) : -1));
                 default:
                     break;
             }
@@ -353,8 +374,37 @@ public class H2LoadClient {
                         errCount.incrementAndGet();
                     }
                 }
-                request();
+                inFlight--;
+                if (!exhausted()) {
+                    request();
+                }
             }
+        }
+
+        private boolean exhausted() {
+            return maxRequests > 0 && sent >= maxRequests;
+        }
+
+        /**
+         * Whether a header block opens with :status 200: the static table entry
+         * 0x88, or a literal value for the static name, plain or Huffman-coded.
+         */
+        private boolean isStatus200(int p, int end) {
+            if (p >= end) {
+                return false;
+            }
+            int first = buf[p] & 0xff;
+            if (first == 0x88) {
+                return true;
+            }
+            // name index 8 without indexing, never indexed, or with incremental indexing
+            if (first != 0x08 && first != 0x18 && first != 0x48) {
+                return false;
+            }
+            if (p + 4 < end && buf[p + 1] == 3) {
+                return buf[p + 2] == '2' && buf[p + 3] == '0' && buf[p + 4] == '0';
+            }
+            return p + 3 < end && (buf[p + 1] & 0xff) == 0x82 && buf[p + 2] == 0x10 && buf[p + 3] == 0x01;
         }
 
         /** Makes at least {@code n} octets available at {@code pos}. */

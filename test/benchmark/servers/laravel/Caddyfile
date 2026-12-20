@@ -1,0 +1,19 @@
+# FrankenPHP serving Laravel through Octane's worker over TLS. Run in the
+# application's directory; BENCH_PORT, BENCH_CERT and BENCH_KEY are set by
+# run_charts.py.
+{
+	admin off
+	auto_https off
+	frankenphp
+}
+
+https://localhost:{$BENCH_PORT} {
+	tls {$BENCH_CERT} {$BENCH_KEY}
+	root * public
+	php_server {
+		index frankenphp-worker.php
+		try_files {path} frankenphp-worker.php
+		resolve_root_symlink
+		worker public/frankenphp-worker.php
+	}
+}

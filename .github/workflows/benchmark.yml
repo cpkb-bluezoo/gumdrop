@@ -26,7 +26,8 @@ jobs:
           path: |
             lib/*.jar
             test/benchmark/lib
-          key: jars-${{ github.workflow }}-${{ hashFiles('pom.xml', 'build.xml', 'test/benchmark/setup.sh') }}
+            ~/.m2/repository
+          key: jars-${{ github.workflow }}-${{ hashFiles('pom.xml', 'build.xml', 'test/benchmark/setup.sh', 'test/benchmark/servers/**') }}
           restore-keys: jars-${{ github.workflow }}-
 
       - name: Set up JDK 25
@@ -34,6 +35,16 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
 
       - name: Build
         run: |

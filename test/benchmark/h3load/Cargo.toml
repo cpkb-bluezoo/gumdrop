@@ -1,0 +1,19 @@
+# HTTP/3 load client for the throughput charts. Built by setup.sh into out/h3load.
+[package]
+name = "h3load"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bytes = "1"
+futures-util = "0.3"
+h3 = "0.0.9"
+h3-quinn = "0.0.12"
+http = "1"
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[profile.release]
+lto = true

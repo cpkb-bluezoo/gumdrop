@@ -9,13 +9,15 @@ results/charts-environment.txt. Linux, standard library only.
 
 Environment: SERVERS and PROTOCOLS (space-separated, to run a subset),
 WINDOWS (3), WARMUP (5), DURATION (12), CONCURRENCY (200),
-H2_CONNECTIONS (10), PORT (18443).
+H2_CONNECTIONS (10, for HTTP/2 and HTTP/3), PORT (18443).
 """
 import csv
 import glob
 import os
 import platform
+import signal
 import socket
+import ssl
 import subprocess
 import sys
 import threading
@@ -32,6 +34,7 @@ CONCURRENCY = int(os.environ.get("CONCURRENCY", "200"))
 H2_CONNECTIONS = int(os.environ.get("H2_CONNECTIONS", "10"))
 PORT = int(os.environ.get("PORT", "18443"))
 
+HTTP3_SERVERS = ["gumdrop", "netty", "jetty", "laravel"]
 TLS = ["--keystore=certs/benchmark.p12", "--keystore-pass=benchpass"]
 
 
@@ -47,33 +50,107 @@ def java_server(main, cp):
 
 
 def servers():
+    """Each server: its bar label, worker count and command, by protocol where those differ."""
     processors = os.cpu_count()
+    cert = os.path.abspath("certs/benchmark-cert.pem")
+    key = os.path.abspath("certs/benchmark-key.pem")
+    spring = ["java", "-cp", classpath("out/spring/classes", "out/spring/deps/*.jar"), "bench.SpringBenchServer",
+              "--server.port=%d" % PORT, "--server.ssl.certificate=file:" + cert,
+              "--server.ssl.certificate-private-key=file:" + key, "--server.http2.enabled=true",
+              # the charts are of connections already up: no limit on their requests
+              "--server.tomcat.max-keep-alive-requests=-1", "--logging.level.root=warn"]
+    node = ["node", "servers/node/server.js"]
+    pem = ["--cert=" + cert, "--key=" + key]
+    netty_h3 = ["java", "-cp", classpath("lib/netty/*.jar", "lib/netty-h3/*.jar", "../../lib/jsonparser-*.jar",
+                                         "out/netty", "out/netty-h3"),
+                "NettyH3BenchServer", "--port=%d" % PORT] + pem
+    jetty = classpath("out/jetty/classes", "out/jetty/deps/*.jar")
+    gumdrop = classpath("../../dist/gumdrop.jar", "../../lib/*.jar", "out/gumdrop")
+    uvicorn = [os.path.abspath("out/venv/bin/uvicorn"), "app:app", "--app-dir", os.path.abspath("servers/fastapi"),
+               "--port", str(PORT), "--workers", str(processors), "--no-access-log", "--log-level", "warning",
+               "--ssl-certfile", cert, "--ssl-keyfile", key]
     return {
         "gumdrop": {
             "label": "Gumdrop",
-            "workers": "%d selector loops" % (2 * processors),
-            "command": java_server("GumdropBenchServer",
-                                   classpath("../../dist/gumdrop.jar", "../../lib/*.jar", "out/gumdrop")),
-            "protocols": ["http1", "http2"],
+            # HTTP/3 is one UDP socket, which one selector loop reads
+            "workers": {"http1": "%d selector loops" % (2 * processors),
+                        "http2": "%d selector loops" % (2 * processors), "http3": "1 selector loop"},
+            "command": {"http1": java_server("GumdropBenchServer", gumdrop),
+                        "http2": java_server("GumdropBenchServer", gumdrop),
+                        "http3": ["java", "-cp", gumdrop, "GumdropBenchServer", "--mode=h3",
+                                  "--port=%d" % PORT] + pem},
         },
         "netty": {
-            "label": "Netty 4.1",
-            "workers": "%d event loops" % (2 * processors),
-            "command": java_server("NettyBenchServer",
-                                   classpath("lib/netty/*.jar", "../../lib/jsonparser-*.jar", "out/netty")),
-            "protocols": ["http1", "http2"],
+            "label": {"http1": "Netty 4.1", "http2": "Netty 4.1", "http3": "Netty 4.1 (quiche)"},
+            # HTTP/3 is one UDP socket, which one event loop reads
+            "workers": {"http1": "%d event loops" % (2 * processors), "http2": "%d event loops" % (2 * processors),
+                        "http3": "1 event loop"},
+            "command": {"http1": java_server("NettyBenchServer",
+                                             classpath("lib/netty/*.jar", "../../lib/jsonparser-*.jar", "out/netty")),
+                        "http2": java_server("NettyBenchServer",
+                                             classpath("lib/netty/*.jar", "../../lib/jsonparser-*.jar", "out/netty")),
+                        "http3": netty_h3},
+        },
+        "jetty": {
+            "label": {"http1": "Jetty 12", "http2": "Jetty 12", "http3": "Jetty 12 (quiche)"},
+            "workers": "up to 200 pool threads",
+            "command": {
+                "http1": ["java", "-cp", jetty, "JettyBenchServer", str(PORT), "certs/benchmark.p12", "benchpass"],
+                "http2": ["java", "-cp", jetty, "JettyBenchServer", str(PORT), "certs/benchmark.p12", "benchpass"],
+                "http3": ["java", "--enable-native-access=ALL-UNNAMED", "-cp", jetty, "JettyH3BenchServer",
+                          str(PORT), "certs/benchmark.p12", "benchpass"]},
+        },
+        "node": {
+            "label": {"http1": "Node.js node:http", "http2": "Node.js node:http2"},
+            "workers": "%d processes" % processors,
+            "command": {p: node + [p, str(PORT), cert, key] for p in ("http1", "http2")},
+        },
+        "spring": {
+            "label": "Spring Boot (Tomcat)",
+            "workers": "up to 200 request threads",
+            "command": spring,
+        },
+        "fastapi": {
+            "label": {"http1": "FastAPI (uvicorn)", "http2": "FastAPI (uvicorn zttp, experimental)"},
+            "workers": "%d processes" % processors,
+            "command": {"http1": uvicorn, "http2": uvicorn + ["--http", "zttp", "--http2"]},
+            # zttp ends a connection with ENHANCE_YOUR_CALM after 4096 requests,
+            # leaving some unanswered: replace it before then
+            "max_requests": 4000,
+        },
+        "laravel": {
+            "label": {"http1": "Laravel (FrankenPHP)", "http2": "Laravel (FrankenPHP)",
+                      "http3": "Laravel (FrankenPHP, Caddy)"},
+            "workers": "%d PHP workers" % (2 * processors),
+            "command": [os.path.abspath("lib/php/frankenphp"), "run", "--config",
+                        os.path.abspath("servers/laravel/Caddyfile"), "--adapter", "caddyfile"],
+            "cwd": "out/laravel",
+            "env": {"BENCH_PORT": str(PORT), "BENCH_CERT": cert, "BENCH_KEY": key,
+                    "APP_BASE_PATH": os.path.abspath("out/laravel"),
+                    "APP_PUBLIC_PATH": os.path.abspath("out/laravel/public"), "LARAVEL_OCTANE": "1",
+                    "MAX_REQUESTS": "1000000000"},
         },
     }
 
 
-def client_command(protocol):
+def per_protocol(value, protocol):
+    return value[protocol] if isinstance(value, dict) else value
+
+
+def client_command(protocol, server):
+    """The load client for a protocol, and the connections it spreads the requests over."""
     command = ["java", "-cp", "out/loadclient"]
-    if protocol == "http1":
+    if protocol == "http3":
+        command = ["out/h3load/release/h3load", "--connections=%d" % H2_CONNECTIONS]
+        connections = H2_CONNECTIONS
+    elif protocol == "http1":
         command += ["RawLoadClient"]
         connections = CONCURRENCY
     else:
         command += ["H2LoadClient", "--connections=%d" % H2_CONNECTIONS]
         connections = H2_CONNECTIONS
+        if "max_requests" in server:
+            command.append("--max-requests=%d" % server["max_requests"])
     command += ["--url=https://localhost:%d/" % PORT, "--concurrency=%d" % CONCURRENCY,
                 "--duration=%d" % DURATION, "--warmup=%d" % WARMUP, "--label=" + protocol]
     return command, connections
@@ -85,14 +162,64 @@ def port_open():
         return s.connect_ex(("localhost", PORT)) == 0
 
 
-def cpu_seconds(pid):
-    """CPU time the process has used so far, or None where /proc is missing."""
+def ready():
+    """Whether a TLS handshake completes: a port may be open before anything serves it."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
     try:
-        with open("/proc/%d/stat" % pid) as f:
-            fields = f.read().rsplit(")", 1)[1].split()
-        return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+        with socket.create_connection(("localhost", PORT), timeout=2) as s:
+            with context.wrap_socket(s, server_hostname="localhost"):
+                return True
     except OSError:
-        return None
+        return False
+
+
+def udp_bound():
+    """Whether something has bound the UDP port."""
+    for name in ("/proc/net/udp", "/proc/net/udp6"):
+        with open(name) as f:
+            next(f)
+            if any(int(line.split()[1].rsplit(":", 1)[1], 16) == PORT for line in f):
+                return True
+    return False
+
+
+def wait_for_quic(process):
+    deadline = time.monotonic() + 60
+    while not udp_bound() and process.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.2)
+    time.sleep(1)
+
+
+def cpu_seconds(group):
+    """CPU time used so far by the processes of a group, or None where /proc is missing."""
+    total = None
+    for entry in glob.glob("/proc/[0-9]*/stat"):
+        try:
+            with open(entry) as f:
+                fields = f.read().rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        if int(fields[2]) == group:
+            total = (total or 0) + (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    return total
+
+
+def stop(process):
+    """Stops the server and whatever processes it started."""
+    for signum in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, signum)
+        except ProcessLookupError:
+            break
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            process.poll()
+            if cpu_seconds(process.pid) is None:
+                break
+            time.sleep(0.1)
+    process.wait()
 
 
 def sample_cpu(pid, result):
@@ -111,15 +238,19 @@ def measure(name, server, protocol, window):
         sys.exit("port %d is already in use" % PORT)
     log = "results/server-%s-%s-%d.log" % (protocol, name, window)
     with open(log, "w") as out:
-        process = subprocess.Popen(server["command"], stdout=out, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(per_protocol(server["command"], protocol), stdout=out, stderr=subprocess.STDOUT,
+                                   cwd=server.get("cwd"), env=dict(os.environ, **server.get("env", {})),
+                                   start_new_session=True)
     try:
-        deadline = time.monotonic() + 30
-        while not port_open():
+        deadline = time.monotonic() + 60
+        while protocol != "http3" and not ready():
             if process.poll() is not None or time.monotonic() > deadline:
                 print("%s did not start, see %s" % (name, log), file=sys.stderr)
                 return None
             time.sleep(0.2)
-        command, connections = client_command(protocol)
+        if protocol == "http3":
+            wait_for_quic(process)
+        command, connections = client_command(protocol, server)
         cores = []
         sampler = threading.Thread(target=sample_cpu, args=(process.pid, cores))
         sampler.start()
@@ -135,17 +266,12 @@ def measure(name, server, protocol, window):
         f = lines[-1].split(",")
         rps = float(f[6])
         cpu = "%.2f" % (cores[0] * 1e6 / rps) if cores and rps > 0 else ""
-        return {"protocol": protocol, "server": name, "label": server["label"], "window": window,
-                "concurrency": CONCURRENCY, "connections": connections, "workers": server["workers"],
+        return {"protocol": protocol, "server": name, "label": per_protocol(server["label"], protocol), "window": window,
+                "concurrency": CONCURRENCY, "connections": connections, "workers": per_protocol(server["workers"], protocol),
                 "requests": f[3], "errors": f[4], "duration_s": f[5], "rps": f[6], "p50_ms": f[8],
                 "p99_ms": f[10], "server_cpu_us_per_req": cpu}
     finally:
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+        stop(process)
         time.sleep(0.5)
 
 
@@ -155,6 +281,11 @@ def output_of(command):
     except OSError:
         return "unknown"
     return (result.stdout or result.stderr).strip()
+
+
+def jar_version(pattern):
+    found = sorted(glob.glob(pattern))
+    return os.path.basename(found[0])[:-len(".jar")].rsplit("-", 1)[1] if found else "unknown"
 
 
 def environment():
@@ -177,13 +308,21 @@ def environment():
         "memory: " + memory,
         "java: " + output_of(["java", "-version"]).replace("\n", "; "),
         "netty: " + (netty[0][len("netty-common-"):-len(".jar")] if netty else "unknown"),
+        "jetty: " + jar_version("out/jetty/deps/jetty-server-*.jar"),
+        "spring boot: " + jar_version("out/spring/deps/spring-boot-[0-9]*.jar"),
+        "tomcat: " + jar_version("out/spring/deps/tomcat-embed-core-*.jar"),
+        "node: " + output_of(["node", "--version"]),
+        "python: " + platform.python_version(),
+        "python packages: " + output_of(["out/venv/bin/pip", "freeze"]).replace("\n", " "),
+        "frankenphp: " + output_of(["lib/php/frankenphp", "version"]),
+        "laravel: " + output_of(["lib/php/frankenphp", "php-cli", "out/laravel/artisan", "--version"]),
     ]) + "\n"
 
 
 def main():
     known = servers()
     names = os.environ.get("SERVERS", " ".join(known)).split()
-    protocols = os.environ.get("PROTOCOLS", "http1 http2").split()
+    protocols = os.environ.get("PROTOCOLS", "http1 http2 http3").split()
     os.makedirs("results", exist_ok=True)
     with open("results/charts-environment.txt", "w") as f:
         f.write(environment())
@@ -194,9 +333,12 @@ def main():
         writer = csv.DictWriter(f, columns)
         writer.writeheader()
         for protocol in protocols:
-            serving = [n for n in names if protocol in known[n]["protocols"]]
+            # only some speak HTTP/3
+            serving = [n for n in names if protocol != "http3" or n in HTTP3_SERVERS]
+            if not serving:
+                continue
             for window in range(1, WINDOWS + 1):
-                first = (window - 1) % len(serving) if serving else 0
+                first = (window - 1) % len(serving)
                 for name in serving[first:] + serving[:first]:
                     row = measure(name, known[name], protocol, window)
                     if row is None:

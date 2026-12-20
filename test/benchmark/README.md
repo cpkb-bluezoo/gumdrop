@@ -92,8 +92,32 @@ test/benchmark/run_charts.py
 test/benchmark/chart.py test/benchmark/results/charts.csv test/benchmark/results/charts
 ```
 
+`run_charts.py` needs what `setup.sh` builds: besides Gumdrop and Netty, the
+servers in `servers/` (Jetty core, `node:http` and `node:http2`, Spring Boot on
+Tomcat, FastAPI on uvicorn, and Laravel on FrankenPHP), and the HTTP/3 load
+client in `h3load/`. Maven, Cargo, Node.js and Python 3.11 or later must be
+installed; FrankenPHP and Composer are downloaded,
+and the Laravel server is Linux x86_64 only. `SERVERS="gumdrop netty"` runs a
+subset.
+
+Each server is set up as it would be in production, without access logging, and
+with the worker count it chooses or recommends for the machine. Three settings
+are worth knowing:
+
+- Tomcat's limit of 100 requests per connection is lifted, as the charts are of
+  connections already up.
+- uvicorn's HTTP/2 is experimental and needs `zttp`; its HTTP/1.1 uses uvloop
+  and httptools. `zttp` ends an HTTP/2 connection with `ENHANCE_YOUR_CALM`
+  after 4096 requests, dropping some it had accepted, so the load client
+  replaces each of its connections to this server after 4000.
+- Laravel runs in Octane's worker mode, on a route outside the web middleware
+  group, so that no session or cookie work is timed.
+
 Every request is a `GET /` for 13 bytes over TLS, with 200 in flight: on 200
-connections for HTTP/1.1, and on 10 connections for HTTP/2. Each server is
+connections for HTTP/1.1, and on 10 connections for HTTP/2 and HTTP/3. HTTP/3 is
+measured for Gumdrop, Netty and Jetty (both over Cloudflare's quiche) and
+Laravel (Caddy's quic-go), which are those that serve it; its load client is
+built on `quinn` and `h3`, which none of them is. Each server is
 measured in three windows of 12 s, restarted and warmed up for 5 s before each,
 and the servers take turns going first. A bar is the median of its windows; a
 window with a failed request is left out.
