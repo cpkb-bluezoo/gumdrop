@@ -8,9 +8,9 @@ are not backported.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.1.x   | :white_check_mark: |
+| 3.5.x   | :white_check_mark: |
 | main (unreleased) | :white_check_mark: |
-| < 2.1   | :x:                |
+| < 3.5   | :x:                |
 
 ## Reporting a Vulnerability
 

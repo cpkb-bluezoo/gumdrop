@@ -321,6 +321,8 @@ public class SmtpSessionEdgesTest {
     }
 
     /** A session that leaves the sender undecided. */
+    // the SMTP handler interfaces still name EmailAddress, deprecated for removal
+    @SuppressWarnings("removal")
     private static final class Session implements ClientConnected, HelloHandler, MailFromHandler,
             RecipientHandler {
         boolean refuseMessage;

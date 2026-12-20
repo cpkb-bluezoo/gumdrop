@@ -6,6 +6,25 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-20
+
+This release fixes a way for any client to exhaust an HTTP server's memory,
+present since 3.0.0, so upgrading is recommended. It also adds to QUIC and
+raises HTTP/3 throughput considerably.
+
+Before upgrading, note that HTTP/3 handlers may now run on any worker loop,
+that `sendDatagram` refuses a payload too large for one packet, and that
+`CongestionAlgorithm` has a new constant.
+
+### Security
+
+- **HTTP/1.1 connections kept something for every request they had carried.**
+  A priority entry was recorded for each request and never removed, so a
+  client could grow the server's memory without limit by keeping one
+  connection open and sending requests on it. HTTP/2 removed its entries, but
+  the table holding them still doubled however few were in use. Both affect
+  3.0.0 to 3.4.0.
+
 ### Added
 
 - **QUIC explicit congestion notification.** Datagrams are marked ECT(0) once
@@ -47,6 +66,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   the `disable_active_migration` transport parameter, which is now also decoded.
 
 ### Fixed
+
+- The `Server` field and telemetry gave the version as 3.1.
 
 - TLS and DTLS treated a `user_canceled` alert as a failure: a warning was
   logged, the application was told of an error and the `close_notify` that
