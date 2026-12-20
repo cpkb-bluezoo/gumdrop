@@ -18,7 +18,7 @@
 #   ROLE      the part gumdrop plays: server or client
 #   TESTCASE  handshake, transfer, multiconnect, http3, resumption, zerortt,
 #             v2, chacha20, retry, keyupdate, connectionmigration, ipv6,
-#             rebind-port, rebind-addr
+#             rebind-port, rebind-addr, ecn
 #   -b        rebuild the gumdrop image first (slow under emulation)
 #   -v        print both consoles even when the case passes
 #   -t        capture the server's network at the router (tcpdump), to
@@ -112,7 +112,7 @@ HOST=server4
 case $CASE in
     keyupdate)           SERVER_CASE=transfer ;;
     connectionmigration) CLIENT_CASE=transfer; HOST=server46 ;;
-    ipv6)                HOST=server6 ;;
+    ipv6)                HOST=server6; SERVER_CASE=transfer; CLIENT_CASE=transfer ;;
     rebind-port|rebind-addr) SERVER_CASE=transfer; CLIENT_CASE=transfer ;;
 esac
 REBIND=""
@@ -141,6 +141,7 @@ KB=1024
 MB=$((1024 * 1024))
 case $CASE in
     handshake|v2|retry|ipv6) add_file $KB ;;
+    ecn)                     add_file $((1 * MB)) ;;
     chacha20)                add_file $((3 * MB)) ;;
     transfer|connectionmigration) add_file $((2 * MB)); add_file $((3 * MB)); add_file $((5 * MB)) ;;
     keyupdate)               add_file $((3 * MB)) ;;
@@ -201,6 +202,14 @@ podman run -d --name sim --platform $PLATFORM --cap-add NET_ADMIN --cap-add NET_
     -v "$WORK/logs/cap:/cap" \
     docker.io/library/alpine:latest \
     sh -c "$SIM_CMD" >/dev/null || exit 1
+# Rootless podman on a host with br_netfilter loaded would masquerade what the
+# router forwards, so that the server never sees the client's address. This
+# only touches podman's own network namespace.
+if [ "$(podman info -f '{{.Host.Security.Rootless}}')" = true ]; then
+    podman unshare --rootless-netns sh -c '
+        [ ! -d /proc/sys/net/bridge ] || sysctl -qw net.bridge.bridge-nf-call-iptables=0 \
+            net.bridge.bridge-nf-call-ip6tables=0' 2>/dev/null || true
+fi
 [ $CAPTURE -eq 1 ] && sleep 6
 if [ -n "$REBIND" ]; then
     for _ in $(seq 1 60); do

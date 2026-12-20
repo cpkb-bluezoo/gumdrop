@@ -48,6 +48,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **A QUIC server recovers from a NAT rebinding during a transfer.** If more
+  arrived from a client's new address before it had answered the challenge
+  there, the server never accepted the address as validated, and went on
+  sending it no more than three times what it received. A download then slowed
+  to a crawl and ended in an idle timeout.
+
 - **QUIC rejects bad tokens and frames.** A server closes on a NEW_TOKEN from a
   client, and answers an invalid Retry token with INVALID_TOKEN instead of
   another Retry. A malformed frame, such as an empty NEW_TOKEN, now closes the

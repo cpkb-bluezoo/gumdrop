@@ -160,6 +160,30 @@ public class QuicLoopbackMigrationTest {
         assertEquals(ORIGINAL, f.server.conn.getRemoteAddress());
     }
 
+    // RFC 9000 section 8.2.3: a matching response validates the path,
+    // whatever else arrived from there while it was awaited, as happens
+    // when a NAT rebinds with data in flight.
+    @Test
+    public void moreDataBeforeTheResponseStillValidatesThePath() throws Exception {
+        // only the data gets through, not the client's answer
+        Hold hold = new Hold(1);
+        f.lb.filter = hold;
+        f.lb.clientSource = OTHER;
+        send();
+        f.lb.pump();
+        assertEquals(OTHER, f.server.conn.getRemoteAddress());
+        assertFalse("the client answered the challenge", hold.held.isEmpty());
+        f.lb.filter = null;
+        send();
+        f.lb.pump();
+        for (byte[] datagram : new ArrayList<byte[]>(hold.held)) {
+            f.lb.injectToServer(datagram);
+        }
+        f.lb.pump();
+        assertEquals(OTHER, f.server.conn.getRemoteAddress());
+        assertEquals(Boolean.TRUE, QuicForger.field(f.server.conn, "addressValidated"));
+    }
+
     // RFC 9000 section 9: a client discards packets from a server address
     // it does not know.
     @Test

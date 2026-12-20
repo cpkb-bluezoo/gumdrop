@@ -2354,9 +2354,10 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private void considerPath(PathKey arrival, boolean peerMoved) {
         if (arrival.equals(currentPath())) {
             if (peerMoved) {
-                // the peer is here after all: paths being validated are
-                // no longer where it is moving to
-                stayPut(null);
+                // the peer is here after all: other paths being validated
+                // are no longer where it is moving to. This one may still
+                // be awaiting its response, if it has moved here already.
+                stayPut(pathValidationAttempts.get(arrival));
             }
             return;
         }
