@@ -56,7 +56,7 @@ public class GumdropBenchServer {
             Http2Listener listener = new Http2Listener().port(port);
             if (opt.containsKey("max-streams")) {
                 // SETTINGS_MAX_CONCURRENT_STREAMS, default 100
-                listener.setMaxConcurrentStreams(Integer.parseInt(opt.get("max-streams")));
+                listener.maxConcurrentStreams(Integer.parseInt(opt.get("max-streams")));
             }
             if ("tls".equals(mode)) {
                 listener.secure(true).tls(TlsConfig.keystore(

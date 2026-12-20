@@ -82,6 +82,30 @@ Two things to keep in mind when reading it:
   Its cost is in every figure, and a Gumdrop-to-Gumdrop run has the same
   implementation at both ends.
 
+## Throughput charts
+
+`run_charts.py` measures the servers for the throughput charts, and `chart.py`
+draws them from its CSV. Both need only Python's standard library.
+
+```bash
+test/benchmark/run_charts.py
+test/benchmark/chart.py test/benchmark/results/charts.csv test/benchmark/results/charts
+```
+
+Every request is a `GET /` for 13 bytes over TLS, with 200 in flight: on 200
+connections for HTTP/1.1, and on 10 connections for HTTP/2. Each server is
+measured in three windows of 12 s, restarted and warmed up for 5 s before each,
+and the servers take turns going first. A bar is the median of its windows; a
+window with a failed request is left out.
+
+The published figures are measured by the "HTTP benchmark" GitHub Actions
+workflow, started by hand, so that they come from a runner of a known kind with
+every server measured in the one job. Its artifact holds the CSV, the charts,
+a table of medians, a description of the machine and the logs. A standard runner
+has few cores, shared by the server and the load client: much higher throughput
+is seen on machines with more cores, and the comparison between the servers is
+what matters rather than the absolute figures.
+
 ## The two load clients
 
 `CLIENT=LoadClient` (the default) uses the JDK `HttpClient` with one virtual
