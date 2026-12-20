@@ -1,4 +1,7 @@
+import java.io.IOException;
+import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
+import java.nio.channels.DatagramChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,8 +50,18 @@ public class JettyH3BenchServer {
         quic.setBidirectionalMaxStreams(100);
         quic.setRemoteBidirectionalStreamMaxData(1000000);
         quic.setSessionMaxData(10000000);
+        // Room for a burst from every connection at once. With the system's
+        // default this Jetty loses packets, after which some connections stop
+        // answering altogether and their requests never finish
         QuicheServerConnector connector = new QuicheServerConnector(server, tls, quic,
-                new HTTP3ServerConnectionFactory(configuration));
+                new HTTP3ServerConnectionFactory(configuration)) {
+            @Override
+            protected DatagramChannel openDatagramChannel() throws IOException {
+                DatagramChannel channel = super.openDatagramChannel();
+                channel.setOption(StandardSocketOptions.SO_RCVBUF, 4 * 1024 * 1024);
+                return channel;
+            }
+        };
         connector.setPort(Integer.parseInt(args[0]));
         server.addConnector(connector);
 

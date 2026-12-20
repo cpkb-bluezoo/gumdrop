@@ -118,6 +118,11 @@ connections for HTTP/1.1, and on 10 connections for HTTP/2 and HTTP/3. HTTP/3 is
 measured for Gumdrop, Netty and Jetty (both over Cloudflare's quiche) and
 Laravel (Caddy's quic-go), which are those that serve it; its load client is
 built on `quinn` and `h3`, which none of them is. Each server is
+
+Jetty's HTTP/3 server is given a 4 MiB UDP receive buffer. With the system
+default (208 KiB) it loses packets under this load, and some connections then
+stop answering, so that windows fail with requests that never finish. Linux
+caps the buffer at `net.core.rmem_max`, which must be at least that large.
 measured in three windows of 12 s, restarted and warmed up for 5 s before each,
 and the servers take turns going first. A bar is the median of its windows; a
 window with a failed request is left out.

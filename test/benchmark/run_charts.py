@@ -95,9 +95,10 @@ def servers():
             "label": {"http1": "Jetty 12", "http2": "Jetty 12", "http3": "Jetty 12 (quiche)"},
             "workers": "up to 200 pool threads",
             "command": {
-                "http1": ["java", "-cp", jetty, "JettyBenchServer", str(PORT), "certs/benchmark.p12", "benchpass"],
-                "http2": ["java", "-cp", jetty, "JettyBenchServer", str(PORT), "certs/benchmark.p12", "benchpass"],
-                "http3": ["java", "--enable-native-access=ALL-UNNAMED", "-cp", jetty, "JettyH3BenchServer",
+                "http1": ["java", "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", jetty, "JettyBenchServer", str(PORT), "certs/benchmark.p12", "benchpass"],
+                "http2": ["java", "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", jetty, "JettyBenchServer", str(PORT), "certs/benchmark.p12", "benchpass"],
+                "http3": ["java", "--enable-native-access=ALL-UNNAMED",
+                          "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", jetty, "JettyH3BenchServer",
                           str(PORT), "certs/benchmark.p12", "benchpass"]},
         },
         "node": {
