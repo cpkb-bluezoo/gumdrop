@@ -6,6 +6,37 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- **`Http3Listener` and `DoQListener` no longer ask every new client for a
+  Retry by default.** They ask for it only while connections that never prove
+  their address pile up (below), which keeps a first connection one round trip
+  shorter. A server that wants every new client asked sets `requireRetry(true)`,
+  as it could before; with QUIC-LB configured it is still required, and
+  `requireRetry(false)` is still refused. `Http3Listener.isRequireRetry` and
+  `DoQListener.isRequireRetry` now answer false by default.
+
+### Added
+
+- **A QUIC server asks for Retry while forged addresses pile up.** With
+  `requireRetry` off, a server engine counts the connections it serves that
+  have not proved their address `retryStaleAfterMs` (three seconds) after they
+  began; a real client proves it a round trip after its first Initial, by
+  answering with a Handshake packet or showing a token, and one at a forged
+  address never does. At `retryStaleLimit` of them (32) it answers every
+  Initial that carries no valid token with a Retry, until there have been
+  fewer for `retryHoldMs` (a minute). A line is logged, in the languages of
+  the other messages, when it begins and when it ends. Each engine counts its
+  own connections, once a second at most, and `QuicEngine.isRetryPressured`
+  says whether it is asking. A client with a NEW_TOKEN is not asked. The three
+  settings are on `QuicTransportFactory` (`setRetryStaleLimit`,
+  `setRetryStaleAfterMs`, `setRetryHoldMs`; a limit of zero turns this off)
+  and on `Http3Listener` and `DoQListener` (`retryStaleLimit`,
+  `retryStaleAfterMs`, `retryHoldMs`; XML `retry-stale-limit`,
+  `retry-stale-after-ms`, `retry-hold-ms`). The first few forged Initials are
+  still answered with a handshake flight before enough have gone stale to be
+  counted.
+
 ## [3.5.0] - 2026-12-20
 
 This release fixes a way for any client to exhaust an HTTP server's memory,

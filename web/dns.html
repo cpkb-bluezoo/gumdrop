@@ -699,7 +699,7 @@ stream.
 
 <pre>
 DnsServer dns = DnsServer.compose()
-    .listener(new DoQListener().port(853).tls(tls).requireRetry(true))
+    .listener(new DoQListener().port(853).tls(tls))
     .handler(relay)
     .server();
 </pre>
@@ -717,9 +717,16 @@ address validation tokens that let a returning client skip Retry, as for HTTP/3<
 <li><code>.disableActiveMigration(boolean)</code> - for DoQ, ask clients not to move to a new address
 (RFC 9000 section 9; default: false). NAT rebinding is still followed</li>
 <li><code>.requireRetry(boolean)</code> - send a QUIC Retry (RFC 9000 section
-8.1.2) to validate the client's address before committing any state. Default
-<code>true</code>; set it to <code>false</code> only on a loopback or trusted
-network that already prevents source spoofing</li>
+8.1.2) to every new client to validate its address before committing any state,
+which costs a first connection a round trip. Default <code>false</code>: the
+listener asks for a Retry only while connections that never prove their address
+pile up. Set it to <code>true</code> on a server that is reachable from anywhere
+and for which that matters more than the round trip</li>
+<li><code>.retryStaleLimit(int)</code>, <code>.retryStaleAfterMs(long)</code>, <code>.retryHoldMs(long)</code> -
+how many connections that have not proved their address (32; 0 never asks)
+three seconds after they began make the listener ask every new client without
+a token for a Retry, until there have been fewer for a minute. A line is logged
+when it begins and when it ends</li>
 <li><code>.selectorLoop(SelectorLoop)</code> - pin the listener to a specific
 loop (default: the next worker loop)</li>
 </ul>

@@ -66,8 +66,12 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  *
  * <p>Per RFC 9114 section 3, HTTP/3 runs exclusively over QUIC
  * (RFC 9000) with mandatory TLS 1.3 (RFC 9001). Retry-based address
- * validation (RFC 9000 section 8.1.2) is on by default; set
- * {@code require-retry} to {@code false} for a trusted path.
+ * validation (RFC 9000 section 8.1.2) is asked for when connections that
+ * never prove their address pile up, as forged Initial packets leave them
+ * (see {@link #retryStaleLimit}); set {@code require-retry} to {@code true}
+ * to ask for it of every new client, which costs a first connection a round
+ * trip. A listener with QUIC-LB configured requires it unless told
+ * otherwise.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see Http3ServerHandler
@@ -111,17 +115,20 @@ public class Http3Listener extends TcpListener
     private Path certFile;
     private Path keyFile;
 
-    // RFC 9000 section 8.1.2: Retry-based address validation. Default
-    // on for public-facing listeners; set false for a trusted network
-    // that already anti-spoofs (the factory itself still defaults off
-    // so programmatic/test engines are unchanged).
-    private boolean requireRetry = true;
+    // RFC 9000 section 8.1.2: Retry-based address validation. Unset, the
+    // engine asks for it only while connections that never prove their
+    // address pile up (see the retry-stale settings), and always with
+    // QUIC-LB; true asks every new client, false never does.
+    private Boolean requireRetry;
     private boolean disableActiveMigration;
     private boolean pathMtuDiscovery = true;
     private boolean ecn = true;
     private String congestionControl = "cubic";
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
+    private int retryStaleLimit = -1;
+    private long retryStaleAfterMs = -1;
+    private long retryHoldMs = -1;
 
     // draft-ietf-quic-load-balancers-21: routable connection IDs. Active
     // when a server ID is configured (here or via QUIC_LB_SERVER_ID).
@@ -365,11 +372,58 @@ public class Http3Listener extends TcpListener
     }
 
     /**
-     * Sets whether RFC 9000 Retry-based address validation is required.
-     * Default {@code true}.
+     * Sets whether RFC 9000 Retry-based address validation is required of
+     * every new client, which costs a first connection a round trip. Unset,
+     * a Retry is asked for only while connections that never prove their
+     * address pile up (see {@link #retryStaleLimit}), and always when
+     * QUIC-LB is configured; {@code false} is refused with QUIC-LB.
+     * XML: {@code require-retry}
+     *
+     * @param requireRetry whether to send Retry to every unvalidated Initial
+     * @return this
      */
     public Http3Listener requireRetry(boolean requireRetry) {
-        this.requireRetry = requireRetry;
+        this.requireRetry = Boolean.valueOf(requireRetry);
+        return this;
+    }
+
+    /**
+     * Sets how many connections that have not proved their address make
+     * this listener ask for a Retry although {@link #requireRetry} is off.
+     * Zero never does. XML: {@code retry-stale-limit}
+     *
+     * @param limit the number of stale connections
+     * @return this
+     * @see QuicTransportFactory#setRetryStaleLimit
+     */
+    public Http3Listener retryStaleLimit(int limit) {
+        this.retryStaleLimit = limit;
+        return this;
+    }
+
+    /**
+     * Sets how long after it began a connection must still be unvalidated
+     * to count towards {@link #retryStaleLimit}. XML: {@code retry-stale-after-ms}
+     *
+     * @param millis the age in milliseconds
+     * @return this
+     * @see QuicTransportFactory#setRetryStaleAfterMs
+     */
+    public Http3Listener retryStaleAfterMs(long millis) {
+        this.retryStaleAfterMs = millis;
+        return this;
+    }
+
+    /**
+     * Sets how long this listener keeps asking for Retry once the count of
+     * stale connections last reached the limit. XML: {@code retry-hold-ms}
+     *
+     * @param millis the time in milliseconds
+     * @return this
+     * @see QuicTransportFactory#setRetryHoldMs
+     */
+    public Http3Listener retryHoldMs(long millis) {
+        this.retryHoldMs = millis;
         return this;
     }
 
@@ -578,10 +632,11 @@ public class Http3Listener extends TcpListener
      * Returns whether this listener requires Retry-based address
      * validation (RFC 9000 section 8.1.2).
      *
-     * @return true if Retry is required (the default)
+     * @return true if Retry is required of every new client; false by
+     *         default, when it is asked for only while forged addresses pile up
      */
     public boolean isRequireRetry() {
-        return requireRetry;
+        return requireRetry != null && requireRetry.booleanValue();
     }
 
     // -- QUIC-LB (draft-ietf-quic-load-balancers-21) --
@@ -679,7 +734,7 @@ public class Http3Listener extends TcpListener
                 key = org.bluezoo.util.ByteArrays.toByteArray(new String(raw, java.nio.charset.StandardCharsets.US_ASCII).trim());
             }
         }
-        if (!requireRetry) {
+        if (Boolean.FALSE.equals(requireRetry)) {
             throw new IllegalStateException("QUIC-LB requires require-retry, so that the first Initial, "
                     + "whose connection ID the client chose, creates no connection state");
         }
@@ -758,7 +813,16 @@ public class Http3Listener extends TcpListener
         if (keyFile != null) {
             factory.setKeyFile(keyFile);
         }
-        factory.setRequireRetry(requireRetry);
+        factory.setRequireRetry(isRequireRetry());
+        if (retryStaleLimit >= 0) {
+            factory.setRetryStaleLimit(retryStaleLimit);
+        }
+        if (retryStaleAfterMs >= 0) {
+            factory.setRetryStaleAfterMs(retryStaleAfterMs);
+        }
+        if (retryHoldMs >= 0) {
+            factory.setRetryHoldMs(retryHoldMs);
+        }
         factory.setDisableActiveMigration(disableActiveMigration);
         factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
         factory.setEcnEnabled(ecn);
@@ -771,7 +835,13 @@ public class Http3Listener extends TcpListener
         }
         factory.setListener(this);
         try {
-            factory.setQuicLbConfig(buildQuicLbConfig());
+            QuicLbConfig lbConfig = buildQuicLbConfig();
+            factory.setQuicLbConfig(lbConfig);
+            if (lbConfig != null && requireRetry == null) {
+                // the first Initial of a balanced server, whose connection
+                // ID the client chose, must create no connection state
+                factory.setRequireRetry(true);
+            }
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read quic-lb-cid-key-file", e);
         }
@@ -952,7 +1022,7 @@ public class Http3Listener extends TcpListener
         private int port = -1;
         private InetAddress[] addresses;
         private TlsConfig tls;
-        private boolean requireRetry = true;
+        private Boolean requireRetry;
 
         private Builder() {
         }
@@ -993,11 +1063,11 @@ public class Http3Listener extends TcpListener
         }
 
         /**
-         * Sets whether RFC 9000 Retry-based address validation is required.
-         * Default {@code true}.
+         * Sets whether RFC 9000 Retry-based address validation is required
+         * of every new client; see {@link Http3Listener#requireRetry}.
          */
         public Builder requireRetry(boolean requireRetry) {
-            this.requireRetry = requireRetry;
+            this.requireRetry = Boolean.valueOf(requireRetry);
             return this;
         }
 
@@ -1007,7 +1077,9 @@ public class Http3Listener extends TcpListener
             if (addresses != null) {
                 listener.addresses(addresses);
             }
-            listener.requireRetry(requireRetry);
+            if (requireRetry != null) {
+                listener.requireRetry(requireRetry.booleanValue());
+            }
             if (tls != null) {
                 TlsConfigSupport.apply(tls, listener);
             }

@@ -610,6 +610,14 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
     private long amplificationBytesReceived;
     private long amplificationBytesSent;
     private boolean addressValidated;
+    // Whether the peer's address was ever validated, which unlike
+    // addressValidated stays true when the connection moves to a new path
+    // (RFC 9000 section 9.3) and its address has to be validated again.
+    private boolean addressProved;
+    // When the engine accepted this server-side connection, in the engine's
+    // clock; with addressProved it tells a connection that never proved its
+    // address, as one at a forged address does not, from one that has.
+    private long acceptedAtMillis;
     // RFC 9001 section 4.9.1: distinct from addressValidated above --
     // this is the server-side trigger for discarding Initial keys ("a
     // server MUST discard Initial keys when it first successfully
@@ -1366,6 +1374,26 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
      */
     void markAddressValidated() {
         this.addressValidated = true;
+        this.addressProved = true;
+    }
+
+    /**
+     * Whether the peer's address was ever validated: by a token, or by the
+     * peer's answering with a Handshake packet. Unlike the state the
+     * anti-amplification limit uses, it is not reset by a move to a new path.
+     *
+     * @return true once it has been
+     */
+    boolean isAddressProved() {
+        return addressProved;
+    }
+
+    void setAcceptedAtMillis(long millis) {
+        this.acceptedAtMillis = millis;
+    }
+
+    long getAcceptedAtMillis() {
+        return acceptedAtMillis;
     }
 
     // -- Identity / accessors --
@@ -3162,6 +3190,7 @@ public final class QuicConnection implements QuicTlsEngineListener, QlogSink {
                 if (fallbackPath == null) {
                     addressValidated = true;
                 }
+                addressProved = true;
                 receivedHandshakePacket = true;
                 if (isServer && established) {
                     // Still sent after the handshake finished: the client

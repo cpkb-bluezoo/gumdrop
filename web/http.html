@@ -205,7 +205,7 @@ do when they need different settings:
 <pre>
 HttpServer server = HttpServer.compose()
     .listener(new Http2Listener().port(443).secure(true).tls(tls))
-    .listener(new Http3Listener().port(443).tls(tls).requireRetry(true))
+    .listener(new Http3Listener().port(443).tls(tls))
     .streamHandler(handler)
     .server();
 </pre>
@@ -328,7 +328,16 @@ so that tokens survive a restart and are accepted across a cluster</li>
 sharing the port (<code>SO_REUSEPORT</code>; Linux only, one loop elsewhere). The default is one for each
 processor, up to 16, which is fewer than TCP connections are spread over: more loops wake for less work
 each time. <code>.selectorLoop(SelectorLoop)</code> keeps everything on one loop</li>
-<li><code>.requireRetry(boolean)</code> - require RFC 9000 section 8.1.2 Retry before accepting a new connection (default: true; set false for a trusted network)</li>
+<li><code>.requireRetry(boolean)</code> - require RFC 9000 section 8.1.2 Retry of every new client before accepting a connection,
+which costs a first connection a round trip. By default it is not required, and the listener asks for it only while
+connections that never prove their address pile up (see below); with QUIC-LB it is required unless set to false, which
+is refused. Set it to true on a server that is reachable from anywhere and for which that matters more than the round trip</li>
+<li><code>.retryStaleLimit(int)</code>, <code>.retryStaleAfterMs(long)</code>, <code>.retryHoldMs(long)</code> - when Retry is
+not required of everyone, how many connections that have not proved their address (32; 0 never asks) three seconds
+after they began (<code>retryStaleAfterMs</code>) make the listener ask every new client without a token for a Retry,
+until there have been fewer for a minute (<code>retryHoldMs</code>). A real client proves its address a round trip after
+its first packet and one at a forged address never does. A line is logged when it begins and when it ends. Each worker
+loop counts its own connections</li>
 <li><code>.quicLb(...)</code> and the other <code>quicLb*</code> methods - QUIC-LB connection ID routing for load balancers</li>
 <li><code>.streamHandler(HttpStreamHandler)</code>, <code>.authenticationProvider(...)</code>,
 HSTS, security headers and response compression, as for <code>Http2Listener</code>

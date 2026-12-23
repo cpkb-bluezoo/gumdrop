@@ -802,7 +802,12 @@ address with <code>matches</code>.
 
 <p>
 A QUIC server makes a new client prove it can be reached at its address,
-with a Retry, before spending much on it. To spare returning clients that
+with a Retry, before spending much on it: always when <code>requireRetry</code>
+is set, and otherwise while connections that never prove their address pile up,
+as a flood of Initial packets from forged addresses leaves them
+(<code>retryStaleLimit</code>). The first few forged packets are still answered
+before enough have gone stale to be counted, so a server that must not answer
+them at all sets <code>requireRetry</code>. To spare returning clients that
 round trip it sends each one a token to present next time (RFC 9000 section
 8.1.3). The token is sealed with the address token key, tied to the client's
 IP address and QUIC version, and accepted for

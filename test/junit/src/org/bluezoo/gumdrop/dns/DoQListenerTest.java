@@ -33,6 +33,7 @@ import static org.junit.Assert.assertTrue;
 import org.bluezoo.gumdrop.testsupport.memfs.MemoryFileSystem;
 import static org.junit.Assert.fail;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 
 /**
  * Tests for {@link DoQListener} Retry-based address validation
@@ -43,31 +44,55 @@ import static org.junit.Assert.assertEquals;
 public class DoQListenerTest {
 
     @Test
-    public void testRequireRetryEnabledByDefault() {
+    public void testRequireRetryOffByDefault() {
         DoQListener listener = new DoQListener();
-        assertTrue(listener.isRequireRetry());
+        assertFalse(listener.isRequireRetry());
     }
 
     @Test
     public void testSetRequireRetry() {
         DoQListener listener = new DoQListener();
+        listener.requireRetry(true);
+        assertTrue(listener.isRequireRetry());
         listener.requireRetry(false);
         assertFalse(listener.isRequireRetry());
     }
 
     @Test
-    public void testCreateTransportFactoryEnablesRetryByDefault() throws Exception {
+    public void testCreateTransportFactoryLeavesRetryToTheEngineByDefault() throws Exception {
         DoQListener listener = new DoQListener();
+        QuicTransportFactory factory = invokeCreateTransportFactory(listener);
+        assertFalse(factory.isRequireRetry());
+        assertEquals(QuicTransportFactory.DEFAULT_RETRY_STALE_LIMIT, factory.getRetryStaleLimit());
+        assertEquals(QuicTransportFactory.DEFAULT_RETRY_STALE_AFTER_MS, factory.getRetryStaleAfterMs());
+        assertEquals(QuicTransportFactory.DEFAULT_RETRY_HOLD_MS, factory.getRetryHoldMs());
+    }
+
+    @Test
+    public void testCreateTransportFactoryHonoursRetryOptIn() throws Exception {
+        DoQListener listener = new DoQListener();
+        listener.requireRetry(true);
         QuicTransportFactory factory = invokeCreateTransportFactory(listener);
         assertTrue(factory.isRequireRetry());
     }
 
     @Test
-    public void testCreateTransportFactoryHonoursRetryOptOut() throws Exception {
+    public void testRetryOnDemandSettingsReachTheFactory() throws Exception {
         DoQListener listener = new DoQListener();
-        listener.requireRetry(false);
+        assertSame(listener, listener.retryStaleLimit(7));
+        assertSame(listener, listener.retryStaleAfterMs(1500L));
+        assertSame(listener, listener.retryHoldMs(9000L));
         QuicTransportFactory factory = invokeCreateTransportFactory(listener);
-        assertFalse(factory.isRequireRetry());
+        assertEquals(7, factory.getRetryStaleLimit());
+        assertEquals(1500L, factory.getRetryStaleAfterMs());
+        assertEquals(9000L, factory.getRetryHoldMs());
+    }
+
+    @Test
+    public void testZeroStaleLimitReachesTheFactory() throws Exception {
+        DoQListener listener = new DoQListener();
+        listener.retryStaleLimit(0);
+        assertEquals(0, invokeCreateTransportFactory(listener).getRetryStaleLimit());
     }
 
     private static QuicTransportFactory invokeCreateTransportFactory(

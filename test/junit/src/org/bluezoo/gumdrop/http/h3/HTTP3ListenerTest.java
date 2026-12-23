@@ -109,31 +109,63 @@ public class HTTP3ListenerTest {
     }
 
     @Test
-    public void testRequireRetryEnabledByDefault() {
+    public void testRequireRetryOffByDefault() {
         Http3Listener listener = new Http3Listener();
-        assertTrue(listener.isRequireRetry());
+        assertFalse(listener.isRequireRetry());
     }
 
     @Test
     public void testSetRequireRetry() {
         Http3Listener listener = new Http3Listener();
+        listener.requireRetry(true);
+        assertTrue(listener.isRequireRetry());
         listener.requireRetry(false);
         assertFalse(listener.isRequireRetry());
     }
 
     @Test
-    public void testCreateTransportFactoryEnablesRetryByDefault() throws Exception {
+    public void testCreateTransportFactoryLeavesRetryToTheEngineByDefault() throws Exception {
         Http3Listener listener = new Http3Listener();
+        QuicTransportFactory factory = invokeCreateTransportFactory(listener);
+        assertFalse(factory.isRequireRetry());
+        assertEquals(QuicTransportFactory.DEFAULT_RETRY_STALE_LIMIT, factory.getRetryStaleLimit());
+        assertEquals(QuicTransportFactory.DEFAULT_RETRY_STALE_AFTER_MS, factory.getRetryStaleAfterMs());
+        assertEquals(QuicTransportFactory.DEFAULT_RETRY_HOLD_MS, factory.getRetryHoldMs());
+    }
+
+    @Test
+    public void testCreateTransportFactoryHonoursRetryOptIn() throws Exception {
+        Http3Listener listener = new Http3Listener();
+        listener.requireRetry(true);
         QuicTransportFactory factory = invokeCreateTransportFactory(listener);
         assertTrue(factory.isRequireRetry());
     }
 
     @Test
-    public void testCreateTransportFactoryHonoursRetryOptOut() throws Exception {
+    public void testQuicLbRequiresRetryUnlessToldOtherwise() throws Exception {
         Http3Listener listener = new Http3Listener();
-        listener.requireRetry(false);
+        listener.quicLb(1, new byte[] {1, 2, 3}, 8, new byte[16], false);
         QuicTransportFactory factory = invokeCreateTransportFactory(listener);
-        assertFalse(factory.isRequireRetry());
+        assertTrue("the first Initial of a balanced server must make no state", factory.isRequireRetry());
+    }
+
+    @Test
+    public void testRetryOnDemandSettingsReachTheFactory() throws Exception {
+        Http3Listener listener = new Http3Listener();
+        assertSame(listener, listener.retryStaleLimit(7));
+        assertSame(listener, listener.retryStaleAfterMs(1500L));
+        assertSame(listener, listener.retryHoldMs(9000L));
+        QuicTransportFactory factory = invokeCreateTransportFactory(listener);
+        assertEquals(7, factory.getRetryStaleLimit());
+        assertEquals(1500L, factory.getRetryStaleAfterMs());
+        assertEquals(9000L, factory.getRetryHoldMs());
+    }
+
+    @Test
+    public void testZeroStaleLimitReachesTheFactory() throws Exception {
+        Http3Listener listener = new Http3Listener();
+        listener.retryStaleLimit(0);
+        assertEquals(0, invokeCreateTransportFactory(listener).getRetryStaleLimit());
     }
 
     private static QuicTransportFactory invokeCreateTransportFactory(

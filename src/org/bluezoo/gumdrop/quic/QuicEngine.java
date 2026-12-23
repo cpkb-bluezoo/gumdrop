@@ -39,10 +39,12 @@ import org.bluezoo.gumdrop.crypto.CryptoServices;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -145,6 +147,9 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     /** How long a Retry Token remains valid, bounding replay of a captured token. */
     private static final long RETRY_TOKEN_MAX_AGE_MILLIS = 30_000;
 
+    /** The least time between two counts of the connections that have not proved their address. */
+    private static final long RETRY_SCAN_INTERVAL_MILLIS = 1000L;
+
     /** Fallback TTL for stateless reset eligibility when max_idle_timeout is zero. */
     private static final long RESET_ELIGIBLE_FALLBACK_MS = 30_000;
 
@@ -212,6 +217,20 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
     private Trace trace;
     private TelemetryConfig standaloneTelemetry;
     private boolean closing;
+    // Retry on demand: whether this engine is asking every new client
+    // without a valid token for a Retry because unvalidated connections have
+    // piled up, when that was last true, and when they were last counted
+    private boolean retryPressured;
+    private long retryPressureAt;
+    private boolean retryScanned;
+    private long retryScanAt;
+    // the time source of the Retry-on-demand count, replaceable by a test
+    private Clock clock = new Clock() {
+        @Override
+        public long currentTimeMillis() {
+            return System.currentTimeMillis();
+        }
+    };
     // False once the engine has been told to stop admitting new
     // connections (graceful shutdown): existing connections carry on.
     private boolean admitting = true;
@@ -662,7 +681,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
                 boolean knownAddress = issuesNewTokens() && NewToken.isValid(factory.getAddressTokenKey(), token,
                         source.getAddress(), version, System.currentTimeMillis(), factory.getNewTokenLifetimeMs(),
                         crypto);
-                if (factory.isRequireRetry() && !knownAddress) {
+                if ((factory.isRequireRetry() || updateRetryPressure(clock.currentTimeMillis())) && !knownAddress) {
                     byte[] originalDcid = null;
                     // any other kind of token counts as none
                     if (RetryToken.isRetryToken(token)) {
@@ -762,6 +781,7 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
 
         QuicConnection conn = new QuicConnection(this, true, local, source, serverScid, clientScid, clientDcid,
                 localParams, connectionIdStaticKey, version, false);
+        conn.setAcceptedAtMillis(clock.currentTimeMillis());
         if (addressValidated) {
             conn.markAddressValidated();
         }
@@ -1481,6 +1501,71 @@ public final class QuicEngine implements ChannelHandler, MultiplexedEndpoint {
      */
     public void stopAdmitting() {
         admitting = false;
+    }
+
+    /** A source of the time in milliseconds, so that a test can move it. */
+    interface Clock {
+        long currentTimeMillis();
+    }
+
+    void setClock(Clock clock) {
+        this.clock = clock;
+    }
+
+    /**
+     * Whether this engine is asking every new client without a valid token
+     * for a Retry because connections that never prove their address have
+     * piled up (see {@link QuicTransportFactory#setRetryStaleLimit}).
+     *
+     * @return true while it is
+     */
+    public boolean isRetryPressured() {
+        return retryPressured;
+    }
+
+    /**
+     * Counts the connections that have not proved their address within the
+     * configured age, at most once a second, and decides whether to ask for
+     * Retry. A real client proves its address a round trip after its first
+     * Initial and one at a forged address never does, so a pile of the
+     * latter is the mark of a flood of forged Initial packets. Retry stays
+     * on until the count has been below the limit for the hold time.
+     */
+    private boolean updateRetryPressure(long now) {
+        int limit = factory.getRetryStaleLimit();
+        if (limit == 0) {
+            retryPressured = false;
+            return false;
+        }
+        if (retryScanned && now >= retryScanAt && now - retryScanAt < RETRY_SCAN_INTERVAL_MILLIS) {
+            return retryPressured;
+        }
+        retryScanned = true;
+        retryScanAt = now;
+        long age = factory.getRetryStaleAfterMs();
+        Set<QuicConnection> counted = new HashSet<QuicConnection>();
+        int stale = 0;
+        // a connection is registered under several IDs, and counts once
+        for (QuicConnection conn : connections.values()) {
+            if (counted.add(conn) && !conn.isClosed() && !conn.isAddressProved()
+                    && now - conn.getAcceptedAtMillis() >= age) {
+                stale++;
+            }
+        }
+        if (stale >= limit) {
+            if (!retryPressured) {
+                events().warn("warn.retry_pressure_on")
+                        .attr("stale", stale)
+                        .attr("age_ms", age).emit();
+            }
+            retryPressured = true;
+            retryPressureAt = now;
+        } else if (retryPressured && now - retryPressureAt >= factory.getRetryHoldMs()) {
+            retryPressured = false;
+            events().info("info.retry_pressure_off")
+                    .attr("hold_ms", factory.getRetryHoldMs()).emit();
+        }
+        return retryPressured;
     }
 
     /**

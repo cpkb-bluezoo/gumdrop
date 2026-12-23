@@ -60,9 +60,11 @@ import org.bluezoo.gumdrop.telemetry.EventLogger;
  * {@link QuicTransportFactory}, and manages {@link QuicEngine}
  * instances directly.
  *
- * <p>Retry-based address validation (RFC 9000 section 8.1.2) is on
- * by default; set {@code require-retry} to {@code false} for a
- * trusted path.
+ * <p>Retry-based address validation (RFC 9000 section 8.1.2) is asked for
+ * when connections that never prove their address pile up, as forged
+ * Initial packets leave them (see {@link #retryStaleLimit}); set
+ * {@code require-retry} to {@code true} to ask for it of every new client,
+ * which costs a first connection a round trip.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see DoQStreamHandler
@@ -87,16 +89,20 @@ public class DoQListener extends TcpListener
     private Path certFile;
     private Path keyFile;
 
-    // RFC 9000 section 8.1.2: Retry-based address validation. Default
-    // on for public-facing listeners; set false for a trusted network
-    // that already anti-spoofs.
-    private boolean requireRetry = true;
+    // RFC 9000 section 8.1.2: Retry-based address validation of every new
+    // client. Off by default, when the engine asks for it only while
+    // connections that never prove their address pile up (see the
+    // retry-stale settings).
+    private boolean requireRetry;
     private boolean disableActiveMigration;
     private boolean pathMtuDiscovery = true;
     private boolean ecn = true;
     private String congestionControl = "cubic";
     private Path addressTokenKeyFile;
     private long newTokenLifetimeMs = -1;
+    private int retryStaleLimit = -1;
+    private long retryStaleAfterMs = -1;
+    private long retryHoldMs = -1;
 
     private SelectorLoop selectorLoop;
     private final List<QuicEngine> engines = new ArrayList<>();
@@ -361,9 +367,11 @@ public class DoQListener extends TcpListener
     }
 
     /**
-     * Sets whether this listener requires RFC 9000 section 8.1.2 Retry
-     * before accepting a new connection. Default {@code true}. Set
-     * {@code false} for lab / loopback / already-anti-spoofed paths.
+     * Sets whether this listener requires RFC 9000 section 8.1.2 Retry of
+     * every new client before accepting a connection, which costs a first
+     * connection a round trip. Default {@code false}: a Retry is asked for
+     * only while connections that never prove their address pile up (see
+     * {@link #retryStaleLimit}).
      * XML: {@code require-retry}
      *
      * @param requireRetry whether to send Retry to unvalidated Initials
@@ -375,10 +383,51 @@ public class DoQListener extends TcpListener
     }
 
     /**
+     * Sets how many connections that have not proved their address make
+     * this listener ask for a Retry although {@link #requireRetry} is off.
+     * Zero never does. XML: {@code retry-stale-limit}
+     *
+     * @param limit the number of stale connections
+     * @return this
+     * @see QuicTransportFactory#setRetryStaleLimit
+     */
+    public DoQListener retryStaleLimit(int limit) {
+        this.retryStaleLimit = limit;
+        return this;
+    }
+
+    /**
+     * Sets how long after it began a connection must still be unvalidated
+     * to count towards {@link #retryStaleLimit}. XML: {@code retry-stale-after-ms}
+     *
+     * @param millis the age in milliseconds
+     * @return this
+     * @see QuicTransportFactory#setRetryStaleAfterMs
+     */
+    public DoQListener retryStaleAfterMs(long millis) {
+        this.retryStaleAfterMs = millis;
+        return this;
+    }
+
+    /**
+     * Sets how long this listener keeps asking for Retry once the count of
+     * stale connections last reached the limit. XML: {@code retry-hold-ms}
+     *
+     * @param millis the time in milliseconds
+     * @return this
+     * @see QuicTransportFactory#setRetryHoldMs
+     */
+    public DoQListener retryHoldMs(long millis) {
+        this.retryHoldMs = millis;
+        return this;
+    }
+
+    /**
      * Returns whether this listener requires Retry-based address
      * validation (RFC 9000 section 8.1.2).
      *
-     * @return true if Retry is required (the default)
+     * @return true if Retry is required of every new client; false by
+     *         default, when it is asked for only while forged addresses pile up
      */
     public boolean isRequireRetry() {
         return requireRetry;
@@ -423,6 +472,15 @@ public class DoQListener extends TcpListener
             factory.setKeyFile(keyFile);
         }
         factory.setRequireRetry(requireRetry);
+        if (retryStaleLimit >= 0) {
+            factory.setRetryStaleLimit(retryStaleLimit);
+        }
+        if (retryStaleAfterMs >= 0) {
+            factory.setRetryStaleAfterMs(retryStaleAfterMs);
+        }
+        if (retryHoldMs >= 0) {
+            factory.setRetryHoldMs(retryHoldMs);
+        }
         factory.setDisableActiveMigration(disableActiveMigration);
         factory.setPathMtuDiscoveryEnabled(pathMtuDiscovery);
         factory.setEcnEnabled(ecn);

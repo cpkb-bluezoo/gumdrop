@@ -160,6 +160,13 @@ public class QuicTransportFactory extends TransportFactory {
     // shared, since a client makes a factory for each connection
     private static final QuicTokenStore SHARED_TOKENS = new InMemoryQuicTokenStore(256);
 
+    /** How many unvalidated connections turn Retry on; see {@link #setRetryStaleLimit}. */
+    public static final int DEFAULT_RETRY_STALE_LIMIT = 32;
+    /** How old an unvalidated connection must be to count; see {@link #setRetryStaleAfterMs}. */
+    public static final long DEFAULT_RETRY_STALE_AFTER_MS = 3000L;
+    /** How long Retry stays on once it was; see {@link #setRetryHoldMs}. */
+    public static final long DEFAULT_RETRY_HOLD_MS = 60000L;
+
     private volatile QuicTokenStore tokenStore = SHARED_TOKENS;
     // Random per factory, generated from the runtime's services on first use
     private byte[] connectionIdStaticKey;
@@ -167,6 +174,9 @@ public class QuicTransportFactory extends TransportFactory {
     private long newTokenLifetimeMs = 24L * 60L * 60L * 1000L;
     private TicketKeys ticketKeys;
     private boolean requireRetry;
+    private int retryStaleLimit = DEFAULT_RETRY_STALE_LIMIT;
+    private long retryStaleAfterMs = DEFAULT_RETRY_STALE_AFTER_MS;
+    private long retryHoldMs = DEFAULT_RETRY_HOLD_MS;
     private Listener listener;
     private volatile QuicLbConfig quicLbConfig;
     private final List<QuicLbConfig> retiredQuicLbConfigs = new CopyOnWriteArrayList<QuicLbConfig>();
@@ -894,6 +904,87 @@ public class QuicTransportFactory extends TransportFactory {
      */
     public boolean isRequireRetry() {
         return requireRetry;
+    }
+
+    /**
+     * Sets how many connections that have not proved their address make a
+     * server ask for a Retry even though {@link #setRequireRetry} is off. A
+     * real client proves its address a round trip after its first Initial
+     * (it answers with a Handshake packet, or shows a token); a client at a
+     * forged address never receives the server's reply. A server engine
+     * therefore counts the connections it serves that are still unvalidated
+     * {@link #setRetryStaleAfterMs} after they began, and once there are
+     * this many it answers every new Initial that carries no valid token
+     * with a Retry, until there have been fewer for
+     * {@link #setRetryHoldMs}. Each engine counts its own connections.
+     * Zero turns this off. The default is {@value #DEFAULT_RETRY_STALE_LIMIT}.
+     *
+     * @param limit the number of stale connections, or zero for never
+     * @throws IllegalArgumentException if the limit is negative
+     */
+    public void setRetryStaleLimit(int limit) {
+        if (limit < 0) {
+            throw new IllegalArgumentException("Negative stale connection limit: " + limit);
+        }
+        this.retryStaleLimit = limit;
+    }
+
+    /**
+     * Returns how many stale connections turn Retry on.
+     *
+     * @return the limit, zero if Retry is never turned on this way
+     */
+    public int getRetryStaleLimit() {
+        return retryStaleLimit;
+    }
+
+    /**
+     * Sets how long after it began a connection must still be unvalidated
+     * to count towards {@link #setRetryStaleLimit}. The default is three
+     * seconds, which a real client's round trip fits in.
+     *
+     * @param millis the age in milliseconds
+     * @throws IllegalArgumentException if it is negative
+     */
+    public void setRetryStaleAfterMs(long millis) {
+        if (millis < 0) {
+            throw new IllegalArgumentException("Negative stale age: " + millis);
+        }
+        this.retryStaleAfterMs = millis;
+    }
+
+    /**
+     * Returns how old an unvalidated connection must be to count.
+     *
+     * @return the age in milliseconds
+     */
+    public long getRetryStaleAfterMs() {
+        return retryStaleAfterMs;
+    }
+
+    /**
+     * Sets how long a server keeps asking for Retry after the count of
+     * stale connections last reached {@link #setRetryStaleLimit}, so that it
+     * does not switch on and off as an attack ebbs. The default is one
+     * minute.
+     *
+     * @param millis the time in milliseconds
+     * @throws IllegalArgumentException if it is negative
+     */
+    public void setRetryHoldMs(long millis) {
+        if (millis < 0) {
+            throw new IllegalArgumentException("Negative Retry hold: " + millis);
+        }
+        this.retryHoldMs = millis;
+    }
+
+    /**
+     * Returns how long Retry stays on once the count last reached the limit.
+     *
+     * @return the time in milliseconds
+     */
+    public long getRetryHoldMs() {
+        return retryHoldMs;
     }
 
     /**
