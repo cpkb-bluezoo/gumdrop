@@ -61,12 +61,13 @@ import org.bluezoo.gumdrop.crypto.SignatureScheme;
  * {@link #requestKeyUpdate} -- since RFC 9001 section 4.6 forbids it over
  * QUIC entirely. No TLS 1.2, no DTLS.
  *
- * <p>A client offers a key share for <em>every</em> configured group
- * (not just its top preference) specifically so that a full handshake
- * against another gumdrop peer never needs {@code HelloRetryRequest} --
- * this engine's own HRR support exists for interop with a peer whose
- * preferred group this client didn't happen to list, not because
- * gumdrop-to-gumdrop traffic needs it.
+ * <p>A client sends key shares for the groups of
+ * {@link HandshakeConfig#getClientInitialKeyShareGroups()} and advertises
+ * every configured group, so a server that accepts an offered share (as this
+ * engine's servers do over TCP, DTLS and QUIC) never needs
+ * {@code HelloRetryRequest} for another gumdrop peer. The retry exists for a
+ * server that insists on a group the client sent no share for, and the
+ * client generates that share only then.
  *
  * @author <a href='mailto:dog@gnu.org'>Chris Burdess</a>
  * @see <a href="https://www.rfc-editor.org/rfc/rfc8446#section-4">RFC 8446 section 4</a>
@@ -228,11 +229,11 @@ public final class HandshakeEngine {
      * Builds and sends a ClientHello -- the initial one ({@code retryGroup}
      * null) or a followup after a HelloRetryRequest ({@code retryGroup}
      * the group it requested). The initial case generates fresh key
-     * shares for every configured group and a fresh random; the followup
-     * case reuses both (RFC 8446 section 4.1.4: the same
-     * {@code client_hello_random}, and only the retry-requested group's
-     * already-generated share, narrowed from the initial offer of every
-     * group), never offers early data (forbidden after a retry, RFC 8446
+     * shares for the groups of {@link HandshakeConfig#getClientInitialKeyShareGroups()}
+     * and a fresh random; the followup case reuses the random (RFC 8446
+     * section 4.1.4: the same {@code client_hello_random}) and sends only
+     * the retry-requested group's share, generated now if the initial offer
+     * carried none for it, never offers early data (forbidden after a retry, RFC 8446
      * section 4.1.2), and echoes back any cookie the retry carried.
      *
      * @param retryGroup the HelloRetryRequest-requested group, or null
@@ -243,19 +244,26 @@ public final class HandshakeEngine {
         boolean isRetry = (retryGroup != null);
         Map<NamedGroup, byte[]> shares = new LinkedHashMap<NamedGroup, byte[]>();
         if (isRetry) {
-            shares.put(retryGroup, clientKeyExchanges.get(retryGroup).getShareBytes());
+            KeyExchange retryExchange = clientKeyExchanges.get(retryGroup);
+            if (retryExchange == null) {
+                try {
+                    retryExchange = KeyExchange.generate(retryGroup, crypto);
+                } catch (GeneralSecurityException e) {
+                    fail(sink, AlertDescription.INTERNAL_ERROR, "Could not generate key share: " + e.getMessage());
+                    return;
+                }
+                clientKeyExchanges.put(retryGroup, retryExchange);
+            }
+            shares.put(retryGroup, retryExchange.getShareBytes());
         } else {
             clientKeyExchanges = new LinkedHashMap<NamedGroup, KeyExchange>();
             try {
-                List<NamedGroup> groups = config.getNamedGroups();
-                List<NamedGroup> omitShares = config.getClientOmitInitialKeyShareGroups();
-                for (int i = 0; i < groups.size(); i++) {
-                    NamedGroup group = groups.get(i);
+                List<NamedGroup> shareGroups = config.getClientInitialKeyShareGroups();
+                for (int i = 0; i < shareGroups.size(); i++) {
+                    NamedGroup group = shareGroups.get(i);
                     KeyExchange kx = KeyExchange.generate(group, crypto);
                     clientKeyExchanges.put(group, kx);
-                    if (!omitShares.contains(group)) {
-                        shares.put(group, kx.getShareBytes());
-                    }
+                    shares.put(group, kx.getShareBytes());
                 }
             } catch (GeneralSecurityException e) {
                 fail(sink, AlertDescription.INTERNAL_ERROR, "Could not generate key shares: " + e.getMessage());
@@ -553,7 +561,7 @@ public final class HandshakeEngine {
             fail(sink, AlertDescription.HANDSHAKE_FAILURE, "HelloRetryRequest selected an unacceptable cipher suite");
             return;
         }
-        if (hrr.selectedGroup == null || !clientKeyExchanges.containsKey(hrr.selectedGroup)) {
+        if (hrr.selectedGroup == null || !config.getNamedGroups().contains(hrr.selectedGroup)) {
             fail(sink, AlertDescription.ILLEGAL_PARAMETER, "HelloRetryRequest requested a group we don't offer");
             return;
         }
@@ -1007,10 +1015,14 @@ public final class HandshakeEngine {
         // in supported_groups (no matching share) is precisely the
         // "need a retry" condition, not a negotiation failure.
         NamedGroup group = null;
-        if (config.isAcceptOfferedKeyShare() && serverRetryRequestedGroup == null) {
+        if (config.isAcceptOfferedKeyShare()) {
             // Our own order of preference among the groups the client
             // sent a share for: no retry, and the client's choice of
-            // what to compute up front is respected.
+            // what to compute up front is respected. The same rule runs
+            // on the ClientHello that follows a retry, which carries
+            // only the share the retry asked for, so the choice made the
+            // first time (a retry for a cookie names the group chosen
+            // from the shares on offer) is made again.
             for (NamedGroup candidate : config.getNamedGroups()) {
                 if (ch.supportedGroups.contains(candidate) && ch.keyShares.containsKey(candidate)) {
                     group = candidate;

@@ -59,13 +59,13 @@ public class QuicTlsClientEngineTest {
 
     @Test
     public void testNullNamedGroupsResolvesToDefaultOrder() throws Exception {
-        // No override -- HandshakeConfig's own default (hybrid PQC group first) applies.
-        assertEquals(NamedGroup.X25519_MLKEM768, resolvedGroups(null).get(0));
+        // No override -- HandshakeConfig's own default (384-bit hybrid first) applies.
+        assertEquals(NamedGroup.SECP384R1_MLKEM1024, resolvedGroups(null).get(0));
     }
 
     @Test
     public void testEmptyNamedGroupsResolvesToDefaultOrder() throws Exception {
-        assertEquals(NamedGroup.X25519_MLKEM768, resolvedGroups("").get(0));
+        assertEquals(NamedGroup.SECP384R1_MLKEM1024, resolvedGroups("").get(0));
     }
 
     @Test
@@ -93,7 +93,7 @@ public class QuicTlsClientEngineTest {
 
     @Test
     public void testAllUnsupportedNamesFallBackToDefaultOrder() throws Exception {
-        assertEquals(NamedGroup.X25519_MLKEM768, resolvedGroups("x448:x448ml").get(0));
+        assertEquals(NamedGroup.SECP384R1_MLKEM1024, resolvedGroups("x448:x448ml").get(0));
     }
 
     @Test

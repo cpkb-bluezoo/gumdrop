@@ -313,7 +313,7 @@ practices.
 | RFC 5289 / RFC 7905 | AES-GCM / ChaCha20-Poly1305 TLS 1.2 cipher suites | Implemented (ECDHE only) |
 | RFC 4492 / RFC 8422 | ECDHE key exchange | Implemented (TLS 1.2 / DTLS 1.2: x25519, secp256r1, secp384r1 and secp521r1) |
 | RFC 9001 | Using TLS to Secure QUIC | Implemented (QUIC + DTLS 1.3 record crypto) |
-| RFC 10024 | Hybrid post-quantum key exchange | Implemented (TLS 1.3 / DTLS 1.3 / QUIC named groups; X25519MLKEM768 is the default) |
+| RFC 10024 | Hybrid post-quantum key exchange | Implemented (TLS 1.3 / DTLS 1.3 / QUIC named groups; SecP384r1MLKEM1024 is preferred, then X25519MLKEM768) |
 | draft-ietf-tls-mldsa | ML-DSA signatures in TLS 1.3 | Implemented (`mldsa44`, `mldsa65`, `mldsa87` in `CertificateVerify`, server and client certificates; not in TLS 1.2) |
 | RFC 9180 | Hybrid Public Key Encryption (HPKE) | Implemented (base mode for ECH: DHKEM(X25519, HKDF-SHA256) + HKDF-SHA256 with AES-128-GCM, AES-256-GCM or ChaCha20Poly1305) |
 | RFC 9849 | TLS Encrypted Client Hello (ECH) | Partial |

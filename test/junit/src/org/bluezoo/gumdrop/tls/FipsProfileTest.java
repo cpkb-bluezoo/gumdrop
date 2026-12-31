@@ -106,7 +106,7 @@ public class FipsProfileTest {
         HandshakeConfig config = new HandshakeConfig(HandshakeRole.CLIENT, fips());
         assertEquals(Arrays.asList(CipherSuite.TLS_AES_256_GCM_SHA384, CipherSuite.TLS_AES_128_GCM_SHA256),
                 config.getCipherSuites());
-        assertEquals(Arrays.asList(NamedGroup.SECP256R1, NamedGroup.SECP384R1), config.getNamedGroups());
+        assertEquals(Arrays.asList(NamedGroup.SECP384R1, NamedGroup.SECP256R1), config.getNamedGroups());
     }
 
     @Test

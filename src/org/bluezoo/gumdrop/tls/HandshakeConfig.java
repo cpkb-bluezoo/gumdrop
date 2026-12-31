@@ -73,7 +73,7 @@ public final class HandshakeConfig {
     private SessionTicket sessionTicket;
     private boolean enableEarlyData;
     private int maxEarlyDataSize = 16384;
-    private boolean acceptOfferedKeyShare;
+    private boolean acceptOfferedKeyShare = true;
 
     // RFC 8449 record_size_limit.
     private boolean recordSizeLimitEnabled = true;
@@ -420,9 +420,11 @@ public final class HandshakeConfig {
     /**
      * Whether a server answers with a group the client sent a key share
      * for, in its own order of preference among those, before it asks for a
-     * share of its most preferred group with a HelloRetryRequest. Off by
-     * default: the retry is then what a preference for a group the client
-     * did not offer costs, the usual TLS 1.3 behaviour.
+     * share of its most preferred group with a HelloRetryRequest. On by
+     * default: a retry costs a round trip and ends 0-RTT, and a preference
+     * for a group the client sent no share for (the 384-bit hybrid, which
+     * browsers do not send) would otherwise cost every such client one. Off,
+     * the retry is what that preference costs, the usual TLS 1.3 behaviour.
      *
      * @return true to use an offered share when one is acceptable
      */
@@ -459,6 +461,35 @@ public final class HandshakeConfig {
             namedGroups = permitted;
         }
         this.namedGroups = namedGroups;
+    }
+
+    /**
+     * Returns the groups a client sends a key share for in its first
+     * ClientHello, in preference order. Every configured group is still
+     * advertised in {@code supported_groups}; a share is the expensive part,
+     * and ML-KEM shares make the message large, so a client sends one for
+     * the hybrid every browser sends ({@code X25519MLKEM768}) and for
+     * {@code secp384r1}, which nearly every server accepts, and generates
+     * another only if the server asks for it with a HelloRetryRequest. A
+     * client configured with neither of those sends a share for every
+     * configured group, and the groups from
+     * {@link #getClientOmitInitialKeyShareGroups()} are left out.
+     *
+     * @return the groups to send a key share for first
+     */
+    public List<NamedGroup> getClientInitialKeyShareGroups() {
+        List<NamedGroup> shares = new ArrayList<NamedGroup>();
+        for (int i = 0; i < namedGroups.size(); i++) {
+            NamedGroup group = namedGroups.get(i);
+            if (group == NamedGroup.X25519_MLKEM768 || group == NamedGroup.SECP384R1) {
+                shares.add(group);
+            }
+        }
+        if (shares.isEmpty()) {
+            shares.addAll(namedGroups);
+        }
+        shares.removeAll(clientOmitInitialKeyShareGroups);
+        return shares;
     }
 
     /**
@@ -979,10 +1010,16 @@ public final class HandshakeConfig {
 
     private static List<NamedGroup> defaultNamedGroups() {
         List<NamedGroup> groups = new ArrayList<NamedGroup>();
+        // 384-bit hybrid first, then the hybrid every browser offers, then
+        // 384-bit curves ahead of the 256-bit ones that NIST disallows
+        // for new protection after 2027. A server uses its own order among
+        // the groups a client sent a share for, so listing the 384-bit
+        // hybrid first costs a client that sends no share for it nothing.
+        groups.add(NamedGroup.SECP384R1_MLKEM1024);
         groups.add(NamedGroup.X25519_MLKEM768);
+        groups.add(NamedGroup.SECP384R1);
         groups.add(NamedGroup.X25519);
         groups.add(NamedGroup.SECP256R1);
-        groups.add(NamedGroup.SECP384R1);
         return groups;
     }
 

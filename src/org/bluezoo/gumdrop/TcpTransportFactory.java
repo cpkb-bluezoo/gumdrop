@@ -749,7 +749,7 @@ public class TcpTransportFactory extends TransportFactory {
 
     // -- HandshakeConfig construction --
 
-    private HandshakeConfig buildServerConfig() {
+    HandshakeConfig buildServerConfig() {
         HandshakeConfig config = new HandshakeConfig(HandshakeRole.SERVER, getCryptoServices());
         config.setServerCredentials(serverCredentials);
         config.setServerCredentialsResolver(serverCredentialsResolver);

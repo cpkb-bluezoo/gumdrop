@@ -225,7 +225,8 @@ driven by <code>TlsEventSink</code> callbacks - no blocking
 <li><code>KeyUpdate</code> on TCP record-layer mode only (RFC&nbsp;8446
     &sect;4.6.3); forbidden over QUIC per RFC&nbsp;9001</li>
 <li>Named group selection including hybrid post-quantum groups (RFC&nbsp;10024);
-    <code>X25519MLKEM768</code> is preferred by default</li>
+    <code>SecP384r1MLKEM1024</code> is preferred by default, then
+    <code>X25519MLKEM768</code></li>
 <li>Post-quantum authentication with ML-DSA: see
     <a href="#signatures">Signature schemes and certificate keys</a></li>
 <li><code>record_size_limit</code> (RFC&nbsp;8449) -
@@ -295,8 +296,17 @@ it, such as one without AES hardware. This is the order the JDK uses.
 
 <p>
 Default named groups (preference order):
-<code>X25519MLKEM768</code>, <code>x25519</code>,
-<code>secp256r1</code>, <code>secp384r1</code>.
+<code>SecP384r1MLKEM1024</code>, <code>X25519MLKEM768</code>,
+<code>secp384r1</code>, <code>x25519</code>, <code>secp256r1</code>.
+384-bit groups come before 256-bit ones because NIST disallows the 256-bit
+curves for new protection after 31&nbsp;December&nbsp;2027. A client
+advertises all of them but sends key shares only for
+<code>X25519MLKEM768</code> and <code>secp384r1</code> (a client configured
+with neither sends one for every group it lists), and generates another only
+if a server asks for it with a HelloRetryRequest. A server over TCP, DTLS or
+QUIC answers with its most preferred group among those the client sent a share
+for, so a browser, which sends only <code>X25519MLKEM768</code>, gets that one
+without a retry.
 <code>secp521r1</code> is also implemented, for operators whose policy or
 certificates name it, but is not in the default list.
 </p>

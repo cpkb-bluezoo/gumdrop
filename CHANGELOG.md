@@ -8,6 +8,21 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **The default key exchange groups put 384-bit groups first**: now
+  `SecP384r1MLKEM1024`, `X25519MLKEM768`, `secp384r1`, `x25519`, `secp256r1`,
+  where they were `X25519MLKEM768`, `x25519`, `secp256r1`, `secp384r1`. NIST
+  disallows 256-bit elliptic curves for new protection after
+  31 December 2027. A server answers with its most preferred group among those
+  the client sent a key share for, so a client that sends only
+  `X25519MLKEM768`, as browsers do, still gets it without a retry. A client
+  still advertises every group but sends key shares only for `X25519MLKEM768`
+  and `secp384r1` (all of its groups if it is configured with neither), and
+  generates another only if a server asks for it, which keeps its first
+  message smaller; a server that accepts neither of those groups costs it one
+  round trip. Set `named-groups` to restore the earlier order.
+- **TLS and DTLS 1.3 servers now use a group the client sent a key share
+  for**, as QUIC servers already did, before asking for a share of a more
+  preferred group with a HelloRetryRequest.
 - **`Http3Listener` and `DoQListener` no longer ask every new client for a
   Retry by default.** They ask for it only while connections that never prove
   their address pile up (below), which keeps a first connection one round trip

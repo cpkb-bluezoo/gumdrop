@@ -380,6 +380,9 @@ public class HandshakeEngineLoopbackTest {
             throws Exception {
         HandshakeConfig sc = serverConfig(ecChain, ecKey);
         sc.setNamedGroups(Arrays.asList(NamedGroup.SECP256R1, NamedGroup.X25519));
+        // These drive the retry itself: the server must ask for its
+        // preferred group rather than accept the X25519 share on offer.
+        sc.setAcceptOfferedKeyShare(false);
         sc.setCipherSuites(Collections.singletonList(CipherSuite.TLS_AES_128_GCM_SHA256));
         HandshakeEngine server = new HandshakeEngine(sc);
         RecordingSink serverSink = new RecordingSink();
@@ -425,6 +428,9 @@ public class HandshakeEngineLoopbackTest {
     public void serverReportsThePeersTransportParametersBeforeAHelloRetryRequest() throws Exception {
         HandshakeConfig sc = serverConfig(ecChain, ecKey);
         sc.setNamedGroups(Arrays.asList(NamedGroup.SECP256R1, NamedGroup.X25519));
+        // These drive the retry itself: the server must ask for its
+        // preferred group rather than accept the X25519 share on offer.
+        sc.setAcceptOfferedKeyShare(false);
         sc.setCipherSuites(Collections.singletonList(CipherSuite.TLS_AES_128_GCM_SHA256));
         HandshakeEngine server = new HandshakeEngine(sc);
         RecordingSink serverSink = new RecordingSink();
@@ -460,6 +466,9 @@ public class HandshakeEngineLoopbackTest {
     public void serverUsesTheGroupOfferedAShareWhenAskedTo() throws Exception {
         HandshakeConfig sc = serverConfig(ecChain, ecKey);
         sc.setNamedGroups(Arrays.asList(NamedGroup.SECP256R1, NamedGroup.X25519));
+        // These drive the retry itself: the server must ask for its
+        // preferred group rather than accept the X25519 share on offer.
+        sc.setAcceptOfferedKeyShare(false);
         sc.setCipherSuites(Collections.singletonList(CipherSuite.TLS_AES_128_GCM_SHA256));
         sc.setAcceptOfferedKeyShare(true);
         HandshakeEngine server = new HandshakeEngine(sc);
@@ -489,6 +498,9 @@ public class HandshakeEngineLoopbackTest {
     public void serverCompletesHandshakeAfterCorrectedClientHelloFollowingRetry() throws Exception {
         HandshakeConfig sc = serverConfig(ecChain, ecKey);
         sc.setNamedGroups(Arrays.asList(NamedGroup.SECP256R1, NamedGroup.X25519));
+        // These drive the retry itself: the server must ask for its
+        // preferred group rather than accept the X25519 share on offer.
+        sc.setAcceptOfferedKeyShare(false);
         sc.setCipherSuites(Collections.singletonList(CipherSuite.TLS_AES_128_GCM_SHA256));
         HandshakeEngine server = new HandshakeEngine(sc);
         RecordingSink serverSink = new RecordingSink();
