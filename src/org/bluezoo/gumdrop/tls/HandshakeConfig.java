@@ -145,7 +145,7 @@ public final class HandshakeConfig {
         this.fips = crypto.getProvider() != null;
         if (fips) {
             cipherSuites = FipsProfile.filterSuites(cipherSuites);
-            namedGroups = FipsProfile.filterGroups(namedGroups);
+            namedGroups = FipsProfile.filterGroups(namedGroups, crypto.isFipsHybridKeyExchangeAllowed());
         }
     }
 
@@ -453,7 +453,8 @@ public final class HandshakeConfig {
      */
     public void setNamedGroups(List<NamedGroup> namedGroups) {
         if (fips) {
-            List<NamedGroup> permitted = FipsProfile.filterGroups(namedGroups);
+            List<NamedGroup> permitted = FipsProfile.filterGroups(namedGroups,
+                    crypto.isFipsHybridKeyExchangeAllowed());
             if (permitted.isEmpty()) {
                 throw new IllegalArgumentException("No named group in " + namedGroups
                         + " is permitted in FIPS mode");
@@ -469,7 +470,8 @@ public final class HandshakeConfig {
      * advertised in {@code supported_groups}; a share is the expensive part,
      * and ML-KEM shares make the message large, so a client sends one for
      * the hybrid every browser sends ({@code X25519MLKEM768}) and for
-     * {@code secp384r1}, which nearly every server accepts, and generates
+     * {@code secp384r1}, which nearly every server accepts (or, if it has no
+     * {@code X25519MLKEM768}, for the first other hybrid it lists), and generates
      * another only if the server asks for it with a HelloRetryRequest. A
      * client configured with neither of those sends a share for every
      * configured group, and the groups from
@@ -479,10 +481,17 @@ public final class HandshakeConfig {
      */
     public List<NamedGroup> getClientInitialKeyShareGroups() {
         List<NamedGroup> shares = new ArrayList<NamedGroup>();
+        boolean browserHybrid = namedGroups.contains(NamedGroup.X25519_MLKEM768);
+        boolean otherHybrid = false;
         for (int i = 0; i < namedGroups.size(); i++) {
             NamedGroup group = namedGroups.get(i);
             if (group == NamedGroup.X25519_MLKEM768 || group == NamedGroup.SECP384R1) {
                 shares.add(group);
+            } else if (!browserHybrid && !otherHybrid && group.isHybrid()) {
+                // Without the browsers' hybrid (a FIPS runtime has none),
+                // the first hybrid it does have is the one to start with.
+                shares.add(group);
+                otherHybrid = true;
             }
         }
         if (shares.isEmpty()) {

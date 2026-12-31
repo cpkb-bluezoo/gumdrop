@@ -34,6 +34,7 @@ import java.security.SecureRandom;
 import java.security.Signature;
 import java.security.cert.CertificateFactory;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +112,12 @@ public final class CryptoServices {
     private final String secureRandomAlgorithm;
 
     /**
+     * Whether a FIPS runtime may use the hybrid key exchange groups that
+     * pair a NIST curve with ML-KEM; see {@link #pinned(String, String, boolean)}.
+     */
+    private final boolean fipsHybridKeyExchange;
+
+    /**
      * Creates services that pin no provider: every service is resolved
      * through the JVM's provider list, and random numbers come from
      * {@code new SecureRandom()}.
@@ -118,11 +125,13 @@ public final class CryptoServices {
     public CryptoServices() {
         this.provider = null;
         this.secureRandomAlgorithm = null;
+        this.fipsHybridKeyExchange = false;
     }
 
-    private CryptoServices(Provider provider, String secureRandomAlgorithm) {
+    private CryptoServices(Provider provider, String secureRandomAlgorithm, boolean fipsHybridKeyExchange) {
         this.provider = provider;
         this.secureRandomAlgorithm = secureRandomAlgorithm;
+        this.fipsHybridKeyExchange = fipsHybridKeyExchange;
     }
 
     /**
@@ -148,6 +157,30 @@ public final class CryptoServices {
      *         no random source, or lacks a required service
      */
     public static CryptoServices pinned(String providerName, String secureRandomAlgorithm) {
+        return pinned(providerName, secureRandomAlgorithm, false);
+    }
+
+    /**
+     * As {@link #pinned(String, String)}, optionally admitting the hybrid
+     * key exchange groups that pair a NIST curve with ML-KEM
+     * ({@code SecP256r1MLKEM768} and {@code SecP384r1MLKEM1024}) to the
+     * FIPS profile, which otherwise excludes every hybrid because the
+     * shared secret of one is combined outside the module. A deployment that
+     * accepts that, for the sake of post-quantum key exchange, opts in; the
+     * provider must then also supply ML-KEM, which is checked here with the
+     * rest. {@code X25519MLKEM768} stays outside the profile, since X25519
+     * is.
+     *
+     * @param providerName the name of an installed provider
+     * @param secureRandomAlgorithm the provider's random source algorithm
+     *        to use, or null for the first one it registers
+     * @param fipsHybridKeyExchange true to admit the NIST-curve hybrid groups
+     * @return the pinned services
+     * @throws IllegalStateException if the provider is not installed, has
+     *         no random source, or lacks a required service
+     */
+    public static CryptoServices pinned(String providerName, String secureRandomAlgorithm,
+            boolean fipsHybridKeyExchange) {
         if (providerName == null) {
             throw new NullPointerException("providerName");
         }
@@ -166,7 +199,7 @@ public final class CryptoServices {
         }
         // A null algorithm here means the provider registers no random
         // source at all; verifyRequiredServices reports it with the rest
-        CryptoServices services = new CryptoServices(provider, randomAlgorithm);
+        CryptoServices services = new CryptoServices(provider, randomAlgorithm, fipsHybridKeyExchange);
         services.verifyRequiredServices();
         return services;
     }
@@ -194,7 +227,21 @@ public final class CryptoServices {
         "CertificateFactory:X.509",
     };
 
+    /** What admitting the NIST-curve hybrid groups additionally needs: ML-KEM-768 and ML-KEM-1024. */
+    private static final String[] HYBRID_SERVICES = {
+        "KeyPairGenerator:ML-KEM-768",
+        "KeyFactory:ML-KEM-768",
+        "KEM:ML-KEM-768",
+        "KeyPairGenerator:ML-KEM-1024",
+        "KeyFactory:ML-KEM-1024",
+        "KEM:ML-KEM-1024",
+    };
+
     private void verifyRequiredServices() {
+        List<String> required = new ArrayList<String>(Arrays.asList(REQUIRED_SERVICES));
+        if (fipsHybridKeyExchange) {
+            required.addAll(Arrays.asList(HYBRID_SERVICES));
+        }
         List<String> missing = new ArrayList<String>();
         if (secureRandomAlgorithm == null) {
             missing.add("SecureRandom");
@@ -205,8 +252,8 @@ public final class CryptoServices {
                 missing.add("SecureRandom " + secureRandomAlgorithm);
             }
         }
-        for (int i = 0; i < REQUIRED_SERVICES.length; i++) {
-            String[] parts = REQUIRED_SERVICES[i].split(":", 2);
+        for (int i = 0; i < required.size(); i++) {
+            String[] parts = required.get(i).split(":", 2);
             String type = parts[0];
             String algorithm = parts[1];
             try {
@@ -226,6 +273,8 @@ public final class CryptoServices {
                     keyAgreement(algorithm);
                 } else if ("KeyFactory".equals(type)) {
                     keyFactory(algorithm);
+                } else if ("KEM".equals(type)) {
+                    kem(algorithm);
                 } else if ("CertificateFactory".equals(type)) {
                     certificateFactory(algorithm);
                 }
@@ -237,6 +286,17 @@ public final class CryptoServices {
             throw new IllegalStateException("FIPS provider " + provider.getName()
                     + " cannot supply required services: " + missing);
         }
+    }
+
+    /**
+     * Returns whether a runtime in FIPS mode may use the hybrid key exchange
+     * groups that pair a NIST curve with ML-KEM. Always false without a
+     * pinned provider, where nothing is excluded to begin with.
+     *
+     * @return true if the FIPS profile admits those groups
+     */
+    public boolean isFipsHybridKeyExchangeAllowed() {
+        return provider != null && fipsHybridKeyExchange;
     }
 
     /**

@@ -38,6 +38,7 @@ public final class GumdropConfig {
             Long.getLong("gumdrop.drainTimeoutMs", 25_000L);
     private String fipsProvider = System.getProperty("gumdrop.fipsProvider");
     private String fipsSecureRandomAlgorithm = System.getProperty("gumdrop.fipsSecureRandom");
+    private boolean fipsHybridKeyExchange = Boolean.getBoolean("gumdrop.fipsHybridKeyExchange");
 
     private GumdropConfig() {
     }
@@ -121,6 +122,26 @@ public final class GumdropConfig {
     }
 
     /**
+     * Admits to the FIPS profile the hybrid key exchange groups that pair a
+     * NIST curve with ML-KEM, {@code SecP256r1MLKEM768} and
+     * {@code SecP384r1MLKEM1024}, which it otherwise excludes because a
+     * hybrid's shared secret is combined outside the validated module. Off
+     * by default, and by the {@code gumdrop.fipsHybridKeyExchange} system
+     * property when that is {@code true}. A deployment that accepts that
+     * trade, so as to have post-quantum key exchange while the NIST curves it
+     * relies on are retired, turns it on; the provider must then supply
+     * ML-KEM too, or {@link Gumdrop#boot(GumdropConfig)} fails.
+     * {@code X25519MLKEM768} stays excluded, X25519 being outside the
+     * profile. Only meaningful with {@link #fipsProvider}.
+     *
+     * @param enabled true to admit the NIST-curve hybrid groups
+     */
+    public GumdropConfig fipsHybridKeyExchange(boolean enabled) {
+        this.fipsHybridKeyExchange = enabled;
+        return this;
+    }
+
+    /**
      * Returns whether a runtime booted from this configuration runs in
      * FIPS mode, that is, whether {@link #fipsProvider} names a provider.
      *
@@ -146,7 +167,7 @@ public final class GumdropConfig {
         if (fipsProvider == null) {
             return new CryptoServices();
         }
-        return CryptoServices.pinned(fipsProvider, fipsSecureRandomAlgorithm);
+        return CryptoServices.pinned(fipsProvider, fipsSecureRandomAlgorithm, fipsHybridKeyExchange);
     }
 
     int getWorkerThreads() {

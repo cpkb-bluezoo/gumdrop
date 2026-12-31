@@ -630,7 +630,15 @@ In FIPS mode every handshake configuration under the runtime is limited to:
 <li>Key exchange groups <code>secp256r1</code>, <code>secp384r1</code> and
     <code>secp521r1</code>.
     X25519 and the hybrid ML-KEM groups are excluded: a hybrid shared secret
-    is combined outside the module.</li>
+    is combined outside the module. A deployment that accepts that, so as to
+    have post-quantum key exchange while the NIST curves above are retired,
+    can admit the two hybrids that pair a NIST curve with ML-KEM,
+    <code>SecP256r1MLKEM768</code> and <code>SecP384r1MLKEM1024</code>, with
+    <code>GumdropConfig.fipsHybridKeyExchange(true)</code> or
+    <code>-Dgumdrop.fipsHybridKeyExchange=true</code>. The provider must then
+    supply ML-KEM-768 and ML-KEM-1024, and the runtime does not boot if it
+    cannot. <code>X25519MLKEM768</code> stays excluded, X25519 being outside the
+    profile. TLS&nbsp;1.2 never has a hybrid.</li>
 <li>Signature schemes ECDSA on P-256, P-384 and P-521 and RSA (RSASSA-PSS for
     TLS&nbsp;1.3, also PKCS#1 v1.5 for TLS&nbsp;1.2 where the module permits
     it). Ed25519 and ML-DSA are excluded.</li>

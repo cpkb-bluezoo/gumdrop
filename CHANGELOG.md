@@ -33,6 +33,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **FIPS mode can admit the NIST-curve hybrid key exchange groups, as an
+  opt-in.** The FIPS profile excludes every hybrid, because a hybrid's shared
+  secret is combined outside the validated module, which leaves a FIPS
+  deployment with no post-quantum key exchange while the NIST curves it relies
+  on are retired. `GumdropConfig.fipsHybridKeyExchange(true)`, or
+  `-Dgumdrop.fipsHybridKeyExchange=true`, admits `SecP256r1MLKEM768` and
+  `SecP384r1MLKEM1024`; the provider must supply ML-KEM-768 and ML-KEM-1024,
+  or the runtime does not boot. `X25519MLKEM768` stays excluded, TLS 1.2 never
+  has a hybrid, and a client without `X25519MLKEM768` now sends a key share
+  for the first other hybrid it lists. Off by default: nothing changes
+  unless it is turned on.
 - **A server warns, when it starts, if it is configured to use cryptography
   that NIST has disallowed.** NIST disallows elliptic curves below 384 bits
   (P-256, X25519, Ed25519) for new protection after 31 December 2027. From
