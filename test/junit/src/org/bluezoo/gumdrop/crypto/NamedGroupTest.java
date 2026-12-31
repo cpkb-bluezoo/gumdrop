@@ -39,6 +39,7 @@ public class NamedGroupTest {
         assertGroup(NamedGroup.X25519, "x25519", 0x001d);
         assertGroup(NamedGroup.SECP256R1, "secp256r1", 0x0017);
         assertGroup(NamedGroup.SECP384R1, "secp384r1", 0x0018);
+        assertGroup(NamedGroup.SECP521R1, "secp521r1", 0x0019);
         assertGroup(NamedGroup.X25519_MLKEM768, "X25519MLKEM768", 0x11ec);
         assertGroup(NamedGroup.SECP256R1_MLKEM768, "SecP256r1MLKEM768", 0x11eb);
         assertGroup(NamedGroup.SECP384R1_MLKEM1024, "SecP384r1MLKEM1024", 0x11ed);

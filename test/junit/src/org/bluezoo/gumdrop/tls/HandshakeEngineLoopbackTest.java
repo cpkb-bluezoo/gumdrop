@@ -237,6 +237,23 @@ public class HandshakeEngineLoopbackTest {
         assertEquals(ecChain.get(0), client.getPeerCertificateChain().get(0));
     }
 
+    @Test
+    public void p521CertificateSignsWithEcdsaSecp521r1() throws Exception {
+        TestCertificates.Identity p521 = TestCertificates.ec521();
+        HandshakeEngine client = new HandshakeEngine(clientConfig(p521.getChain(), SERVER_NAME));
+        HandshakeEngine server = new HandshakeEngine(serverConfig(p521.getChain(), p521.getPrivateKey()));
+        RecordingSink clientSink = new RecordingSink();
+        RecordingSink serverSink = new RecordingSink();
+
+        runHandshake(client, clientSink, server, serverSink);
+
+        assertNull("client error", clientSink.error);
+        assertNull("server error", serverSink.error);
+        assertTrue("client complete", client.isComplete());
+        assertTrue("server complete", server.isComplete());
+        assertEquals(p521.getChain().get(0), client.getPeerCertificateChain().get(0));
+    }
+
     /** A server reached by its address proves it with an iPAddress name, and is sent no SNI. */
     @Test
     public void anAddressIsVerifiedAndNotSentAsServerName() throws Exception {

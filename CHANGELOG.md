@@ -18,6 +18,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **`secp521r1` (P-521) is supported**, as a key exchange group and, with
+  `ecdsa_secp521r1_sha512`, as a certificate key, so a server or client
+  certificate on P-521 now completes a handshake where it used to be refused
+  as an unsupported key type. It is not in the default group lists.
+  FIPS mode permits it.
+- **TLS 1.2 and DTLS 1.2 accept `secp384r1` and `secp521r1` in
+  `named-groups`**, next to `x25519` and `secp256r1`, so a configuration can
+  avoid 256-bit curves. The defaults are unchanged.
 - **A QUIC server asks for Retry while forged addresses pile up.** With
   `requireRetry` off, a server engine counts the connections it serves that
   have not proved their address `retryStaleAfterMs` (three seconds) after they

@@ -559,8 +559,9 @@ public abstract class TransportFactory {
 
     /**
      * Narrows a {@link #setNamedGroups} value to the classical groups the
-     * TLS 1.2 / DTLS 1.2 engine implements: {@code x25519} and
-     * {@code secp256r1}, in configured order. Hybrid and other groups are
+     * TLS 1.2 / DTLS 1.2 engine implements: {@code x25519},
+     * {@code secp256r1}, {@code secp384r1} and {@code secp521r1}, in
+     * configured order. Hybrid and other groups are
      * TLS 1.3 only.
      *
      * @param raw the configured value, or null
@@ -578,7 +579,7 @@ public abstract class TransportFactory {
         List<NamedGroup> usable = new ArrayList<NamedGroup>();
         for (int i = 0; i < all.size(); i++) {
             NamedGroup group = all.get(i);
-            if (group == NamedGroup.X25519 || group == NamedGroup.SECP256R1) {
+            if (!group.isHybrid()) {
                 if (!usable.contains(group)) {
                     usable.add(group);
                 }

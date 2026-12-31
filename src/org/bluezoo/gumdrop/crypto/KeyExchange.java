@@ -62,6 +62,7 @@ public final class KeyExchange {
     private static final byte[] X25519_HEADER = hex("302a300506032b656e032100");
     private static final byte[] SECP256R1_HEADER = hex("3059301306072a8648ce3d020106082a8648ce3d030107034200");
     private static final byte[] SECP384R1_HEADER = hex("3076301006072a8648ce3d020106052b81040022036200");
+    private static final byte[] SECP521R1_HEADER = hex("30819b301006072a8648ce3d020106052b8104002303818600");
     private static final byte[] ML_KEM_768_HEADER = hex("308204b2300b0609608648016503040402038204a100");
     private static final byte[] ML_KEM_1024_HEADER = hex("30820632300b06096086480165030404030382062100");
 
@@ -318,6 +319,11 @@ public final class KeyExchange {
                 kpg.initialize(new ECGenParameterSpec("secp384r1"));
                 return kpg.generateKeyPair();
             }
+            case SECP521R1: {
+                KeyPairGenerator kpg = crypto.keyPairGenerator("EC");
+                kpg.initialize(new ECGenParameterSpec("secp521r1"));
+                return kpg.generateKeyPair();
+            }
             default:
                 throw new GeneralSecurityException("Not a classical group: " + group);
         }
@@ -360,6 +366,8 @@ public final class KeyExchange {
                 return SECP256R1_HEADER;
             case SECP384R1:
                 return SECP384R1_HEADER;
+            case SECP521R1:
+                return SECP521R1_HEADER;
             default:
                 throw new IllegalArgumentException("Not a classical group: " + group);
         }

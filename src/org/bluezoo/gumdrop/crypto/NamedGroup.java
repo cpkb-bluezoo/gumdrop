@@ -36,6 +36,7 @@ public enum NamedGroup {
     X25519("x25519", 0x001d, 32, 32),
     SECP256R1("secp256r1", 0x0017, 65, 65),
     SECP384R1("secp384r1", 0x0018, 97, 97),
+    SECP521R1("secp521r1", 0x0019, 133, 133),
 
     /**
      * The hybrid post-quantum/classical group of RFC 10024 section 2.2.

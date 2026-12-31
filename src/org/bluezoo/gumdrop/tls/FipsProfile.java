@@ -73,15 +73,15 @@ final class FipsProfile {
     }
 
     /**
-     * Whether a key exchange group is in the profile: secp256r1 and
-     * secp384r1. The hybrid groups are not, independently of ML-KEM's own
+     * Whether a key exchange group is in the profile: secp256r1,
+     * secp384r1 and secp521r1. The hybrid groups are not, independently of ML-KEM's own
      * standing: their shared secret is combined outside the module.
      *
      * @param group the group
      * @return true if permitted
      */
     static boolean permits(NamedGroup group) {
-        return group == NamedGroup.SECP256R1 || group == NamedGroup.SECP384R1;
+        return group == NamedGroup.SECP256R1 || group == NamedGroup.SECP384R1 || group == NamedGroup.SECP521R1;
     }
 
     /**

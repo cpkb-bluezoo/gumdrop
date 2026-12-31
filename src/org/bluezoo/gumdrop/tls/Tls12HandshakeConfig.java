@@ -342,8 +342,9 @@ public final class Tls12HandshakeConfig {
     /**
      * Sets the ECDHE groups, in preference order.
      *
-     * @param namedGroups x25519 and/or secp256r1; no other group is
-     *        implemented by the TLS 1.2 engine
+     * @param namedGroups any of the classical groups (x25519, secp256r1,
+     *        secp384r1, secp521r1); the post-quantum hybrid groups need
+     *        TLS 1.3
      * @throws IllegalArgumentException if the list is empty or contains
      *         any other group
      */
@@ -353,7 +354,7 @@ public final class Tls12HandshakeConfig {
         }
         for (int i = 0; i < namedGroups.size(); i++) {
             NamedGroup g = namedGroups.get(i);
-            if (g != NamedGroup.X25519 && g != NamedGroup.SECP256R1) {
+            if (g.isHybrid()) {
                 throw new IllegalArgumentException("Unsupported TLS 1.2 named group: " + g);
             }
         }
