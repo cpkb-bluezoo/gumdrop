@@ -254,6 +254,9 @@ public class Dtls13CookieTest {
     @Test
     public void combinedCookieAndGroupMismatchProducesSingleHelloRetryRequest() throws Exception {
         HandshakeConfig sc = serverConfig();
+        // The retry for the preferred group is what is under test, so the
+        // server must not accept the X25519 share on offer instead.
+        sc.setAcceptOfferedKeyShare(false);
         sc.setCookieValidator(new TestCookieValidator(COOKIE_SECRET));
         HandshakeEngine server = new HandshakeEngine(sc);
         RecordingSink serverSink = new RecordingSink();
@@ -284,6 +287,9 @@ public class Dtls13CookieTest {
     @Test
     public void groupMismatchRetryStillWorksWithoutCookieValidator() throws Exception {
         HandshakeConfig sc = serverConfig();
+        // The retry for the preferred group is what is under test, so the
+        // server must not accept the X25519 share on offer instead.
+        sc.setAcceptOfferedKeyShare(false);
         HandshakeEngine server = new HandshakeEngine(sc);
         RecordingSink serverSink = new RecordingSink();
 

@@ -189,6 +189,7 @@ public final class Dtls13HandshakeConfig {
         copy.setCipherSuites(base.getCipherSuites());
         copy.setNamedGroups(base.getNamedGroups());
         copy.setClientOmitInitialKeyShareGroups(base.getClientOmitInitialKeyShareGroups());
+        copy.setAcceptOfferedKeyShare(base.isAcceptOfferedKeyShare());
         copy.setTicketKeys(base.getTicketKeys());
         copy.setSessionTicket(base.getSessionTicket());
         copy.setCookieValidator(base.getCookieValidator());

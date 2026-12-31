@@ -1176,6 +1176,8 @@ public class QuicTransportFactory extends TransportFactory {
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load QUIC TLS configuration", e);
         }
+        warnOnDisallowedCrypto(resolveNamedGroupsQuietly(getNamedGroups()), true, null, false,
+                serverCredentials, serverCredentials != null || serverCredentialsResolver != null);
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.fine(getDescription());
         }

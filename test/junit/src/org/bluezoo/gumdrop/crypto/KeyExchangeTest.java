@@ -72,6 +72,20 @@ public class KeyExchangeTest {
     }
 
     @Test
+    public void secp521r1AgreesOnA66ByteSecret() throws Exception {
+        // P-521 ECDH: an uncompressed point is 1 + 2 * 66 = 133 bytes and
+        // the shared secret is the 66-byte x coordinate.
+        KeyExchange client = KeyExchange.generate(NamedGroup.SECP521R1, new CryptoServices());
+        assertEquals(133, client.getShareBytes().length);
+        KeyExchange.ServerResult server =
+                KeyExchange.agreeAsServer(NamedGroup.SECP521R1, client.getShareBytes(), new CryptoServices());
+        assertEquals(133, server.getShareBytes().length);
+        byte[] secret = client.agree(server.getShareBytes());
+        assertEquals(66, secret.length);
+        org.junit.Assert.assertArrayEquals(server.getSharedSecret(), secret);
+    }
+
+    @Test
     public void secp384r1MlKem1024HybridCombinesBothComponents() throws Exception {
         // Classical-first: P-384 ECDH shared secret (48 bytes) concatenated
         // with ML-KEM-1024's 32-byte shared secret.

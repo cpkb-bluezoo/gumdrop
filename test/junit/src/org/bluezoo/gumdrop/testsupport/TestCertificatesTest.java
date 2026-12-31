@@ -391,6 +391,11 @@ public class TestCertificatesTest {
     }
 
     @Test
+    public void testJsseHandshakeEc521() throws Exception {
+        handshake(TestCertificates.ec521());
+    }
+
+    @Test
     public void testJsseHandshakeRsa() throws Exception {
         handshake(TestCertificates.rsa2048());
     }

@@ -79,6 +79,7 @@ public final class TestCertificates {
 
     private static final String OID_EC_SHA256 = "1.2.840.10045.4.3.2";
     private static final String OID_EC_SHA384 = "1.2.840.10045.4.3.3";
+    private static final String OID_EC_SHA512 = "1.2.840.10045.4.3.4";
     private static final String OID_RSA_SHA256 = "1.2.840.113549.1.1.11";
     private static final String OID_ED25519 = "1.3.101.112";
     private static final String OID_ML_DSA_44 = "2.16.840.1.101.3.4.3.17";
@@ -98,6 +99,7 @@ public final class TestCertificates {
     public enum KeyKind {
         EC_P256("EC", "secp256r1", 0, "SHA256withECDSA", OID_EC_SHA256, false),
         EC_P384("EC", "secp384r1", 0, "SHA384withECDSA", OID_EC_SHA384, false),
+        EC_P521("EC", "secp521r1", 0, "SHA512withECDSA", OID_EC_SHA512, false),
         RSA_2048("RSA", null, 2048, "SHA256withRSA", OID_RSA_SHA256, true),
         RSA_4096("RSA", null, 4096, "SHA256withRSA", OID_RSA_SHA256, true),
         ED25519("Ed25519", null, 0, "Ed25519", OID_ED25519, false),
@@ -229,6 +231,7 @@ public final class TestCertificates {
     private static final Object LOCK = new Object();
     private static Identity ec256;
     private static Identity ec384;
+    private static Identity ec521;
     private static Identity rsa2048;
     private static Identity rsa4096;
 
@@ -263,6 +266,21 @@ public final class TestCertificates {
                 ec384 = newSelfSigned(KeyKind.EC_P384, SERVER_NAME);
             }
             return ec384;
+        }
+    }
+
+    /**
+     * Returns the shared self-signed P-521 identity.
+     *
+     * @return the identity
+     * @throws Exception on failure
+     */
+    public static Identity ec521() throws Exception {
+        synchronized (LOCK) {
+            if (ec521 == null) {
+                ec521 = newSelfSigned(KeyKind.EC_P521, SERVER_NAME);
+            }
+            return ec521;
         }
     }
 

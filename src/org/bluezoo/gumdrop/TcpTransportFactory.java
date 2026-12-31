@@ -426,6 +426,9 @@ public class TcpTransportFactory extends TransportFactory {
             resolvedNamedGroups = resolveNamedGroups(namedGroups);
             resolvedTls12NamedGroups = resolveTls12NamedGroups(namedGroups, false);
         }
+        warnOnDisallowedCrypto(resolvedNamedGroups, tlsVersion != TlsVersion.TLS_1_2,
+                resolvedTls12NamedGroups, tlsVersion != TlsVersion.TLS_1_3, serverCredentials,
+                serverCredentials != null || serverCredentialsResolver != null);
     }
 
     /**
@@ -749,7 +752,7 @@ public class TcpTransportFactory extends TransportFactory {
 
     // -- HandshakeConfig construction --
 
-    private HandshakeConfig buildServerConfig() {
+    HandshakeConfig buildServerConfig() {
         HandshakeConfig config = new HandshakeConfig(HandshakeRole.SERVER, getCryptoServices());
         config.setServerCredentials(serverCredentials);
         config.setServerCredentialsResolver(serverCredentialsResolver);

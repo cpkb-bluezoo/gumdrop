@@ -79,6 +79,7 @@ public class FipsProfileTest {
     public void onlyNistCurvesArePermitted() {
         assertTrue(FipsProfile.permits(NamedGroup.SECP256R1));
         assertTrue(FipsProfile.permits(NamedGroup.SECP384R1));
+        assertTrue(FipsProfile.permits(NamedGroup.SECP521R1));
         assertFalse(FipsProfile.permits(NamedGroup.X25519));
         assertFalse(FipsProfile.permits(NamedGroup.X25519_MLKEM768));
         assertFalse(FipsProfile.permits(NamedGroup.SECP256R1_MLKEM768));
@@ -89,6 +90,7 @@ public class FipsProfileTest {
     public void ed25519AndMlDsaSignaturesAreNotPermitted() {
         assertTrue(FipsProfile.permits(SignatureScheme.ECDSA_SECP256R1_SHA256));
         assertTrue(FipsProfile.permits(SignatureScheme.ECDSA_SECP384R1_SHA384));
+        assertTrue(FipsProfile.permits(SignatureScheme.ECDSA_SECP521R1_SHA512));
         assertTrue(FipsProfile.permits(SignatureScheme.RSA_PSS_RSAE_SHA256));
         assertTrue(FipsProfile.permits(SignatureScheme.RSA_PKCS1_SHA256));
         assertFalse(FipsProfile.permits(SignatureScheme.ED25519));
@@ -104,7 +106,7 @@ public class FipsProfileTest {
         HandshakeConfig config = new HandshakeConfig(HandshakeRole.CLIENT, fips());
         assertEquals(Arrays.asList(CipherSuite.TLS_AES_256_GCM_SHA384, CipherSuite.TLS_AES_128_GCM_SHA256),
                 config.getCipherSuites());
-        assertEquals(Arrays.asList(NamedGroup.SECP256R1, NamedGroup.SECP384R1), config.getNamedGroups());
+        assertEquals(Arrays.asList(NamedGroup.SECP384R1, NamedGroup.SECP256R1), config.getNamedGroups());
     }
 
     @Test

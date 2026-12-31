@@ -220,6 +220,9 @@ public class UdpTransportFactory extends TransportFactory {
             e2.initCause(e);
             throw e2;
         }
+        warnOnDisallowedCrypto(resolvedNamedGroups, dtlsVersion != DtlsVersion.DTLS_1_2,
+                resolvedTls12NamedGroups, dtlsVersion != DtlsVersion.DTLS_1_3, serverCredentials,
+                serverCredentials != null || serverCredentialsResolver != null);
     }
 
     Dtls12HandshakeConfig getSharedServerConfig() {

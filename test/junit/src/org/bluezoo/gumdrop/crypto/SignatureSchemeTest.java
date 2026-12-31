@@ -74,6 +74,20 @@ public class SignatureSchemeTest {
     }
 
     @Test
+    public void ecdsaP521RoundTrips() throws Exception {
+        assertEquals(0x0603, SignatureScheme.ECDSA_SECP521R1_SHA512.getCode());
+        assertSame(SignatureScheme.ECDSA_SECP521R1_SHA512, SignatureScheme.fromCode(0x0603));
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC");
+        kpg.initialize(new ECGenParameterSpec("secp521r1"));
+        KeyPair p521 = kpg.generateKeyPair();
+        checkRoundTrip(SignatureScheme.ECDSA_SECP521R1_SHA512, p521);
+        assertTrue(SignatureScheme.ECDSA_SECP521R1_SHA512.isCompatible(p521.getPrivate()));
+        assertTrue(SignatureScheme.ECDSA_SECP521R1_SHA512.isCompatible(p521.getPublic()));
+        assertFalse(SignatureScheme.ECDSA_SECP384R1_SHA384.isCompatible(p521.getPublic()));
+        assertFalse(SignatureScheme.ECDSA_SECP256R1_SHA256.isCompatible(p521.getPublic()));
+    }
+
+    @Test
     public void ed25519RoundTrips() throws Exception {
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("Ed25519");
         checkRoundTrip(SignatureScheme.ED25519, kpg.generateKeyPair());

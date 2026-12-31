@@ -24,6 +24,7 @@ package org.bluezoo.gumdrop.tls;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.bluezoo.gumdrop.crypto.CryptoServices;
 import org.bluezoo.gumdrop.crypto.NamedGroup;
 import org.bluezoo.gumdrop.crypto.SignatureScheme;
 
@@ -32,7 +33,10 @@ import org.bluezoo.gumdrop.crypto.SignatureScheme;
  * and QUIC handshake to: AES-GCM with SHA-256 or SHA-384, ECDHE on the
  * NIST curves, and ECDSA or RSA signatures. ChaCha20-Poly1305, X25519,
  * Ed25519 and the hybrid ML-KEM groups are outside it, as is Encrypted
- * Client Hello, whose key encapsulation is X25519. ML-DSA is outside it
+ * Client Hello, whose key encapsulation is X25519. A runtime may opt in
+ * to the hybrid groups that pair a NIST curve with ML-KEM
+ * ({@link CryptoServices#isFipsHybridKeyExchangeAllowed()}); the one with
+ * X25519 stays out. ML-DSA is outside it
  * too: whether a module's certificate covers it cannot be told from here.
  *
  * <p>The profile is applied by {@link HandshakeConfig} and
@@ -73,15 +77,31 @@ final class FipsProfile {
     }
 
     /**
-     * Whether a key exchange group is in the profile: secp256r1 and
-     * secp384r1. The hybrid groups are not, independently of ML-KEM's own
+     * Whether a key exchange group is in the profile: secp256r1,
+     * secp384r1 and secp521r1. The hybrid groups are not, independently of ML-KEM's own
      * standing: their shared secret is combined outside the module.
      *
      * @param group the group
      * @return true if permitted
      */
     static boolean permits(NamedGroup group) {
-        return group == NamedGroup.SECP256R1 || group == NamedGroup.SECP384R1;
+        return permits(group, false);
+    }
+
+    /**
+     * Whether a key exchange group is in the profile, counting the hybrid
+     * groups of a NIST curve and ML-KEM ({@code SecP256r1MLKEM768},
+     * {@code SecP384r1MLKEM1024}) when the runtime has opted in to them.
+     *
+     * @param group the group
+     * @param hybrids whether those hybrid groups are admitted
+     * @return true if permitted
+     */
+    static boolean permits(NamedGroup group, boolean hybrids) {
+        if (group == NamedGroup.SECP256R1 || group == NamedGroup.SECP384R1 || group == NamedGroup.SECP521R1) {
+            return true;
+        }
+        return hybrids && (group == NamedGroup.SECP256R1_MLKEM768 || group == NamedGroup.SECP384R1_MLKEM1024);
     }
 
     /**
@@ -143,9 +163,21 @@ final class FipsProfile {
      * @return the permitted ones, possibly empty
      */
     static List<NamedGroup> filterGroups(List<NamedGroup> groups) {
+        return filterGroups(groups, false);
+    }
+
+    /**
+     * The permitted groups of a list, in its order, counting the NIST-curve
+     * hybrid groups when the runtime has opted in to them.
+     *
+     * @param groups the groups a caller configured
+     * @param hybrids whether those hybrid groups are admitted
+     * @return the permitted ones, possibly empty
+     */
+    static List<NamedGroup> filterGroups(List<NamedGroup> groups, boolean hybrids) {
         List<NamedGroup> permitted = new ArrayList<NamedGroup>(groups.size());
         for (int i = 0; i < groups.size(); i++) {
-            if (permits(groups.get(i))) {
+            if (permits(groups.get(i), hybrids)) {
                 permitted.add(groups.get(i));
             }
         }

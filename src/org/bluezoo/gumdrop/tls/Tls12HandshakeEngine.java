@@ -1053,6 +1053,9 @@ final class Tls12HandshakeEngine {
         }
         if ("EC".equals(algorithm) && key instanceof ECKey) {
             int fieldBits = ((ECKey) key).getParams().getCurve().getField().getFieldSize();
+            if (fieldBits > 384) {
+                return SignatureScheme.ECDSA_SECP521R1_SHA512;
+            }
             return (fieldBits > 256) ? SignatureScheme.ECDSA_SECP384R1_SHA384 : SignatureScheme.ECDSA_SECP256R1_SHA256;
         }
         return null;
@@ -1063,6 +1066,7 @@ final class Tls12HandshakeEngine {
         schemes.add(SignatureScheme.ECDSA_SECP256R1_SHA256);
         schemes.add(SignatureScheme.RSA_PKCS1_SHA256);
         schemes.add(SignatureScheme.ECDSA_SECP384R1_SHA384);
+        schemes.add(SignatureScheme.ECDSA_SECP521R1_SHA512);
         schemes.add(SignatureScheme.RSA_PKCS1_SHA384);
         schemes.add(SignatureScheme.RSA_PSS_RSAE_SHA256);
         return config.isFipsMode() ? FipsProfile.filterSchemes(schemes) : schemes;

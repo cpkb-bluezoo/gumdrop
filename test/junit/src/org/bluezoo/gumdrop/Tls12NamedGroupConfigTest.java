@@ -71,6 +71,13 @@ public class Tls12NamedGroupConfigTest {
     }
 
     @Test
+    public void nistCurvesAreAppliedInTheOrderGiven() {
+        List<NamedGroup> g = factory.resolveTls12NamedGroups("secp384r1:secp521r1:secp256r1", true);
+        assertEquals(Arrays.asList(NamedGroup.SECP384R1, NamedGroup.SECP521R1, NamedGroup.SECP256R1), g);
+        assertEquals(0, warnings.records.size());
+    }
+
+    @Test
     public void hybridsOnlyWarnsAndFallsBackToDefault() {
         assertNull(factory.resolveTls12NamedGroups("X25519MLKEM768:SecP256r1MLKEM768", true));
         assertTrue("warned", warnings.records.size() >= 1);

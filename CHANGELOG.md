@@ -8,6 +8,21 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **The default key exchange groups put 384-bit groups first**: now
+  `SecP384r1MLKEM1024`, `X25519MLKEM768`, `secp384r1`, `x25519`, `secp256r1`,
+  where they were `X25519MLKEM768`, `x25519`, `secp256r1`, `secp384r1`. NIST
+  disallows 256-bit elliptic curves for new protection after
+  31 December 2027. A server answers with its most preferred group among those
+  the client sent a key share for, so a client that sends only
+  `X25519MLKEM768`, as browsers do, still gets it without a retry. A client
+  still advertises every group but sends key shares only for `X25519MLKEM768`
+  and `secp384r1` (all of its groups if it is configured with neither), and
+  generates another only if a server asks for it, which keeps its first
+  message smaller; a server that accepts neither of those groups costs it one
+  round trip. Set `named-groups` to restore the earlier order.
+- **TLS and DTLS 1.3 servers now use a group the client sent a key share
+  for**, as QUIC servers already did, before asking for a share of a more
+  preferred group with a HelloRetryRequest.
 - **`Http3Listener` and `DoQListener` no longer ask every new client for a
   Retry by default.** They ask for it only while connections that never prove
   their address pile up (below), which keeps a first connection one round trip
@@ -18,6 +33,37 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **FIPS mode can admit the NIST-curve hybrid key exchange groups, as an
+  opt-in.** The FIPS profile excludes every hybrid, because a hybrid's shared
+  secret is combined outside the validated module, which leaves a FIPS
+  deployment with no post-quantum key exchange while the NIST curves it relies
+  on are retired. `GumdropConfig.fipsHybridKeyExchange(true)`, or
+  `-Dgumdrop.fipsHybridKeyExchange=true`, admits `SecP256r1MLKEM768` and
+  `SecP384r1MLKEM1024`; the provider must supply ML-KEM-768 and ML-KEM-1024,
+  or the runtime does not boot. `X25519MLKEM768` stays excluded, TLS 1.2 never
+  has a hybrid, and a client without `X25519MLKEM768` now sends a key share
+  for the first other hybrid it lists. Off by default: nothing changes
+  unless it is turned on.
+- **A server warns, when it starts, if it is configured to use cryptography
+  that NIST has disallowed.** NIST disallows elliptic curves below 384 bits
+  (P-256, X25519, Ed25519) for new protection after 31 December 2027. From
+  the following day a TCP, DTLS or QUIC server logs one warning if its key
+  exchange groups include `x25519` or `secp256r1`, the default list
+  included, and one if its certificate key is ECDSA on P-256 or Ed25519. A
+  TLS 1.2 server warns unless it is limited to `secp384r1` or `secp521r1`.
+  Hybrid groups, clients, keys that only verify and certificates chosen per
+  name are not checked, and nothing is logged for what is only deprecated.
+  `TransportFactory.setWarnDisallowedCrypto(false)` or
+  `-Dgumdrop.warnDisallowedCrypto=false` turns it off. The messages are in
+  the languages of the others.
+- **`secp521r1` (P-521) is supported**, as a key exchange group and, with
+  `ecdsa_secp521r1_sha512`, as a certificate key, so a server or client
+  certificate on P-521 now completes a handshake where it used to be refused
+  as an unsupported key type. It is not in the default group lists.
+  FIPS mode permits it.
+- **TLS 1.2 and DTLS 1.2 accept `secp384r1` and `secp521r1` in
+  `named-groups`**, next to `x25519` and `secp256r1`, so a configuration can
+  avoid 256-bit curves. The defaults are unchanged.
 - **A QUIC server asks for Retry while forged addresses pile up.** With
   `requireRetry` off, a server engine counts the connections it serves that
   have not proved their address `retryStaleAfterMs` (three seconds) after they

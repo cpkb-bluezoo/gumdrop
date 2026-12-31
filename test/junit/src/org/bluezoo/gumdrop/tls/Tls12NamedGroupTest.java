@@ -35,6 +35,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.bluezoo.gumdrop.crypto.NamedGroup;
+import org.bluezoo.gumdrop.testsupport.TestCertificates;
 
 /**
  * RFC 8422 ECDHE group negotiation in {@link Tls12HandshakeEngine}:
@@ -195,8 +196,39 @@ public class Tls12NamedGroupTest {
 
     @Test
     public void otherNamedCurveFailsHandshake() throws Exception {
-        Run r = run(clientCfg(), serverCfg(), NamedGroup.SECP384R1.getCode());
+        // A hybrid group id is not a TLS 1.2 named curve at all.
+        Run r = run(clientCfg(), serverCfg(), NamedGroup.X25519_MLKEM768.getCode());
         assertNotNull(r.cr.error);
+    }
+
+    @Test
+    public void secp384r1CanBeNegotiated() throws Exception {
+        assertCompletedOn(run(clientCfg(NamedGroup.SECP384R1), serverCfg(NamedGroup.SECP384R1), -1),
+                NamedGroup.SECP384R1);
+    }
+
+    @Test
+    public void p521CertificateSignsServerKeyExchange() throws Exception {
+        TestCertificates.Identity p521 = TestCertificates.ec521();
+        Tls12HandshakeConfig sc = new Tls12HandshakeConfig(HandshakeRole.SERVER, new CryptoServices());
+        sc.setServerCredentials(p521.credentials());
+        Tls12HandshakeConfig cc = new Tls12HandshakeConfig(HandshakeRole.CLIENT, new CryptoServices());
+        cc.setServerName(TlsBLoopbackSupport.SERVER_NAME);
+        cc.setTrustManager(TlsBLoopbackSupport.trust(p521.getChain()));
+        assertCompletedOn(run(cc, sc, -1), NamedGroup.X25519);
+    }
+
+    @Test
+    public void secp521r1CanBeNegotiated() throws Exception {
+        assertCompletedOn(run(clientCfg(NamedGroup.SECP521R1), serverCfg(NamedGroup.SECP521R1), -1),
+                NamedGroup.SECP521R1);
+    }
+
+    @Test
+    public void serverPrefersItsOwnOrderAcrossTheNistCurves() throws Exception {
+        assertCompletedOn(run(clientCfg(NamedGroup.SECP256R1, NamedGroup.SECP521R1, NamedGroup.SECP384R1),
+                serverCfg(NamedGroup.SECP384R1, NamedGroup.SECP521R1, NamedGroup.SECP256R1), -1),
+                NamedGroup.SECP384R1);
     }
 
     @Test

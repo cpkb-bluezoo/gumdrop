@@ -481,7 +481,7 @@ final class Tls12HandshakeMessages {
         return WireWriter.frameHandshakeMessage(HANDSHAKE_TYPE_SERVER_KEY_EXCHANGE, w.toByteArray());
     }
 
-    /** Parsed ServerKeyExchange (named-curve ECDHE over x25519 or secp256r1). */
+    /** Parsed ServerKeyExchange (named-curve ECDHE over a classical group). */
     static final class ServerKeyExchange {
         NamedGroup group;
         byte[] ecPoint;
@@ -502,7 +502,7 @@ final class Tls12HandshakeMessages {
         }
         int curve = body.u16();
         NamedGroup group = NamedGroup.fromCode(curve);
-        if (group != NamedGroup.X25519 && group != NamedGroup.SECP256R1) {
+        if (group == null || group.isHybrid()) {
             throw new HandshakeFormatException("Unsupported named curve: " + curve);
         }
         byte[] ecPoint = body.opaque8();

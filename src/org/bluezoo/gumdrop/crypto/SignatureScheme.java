@@ -58,6 +58,7 @@ public enum SignatureScheme {
     RSA_PSS_RSAE_SHA512(0x0806, "RSASSA-PSS", "SHA-512", 64),
     ECDSA_SECP256R1_SHA256(0x0403, "SHA256withECDSA", null, 0),
     ECDSA_SECP384R1_SHA384(0x0503, "SHA384withECDSA", null, 0),
+    ECDSA_SECP521R1_SHA512(0x0603, "SHA512withECDSA", null, 0),
     ED25519(0x0807, "Ed25519", null, 0),
 
     // Pure ML-DSA (FIPS 204) with an empty context string, which is what
@@ -120,6 +121,8 @@ public enum SignatureScheme {
                 return ecFieldSize(key) == 256;
             case ECDSA_SECP384R1_SHA384:
                 return ecFieldSize(key) == 384;
+            case ECDSA_SECP521R1_SHA512:
+                return ecFieldSize(key) == 521;
             case ED25519:
                 return key instanceof EdECKey
                         && "Ed25519".equalsIgnoreCase(((EdECKey) key).getParams().getName());
