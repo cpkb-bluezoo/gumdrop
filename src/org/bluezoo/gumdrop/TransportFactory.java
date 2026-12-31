@@ -21,15 +21,23 @@
 
 package org.bluezoo.gumdrop;
 
+import org.bluezoo.gumdrop.crypto.CryptoPolicy;
 import org.bluezoo.gumdrop.crypto.CryptoServices;
 import org.bluezoo.gumdrop.crypto.NamedGroup;
+import org.bluezoo.gumdrop.tls.HandshakeConfig;
+import org.bluezoo.gumdrop.tls.HandshakeRole;
 import org.bluezoo.gumdrop.tls.KeystoreFormat;
+import org.bluezoo.gumdrop.tls.ServerCredentials;
+import org.bluezoo.gumdrop.tls.Tls12HandshakeConfig;
 import org.bluezoo.gumdrop.telemetry.TelemetryConfig;
 import org.bluezoo.gumdrop.telemetry.EventLogger;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Abstract base class for transport endpoint factories.
@@ -163,6 +171,127 @@ public abstract class TransportFactory {
 
     private EventLogger events() {
         return eventTelemetry().getLogger(TransportFactory.class, Gumdrop.L10N);
+    }
+
+    // -- Disallowed cryptography --
+
+    private static final String WARN_DISALLOWED_CRYPTO_PROPERTY = "gumdrop.warnDisallowedCrypto";
+
+    private boolean warnDisallowedCrypto = true;
+    private Clock cryptoPolicyClock = Clock.systemUTC();
+
+    /**
+     * Sets whether a server logs a warning when it starts and its
+     * configuration still uses cryptography that NIST has disallowed (see
+     * {@link CryptoPolicy}). On by default, and off for the whole JVM when
+     * the system property {@code gumdrop.warnDisallowedCrypto} is
+     * {@code false}; an operator who has chosen to stay on a 256-bit curve
+     * turns it off.
+     *
+     * @param warnDisallowedCrypto false to suppress the warning
+     */
+    public void setWarnDisallowedCrypto(boolean warnDisallowedCrypto) {
+        this.warnDisallowedCrypto = warnDisallowedCrypto;
+    }
+
+    /**
+     * Returns whether this server warns about disallowed cryptography.
+     *
+     * @return true if it does
+     */
+    public boolean isWarnDisallowedCrypto() {
+        return warnDisallowedCrypto;
+    }
+
+    /**
+     * Sets the clock the warning about disallowed cryptography reads the date
+     * from, for a test; the system clock by default.
+     *
+     * @param clock the clock
+     */
+    protected void setCryptoPolicyClock(Clock clock) {
+        this.cryptoPolicyClock = clock;
+    }
+
+    /**
+     * Logs a warning for each kind of cryptography a server is configured to
+     * use that is disallowed on today's date: one for key exchange groups,
+     * one for the certificate key. Called once from a server factory's
+     * {@code start()}, after it has resolved its settings. A factory with
+     * neither credentials nor a resolver is a client and is not asked.
+     *
+     * @param tls13Groups the resolved TLS 1.3 groups, or null for the
+     *        engine's default list
+     * @param tls13 whether the server speaks TLS 1.3 (or DTLS 1.3, QUIC)
+     * @param tls12Groups the resolved TLS 1.2 groups, or null for the
+     *        engine's default list
+     * @param tls12 whether the server speaks TLS 1.2 (or DTLS 1.2)
+     * @param credentials the server credentials, or null if there are none
+     *        or they are chosen per name
+     * @param server whether the factory has credentials or a resolver
+     */
+    protected final void warnOnDisallowedCrypto(List<NamedGroup> tls13Groups, boolean tls13,
+            List<NamedGroup> tls12Groups, boolean tls12, ServerCredentials credentials, boolean server) {
+        if (!server || !warnDisallowedCrypto
+                || "false".equalsIgnoreCase(System.getProperty(WARN_DISALLOWED_CRYPTO_PROPERTY))) {
+            return;
+        }
+        CryptoPolicy policy = new CryptoPolicy(cryptoPolicyClock);
+        if (!policy.isInForce()) {
+            return;
+        }
+        Set<NamedGroup> offered = new LinkedHashSet<NamedGroup>();
+        if (tls13) {
+            offered.addAll(tls13Groups != null ? tls13Groups
+                    : new HandshakeConfig(HandshakeRole.SERVER, getCryptoServices()).getNamedGroups());
+        }
+        if (tls12) {
+            offered.addAll(tls12Groups != null ? tls12Groups
+                    : new Tls12HandshakeConfig(HandshakeRole.SERVER, getCryptoServices()).getNamedGroups());
+        }
+        List<NamedGroup> disallowed = policy.disallowedGroups(new ArrayList<NamedGroup>(offered));
+        String date = policy.getDisallowedAfter().toString();
+        if (!disallowed.isEmpty()) {
+            StringBuilder names = new StringBuilder();
+            for (int i = 0; i < disallowed.size(); i++) {
+                if (i > 0) {
+                    names.append(':');
+                }
+                names.append(disallowed.get(i).getName());
+            }
+            events().warn("warn.disallowed_crypto_groups").attr("groups", names.toString())
+                    .attr("date", date).emit();
+        }
+        if (credentials != null) {
+            String key = policy.describeDisallowedKey(credentials.getPrivateKey());
+            if (key != null) {
+                events().warn("warn.disallowed_crypto_certificate").attr("key", key)
+                        .attr("date", date).emit();
+            }
+        }
+    }
+
+    /**
+     * Resolves a {@link #setNamedGroups} value without logging anything
+     * about names it does not recognise, for a caller that only needs to
+     * know what will be offered.
+     *
+     * @param raw the configured value, or null
+     * @return the groups, or null for the engine's default list
+     */
+    protected final List<NamedGroup> resolveNamedGroupsQuietly(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return null;
+        }
+        List<NamedGroup> resolved = new ArrayList<NamedGroup>();
+        String[] names = raw.split(":");
+        for (int i = 0; i < names.length; i++) {
+            NamedGroup group = NamedGroup.fromName(names[i].trim());
+            if (group != null) {
+                resolved.add(group);
+            }
+        }
+        return resolved.isEmpty() ? null : resolved;
     }
 
     // -- Cryptography --

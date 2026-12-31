@@ -311,6 +311,33 @@ without a retry.
 certificates name it, but is not in the default list.
 </p>
 
+<h3 id="disallowed">Warning about disallowed cryptography</h3>
+
+<p>
+NIST has announced that elliptic-curve cryptography on curves smaller than
+384 bits, among them P-256, X25519 and Ed25519, is disallowed for new
+protection after 31&nbsp;December&nbsp;2027 (<a
+href="https://csrc.nist.gov/projects/crypto-transitions/timelines">transition
+timelines</a>). From the following day, a TCP, DTLS or QUIC server that is
+configured to use any of that logs a warning when it starts: one if its key
+exchange groups include <code>x25519</code> or <code>secp256r1</code>, and one
+if its certificate key is ECDSA on P-256 or Ed25519. The groups checked are
+those it would actually offer, the defaults included, so a TLS&nbsp;1.2 server,
+which can offer only classical groups, warns unless it is limited to
+<code>secp384r1</code> or <code>secp521r1</code>. A hybrid group such as
+<code>X25519MLKEM768</code> is not reported, since NIST allows an elliptic-curve
+scheme as one input to an approved hybrid; a client, a key that only verifies,
+and a certificate chosen per name (SNI) are not checked. Nothing is logged for
+what is merely deprecated.
+</p>
+
+<p>
+An operator who has chosen to stay on such a curve turns the warning off with
+<code>TransportFactory.setWarnDisallowedCrypto(false)</code> or, for the whole
+JVM, <code>-Dgumdrop.warnDisallowedCrypto=false</code>. The dates are kept in
+one place, <code>CryptoPolicy</code>.
+</p>
+
 <h2 id="tls12">TLS 1.2 engine</h2>
 
 <p>

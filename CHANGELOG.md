@@ -33,6 +33,18 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **A server warns, when it starts, if it is configured to use cryptography
+  that NIST has disallowed.** NIST disallows elliptic curves below 384 bits
+  (P-256, X25519, Ed25519) for new protection after 31 December 2027. From
+  the following day a TCP, DTLS or QUIC server logs one warning if its key
+  exchange groups include `x25519` or `secp256r1`, the default list
+  included, and one if its certificate key is ECDSA on P-256 or Ed25519. A
+  TLS 1.2 server warns unless it is limited to `secp384r1` or `secp521r1`.
+  Hybrid groups, clients, keys that only verify and certificates chosen per
+  name are not checked, and nothing is logged for what is only deprecated.
+  `TransportFactory.setWarnDisallowedCrypto(false)` or
+  `-Dgumdrop.warnDisallowedCrypto=false` turns it off. The messages are in
+  the languages of the others.
 - **`secp521r1` (P-521) is supported**, as a key exchange group and, with
   `ecdsa_secp521r1_sha512`, as a certificate key, so a server or client
   certificate on P-521 now completes a handshake where it used to be refused
