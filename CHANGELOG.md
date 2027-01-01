@@ -6,6 +6,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [3.6.0] - 2027-01-01
+
+This release prepares for NIST's retirement of 256-bit elliptic curves, which
+it disallows for new protection after 31 December 2027. It adds P-521, lets
+TLS 1.2 avoid the 256-bit curves, warns at start-up once they are disallowed,
+and offers FIPS deployments an opt-in to post-quantum key exchange.
+
+Before upgrading, read **Changed**: the default key exchange groups and the key
+shares a client sends are different, and HTTP/3 and DNS over QUIC servers no
+longer ask every new client for a Retry.
+
 ### Changed
 
 - **The default key exchange groups put 384-bit groups first**: now
